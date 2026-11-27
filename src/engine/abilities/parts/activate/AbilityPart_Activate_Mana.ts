@@ -1,6 +1,4 @@
-import playerActionManager from "@engine/actions/PlayerActionManager";
-import type { CardObject } from "@engine/GameObject";
-import { ManaCost,ManaUtility } from "@engine/mana";
+import { type ManaCost,ManaUtility } from "@engine/mana";
 import { RegisterAbilityPart } from "../../registry";
 import { AbilityPart_Activate } from "./AbilityPart_Activate";
 
@@ -8,20 +6,9 @@ import { AbilityPart_Activate } from "./AbilityPart_Activate";
 export class AbilityPart_Activate_Mana extends AbilityPart_Activate {
     cost: string;
 
-    private get payingPlayer() {
-        return this.ability.controller ?? this.ability.activator;
-    }
-
-    canActivate(reservedManaSource?: CardObject): boolean {
-        const player = this.payingPlayer;
-        return !!player && playerActionManager.canAutoPayManaCost(
-            ManaUtility.parseManaString<ManaCost>(this.cost), player, reservedManaSource);
-    }
-
-    payCost(payOtherCosts?: () => boolean, reservedManaSource?: CardObject): boolean {
-        const player = this.payingPlayer;
-        // 602.2b and 116.2c: Pay the cost before carrying out the action.
-        return !!player && playerActionManager.payManaCost(
-            ManaUtility.parseManaString<ManaCost>(this.cost), player, payOtherCosts, reservedManaSource);
+    addManaCost(total: ManaCost) {
+        const cost = ManaUtility.parseManaString<ManaCost>(this.cost);
+        for (let i = 0; i < cost.length; i++)
+            total[i] += cost[i];
     }
 }

@@ -34,6 +34,7 @@ export enum GameEventType {
     DeclareAttacker,
     DeclareBlocker,
     CheckBlockLimit,
+    CheckManaCost,
     CheckRequiredBlock,
     CheckRequiredAttack,
     AttackersDeclared,

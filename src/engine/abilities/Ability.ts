@@ -1,15 +1,16 @@
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
 import { AbilityPart_Trigger } from "./parts/trigger/AbilityPart_Trigger";
 import { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
 import { renderRulesText,type WordReplacement } from "~/rulesWords";
 import type { CardObject } from "@engine/GameObject";
 import gameEventManager from "@engine/events/GameEventManager";
-import { ManaAmount,ManaUtility } from "@engine/mana";
+import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
 import type Player from "@engine/Player";
 import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
-import { AbilityPart_Activate_Mana } from "./parts/activate/AbilityPart_Activate_Mana";
 import { AbilityPart_Activate_Tap } from "./parts/activate/AbilityPart_Activate_Tap";
 import { AbilityPart_Effect_AddMana } from "./parts/effect/AbilityPart_Effect_AddMana";
 
@@ -117,7 +118,10 @@ export class Ability {
     }
 
     get activatable() { return this.activationParts.length > 0; }
-    get isFreeTap() { return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap; }
+    get isFreeTap() {
+        return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap
+            && !this.activationManaCost(ManaCostAction.ActivateAbility).some(amount => amount > 0);
+    }
     get triggered() { return this.parts.some(part => part instanceof AbilityPart_Trigger); }
     get targeter() { return this.parts.find(part => part instanceof AbilityPart_Target); }
 
@@ -125,19 +129,24 @@ export class Ability {
         return this.activationParts.some(part => part instanceof AbilityPart_Activate_Tap) ? this.source : undefined;
     }
 
-    canActivate(): boolean {
-        const reservedManaSource = this.reservedManaSource;
-        return this.activatable
-            && this.activationParts.every(part => part instanceof AbilityPart_Activate_Mana
-                ? part.canActivate(reservedManaSource) : part.canActivate())
+    private activationManaCost(action: ManaCostAction) {
+        const total: ManaCost = [0, 0, 0, 0, 0, 0, 0];
+        for (const part of this.activationParts)
+            part.addManaCost?.(total);
+        return GameEvent_CheckManaCost.total(action, this.source, total);
+    }
+
+    canActivate(action = ManaCostAction.ActivateAbility): boolean {
+        return this.activatable && this.activationParts.every(part => part.canActivate())
+            && playerActionManager.canAutoPayManaCost(this.activationManaCost(action),
+                this.controller ?? this.activator, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(): boolean {
-        const mana = this.activationParts.find(part => part instanceof AbilityPart_Activate_Mana);
-        const payOtherCosts = () => this.activationParts.every(part => part === mana || part.payCost());
+    payActivationCost(action = ManaCostAction.ActivateAbility): boolean {
         // 602.2b and 601.2g–h: Produce mana before paying costs and spend it only if the other costs are paid.
-        return mana ? mana.payCost(payOtherCosts, this.reservedManaSource) : payOtherCosts();
+        return playerActionManager.payManaCost(this.activationManaCost(action), this.controller ?? this.activator,
+            () => this.activationParts.every(part => part.payCost()), this.reservedManaSource);
     }
 
     get activationSignal() {

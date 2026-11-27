@@ -1,12 +1,13 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard } from "@engine/events";
+import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import gameEventManager,{ type EventCheck,type GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { AbilityActivator,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -261,4 +262,47 @@ test.each([true, false])("a two-target ability resolves only if a target remains
     expect(returned.tapped).toBe(false);
     expect(second.tapped).toBe(oneRemains);
     expect(player.life).toBe(oneRemains ? 21 : 20);
+});
+
+test("a taxed tap-only mana ability must pay its increase and cannot auto-pay other costs", () => {
+    startMainPhase();
+    const source = addTestCard({
+        ...cardData[FOREST], types: [CardType.Enchantment], subtypes: [], colours: ["W"],
+        abilities: [{ isManaAbility: true, parts: {
+            AbilityPart_Activate_Tap: {},
+            AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: "{G}" },
+        } }],
+    }, player, player.battlefield);
+    const increase = ({ events }: EventCheck) => {
+        for (const event of events) {
+            if (event instanceof GameEvent_CheckManaCost && event.action === ManaCostAction.ActivateAbility
+                && event.source === source)
+                event.cost[ManaColour.Generic] += 2;
+        }
+    };
+    gameEventManager.onCheck(increase);
+    try {
+        player.manaPool[ManaColour.R] = 1;
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
+        expect(playerActionManager.getCardActions(bears, player)).toEqual([]);
+        expect(playerActionManager.getCardActions(source, player)).toEqual([]);
+        expect(source.tapped).toBe(false);
+
+        const land = addTestCard(cardData[MOUNTAIN], player, player.battlefield);
+        expect(playerActionManager.getCardActions(bears, player)).toEqual([]);
+        playerActionManager.getCardActions(source, player)[0].perform(player);
+        expect(source.tapped).toBe(true);
+        expect(land.tapped).toBe(true);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 1, 0]);
+
+        const special = source.createAbility({ parts: { AbilityPart_Activate_Mana: { cost: "{1}" } } });
+        const action = { player, label: "Pay one mana", ability: special };
+        game.registerSpecialActionUntilEndOfTurn(action);
+        expect(game.getSpecialActions(player)).toContain(action);
+        game.takeSpecialAction(player, action);
+        expect(player.manaPool[ManaColour.G]).toBe(0);
+        expect(game.stack.objects).toHaveLength(0);
+    } finally {
+        gameEventManager.offCheck(increase);
+    }
 });

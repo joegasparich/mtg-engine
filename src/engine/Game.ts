@@ -10,6 +10,7 @@ import {
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
+import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
 import gameEventManager,{ type GameEvent,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import { type CardObject,Spell } from "@engine/GameObject";
@@ -331,7 +332,7 @@ export default class Game {
         if (player !== this.priorityPlayer || this.declarationPlayer)
             return [];
 
-        return [...this.specialActions.values()].filter(action => action.player === player && action.ability.canActivate());
+        return [...this.specialActions.values()].filter(action => action.player === player && action.ability.canActivate(ManaCostAction.TakeSpecialAction));
     }
 
     takeSpecialAction(player: Player, action: SpecialAction) {
@@ -339,7 +340,7 @@ export default class Game {
             return;
 
         gameEventManager.addEvent(new GameEvent_TakeSpecialAction(`Player ${player.id} · ${action.label}`, () => {
-            if (game !== this || !this.canTakeSpecialAction(player, action) || !action.ability.payActivationCost())
+            if (game !== this || !this.canTakeSpecialAction(player, action) || !action.ability.payActivationCost(ManaCostAction.TakeSpecialAction))
                 return false;
 
             // 116.2c and 116.3: A resolving effect can authorize an immediate action at priority.
@@ -351,7 +352,7 @@ export default class Game {
 
     private canTakeSpecialAction(player: Player, action: SpecialAction) {
         return player === this.priorityPlayer && !this.declarationPlayer && action?.player === player
-            && this.specialActions.get(action.ability) === action && action.ability.canActivate();
+            && this.specialActions.get(action.ability) === action && action.ability.canActivate(ManaCostAction.TakeSpecialAction);
     }
 
     private passPriority(player: Player): boolean {

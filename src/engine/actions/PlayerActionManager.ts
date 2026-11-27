@@ -4,6 +4,7 @@ import type { TargetZone } from "@engine/abilities/parts/AbilityPart_Target";
 import { CardObject,GameObject,Permanent,Spell } from "@engine/GameObject";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ActivateAbility } from "@engine/events";
+import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
@@ -110,7 +111,7 @@ class PlayerActionManager {
             return [];
 
         if (object.zone === actor.hand && object.owner === actor) {
-            if (object.canPlay() && (object.hasType(CardType.Land) || ManaUtility.canPay(object.cost, actor.manaPool) || this.canAutoPay(object, actor)))
+            if (object.canPlay() && (object.hasType(CardType.Land) || this.canAutoPay(object, actor)))
                 cardActions.push(new PlayerActions.PlayCard(object));
         }
 
@@ -140,12 +141,12 @@ class PlayerActionManager {
         return cardActions;
     }
 
-    public canAutoPay(object: CardObject, actor: Player) {
-        return this.canAutoPayManaCost(object.cost, actor);
+    public canAutoPay(object: CardObject, actor: Player, x = 0) {
+        return this.canAutoPayManaCost(GameEvent_CheckManaCost.forSpell(object, x), actor);
     }
 
     public canAutoPayManaCost(cost: Readonly<ManaCost>, actor: Player, reservedManaSource?: CardObject) {
-        if (game.infiniteMana)
+        if (game.infiniteMana || ManaUtility.canPay(cost, actor.manaPool))
             return true;
 
         const availableMana: ManaAmount = [...actor.manaPool];
@@ -154,17 +155,17 @@ class PlayerActionManager {
     }
 
     public maxAffordableX(object: CardObject, actor: Player): number {
-        const fixed = ManaUtility.getManaValue(object.cost);
+        const fixedCost = GameEvent_CheckManaCost.forSpell(object);
         const available: ManaAmount = [...actor.manaPool];
         ManaUtility.addMana(available, actor.getPotentialMana());
-        if (!game.infiniteMana && !ManaUtility.canPay(object.cost, available))
+        if (!game.infiniteMana && !ManaUtility.canPay(fixedCost, available))
             return -1;
 
         const total = game.infiniteMana ? Number.MAX_SAFE_INTEGER : ManaUtility.asGeneric(available);
-        let budget = total - fixed;
+        let budget = total - ManaUtility.getManaValue(fixedCost);
         const colour = object.xPaymentColour;
         if (!game.infiniteMana && colour !== ManaColour.Generic)
-            budget = Math.min(budget, available[colour] - object.cost[colour]);
+            budget = Math.min(budget, available[colour] - fixedCost[colour]);
         return Math.floor(budget / object.variableManaSymbols);
     }
 
@@ -196,7 +197,7 @@ class PlayerActionManager {
     }
 
     public autoPay(object: CardObject, actor: Player) {
-        const remaining = this.tapManaSources(object.cost, actor);
+        const remaining = this.tapManaSources(GameEvent_CheckManaCost.forSpell(object), actor);
         if (remaining.some(v => v > 0))
             throw new Error(`Failed to auto pay for card ${object.def.name}, remaining cost: ${remaining}`);
     }

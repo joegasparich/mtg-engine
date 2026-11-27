@@ -1,5 +1,7 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
+import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
@@ -123,4 +125,29 @@ test("infinite mana enables spells without spending mana or tapping lands, and c
     expect(playerActionManager.cardActionsForUI.has(another)).toBe(false);
     new PlayerActions.PlayCard(another).perform(player);
     expect(another.zone).toBe(player.hand);
+});
+
+test("the casting cost stays locked if producing mana ends a cost increase", () => {
+    const mountain = addTestCard(cardData[MOUNTAIN], player, player.battlefield);
+    const goblins = addTestCard(cardData[MONS_GOBLIN_RAIDERS], player, player.hand);
+    const increase = ({ events }: EventCheck) => {
+        for (const event of events) {
+            if (event instanceof GameEvent_CheckManaCost && event.action === ManaCostAction.CastSpell && !mountain.tapped)
+                event.cost[ManaColour.Generic] += 2;
+        }
+    };
+    gameEventManager.onCheck(increase);
+    try {
+        player.manaPool[ManaColour.Colourless] = 1;
+        expect(playerActionManager.getCardActions(goblins, player)).toEqual([]);
+        new PlayerActions.PlayCard(goblins).perform(player);
+        expect(mountain.tapped).toBe(false);
+        player.manaPool[ManaColour.Colourless]++;
+        playerActionManager.getCardActions(goblins, player)[0].perform(player);
+        expect(mountain.tapped).toBe(true);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(game.stack.objects).toHaveLength(1);
+    } finally {
+        gameEventManager.offCheck(increase);
+    }
 });

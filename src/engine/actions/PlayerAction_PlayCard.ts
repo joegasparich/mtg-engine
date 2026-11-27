@@ -4,7 +4,7 @@ import { GameEvent_CastSpell,GameEvent_PlayLand } from "@engine/events";
 import { ResolutionChoiceKind,type SpellModeChoice,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaUtility } from "@engine/mana";
+import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
 import Player from "@engine/Player";
 import { CardType } from "~/defs";
 
@@ -28,7 +28,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
     }
 
     private chooseMode(player: Player) {
-        const canPay = () => playerActionManager.canAutoPayManaCost(this.getCost(0), player);
+        const canPay = () => playerActionManager.canAutoPay(this.object, player);
         if (!canPay())
             return;
 
@@ -72,7 +72,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
             max,
             submit: (actor, x) => currentGame.submitResolutionChoice(choice, actor,
                 () => x === null || (Number.isSafeInteger(x) && x >= 0 && x <= max
-                    && playerActionManager.canAutoPayManaCost(this.getCost(x), player)
+                    && playerActionManager.canAutoPay(this.object, player, x)
                     && this.object.withCastingX(x, () => this.object.getSpellTargeter(mode)?.hasLegalTargets() ?? true)),
                 () => {
                     if (x !== null && this.canPlay(player, mode))
@@ -86,7 +86,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
         const target = this.object.getSpellTargeter(mode);
         const count = this.object.withCastingX(x, () => target?.requiredCount ?? 0);
         if (count) {
-            if (!playerActionManager.canAutoPayManaCost(this.getCost(x), player))
+            if (!playerActionManager.canAutoPay(this.object, player, x))
                 return;
 
             // 601.2c, 601.2h
@@ -108,15 +108,8 @@ export class PlayerAction_PlayCard extends PlayerAction {
             && (mode === undefined || this.object.canChooseSpellMode(mode));
     }
 
-    private getCost(x: number) {
-        // CR 107.4b, 601.2h: A restriction on spending mana applies only to payment.
-        return this.object.variableManaSymbols
-            ? ManaUtility.withX(this.object.cost, this.object.variableManaSymbols, x, this.object.xPaymentColour)
-            : this.object.cost;
-    }
-
     private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number) {
-        if (playerActionManager.payManaCost(this.getCost(x), player))
+        if (playerActionManager.payManaCost(GameEvent_CheckManaCost.forSpell(this.object, x), player))
             gameEventManager.addEvent(new GameEvent_CastSpell(player, this.object, targets, x, mode));
     }
 }

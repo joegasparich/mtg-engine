@@ -3,10 +3,11 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
-import { CardChoiceVisibility,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import { ManaColour } from "@engine/mana";
+import { Spell } from "@engine/GameObject";
+import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
@@ -63,6 +64,80 @@ describe("Bog Wraith", () => {
         startMainPhase();
         const wraith = permanent("Bog Wraith");
         expect(AbilityPart_Landwalk.hasLandwalk(wraith, BasicLandType.Swamp)).toBe(true);
+    });
+});
+
+describe("Gloom", () => {
+    test("each Gloom adds {3} to either player's white spells until it leaves play", () => {
+        startMainPhase();
+        const first = permanent("Gloom");
+        const second = permanent("Gloom", opponent);
+        const lions = inHand("Savannah Lions");
+        caster.manaPool[ManaColour.W] = 1;
+        caster.manaPool[ManaColour.B] = 5;
+        expect(playerActionManager.getCardActions(lions, caster)).toEqual([]);
+        expect(playerActionManager.getCardActions(inHand("Dark Ritual"), caster)).toHaveLength(1);
+        new PlayerActions.PlayCard(lions).perform(caster);
+        expect(game.stack.objects).toHaveLength(0);
+
+        permanent("Swamp");
+        playerActionManager.getCardActions(lions, caster)[0].perform(caster);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        const lionSpell = game.stack.objects[0];
+        assert.instanceOf(lionSpell, Spell);
+        expect(ManaUtility.getManaValue(lionSpell.cost)).toBe(1);
+
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        const angel = inHand("Guardian Angel", opponent);
+        opponent.manaPool[ManaColour.W] = 1;
+        opponent.manaPool[ManaColour.Colourless] = 5;
+        expect(playerActionManager.getCardActions(angel, opponent)).toEqual([]);
+        moveTestCard(first, caster.graveyard);
+        playerActionManager.getCardActions(angel, opponent)[0].perform(opponent);
+        expect(game.pendingSpellXChoice.max).toBe(2);
+        game.pendingSpellXChoice.submit(opponent, 2);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(opponent.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        const angelSpell = game.stack.objects.at(-1);
+        assert.instanceOf(angelSpell, Spell);
+        expect(ManaUtility.getManaValue(angelSpell.cost)).toBe(3);
+
+        moveTestCard(second, opponent.graveyard);
+        opponent.manaPool[ManaColour.W] = 1;
+        expect(playerActionManager.getCardActions(inHand("Guardian Angel", opponent), opponent)).toHaveLength(1);
+    });
+
+    test("only activations from enchantments of the current colour are taxed", () => {
+        const healer = permanent("Samite Healer");
+        startMainPhase();
+        const gloom = permanent("Gloom", opponent);
+        const circle = permanent("Circle of Protection: White");
+        const grip = permanent("Deathgrip");
+        expect(playerActionManager.getCardActions(healer, caster)).toHaveLength(1);
+        const lions = inHand("Savannah Lions");
+        caster.manaPool[ManaColour.W] = 1;
+        caster.manaPool[ManaColour.B] = 2;
+        expect(playerActionManager.getCardActions(circle, caster)).toEqual([]);
+        expect(playerActionManager.getCardActions(lions, caster)).toEqual([]);
+        caster.manaPool[ManaColour.B]++;
+        playerActionManager.getCardActions(circle, caster)[0].perform(caster);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(caster, [circle]);
+
+        expect(game.stack.spellCast(caster, inHand("Sleight of Mind"), [gloom])).toBe(true);
+        passPriorityRound();
+        game.pendingColourChoice.submit(caster, "W");
+        game.pendingColourChoice.submit(caster, "B");
+        caster.manaPool[ManaColour.W] = 1;
+        expect(playerActionManager.getCardActions(lions, caster)).toHaveLength(1);
+        expect(playerActionManager.getCardActions(circle, caster)).toHaveLength(1);
+        caster.manaPool[ManaColour.B] = 2;
+        expect(playerActionManager.getCardActions(inHand("Dark Ritual"), caster)).toEqual([]);
+        expect(game.stack.spellCast(caster, inHand("Grizzly Bears"))).toBe(true);
+        expect(playerActionManager.getCardActions(grip, caster)).toEqual([]);
+        caster.manaPool[ManaColour.Colourless] = 2;
+        expect(playerActionManager.getCardActions(grip, caster)).toHaveLength(1);
     });
 });
 
