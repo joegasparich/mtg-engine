@@ -2,10 +2,10 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { CombatManager } from "@engine/CombatManager";
-import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_DeclareAttacker,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapAttacker,GameEvent_TapCard } from "@engine/events";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DeclareAttacker,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapAttacker,GameEvent_TapCard } from "@engine/events";
+import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
 import { GameEvent_CheckRequiredAttack,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -171,7 +171,7 @@ describe("first strike and double strike", () => {
         gainsStrike.grantAbility({ keyword: Keyword.FirstStrike, parts: {} }, gainsStrike);
 
         const hits: CardObject[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (event: GameEvent_DealDamage) => {
+        gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
             if (event.recipient === playerB)
                 hits.push(event.source);
         });
@@ -222,13 +222,13 @@ test("unblocked attackers deal player damage simultaneously with blocked combat 
     gameEventManager.addEvent(new GameEvent_GoToNextStep());
     new PlayerActions.DeclareBlocker(blocker).perform(playerB, [blocked]);
 
-    const observeDamage = vi.fn((event: GameEvent_DealDamage) => {
+    const observeDamage = vi.fn((event: DamageDealt) => {
         expect(blocked.damageTaken).toBe(2);
         expect(blocker.damageTaken).toBe(2);
         expect(playerB.life).toBe(19);
         expect(event.source).toBe(unblocked);
     });
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, observeDamage, { matches: event => event.recipient === playerB });
+    gameEventManager.rules.on(RulesEventType.DamageDealt, observeDamage, { matches: event => event.recipient === playerB });
     gameEventManager.addEvent(new GameEvent_GoToNextStep());
     expect(observeDamage).toHaveBeenCalledOnce();
 });

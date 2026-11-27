@@ -36,6 +36,28 @@ function hand(player: Player, count: number) {
 
 beforeEach(() => Game.init());
 
+test("random discards choose distinct cards and move them together without reordering the remaining hand", () => {
+    const player = game.addPlayer([]);
+    const source = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_Effect_DiscardAtRandom: { player: "THIS.controller", count: 2 },
+    } }] }, player, player.battlefield);
+    const [first, second, third, fourth] = hand(player, 4);
+    const batches: number[] = [];
+    gameEventManager.rules.onBatch(events => {
+        batches.push(events.filter(event => event.type === RulesEventType.ZoneChanged && event.cause instanceof GameEvent_DiscardCard).length);
+    });
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+        source.abilities[0].fireSignal("default");
+    } finally {
+        random.mockRestore();
+    }
+    chooseEarliestTimestamps(player, second);
+    expect(batches).toEqual([2]);
+    expect(player.graveyard.objects.map(object => object.card)).toEqual([second.card, third.card]);
+    expect(player.hand.objects).toEqual([first, fourth]);
+});
+
 test.each([OptionalDecision.Accept, OptionalDecision.Decline])("validates a two-option choice and resumes once (%s)", decision => {
     const player = game.addPlayer([]);
     const opponent = game.addPlayer([]);

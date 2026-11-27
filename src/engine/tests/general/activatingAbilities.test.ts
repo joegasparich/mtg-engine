@@ -205,7 +205,7 @@ test("temporary power and toughness modifiers add to changed base stats and expi
                 AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn: {
                     recipient: "THIS",
                     power: -1,
-                    toughness: 2,
+                    toughness: "THIS.toughness",
                 },
             },
         }],

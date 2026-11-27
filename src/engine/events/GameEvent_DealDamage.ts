@@ -1,4 +1,5 @@
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
 import { game } from "@engine/Game";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
@@ -52,7 +53,7 @@ export class GameEvent_DealDamage extends GameEvent {
         return event;
     }
 
-    perform(): boolean {
+    perform(record: RecordRulesEvent): boolean {
         if (!this.canDealDamage())
             return false;
 
@@ -61,6 +62,7 @@ export class GameEvent_DealDamage extends GameEvent {
             this.recipient.life -= this.amount;
         else
             this.recipient.damageTaken += this.amount;
+        record({ type: RulesEventType.DamageDealt, source: this.source, recipient: this.recipient, amount: this.amount, cause: this });
         return true;
     }
 

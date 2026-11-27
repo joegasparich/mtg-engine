@@ -1,9 +1,10 @@
+import { RulesEventType } from "@engine/events/RulesEvent";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { getObjectsFromSlateInZones,selectObjectsFromZone } from "@engine/abilities/ZoneSelection";
 import { PlayerAction_ActivateAbility,TargetType,TargetTypeKeys } from "@engine/actions";
 import { CardChoiceVisibility } from "@engine/events";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
-import gameEventManager,{ type EventCheck,GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type Spell,StackAbility } from "@engine/GameObject";
 import { Stack } from "@engine/Stack";
@@ -61,6 +62,37 @@ test("reference selections can read the same object once on a signal or live as 
     expect(slate.SNAPSHOT).toEqual([]);
 });
 
+test.each([
+    { selection: {}, initial: [0, 1, 2], changed: [0, 1, 2], missing: [0, 1, 2] },
+    { selection: { target: "PLAYER" }, initial: [1], changed: [0], missing: [] },
+    { selection: { opponentsOf: "PLAYER" }, initial: [0, 2], changed: [1, 2], missing: [] },
+    { selection: { target: "THIS.controller", opponentsOf: "PLAYER" }, initial: [0], changed: [], missing: [] },
+])("signalled and continuous player selectors apply the same filters: $selection", ({ selection, initial, changed, missing }) => {
+    Game.init();
+    const players = Array.from({ length: 3 }, () => game.addPlayer([]));
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_SelectPlayers: { ...selection, inSignal: "SELECT", saveAs: "SNAPSHOT" },
+        AbilityPart_SelectPlayersContinuously: { ...selection, saveAs: "LIVE" },
+    } }] }, players[0], players[0].battlefield);
+    const [ability] = source.abilities;
+    const { slate } = ability;
+    slate.PLAYER = [players[1]];
+    ability.fireSignal("SELECT");
+    expect(slate.SNAPSHOT).toEqual(initial.map(i => players[i]));
+    expect(slate.LIVE).toEqual(slate.SNAPSHOT);
+
+    slate.PLAYER = [players[0]];
+    expect(slate.LIVE).toEqual(changed.map(i => players[i]));
+    expect(slate.SNAPSHOT).toEqual(initial.map(i => players[i]));
+
+    slate.PLAYER = [];
+    ability.fireSignal("SELECT");
+    expect(slate.SNAPSHOT).toEqual(missing.map(i => players[i]));
+    expect(slate.LIVE).toEqual(slate.SNAPSHOT);
+    moveTestCard(source, players[0].graveyard);
+    expect(slate.LIVE).toBeUndefined();
+});
+
 test("a signalled selection stores a snapshot of matching cards in the chosen player's hand", () => {
     Game.init();
     const player = game.addPlayer([]);
@@ -112,7 +144,7 @@ test("damage can use the size of a slate selection and deals nothing for an empt
     ability.slate.RECIPIENT = [opponent];
     ability.slate.SELECTED = [];
     const onDamage = vi.fn();
-    const stopListening = gameEventManager.onGamePerformed(GameEventType.DealDamage, onDamage);
+    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, onDamage);
     try {
         ability.fireSignal("default");
         expect(opponent.life).toBe(20);

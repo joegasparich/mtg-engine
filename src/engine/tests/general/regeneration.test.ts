@@ -1,3 +1,4 @@
+import { RulesEventType } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
 import { CombatManager } from "@engine/CombatManager";
@@ -57,7 +58,7 @@ test("lethal damage occurs before regeneration and leaves the same creature tapp
     const source = addTestCard(bears, opponent, opponent.battlefield);
     addShield(creature);
     const dealt = vi.fn(() => expect(creature.damageTaken).toBe(2));
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, dealt);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, dealt);
 
     gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 2));
     expect(dealt).toHaveBeenCalledOnce();

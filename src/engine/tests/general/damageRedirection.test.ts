@@ -1,9 +1,10 @@
+import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
 import { DamageAllocationAction,DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_DealDamage,ResolutionChoiceKind } from "@engine/events";
 import type { DamageRecipient } from "@engine/events/GameEvent_DealDamage";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -41,6 +42,31 @@ function prevent(recipient: Permanent | Player, amount = 1) {
         rule: { kind: DamagePreventionKind.Points, target: recipient, amount },
     });
 }
+
+test("a damage trigger reads both slate selections and captures each matching source/recipient pair", () => {
+    const watcher = addTestCard({ ...bear, abilities: [{ parts: {
+        AbilityPart_Trigger_DealsDamage: { sourcesFrom: "SOURCES", recipientsFrom: "RECIPIENTS", storeRecipientAs: "HIT" },
+    } }] }, owner, owner.battlefield);
+    const { slate } = watcher.abilities[0];
+    slate.SOURCES = [source, creature];
+    slate.RECIPIENTS = [owner, creature];
+    gameEventManager.performSimultaneous([
+        new GameEvent_DealDamage(source, creature, 1),
+        new GameEvent_DealDamage(source, creature, 1),
+        new GameEvent_DealDamage(source, owner, 1),
+        new GameEvent_DealDamage(creature, owner, 1),
+        new GameEvent_DealDamage(watcher, owner, 1),
+        new GameEvent_DealDamage(source, controller, 1),
+    ]);
+    slate.SOURCES = [];
+    slate.RECIPIENTS = [];
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 1));
+    expect(game.stack.objects).toMatchObject([
+        { ability: { slate: { HIT: [creature] } } },
+        { ability: { slate: { HIT: [owner] } } },
+        { ability: { slate: { HIT: [owner] } } },
+    ]);
+});
 
 test("whole-hit redirection competes with prevention and rechecks shields on the destination", () => {
     gameEventManager.effects.startContinuous(creature.abilities[0], {
@@ -107,7 +133,7 @@ test.each([
     const destination = to();
     redirect(recipient, destination);
     const dealt = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, dealt);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, dealt);
 
     gameEventManager.addEvent(new GameEvent_DealDamage(source, recipient, 2));
 
@@ -159,13 +185,13 @@ test("redirection splits damage within one event batch and preserves attribution
     const complete = vi.fn();
     hit.then(complete);
     gameEventManager.effects.resolveOneShot(creature.abilities[0], effect => { hit.effect = effect; });
-    const committed = vi.fn((event: GameEvent_DealDamage) => {
+    const committed = vi.fn((event: DamageDealt) => {
         expect(owner.life).toBe(19);
         expect(creature.damageTaken).toBe(2);
         expect(event.source).toBe(source);
-        expect(event.effect).toBe(hit.effect);
+        expect(event.cause.effect).toBe(hit.effect);
     });
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, committed);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, committed);
 
     expect(gameEventManager.performImmediate(hit)).toBe(true);
 
@@ -211,7 +237,7 @@ test("the controller allocates limited redirection among simultaneous damage sou
     const second = addTestCard(bear, controller, controller.battlefield);
     redirect();
     const dealt = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, dealt);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, dealt);
     gameEventManager.performSimultaneous([
         new GameEvent_DealDamage(source, creature, 2),
         new GameEvent_DealDamage(second, creature, 2),

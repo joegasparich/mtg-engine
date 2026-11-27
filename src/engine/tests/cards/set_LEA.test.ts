@@ -1,6 +1,6 @@
 import { CopyUtility } from "@engine/CopyUtility";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { type DamageDealt,RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
 import playerActionManager,{ TargetType,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { PlayerActions } from "@engine/actions";
@@ -1966,7 +1966,7 @@ describe("Karma", () => {
         gameEventManager.addEvent(new GameEvent_DestroyPermanent(karma));
 
         const onDamage = vi.fn();
-        const stopListening = gameEventManager.onGamePerformed(GameEventType.DealDamage, onDamage);
+        const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, onDamage);
         try {
             passPriorityRound();
             expect(opponent.life).toBe(18);
@@ -2866,8 +2866,8 @@ describe("Veteran Bodyguard", () => {
     test("takes all simultaneous damage from unblocked attackers, even when the total is lethal", () => {
         const angel = addTestCard(cardData.find(card => card.name === "Serra Angel"), active, active.battlefield);
         declareAttackers(attacker, angel);
-        const hits: GameEvent_DealDamage[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (event: GameEvent_DealDamage) => hits.push(event));
+        const hits: DamageDealt[] = [];
+        gameEventManager.rules.on(RulesEventType.DamageDealt, event => hits.push(event));
         gameEventManager.addEvent(new GameEvent_Advance(defender));
         passPriorityRound();
 
@@ -3742,8 +3742,8 @@ describe("Creature Bond", () => {
         passPriorityRound();
         creature.damageTaken = 1;
         expect(creature.toughness).toBe(4);
-        const hits: GameEvent_DealDamage[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (hit: GameEvent_DealDamage) => hits.push(hit));
+        const hits: DamageDealt[] = [];
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
 
         // 603.10a: All three permanents leave together, including the toughness bonus.
         gameEventManager.performSimultaneous([
@@ -3773,7 +3773,7 @@ describe("Creature Bond", () => {
 
     test("triggers at negative toughness and deals zero damage", () => {
         const hits = vi.fn();
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, hits);
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hits);
         creature.toughness = -1;
         game.checkState();
         expect(game.stack.objects).toHaveLength(1);
@@ -3883,8 +3883,8 @@ describe("Feedback", () => {
         const card = castBlueSpellAtPermanent(caster, def, target, 3, creature);
         const aura = caster.battlefield.objects.find(object => object.card === card.card);
         expect(aura.attachedTo).toBe(target);
-        const hits: GameEvent_DealDamage[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (hit: GameEvent_DealDamage) => hits.push(hit));
+        const hits: DamageDealt[] = [];
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
 
         function beginNextUpkeep() {
             gameEventManager.addEvent(new GameEvent_GoToNextTurn());
@@ -4466,8 +4466,8 @@ describe("Power Leak", () => {
 
     test.each([0, 1, 2, 3])("paying %i prevents that much of this trigger's damage", paid => {
         opponent.manaPool[ManaColour.R] = 3;
-        const hits: GameEvent_DealDamage[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (hit: GameEvent_DealDamage) => hits.push(hit));
+        const hits: DamageDealt[] = [];
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
         passPriorityRound();
         const choice = game.pendingManaAmountPaymentChoice;
         expect(choice).toMatchObject({ kind: ResolutionChoiceKind.ManaAmountPayment, player: opponent, max: 3 });
@@ -4647,14 +4647,14 @@ describe("Psionic Blast", () => {
         expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
 
         const observed: number[][] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, () => observed.push([opponent.life, caster.life]));
+        gameEventManager.rules.on(RulesEventType.DamageDealt, () => observed.push([opponent.life, caster.life]));
         passPriorityRound();
         expect(observed).toEqual([[16, 18], [16, 18]]);
     });
 
     test("targeting yourself deals 6 damage in one hit", () => {
         const amounts: number[] = [];
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, (hit: GameEvent_DealDamage) => amounts.push(hit.amount));
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => amounts.push(hit.amount));
         expect(game.stack.spellCast(caster, blast, [caster])).toBe(true);
         passPriorityRound();
         expect(amounts).toEqual([6]);
@@ -5581,7 +5581,7 @@ describe("Volcanic Eruption", () => {
         expect(caster.manaPool[ManaColour.U]).toBe(0);
         expect(game.stack.objects.at(-1)).toMatchObject({ chosenX: 0, targets: [] });
         const damage = vi.fn();
-        gameEventManager.onGamePerformed(GameEventType.DealDamage, damage);
+        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
         passPriorityRound();
         expect(caster.graveyard.objects.map(object => object.card)).toEqual([card.card]);
         expect(damage).not.toHaveBeenCalled();

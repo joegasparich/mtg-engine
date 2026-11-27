@@ -1,9 +1,10 @@
+import { RulesEventType } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,ResolutionChoiceKind } from "@engine/events";
-import gameEventManager,{ type CheckSource,type EventCheck,type GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager,{ type CheckSource,type EventCheck,type GameEvent } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type CardObject,type Permanent,Spell } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
@@ -60,7 +61,7 @@ test("a finite shield carries over and observers see only damage that was actual
     expect(gameEventManager.checkEvent(hit(source, 4))).toBe(true);
     expect(gameEventManager.checkEvent(hit(source, 3))).toBe(false);
     const notify = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, notify);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, notify);
 
     gameEventManager.addEvent(hit(source, 1));
     expect(protectedPlayer.life).toBe(20);
@@ -72,7 +73,7 @@ test("a finite shield carries over and observers see only damage that was actual
     gameEventManager.effects.resolveOneShot(circle.abilities[0], effect => { incoming.effect = effect; });
     expect(gameEventManager.performImmediate(incoming)).toBe(true);
     expect(protectedPlayer.life).toBe(19);
-    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 1, source, effect: incoming.effect }));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: 1, source, cause: expect.objectContaining({ effect: incoming.effect }) }));
     expect(callback).toHaveBeenCalledTimes(1);
     gameEventManager.addEvent(hit(source));
     expect(protectedPlayer.life).toBe(17);
@@ -197,7 +198,7 @@ test("the affected creature's controller allocates prevention before any hit com
     const creature = addTestCard({ ...redCreature, toughness: 4 }, opponent, opponent.battlefield);
     shield(creature, 2);
     const observed: [CardObject, number, number][] = [];
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, (event: GameEvent_DealDamage) => {
+    gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
         observed.push([event.source, creature.damageTaken, protectedPlayer.life]);
     });
 
@@ -296,7 +297,7 @@ test("copies of a shield are consumed one at a time by committed positive damage
     expect(gameEventManager.checkEvent(hit(attacker))).toBe(false);
     gameEventManager.addEvent(hit(attacker, 0));
     const notify = vi.fn();
-    const stopListening = gameEventManager.onGamePerformed(GameEventType.DealDamage, notify);
+    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, notify);
     gameEventManager.performSimultaneous([hit(attacker), hit(attacker)]);
     expect(game.pendingDamagePreventionChoice).toBeNull();
     expect(protectedPlayer.life).toBe(20);
@@ -545,9 +546,9 @@ test("only the selected event is prevented in a simultaneous batch", () => {
     expect(gameEventManager.checkEvent(protectedHit)).toBe(false);
     expect(gameEventManager.checkEvent(otherHit)).toBe(true);
     const observed = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.DealDamage, observed);
+    gameEventManager.rules.on(RulesEventType.DamageDealt, observed);
     gameEventManager.performSimultaneous([otherHit, protectedHit]);
-    expect(observed).toHaveBeenCalledExactlyOnceWith(otherHit);
+    expect(observed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: otherHit }));
     expect(protectedPlayer.life).toBe(18);
     expect(gameEventManager.effects.getEventCheckReferences()).not.toContain(source);
 });

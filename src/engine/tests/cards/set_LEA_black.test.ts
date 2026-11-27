@@ -3,14 +3,14 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
-import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -138,6 +138,103 @@ describe("Gloom", () => {
         expect(playerActionManager.getCardActions(grip, caster)).toEqual([]);
         caster.manaPool[ManaColour.Colourless] = 2;
         expect(playerActionManager.getCardActions(grip, caster)).toHaveLength(1);
+    });
+});
+
+describe("Howl from Beyond", () => {
+    test.each([0, 3])("gives a target creature +X/+0 until cleanup with X = %i", x => {
+        startMainPhase();
+        const bears = permanent("Grizzly Bears", opponent);
+        const swamp = permanent("Swamp", opponent);
+        caster.manaPool[ManaColour.B] = 1;
+        caster.manaPool[ManaColour.G] = x;
+        const howl = inHand("Howl from Beyond");
+        playerActionManager.getCardActions(howl, caster)[0].perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(x);
+        game.pendingSpellXChoice.submit(caster, x);
+        expect(game.pendingTargeter.validateTargets([opponent])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([swamp])).toBe(false);
+        game.pendingTargeter.onTargeted([bears]);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(bears.power).toBe(2);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(howl.card);
+        expect(bears).toMatchObject({ power: 2 + x, toughness: 2 });
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+        expect(bears).toMatchObject({ power: 2, toughness: 2 });
+    });
+});
+
+describe("Hypnotic Specter", () => {
+    test("an unblocked hit triggers one discard, even if the Specter leaves before resolution", () => {
+        const specter = permanent("Hypnotic Specter");
+        startMainPhase();
+        inHand("Swamp", opponent);
+        inHand("Black Knight", opponent);
+        expect(specter.hasKeyword(Keyword.Flying)).toBe(true);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        new PlayerActions.DeclareAttacker(specter).perform(caster, [opponent]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.CombatDamage));
+        expect(opponent.life).toBe(18);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(opponent.hand.objects).toHaveLength(2);
+        moveTestCard(specter, caster.graveyard);
+        passPriorityRound();
+        expect(opponent.hand.objects).toHaveLength(1);
+        expect(opponent.graveyard.objects).toHaveLength(1);
+    });
+
+    test("only damage the Specter actually deals to an opponent triggers, including noncombat damage", () => {
+        startMainPhase();
+        const specter = permanent("Hypnotic Specter");
+        const bears = permanent("Grizzly Bears", opponent);
+        expect(game.stack.spellCast(caster, inHand("Healing Salve"), [opponent], 0, 1)).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, opponent, 3));
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, caster, 1));
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, bears, 1));
+        gameEventManager.addEvent(new GameEvent_DealDamage(bears, opponent, 1));
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, opponent, 1));
+        expect(game.stack.objects).toHaveLength(1);
+        const lateCard = inHand("Swamp", opponent);
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(card => card.card)).toEqual([lateCard.card]);
+
+        specter.controller = opponent;
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, opponent, 1));
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_DealDamage(specter, caster, 1));
+        expect(game.stack.objects).toMatchObject([{ controller: opponent }]);
+    });
+});
+
+describe("Mind Twist", () => {
+    test.each([0, 2, 5])("discards as many of the targeted player's cards as possible for X = %i", x => {
+        startMainPhase();
+        const twist = inHand("Mind Twist");
+        const ownCard = inHand("Dark Ritual");
+        for (const name of ["Swamp", "Black Knight", "Howl from Beyond"])
+            inHand(name, opponent);
+        caster.manaPool[ManaColour.B] = 1;
+        caster.manaPool[ManaColour.G] = x;
+        new PlayerActions.PlayCard(twist).perform(caster);
+        game.pendingSpellXChoice.submit(caster, x);
+        expect(game.pendingTargeter.validateTargets([caster])).toBe(true);
+        expect(game.pendingTargeter.validateTargets([permanent("Swamp")])).toBe(false);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(opponent.hand.objects).toHaveLength(3);
+        passPriorityRound();
+        const count = Math.min(x, 3);
+        if (count > 1) {
+            const selected = game.pendingResolutionChoice.options;
+            expect(selected).toHaveLength(count);
+            chooseEarliestTimestamps(opponent, ...selected.slice(0, -1));
+        }
+        expect(opponent.hand.objects).toHaveLength(3 - count);
+        expect(opponent.graveyard.objects).toHaveLength(count);
+        expect(caster.hand.objects).toEqual([ownCard]);
     });
 });
 

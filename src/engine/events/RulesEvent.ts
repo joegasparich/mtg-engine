@@ -2,12 +2,22 @@ import type { CardObject,Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import type { Zone } from "@engine/Zone";
 import type { GameEvent_ChangeCardZone } from "./GameEvent_ChangeCardZone";
+import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamage";
 import type { GameEvent } from "./GameEventManager";
 
 export enum RulesEventType {
     Attacks,
     BecomesTapped,
     ZoneChanged,
+    DamageDealt,
+}
+
+export interface DamageDealt {
+    readonly type: RulesEventType.DamageDealt;
+    readonly source: CardObject;
+    readonly recipient: DamageRecipient;
+    readonly amount: number;
+    readonly cause: GameEvent_DealDamage;
 }
 
 export interface ZoneChanged {
@@ -30,7 +40,7 @@ interface Attacks {
     readonly defender: Player;
 }
 
-export type RulesEvent = ZoneChanged | BecomesTapped | Attacks;
+export type RulesEvent = ZoneChanged | BecomesTapped | Attacks | DamageDealt;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
 export type RecordRulesEvent = (event: RulesEvent) => void;
 export type RulesBatchListener = (events: readonly RulesEvent[]) => void;

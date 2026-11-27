@@ -1,23 +1,18 @@
-import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import type { GrammarKey } from "@engine/abilities";
+import { type PlayerSelection,selectPlayers } from "@engine/abilities/PlayerSelection";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { game } from "@engine/Game";
-import Player from "@engine/Player";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
 @RegisterAbilityPart
-export class AbilityPart_SelectPlayers extends AbilityPart_Effect {
+export class AbilityPart_SelectPlayers extends AbilityPart_Effect implements PlayerSelection {
     target?: GrammarKey;
+    opponentsOf?: GrammarKey;
     saveAs: string;
     outSignal?: string;
 
     perform() {
         const { ability } = this;
-        if (this.target === undefined) {
-            ability.slate[this.saveAs] = [...game.players];
-        } else {
-            const player = resolveAbilityGrammar(this.target, ability);
-            ability.slate[this.saveAs] = player instanceof Player ? [player] : [];
-        }
+        ability.slate[this.saveAs] = selectPlayers(ability, this);
         if (this.outSignal)
             ability.fireSignal(this.outSignal);
     }

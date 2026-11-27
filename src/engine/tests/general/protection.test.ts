@@ -1,8 +1,9 @@
+import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
 import { PlayerActions } from "@engine/actions";
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextStep,GameEvent_GoToStep } from "@engine/events";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -167,15 +168,15 @@ test("combat damage keeps each source and marks unprevented damage simultaneousl
 
     expect(blocker.damageTaken).toBe(0);
     const snapshots: [Permanent, number, number][] = [];
-    const observeDamage = (event: GameEvent_DealDamage) => {
+    const observeDamage = (event: DamageDealt) => {
         snapshots.push([event.source as Permanent, blocker.damageTaken, green.damageTaken]);
     };
-    gameEventManager.onPerformed(GameEventType.DealDamage, observeDamage);
+    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, observeDamage);
     try {
         const choice = game.pendingCombatDamageChoice;
         choice.submit(player, choice.recipients.map(recipient => recipient === green ? 2 : 0));
     } finally {
-        gameEventManager.offPerformed(GameEventType.DealDamage, observeDamage);
+        stopListening();
     }
 
     expect(snapshots).toEqual([[green, 2, 2], [blocker, 2, 2]]);

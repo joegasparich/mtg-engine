@@ -5,7 +5,6 @@ import { ActionTarget,getTargetTypeKey,Targeter,TargetType,TargetTypesMap } from
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_Advance,type GameEvent_TurnStart } from "@engine/events";
-import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
@@ -272,10 +271,10 @@ export default class UIRoot extends PIXI.Container {
         this.lifeTotalsPanel.append(this.cardPiles.addPile(game.exile, 'Exile'));
         this.lifeTotalsPanel.append(this.manaPool);
         document.body.append(this.lifeTotalsPanel);
-        gameEventManager.onPerformed(GameEventType.DealDamage, (event: GameEvent_DealDamage) => {
+        gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
             if (event.recipient instanceof Player)
                 this.updateLifeTotal(event.recipient);
-        });
+        }, { acrossGames: true });
 
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
