@@ -1,7 +1,7 @@
 import { CardObject,Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import { CombatManager } from "@engine/CombatManager";
-import { AbilityDef } from "~/defs";
+import { type AbilityDef,isAbilityDef } from "~/defs";
 import { Ability } from ".";
 
 export { Ability } from "./Ability";
@@ -40,7 +40,7 @@ function expandParts(parts: AbilityDef["parts"]): [string, object][] {
 }
 
 export function makeAbility(def: AbilityDef, source: CardObject, grantedBy?: CardObject): Ability {
-    const ability = new Ability(source, grantedBy);
+    const ability = new Ability(source, grantedBy, def.initialSlate);
 
     ability.originalDefinition = ability.def = def;
 
@@ -64,6 +64,8 @@ enum GrammarProperty {
     Power = "power",
     Toughness = "toughness",
     ChosenX = "chosenX",
+    Colours = "colours",
+    BaseColours = "baseColours",
 }
 
 export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknown {
@@ -92,6 +94,12 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
             case GrammarProperty.Toughness:
                 result = result.toughness;
                 break;
+            case GrammarProperty.Colours:
+                result = [...result.colours];
+                break;
+            case GrammarProperty.BaseColours:
+                result = [...result.characteristics.baseColours];
+                break;
             case GrammarProperty.ChosenX:
                 // 107.3a: Use the X announced for this particular spell.
                 result = result.chosenX;
@@ -102,4 +110,17 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     }
 
     return result;
+}
+
+export function resolveAbilityGrant(ability: Ability, grant: GrammarKey | AbilityDef, passValues?: readonly string[]): AbilityDef | undefined {
+    const definition = typeof grant === "string" ? resolveAbilityGrammar(grant, ability) : grant;
+    if (!isAbilityDef(definition))
+        return;
+    if (!passValues?.length)
+        return definition;
+
+    const initialSlate = { ...definition.initialSlate };
+    for (const key of passValues)
+        initialSlate[key] = [...(ability.slate[key] ?? [])];
+    return { ...definition, initialSlate };
 }

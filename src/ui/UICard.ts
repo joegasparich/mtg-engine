@@ -112,6 +112,10 @@ export default class UICard extends PIXI.Container {
         this.object = object;
         if (object instanceof Permanent)
             this.stopWatchingPermanent = object.onControlOrAttachmentChanged(() => this.syncBattlefieldGroup(object));
+        this.updateFace(object);
+    }
+
+    private updateFace(object: CardObject) {
         const face = object instanceof Permanent ? object.printedFace : object.def;
         if (this.face !== face) {
             this.face = face;
@@ -259,6 +263,8 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private render() {
+        if (this.object instanceof Permanent && (this.face !== this.object.printedFace || this.object.isCopy !== !!this.copyIcon))
+            this.updateFace(this.object);
         const ease = 0.18;
         const group = this.battlefieldGroup;
         const dragging = group?.dragging ?? this.press?.dragging;
@@ -395,7 +401,7 @@ export default class UICard extends PIXI.Container {
             if (Math.hypot(dx, dy) < DRAG_THRESHOLD)
                 return;
 
-            if (game.hasPendingResolutionChoice || game.pendingCombatDamageChoice) {
+            if (game.hasPendingPlayerInput) {
                 this.cancelPress();
                 return;
             }

@@ -1804,5 +1804,59 @@
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Creature" } },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "destination": "hand" }
         } }]
+    },
+    {
+        "name": "Vesuvan Doppelganger",
+        "image_url": "https://cards.scryfall.io/large/front/b/6/b626c1c8-8ccb-4072-9fa9-8f7e82cb4193.jpg?1783919541",
+        "oracle_text": "You may have this creature enter as a copy of any creature on the battlefield, except it doesn't copy that creature's color and it has \"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.\"",
+        "types": ["Creature"],
+        "subtypes": ["Shapeshifter"],
+        "cost": "{3}{U}{U}",
+        "power": 0,
+        "toughness": 0,
+        "abilities": [{ "parts": {
+            "AbilityPart_EnterAsCopy": {
+                "outSignal": "CHOOSE_COPY", "inSignal": "CHOICE_COMPLETE", "copyFrom": "ORIGINAL",
+                "modify": { "signal": "READ_COLOURS", "saveAs": "COPY" }
+            },
+            "AbilityPart_ChooseObject": {
+                "inSignal": "CHOOSE_COPY", "outSignal": "CHOICE_COMPLETE", "saveAs": "ORIGINAL",
+                "selection": { "zone": "battlefield", "targetValidator": { "cardType": "Creature" } },
+                "prompt": "Choose which creature to copy.",
+                "optional": { "prompt": "Have Vesuvan Doppelganger enter as a copy?", "acceptLabel": "Choose creature", "declineLabel": "Enter without copying" }
+            },
+            "AbilityPart_ReadValue": {
+                "inSignal": "READ_COLOURS", "value": "THIS.baseColours", "saveAs": "COLOURS", "outSignal": "SAVE_UPKEEP"
+            },
+            "AbilityPart_SaveValue": {
+                "inSignal": "SAVE_UPKEEP", "saveAs": "UPKEEP", "outSignal": "MODIFY_COPY",
+                "literal": {
+                    "rulesText": "At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.",
+                    "parts": {
+                        "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                        "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "targetValidator": { "cardType": "Creature" } },
+                        "AbilityPart_Choice": { "prompt": "Become a copy of the targeted creature?", "options": [
+                            { "label": "Copy creature", "when": { "target": "THIS", "targetValidator": { "onBattlefield": true } },
+                                "effect": { "AbilityPart_Effect_BecomeCopy": {
+                                    "target": "THIS", "copyFrom": "TARGET",
+                                    "modify": { "signal": "READ_COLOURS", "saveAs": "COPY" }
+                                } } },
+                            { "label": "Keep current form" }
+                        ] },
+                        "AbilityPart_ReadValue": {
+                            "inSignal": "READ_COLOURS", "value": "THIS.baseColours", "saveAs": "COLOURS", "outSignal": "MODIFY_COPY"
+                        },
+                        "AbilityPart_ModifyCardDefinition": { "inSignal": "MODIFY_COPY", "on": "COPY", "coloursFrom": "COLOURS" },
+                        "AbilityPart_GrantCopyAbility": {
+                            "inSignal": "MODIFY_COPY", "on": "COPY", "grant": "UPKEEP", "passValues": ["UPKEEP"]
+                        }
+                    }
+                }
+            },
+            "AbilityPart_ModifyCardDefinition": { "inSignal": "MODIFY_COPY", "on": "COPY", "coloursFrom": "COLOURS" },
+            "AbilityPart_GrantCopyAbility": {
+                "inSignal": "MODIFY_COPY", "on": "COPY", "grant": "UPKEEP", "passValues": ["UPKEEP"]
+            }
+        } }]
     }
 ]

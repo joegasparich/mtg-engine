@@ -1,4 +1,5 @@
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
+import { AbilityPart_Trigger } from "./parts/trigger/AbilityPart_Trigger";
 import { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
 import { renderRulesText,type WordReplacement } from "~/rulesWords";
 import type { CardObject } from "@engine/GameObject";
@@ -33,10 +34,11 @@ export class Ability {
     def: AbilityDef;
     originalDefinition: AbilityDef;
     parts: AbilityPart[] = [];
-    slate: AbilitySlate = {};
+    slate: AbilitySlate;
     source: CardObject;
 
-    constructor(source: CardObject, readonly grantedBy?: CardObject) {
+    constructor(source: CardObject, readonly grantedBy?: CardObject, initialSlate?: AbilityDef["initialSlate"]) {
+        this.slate = { ...initialSlate };
         this.slate["THIS"] = [ source ];
         this.source = source;
     }
@@ -114,6 +116,7 @@ export class Ability {
 
     get activatable() { return this.activationParts.length > 0; }
     get isFreeTap() { return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap; }
+    get triggered() { return this.parts.some(part => part instanceof AbilityPart_Trigger); }
     get targeter() { return this.parts.find(part => part instanceof AbilityPart_Target); }
 
     private get reservedManaSource() {

@@ -7,7 +7,7 @@ import { AbilityPart_Target } from "./AbilityPart_Target";
 export class AbilityPart_AuraTarget extends AbilityPart_Target {
     validTargets = [TargetTypeKeys.Permanent];
 
-    protected override canTarget(target: ActionTarget): boolean {
+    override canTarget(target: ActionTarget): boolean {
         // 303.4a and 702.5a: An Aura spell must be able to enchant its target.
         return target instanceof Permanent && super.canTarget(target) && this.ability.source.canAttachTo(target);
     }

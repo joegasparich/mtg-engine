@@ -17,6 +17,7 @@ export class UICardPiles {
     private pile?: CardPile;
     private targeter?: Targeter;
     private targetPiles: readonly CardPile[] = [];
+    private readonly selected = new Set<CardObject>();
 
     constructor(private readonly onTargetingFinished: () => void) {
         this.dialog.className = "spell-target-dialog card-pile-dialog";
@@ -56,17 +57,14 @@ export class UICardPiles {
                 this.updateButton(pile);
         }
 
-        if (this.targeter?.source === event.oldObject)
+        if (this.targeter?.onCancelled && this.targeter.source === event.oldObject)
             this.dismiss();
         else if (this.pile && (event.oldZone === this.pile.zone || event.newZone === this.pile.zone))
             this.renderPile();
     }
 
     openForTargeting(targeter: Targeter): boolean {
-        if (targeter.count !== 1)
-            return false;
-
-        const piles = this.piles.filter(pile => pile.zone.objects.some(card => targeter.validateTargets([card])));
+        const piles = this.piles.filter(pile => pile.zone.objects.some(card => this.canSelect(targeter, card)));
         if (!piles.length)
             return false;
 
@@ -84,6 +82,7 @@ export class UICardPiles {
 
     private open(pile: CardPile) {
         this.showPile(pile);
+        this.closeButton.hidden = !!this.targeter && !this.targeter.onCancelled;
         this.closeButton.textContent = this.targeter ? "Cancel" : "Close";
         if (!this.dialog.open)
             this.dialog.showModal();
@@ -133,14 +132,10 @@ export class UICardPiles {
             }
 
             const button = document.createElement("button");
-            button.disabled = !targeter.validateTargets([card]);
+            button.disabled = !this.canSelect(targeter, card);
+            button.setAttribute("aria-pressed", String(this.selected.has(card)));
             button.addEventListener("click", () => {
-                if (!targeter.validateTargets([card]))
-                    return;
-
-                this.close();
-                targeter.onTargeted([card]);
-                this.onTargetingFinished();
+                this.select(targeter, card);
             });
             button.append(image);
             item.append(button);
@@ -148,10 +143,34 @@ export class UICardPiles {
         }));
     }
 
+    private canSelect(targeter: Targeter, card: CardObject) {
+        return targeter.count === 1 ? targeter.validateTargets([card]) : !!targeter.canSelectTarget?.(card);
+    }
+
+    private select(targeter: Targeter, card: CardObject) {
+        if (!this.canSelect(targeter, card))
+            return;
+
+        if (!this.selected.delete(card))
+            this.selected.add(card);
+        const selected = [...this.selected];
+        if (targeter.validateTargets(selected)) {
+            this.close();
+            targeter.onTargeted(selected, targeter.player);
+            this.onTargetingFinished();
+        } else {
+            if (selected.length === targeter.count)
+                this.selected.clear();
+            this.renderPile();
+        }
+    }
+
     private dismiss() {
         const targeter = this.targeter;
+        if (targeter && !targeter.onCancelled)
+            return;
         this.close();
-        if (targeter) {
+        if (targeter?.onCancelled) {
             targeter.onCancelled();
             this.onTargetingFinished();
         }
@@ -161,6 +180,7 @@ export class UICardPiles {
         this.pile = undefined;
         this.targeter = undefined;
         this.targetPiles = [];
+        this.selected.clear();
         this.dialog.close();
     }
 }

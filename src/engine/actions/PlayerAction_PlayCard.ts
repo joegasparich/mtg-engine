@@ -93,7 +93,9 @@ export class PlayerAction_PlayCard extends PlayerAction {
                 targets => this.object.withCastingX(x, () => target.validateTargets(targets)), targets => {
                     if (this.canPlay(player, mode))
                         this.castSpell(player, x, targets, mode);
-                }, target.zone);
+                }, target.zone, {
+                    player, canSelectTarget: candidate => this.object.withCastingX(x, () => target.canTarget(candidate)),
+                });
             return;
         }
 

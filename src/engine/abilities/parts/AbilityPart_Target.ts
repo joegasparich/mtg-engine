@@ -41,6 +41,34 @@ export class AbilityPart_Target extends AbilityPart {
             ? getSelectionZones(this.ability, { zone: this.zone, zoneOf: this.zoneOf }) : [];
     }
 
+    private *candidates(): Iterable<ActionTarget> {
+        if (this.zone) {
+            for (const zone of this.targetZones)
+                yield* zone.objects;
+        } else {
+            for (const player of game.players) {
+                yield player;
+                yield* player.battlefield.objects;
+            }
+            yield* game.stack.objects;
+        }
+    }
+
+    chooseTriggerTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void) {
+        if (!this.count) {
+            finish([]);
+            return;
+        }
+        // 603.3d: A trigger with insufficient legal targets is removed before priority.
+        if (!this.hasLegalTargets())
+            return;
+
+        playerActionManager.startTargeting(this.ability.source, this.targetTypes, this.count,
+            targets => this.validateTargets(targets), finish, this.zone, {
+                player, required: true, canSelectTarget: target => this.canTarget(target),
+            });
+    }
+
     hasLegalTargets(): boolean {
         if (this.count === 0)
             return true;
@@ -57,22 +85,23 @@ export class AbilityPart_Target extends AbilityPart {
             const x = ManaUtility.getManaValue(target.cost);
             return x <= maxX && source.withCastingX(x, () => this.canTarget(target));
         };
-        if (this.zone)
-            return this.targetZones.some(zone => zone.objects.some(canChoose));
-
-        return game.players.some(player => canChoose(player) || player.battlefield.objects.some(canChoose))
-            || game.stack.objects.some(canChoose);
+        let count = 0;
+        for (const candidate of this.candidates()) {
+            if (canChoose(candidate) && ++count === this.count)
+                return true;
+        }
+        return false;
     }
 
     validateTargets(targets: readonly ActionTarget[]): boolean {
-        return targets.length === this.count && targets.every(target => this.canTarget(target));
+        return targets.length === this.count && new Set(targets).size === this.count && targets.every(target => this.canTarget(target));
     }
 
     applyTargets(targets: readonly ActionTarget[]) {
         this.ability.slate[this.saveAs] = targets;
     }
 
-    protected canTarget(target: ActionTarget): boolean {
+    canTarget(target: ActionTarget): boolean {
         if (this.controlledBy) {
             const controller = resolveAbilityGrammar(this.controlledBy, this.ability);
             if (!controller || !(target instanceof CardObject) || target.controller !== controller)

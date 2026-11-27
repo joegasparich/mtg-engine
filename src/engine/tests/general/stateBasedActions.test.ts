@@ -1,3 +1,5 @@
+import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
+import { ZoneKind } from "@engine/Zone";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_StepStart } from "@engine/events";
 import gameEventManager,{ type EventCheck,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
@@ -152,4 +154,54 @@ test("cleanup checks state-based actions after removing marked damage", () => {
     } finally {
         gameEventManager.offPerformed(GameEventType.StepStart, lowerToughnessDuringCleanup);
     }
+});
+
+test("targeted triggers choose after state-based actions and before priority, independently of casting", () => {
+    const player = game.addPlayer([]);
+    const def = { ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Trigger_StepStart: { step: "Upkeep" },
+        AbilityPart_Target: { saveAs: "TARGET", zone: ZoneKind.Battlefield, targetValidator: { cardType: CardType.Land } },
+        AbilityPart_Effect_GainLife: { target: "TARGET.controller", amount: 1 },
+    } }] };
+    const card = addTestCard(def, player, player.hand);
+    expect(game.stack.spellCast(player, card)).toBe(true);
+    game.stack.resolveAll();
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    expect(game.hasPendingPlayerInput).toBe(false);
+    expect(game.stack.objects).toHaveLength(0);
+
+    const land = addTestCard(cardData[FOREST], player, player.battlefield);
+    const dying = addTestCard({ ...def, types: [CardType.Land, CardType.Creature], abilities: [] }, player, player.battlefield);
+    dying.damageTaken = dying.toughness;
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    expect(game.pendingTargeter.validateTargets([land])).toBe(true);
+    expect(game.pendingTargeter.validateTargets([dying])).toBe(false);
+    expect(game.priorityPlayer).toBeNull();
+    game.pendingTargeter.onTargeted([land], player);
+    const life = player.life;
+    game.stack.resolveAll();
+    expect(player.life).toBe(life + 1);
+});
+
+test("a targeted death trigger keeps its controller and can target a player after losing its source", () => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Trigger_Dies: {},
+        AbilityPart_Target: { saveAs: "TARGET", validTargets: [TargetTypeKeys.Player] },
+        AbilityPart_Effect_GainLife: { target: "TARGET", amount: 1 },
+    } }] }, player, player.battlefield);
+    gameEventManager.addEvent(new GameEvent_DestroyPermanent(source));
+    expect(source.retired).toBe(true);
+    const choice = game.pendingTargeter;
+    expect(choice.player).toBe(player);
+    expect(choice.onCancelled).toBeUndefined();
+    choice.onTargeted([opponent], opponent);
+    expect(game.pendingTargeter).toBe(choice);
+    expect(game.stack.objects).toHaveLength(0);
+    choice.onTargeted([opponent], player);
+    expect(game.pendingTargeter).toBeNull();
+    const life = opponent.life;
+    game.stack.resolveAll();
+    expect(opponent.life).toBe(life + 1);
 });

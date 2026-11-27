@@ -10,12 +10,12 @@ import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } f
 import { GameEvent_CheckAttachment } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
+import { ManaAmount,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { Battlefield,Zone } from "@engine/Zone";
 import { removeItem } from "@utility/arrayUtility";
-import { type AbilityDef,type CardColour,type CardDef,cardColours,CardType,Keyword } from "~/defs";
+import { type AbilityDef,type CardColour,type CardDef,definitionColours,CardType,Keyword } from "~/defs";
 
 let idCounter = 0;
 
@@ -80,10 +80,11 @@ export class CardObject extends GameObject {
 
     createAbility(def: AbilityDef, grantedBy?: CardObject) { return makeAbility(def, this, grantedBy); }
 
-    protected bindDefinition(def: Readonly<CardDef>): Characteristics {
+    bindDefinition(def: Readonly<CardDef>): Characteristics {
         const cost = def.cost ? [...ManaUtility.parseManaString<ManaCost>(def.cost)] as ManaCost : undefined;
+        const colours = new Set(definitionColours(def));
         return { wordReplacements: [], definition: def, name: def.name, rulesText: def.oracle_text, types: def.types, subtypes: def.subtypes ?? [], cost,
-            colours: new Set(cardColours.filter(colour => cost?.[ManaColour[colour]] > 0)),
+            colours, baseColours: colours,
             power: def.power, toughness: def.toughness, basePower: def.power, baseToughness: def.toughness,
             abilities: (def.abilities ?? []).map(ability => this.createAbility(ability)) };
     }
@@ -229,8 +230,8 @@ export class CardObject extends GameObject {
         // 700.2c: Only the chosen mode contributes its targets.
         const abilities = mode === undefined ? this.abilities : [...this.abilities, ...this.getSpellModeAbilities(mode)];
         for (const ability of abilities) {
-            // 115.1c: Choose an activated ability's targets only when activating it.
-            if (ability.activatable)
+            // 115.1c–d: Activated and triggered abilities choose their targets separately from the spell.
+            if (ability.activatable || ability.triggered)
                 continue;
 
             const targeter = ability.targeter;
@@ -276,30 +277,15 @@ export class Permanent extends CardObject {
     get printedFace() { return this.copiedFace ?? this.card.def; }
     get isCopy() { return this.copiedFace !== undefined; }
 
-    get copiableDefinition(): Readonly<CardDef> {
-        const { definition, name, rulesText, types, subtypes, power, toughness, abilities } = gameEventManager.effects.layers.copiable(this);
-        const definitions = abilities.map(ability => ability.originalDefinition);
-        const same = <T>(a: readonly T[], b: readonly T[] = []) => a.length === b.length && a.every((value, i) => value === b[i]);
-        if (name === definition.name && rulesText === definition.oracle_text && power === definition.power && toughness === definition.toughness
-            && same(types, definition.types) && same(subtypes, definition.subtypes) && same(definitions, definition.abilities))
-            return definition;
-        return { ...definition, name, oracle_text: rulesText, types, subtypes: [...subtypes], power, toughness, abilities: definitions };
-    }
+    private removeCopyEffect?: () => void;
 
-    enterAsCopyOf(original: Permanent, definition: Readonly<CardDef>) {
-        if (this.zone || this.retired)
-            throw new Error("Only a permanent preparing to enter can enter as a copy");
-        // 613.2a, 707.2–3: Capture the layer-one definition, including earlier copies.
-        // Fresh ability instances bind their source, slate and listeners to this permanent.
-        const values = gameEventManager.effects.layers.copiable(original);
-        const copy = this.copiedValues = this.bindDefinition(definition);
-        if (definition.cost === values.definition.cost) {
-            copy.colours = values.colours;
-            copy.cost = values.cost;
-        }
-        this.copiedFace = original.printedFace;
-        this.addObjectEffect([change(Layer.Copy, () => [copy] as const,
-            (state, values) => { Object.assign(state, values); })]);
+    installCopy(face: Readonly<CardDef>, copy: Characteristics, timestamp: number) {
+        this.copiedFace = face;
+        this.copiedValues = copy;
+        const previous = this.removeCopyEffect;
+        this.removeCopyEffect = this.addObjectEffect([change(Layer.Copy, () => [copy] as const,
+            (state, values) => { Object.assign(state, values); })], false, timestamp);
+        previous?.();
     }
 
     private attachment?: Permanent;
@@ -467,12 +453,13 @@ export class Spell extends CardObject {
 
 export class StackAbility extends GameObject {
     readonly ability: Ability;
-    readonly targets: readonly ActionTarget[];
+    private chosenTargets: readonly ActionTarget[];
+    get targets() { return this.chosenTargets; }
 
     constructor(readonly controller: Player, readonly source: CardObject, ability: Ability,
         private readonly signal: string, inputs: Ability["slate"] = {}, targets: readonly ActionTarget[] = []) {
         super();
-        this.targets = [...targets];
+        this.chosenTargets = [...targets];
         // 113.7a: Each occurrence resolves independently of its source and other occurrences.
         this.ability = makeAbility(ability.def, source, ability.grantedBy);
         const words = ability.wordReplacements;
@@ -480,6 +467,18 @@ export class StackAbility extends GameObject {
         for (const [key, value] of Object.entries({ ...ability.slate, ...inputs }))
             this.ability.slate[key] = Array.isArray(value) ? [...value] : value;
         this.ability.slate.CONTROLLER = [controller];
+    }
+
+    chooseTriggerTargets(ready: () => void) {
+        const targeter = this.ability.targeter;
+        if (!targeter) {
+            ready();
+            return;
+        }
+        targeter.chooseTriggerTargets(this.controller, targets => {
+            this.chosenTargets = targets;
+            ready();
+        });
     }
 
     resolve() {

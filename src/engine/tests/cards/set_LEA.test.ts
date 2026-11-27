@@ -1,3 +1,4 @@
+import { CopyUtility } from "@engine/CopyUtility";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
@@ -6,7 +7,7 @@ import { PlayerActions } from "@engine/actions";
 import { type CardObject,type Permanent,type Spell,StackAbility } from "@engine/GameObject";
 import { type Zone,ZoneKind } from "@engine/Zone";
 import { CombatManager } from "@engine/CombatManager";
-import { CardChoiceVisibility,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DeclareAttacker,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision,OptionalDecision } from "@engine/events";
+import { CardChoiceVisibility,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DeclareAttacker,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision,OptionalDecision } from "@engine/events";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
@@ -4047,7 +4048,7 @@ describe("Magical Hack", () => {
         expect(land.abilities).toHaveLength(1);
         new PlayerActions.ActivateAbility(land, land.abilities[0]).perform(caster);
         expect(caster.manaPool[ManaColour.R]).toBe(1);
-        expect(land.copiableDefinition.subtypes).toEqual([Forest]);
+        expect(CopyUtility.getCopiableDefinition(land).subtypes).toEqual([Forest]);
     });
 
     test("a hacked Lifetap spell keeps its wording on entry and loses it after leaving play", () => {
@@ -5281,5 +5282,162 @@ describe("Unsummon", () => {
         expect(owner.hand.objects.map(object => object.card)).toEqual([bears.card]);
         expect(caster.battlefield.objects).toHaveLength(0);
         expect(caster.graveyard.objects.at(-1).card).toBe(card.card);
+    });
+});
+
+describe("Vesuvan Doppelganger", () => {
+    const def = cardData.find(card => card.name === "Vesuvan Doppelganger");
+    const clone = cardData.find(card => card.name === "Clone");
+    const elemental = cardData.find(card => card.name === "Air Elemental");
+    let player: Player;
+    let opponent: Player;
+    let bears: Permanent;
+
+    beforeEach(() => {
+        Game.init();
+        player = game.addPlayer([]);
+        opponent = game.addPlayer([]);
+        bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+    });
+
+    function enterCopy(original: Permanent, card = def, controller = player) {
+        addTestCard(card, controller, controller.battlefield);
+        game.pendingOptionalChoice.submit(controller, OptionalDecision.Accept);
+        game.pendingResolutionChoice.submit(controller, [original]);
+        return controller.battlefield.objects.at(-1);
+    }
+
+    function upkeep(controller: Player) {
+        gameEventManager.addEvent(new GameEvent_StepStart(controller, StepIndex.Upkeep));
+    }
+
+    test("declining its entry choice leaves a printed 0/0 with no upkeep ability", () => {
+        const card = addTestCard(def, player, player.hand);
+        expect(game.stack.spellCast(player, card)).toBe(true);
+        game.stack.resolveAll();
+        game.pendingOptionalChoice.submit(player, OptionalDecision.Decline);
+        expect(player.graveyard.objects[0].card).toBe(card.card);
+        upkeep(player);
+        expect(game.hasPendingPlayerInput).toBe(false);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("entry can copy a creature with protection from blue, and upkeep respects that protection", () => {
+        const protectedCreature = addTestCard({ ...bears.def, abilities: [{ parts: {
+            AbilityPart_Protection: { colour: "U" },
+        } }] }, opponent, opponent.battlefield);
+        const copy = enterCopy(protectedCreature);
+        expect(copy.cost).toEqual(protectedCreature.cost);
+        expect(copy.colours).toEqual(new Set(["U"]));
+        expect(copy.subtypes).toEqual(bears.subtypes);
+        expect(copy.characteristics.rulesText).toContain("At the beginning of your upkeep");
+        upkeep(opponent);
+        expect(game.hasPendingPlayerInput).toBe(false);
+        upkeep(player);
+        expect(game.pendingTargeter.validateTargets([bears])).toBe(true);
+        expect(game.pendingTargeter.validateTargets([protectedCreature])).toBe(false);
+        game.pendingTargeter.onTargeted([bears], player);
+        game.stack.resolveAll();
+        game.pendingOptionChoice.submit(player, 1);
+        expect(copy.printedFace).toBe(protectedCreature.card.def);
+    });
+
+    test("changing form keeps the same permanent, damage and tapped status, without triggering entry", () => {
+        const angel = cardData.find(card => card.name === "Serra Angel");
+        const entrant = addTestCard({ ...angel, abilities: [...angel.abilities, { parts: {
+            AbilityPart_Trigger_Enters: { type: CardType.Creature },
+            AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 },
+        } }] }, opponent, opponent.battlefield);
+        const copy = enterCopy(bears);
+        game.stack.resolveAll();
+        copy.tapped = true;
+        copy.damageTaken = 1;
+        copy.colours = new Set(["R"]);
+        const timestamp = copy.timestamp;
+        const life = player.life;
+        upkeep(player);
+        game.pendingTargeter.onTargeted([entrant], player);
+        expect((game.stack.objects.at(-1) as StackAbility).targets).toEqual([entrant]);
+        expect(game.pendingOptionChoice).toBeNull();
+        game.stack.resolveAll();
+        game.pendingOptionChoice.submit(player, 0);
+        expect(player.battlefield.objects).toEqual([copy]);
+        expect(copy).toMatchObject({ name: angel.name, timestamp, tapped: true, damageTaken: 1 });
+        expect(copy.hasKeyword(Keyword.Flying)).toBe(true);
+        expect(player.life).toBe(life);
+        expect(copy.colours).toEqual(new Set(["R"]));
+        const laterCopy = enterCopy(copy, clone);
+        expect(laterCopy.colours).toEqual(new Set(["U"]));
+        expect(laterCopy.printedFace).toBe(entrant.card.def);
+    });
+
+    test("Clone inherits the upkeep trigger and uses its own controller and copy source", () => {
+        const original = enterCopy(bears);
+        const other = enterCopy(original, clone, opponent);
+        const target = addTestCard(elemental, player, player.battlefield);
+        upkeep(opponent);
+        expect(game.pendingTargeter.player).toBe(opponent);
+        game.pendingTargeter.onTargeted([target], opponent);
+        game.stack.resolveAll();
+        game.pendingOptionChoice.submit(opponent, 0);
+        expect(other.name).toBe(elemental.name);
+        expect(other.colours).toEqual(new Set(["U"]));
+        expect(original.name).toBe(bears.name);
+    });
+
+    test("a Clone carries the saved upkeep definition after the original leaves", () => {
+        const original = enterCopy(bears);
+        const other = enterCopy(original, clone, opponent);
+        moveTestCard(original, player.hand);
+        const target = addTestCard(elemental, player, player.battlefield);
+        for (const creature of [target, bears, target]) {
+            upkeep(opponent);
+            game.pendingTargeter.onTargeted([creature], opponent);
+            game.stack.resolveAll();
+            game.pendingOptionChoice.submit(opponent, 0);
+            expect(other.name).toBe(creature.name);
+            expect(game.stack.objects).toHaveLength(0);
+        }
+    });
+
+    test("copying itself adds another independent upkeep trigger", () => {
+        const copy = enterCopy(bears);
+        const target = addTestCard(elemental, opponent, opponent.battlefield);
+        upkeep(player);
+        game.pendingTargeter.onTargeted([copy], player);
+        game.stack.resolveAll();
+        game.pendingOptionChoice.submit(player, 0);
+        upkeep(player);
+        for (const choice of [bears, target])
+            game.pendingTargeter.onTargeted([choice], player);
+        expect(game.stack.objects).toHaveLength(2);
+        game.stack.resolveAll();
+        game.pendingOptionChoice.submit(player, 0);
+        expect(copy.name).toBe(target.name);
+        game.pendingOptionChoice.submit(player, 0);
+        expect(copy.name).toBe(bears.name);
+        upkeep(player);
+        game.pendingTargeter.onTargeted([copy], player);
+        expect(game.hasPendingPlayerInput).toBe(false);
+        expect(game.stack.objects).toHaveLength(1);
+    });
+
+    test.each(["target", "source"])("a %s that leaves and returns is a new object", leaving => {
+        const copy = enterCopy(bears);
+        const target = addTestCard(elemental, opponent, opponent.battlefield);
+        upkeep(player);
+        game.pendingTargeter.onTargeted([target], player);
+        const object = leaving === "target" ? target : copy;
+        const card = moveTestCard(object, object.owner.hand);
+        if (leaving === "source") {
+            moveTestCard(card, player.battlefield);
+            game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+            game.pendingResolutionChoice.submit(player, [bears]);
+        } else {
+            moveTestCard(card, opponent.battlefield);
+        }
+        game.stack.resolveAll();
+        expect(game.hasPendingPlayerInput).toBe(false);
+        expect(player.battlefield.objects[0].name).toBe(bears.name);
     });
 });

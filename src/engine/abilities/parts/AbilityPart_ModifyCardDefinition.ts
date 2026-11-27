@@ -1,7 +1,7 @@
-import type { GrammarKey } from "@engine/abilities";
+import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import { CardDefinitionDraft } from "@engine/CardDefinitionDraft";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { CardObject } from "@engine/GameObject";
-import type { CardDef,CardType } from "~/defs";
+import { type CardDef,type CardType,isCardColour } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 @RegisterAbilityPart
@@ -9,19 +9,26 @@ export class AbilityPart_ModifyCardDefinition extends AbilityPart {
     inSignal: string;
     on: GrammarKey;
     addTypes: readonly CardType[] = [];
+    coloursFrom?: GrammarKey;
     powerToughness?: Pick<CardDef, "power" | "toughness">;
 
     onSignalFired(signal: string) {
         if (signal !== this.inSignal)
             return;
-        const draft = this.ability.slate[this.on]?.[0];
-        if (!draft || typeof draft !== "object" || draft instanceof CardObject || !("types" in draft) || !Array.isArray(draft.types))
+        const draft = resolveAbilityGrammar(this.on, this.ability);
+        if (!(draft instanceof CardDefinitionDraft))
             return;
+        const { definition } = draft;
         if (this.addTypes.length)
-            draft.types = [...new Set([...draft.types, ...this.addTypes])];
+            definition.types = [...new Set([...definition.types, ...this.addTypes])];
+        if (this.coloursFrom) {
+            const colours = resolveAbilityGrammar(this.coloursFrom, this.ability);
+            if (Array.isArray(colours) && colours.every(isCardColour))
+                definition.colours = [...colours];
+        }
         if (this.powerToughness) {
             const { power, toughness } = this.powerToughness;
-            Object.assign(draft, { power, toughness });
+            Object.assign(definition, { power, toughness });
         }
     }
 }

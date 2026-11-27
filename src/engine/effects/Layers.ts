@@ -20,6 +20,7 @@ export interface Characteristics {
     types: readonly CardType[];
     subtypes: readonly string[];
     colours: ReadonlySet<CardColour>;
+    baseColours: ReadonlySet<CardColour>;
     abilities: readonly Ability[];
     prohibitedAbilities?: readonly ((ability: Ability) => boolean)[];
     controller?: Player;
@@ -198,11 +199,14 @@ export class LayerSystem {
                         state.baseToughness = state.toughness;
                     }
                 }
-                if (layer === Layer.FaceDown && through > layer) {
-                    // 305.6, 613.2c: Derive intrinsic abilities from the copiable type line.
-                    // Keep them distinct from the rules text captured by a copy.
-                    for (const [object, state] of states)
-                        state.abilities = object.withLandAbilities(state);
+                if (layer === Layer.FaceDown) {
+                    for (const [object, state] of states) {
+                        // 613.2c: Colours after layer one are copiable.
+                        state.baseColours = state.colours;
+                        // 305.6: Intrinsic land abilities aren't part of the copiable rules text.
+                        if (through > layer)
+                            state.abilities = object.withLandAbilities(state);
+                    }
                 }
             }
             return states;

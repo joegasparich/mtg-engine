@@ -246,7 +246,7 @@ test("a granted static ability takes its grant's timestamp and appears in the sa
 test("copies take layer-one values, rebind abilities and ignore later text, colour and P/T", () => {
     const original = addTestCard(bears, player, player.battlefield);
     layers.register({ select: () => [original], changes: [
-        change(Layer.FaceDown, () => [] as const, state => { state.name = "Layer one"; state.power = 4; }),
+        change(Layer.FaceDown, () => [] as const, state => { state.name = "Layer one"; state.power = 4; state.colours = new Set(); }),
         change(Layer.Text, () => [] as const, state => { state.name = "Later name"; }),
         setColour("U"), statModifier(1, 1),
     ] });
@@ -257,7 +257,7 @@ test("copies take layer-one values, rebind abilities and ignore later text, colo
     game.pendingOptionalChoice.submit(opponent, OptionalDecision.Accept);
     game.pendingResolutionChoice.submit(opponent, [original]);
     expect(original).toMatchObject({ name: "Later name", power: 5 });
-    expect(move.newObject).toMatchObject({ name: "Layer one", power: 4, toughness: 2, colours: new Set(["G"]) });
+    expect(move.newObject).toMatchObject({ name: "Layer one", power: 4, toughness: 2, colours: new Set() });
 });
 
 test("simultaneous entry assigns timestamps in APNAP and each controller's chosen order", () => {

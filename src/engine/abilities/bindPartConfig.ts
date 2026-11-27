@@ -30,8 +30,8 @@ export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<
             continue;
         }
 
-        // CR 612.3: A granted ability binds its own definition when instantiated.
-        if (key === "grant" || !value || typeof value !== "object"
+        // Keep saved literals intact. Granted abilities bind their own words when instantiated (612.3).
+        if (key === "grant" || key === "literal" || !value || typeof value !== "object"
             || !(Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype))
             continue;
         const child = bindPartConfig(value, ability, cache);

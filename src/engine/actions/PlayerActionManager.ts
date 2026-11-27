@@ -39,8 +39,11 @@ export type Targeter = {
     zone?: TargetZone;
     count: number;
     validateTargets: (targets: ActionTarget[]) => boolean;
-    onTargeted: (targets: ActionTarget[]) => void;
-    onCancelled: () => void;
+    onTargeted: (targets: ActionTarget[], actor?: Player) => void;
+    onCancelled?: () => void;
+    player?: Player;
+    required?: boolean;
+    canSelectTarget?: (target: ActionTarget) => boolean;
 }
 
 export function getTargetTypeKey(target: ActionTarget): TargetTypeKeys {
@@ -64,7 +67,7 @@ class PlayerActionManager {
     constructor() {
         // Perf Warning: This might end up being too intensive, might need to cache
         gameEventManager.onPerformed(GameEventType.All, (event) => {
-            if (game?.pendingTargeter?.source.retired)
+            if (game?.pendingTargeter?.source.retired && game.pendingTargeter.onCancelled)
                 game.pendingTargeter.onCancelled();
             else if (event.isAction)
                 this.refreshCardActionsForUI();
@@ -283,32 +286,36 @@ class PlayerActionManager {
 
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,
                    validateTargets: (targets: ActionTarget[]) => boolean,
-                   onTargeted: (targets: ActionTarget[]) => void, zone?: TargetZone) {
+                   onTargeted: (targets: ActionTarget[]) => void, zone?: TargetZone,
+                   options?: Pick<Targeter, "player" | "required" | "canSelectTarget">) {
         if (game.hasPendingPlayerInput)
             return;
 
         const targetType = targetTypes.reduce((a, b) => a | TargetTypesMap[b], TargetType.None);
 
         const targeter: Targeter = {
+            ...options,
             source,
             targetType,
             zone,
             count,
             validateTargets,
-            onTargeted: targets => {
-                if (game.pendingTargeter !== targeter || !validateTargets(targets))
+            onTargeted: (targets, actor = options?.player) => {
+                if (game.pendingTargeter !== targeter || actor !== options?.player || !validateTargets(targets))
                     return;
 
                 game.pendingTargeter = null;
                 this.refreshCardActionsForUI();
                 onTargeted(targets);
+                game.checkState();
             },
-            onCancelled: () => {
+            onCancelled: options?.required ? undefined : () => {
                 if (game.pendingTargeter !== targeter)
                     return;
 
                 game.pendingTargeter = null;
                 this.refreshCardActionsForUI();
+                game.checkState();
             },
         };
 

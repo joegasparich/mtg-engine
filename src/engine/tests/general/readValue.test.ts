@@ -47,3 +47,23 @@ test.each(["TARGET.controller", "TARGET.power", "TARGET.toughness", "TARGET"] as
     ability.fireSignal("READ");
     expect(ability.slate.SAVED).toEqual([]);
 });
+
+test.each([
+    { cost: "{1}{G}{W}", base: ["W", "G"] },
+    { cost: "{2}", base: [] },
+])("ReadValue snapshots current and copiable colours separately for $cost", ({ cost, base }) => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], cost, abilities: [{ parts: {
+        AbilityPart_ReadValue: [
+            { inSignal: "READ", value: "THIS.baseColours", saveAs: "BASE" },
+            { inSignal: "READ", value: "THIS.colours", saveAs: "CURRENT" },
+        ],
+    } }] }, player, player.battlefield);
+    source.colours = new Set(["R"]);
+    const [ability] = source.abilities;
+    ability.fireSignal("READ");
+    source.colours = new Set(["U"]);
+    expect(ability.slate.BASE).toEqual([base]);
+    expect(ability.slate.CURRENT).toEqual([["R"]]);
+});

@@ -74,12 +74,12 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     putWaitingTriggersOnStack(): boolean {
-        const triggers = this.waitingTriggers.splice(0);
-        if (!triggers.length)
+        if (!this.waitingTriggers.length)
             return false;
-
-        for (const trigger of triggers)
-            this.onEnter(trigger);
+        do {
+            const trigger = this.waitingTriggers.shift();
+            trigger.chooseTriggerTargets(() => this.onEnter(trigger));
+        } while (this.waitingTriggers.length && !game.hasPendingPlayerInput);
         return true;
     }
 

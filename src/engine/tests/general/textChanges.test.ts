@@ -1,3 +1,4 @@
+import { CopyUtility } from "@engine/CopyUtility";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -67,7 +68,7 @@ test("a static text effect reaches later permanents and can be removed independe
     expect(other.characteristics.rulesText).toContain("an Island");
     expect(obj.characteristics.rulesText).toContain("a Plains");
     expect(obj.abilities[0]).toBe(ability);
-    expect(obj.copiableDefinition).toBe(def);
+    expect(CopyUtility.getCopiableDefinition(obj)).toBe(def);
     stop();
     expect(obj.characteristics.rulesText).toBe(def.oracle_text);
     expect(other.characteristics.rulesText).toBe(def.oracle_text);

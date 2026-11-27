@@ -1,3 +1,5 @@
+import { CardDefinitionDraft } from "@engine/CardDefinitionDraft";
+import { CopyUtility } from "@engine/CopyUtility";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { Ability } from "@engine/abilities";
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
@@ -7,9 +9,9 @@ import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
-import { CardType } from "~/defs";
+import { CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
 const bears = cardData[GRIZZLY_BEARS];
@@ -194,15 +196,15 @@ test("a copy exception sets characteristics once for the chosen copy and later c
 test("an ordinary entry ability can modify characteristics using its own signal and slate key", () => {
     class SetEntryTypes extends AbilityPart {
         replaceEntry(entering: Permanent, resume: () => void) {
-            const draft = { ...entering.def };
+            const draft = new CardDefinitionDraft(entering.def);
             this.ability.slate.OTHER = [draft];
             this.ability.fireSignal("SET_TYPES");
-            expect(draft.types).toBe(entering.def.types);
+            expect(draft.definition.types).toBe(entering.def.types);
             this.ability.slate.ENTRY = [draft];
             this.ability.fireSignal("UNRELATED");
-            expect(draft.types).toBe(entering.def.types);
+            expect(draft.definition.types).toBe(entering.def.types);
             this.ability.fireSignal("SET_TYPES");
-            entering.types = draft.types;
+            entering.types = draft.definition.types;
             resume();
         }
     }
@@ -220,4 +222,56 @@ test("an ordinary entry ability can modify characteristics using its own signal 
     } finally {
         delete AbilityParts.SetEntryTypes;
     }
+});
+
+test("becoming a copy gives newly acquired static abilities the copy effect's timestamp", () => {
+    const recipient = addTestCard(bears, player, player.battlefield);
+    const original = addTestCard(cardData.find(card => card.name === "Castle"), player, player.battlefield);
+    const entered = recipient.timestamp;
+    CopyUtility.becomeCopyOf(recipient, original);
+    expect(recipient.timestamp).toBe(entered);
+    expect(recipient.abilities[0].timestamp).toBeGreaterThan(original.timestamp);
+    expect(recipient.abilities[0].source).toBe(recipient);
+});
+
+test("a standalone copy grant becomes copiable and binds to each new recipient", () => {
+    const original = addTestCard(bears, player, player.battlefield);
+    const parts = copier.abilities[0].parts;
+    const wingedCopier = { ...copier, abilities: [{ parts: {
+        ...parts,
+        AbilityPart_EnterAsCopy: { ...parts.AbilityPart_EnterAsCopy, modify: { signal: "GRANT", saveAs: "COPY" } },
+        AbilityPart_GrantCopyAbility: { inSignal: "GRANT", on: "COPY", grant: { keyword: Keyword.Flying, rulesText: "Flying" } },
+    } }] };
+    let target = original;
+    for (const card of [wingedCopier, copier]) {
+        addTestCard(card, player, player.battlefield);
+        game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+        game.pendingResolutionChoice.submit(player, [target]);
+        target = player.battlefield.objects.at(-1);
+        expect(target.hasKeyword(Keyword.Flying)).toBe(true);
+        expect(target.abilities[0].source).toBe(target);
+        expect(target.characteristics.rulesText).toContain("Flying");
+    }
+    expect(original.hasKeyword(Keyword.Flying)).toBe(false);
+});
+
+test("a grant to a battlefield permanent lasts on that object and is excluded from later copies", () => {
+    const source = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_GrantAbility: { inSignal: "GRANT", on: "RECIPIENT", grant: { keyword: Keyword.Flying } },
+    } }] }, player, player.battlefield);
+    const recipient = addTestCard(bears, player, player.battlefield);
+    const [ability] = source.abilities;
+    ability.slate.RECIPIENT = [recipient];
+    ability.fireSignal("GRANT");
+    moveTestCard(source, player.hand);
+    expect(recipient.hasKeyword(Keyword.Flying)).toBe(true);
+
+    addTestCard(copier, player, player.battlefield);
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+    game.pendingResolutionChoice.submit(player, [recipient]);
+    const copy = player.battlefield.objects.at(-1);
+    expect(copy.name).toBe(bears.name);
+    expect(copy.hasKeyword(Keyword.Flying)).toBe(false);
+    const returned = moveTestCard(moveTestCard(recipient, player.hand), player.battlefield);
+    expect(returned.hasKeyword(Keyword.Flying)).toBe(false);
 });

@@ -1,3 +1,4 @@
+import { ManaColour,type ManaCost,ManaUtility } from "@engine/mana";
 import type { GrammarKey } from "@engine/abilities";
 
 type ClassName = string;
@@ -9,11 +10,18 @@ export interface CardDef {
     rulesTextTemplate?: string,
     types: readonly CardType[],
     subtypes?: string[],
+    colours?: readonly CardColour[],
     cost: string, // {3}{G}{G}
     power: number,
     toughness: number,
     abilities: AbilityDef[],
     spellModes?: readonly SpellModeDef[],
+}
+
+export function definitionColours(def: Readonly<CardDef>) {
+    if (def.colours) return def.colours;
+    const cost = ManaUtility.parseManaString<ManaCost>(def.cost ?? "");
+    return cardColours.filter(colour => cost[ManaColour[colour]] > 0);
 }
 
 export type SpellModeDef = {
@@ -74,6 +82,8 @@ export enum AbilityActivator {
 }
 
 export type AbilityDef = {
+    initialSlate?: Readonly<Record<string, readonly unknown[]>>;
+    rulesText?: string;
     activateString?: string;
     activator?: AbilityActivator;
     keyword?: Keyword;
@@ -82,6 +92,12 @@ export type AbilityDef = {
         SimpleAura?: { targetValidator?: TargetValidator };
     };
 };
+
+export function isAbilityDef(value: unknown): value is AbilityDef {
+    return !!value && typeof value === "object"
+        && (("parts" in value && !!value.parts && typeof value.parts === "object" && !Array.isArray(value.parts))
+            || ("keyword" in value && Object.values(Keyword).some(keyword => keyword === value.keyword)));
+}
 
 export enum Keyword {
     Banding = "banding",

@@ -112,7 +112,7 @@ export default class Game {
         CombatManager.reset();
         game = new Game();
         gameEventManager.startGame(() => game.settleState(),
-            () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice,
+            () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
                 turnOrder: () => [...game.players.slice(game.currentTurnPlayerID), ...game.players.slice(0, game.currentTurnPlayerID)],
                 chooseEffect: (player, options, resume) => game.chooseDamagePreventionEffect(player, options, resume),
@@ -548,7 +548,8 @@ export default class Game {
 
         // 117.5 and 704.3: Repeat the checks before putting waiting triggers on the stack.
         const handlingActions = actions.length > 0 && (gameEventManager.performSimultaneous(actions) || this.hasPendingResolutionChoice);
-        const triggersAdded = !handlingActions && !this.declarationPlayer && this.stack.putWaitingTriggersOnStack();
+        const triggersAdded = !handlingActions && !this.declarationPlayer && !this.hasPendingPlayerInput
+            && this.stack.putWaitingTriggersOnStack();
         if (this.options && this.currentStepIndex === StepIndex.Cleanup && (handlingActions || triggersAdded))
             this.cleanupNeedsPriority = true;
         if (handlingActions || triggersAdded)
