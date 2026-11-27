@@ -48,7 +48,7 @@ function setPT(power: number, toughness: number, layer = Layer.SetPT) {
 function landEffect(from: BasicLandType, to: BasicLandType) {
     return { ...bears, types: [CardType.Enchantment], abilities: [{ parts: {
         AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "LANDS",
-            targetValidator: { cardType: CardType.Land, cardSubtype: from } },
+            predicate: { cardType: CardType.Land, cardSubtype: from } },
         AbilityPart_SetBasicLandType: { landsFrom: "LANDS", landType: to },
     } }] };
 }
@@ -209,7 +209,7 @@ test("tapping and untapping reconcile a shared ability grant and stat modifier b
     const target = addTestCard(bears, player, player.battlefield);
     addTestCard({ ...bears, abilities: [{ parts: {
         AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "TAPPED",
-            targetValidator: { cardType: CardType.Creature, tapped: true } },
+            predicate: { cardType: CardType.Creature, tapped: true } },
         AbilityPart_ModifyPowerToughness: { permanentsFrom: "TAPPED", power: 1, toughness: 2 },
         AbilityPart_GrantAbilityContinuously: { permanentsFrom: "TAPPED", grant: { keyword: Keyword.Flying } },
     } }] }, player, player.battlefield);

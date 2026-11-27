@@ -28,12 +28,12 @@ function expandParts(parts: AbilityDef["parts"]): [string, object][] {
         if (name !== "SimpleAura")
             return Array.isArray(config) ? config.map(part => [name, part]) : [[name, config]];
 
-        const { targetValidator } = parts.SimpleAura;
+        const { predicate } = parts.SimpleAura;
         const target = "ENCHANTED";
         const attachment = "ATTACHMENT";
         return [
-            ["AbilityPart_AuraTarget", { saveAs: target, targetValidator }],
-            ["AbilityPart_Attach", { inSignal: HardcodedSignals.SpellResolve, target, saveAs: attachment, targetValidator }],
+            ["AbilityPart_AuraTarget", { saveAs: target, predicate }],
+            ["AbilityPart_Attach", { inSignal: HardcodedSignals.SpellResolve, target, saveAs: attachment, predicate }],
             ["AbilityPart_Aura", { attachmentFrom: attachment }],
         ];
     });

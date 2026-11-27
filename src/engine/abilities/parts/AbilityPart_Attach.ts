@@ -1,13 +1,13 @@
 import { RulesEventType } from "@engine/events/RulesEvent";
 import { resolveAbilityGrammar,type GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager from "@engine/events/GameEventManager";
 import { Battlefield } from "@engine/Zone";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import type { Ability } from "../Ability";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
@@ -15,7 +15,7 @@ import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 export class AbilityPart_Attach extends AbilityPart_Effect {
     target: GrammarKey;
     saveAs?: string;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     private stopListening?: () => void;
 
     setup(ability: Ability) {
@@ -45,6 +45,6 @@ export class AbilityPart_Attach extends AbilityPart_Effect {
     }
 
     canAttachTo(target: CardObject) {
-        return target.zone instanceof Battlefield && matchesTargetValidator(target, this);
+        return target.zone instanceof Battlefield && matchesCardPredicate(target, this.predicate);
     }
 }

@@ -1,7 +1,7 @@
 import type { GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { type ObjectSelection,selectObjects } from "@engine/abilities/ZoneSelection";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
 @RegisterAbilityPart
@@ -11,7 +11,7 @@ export class AbilityPart_SelectObjects extends AbilityPart_Effect implements Obj
     zone?: ObjectSelection["zone"];
     zoneOf?: GrammarKey;
     controlledBy?: GrammarKey;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     excludeSource?: boolean;
     outSignal?: string;
 

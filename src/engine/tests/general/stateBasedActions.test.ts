@@ -160,7 +160,7 @@ test("targeted triggers choose after state-based actions and before priority, in
     const player = game.addPlayer([]);
     const def = { ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
         AbilityPart_Trigger_StepStart: { step: "Upkeep" },
-        AbilityPart_Target: { saveAs: "TARGET", zone: ZoneKind.Battlefield, targetValidator: { cardType: CardType.Land } },
+        AbilityPart_Target: { saveAs: "TARGET", zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Land } },
         AbilityPart_Effect_GainLife: { target: "TARGET.controller", amount: 1 },
     } }] };
     const card = addTestCard(def, player, player.hand);

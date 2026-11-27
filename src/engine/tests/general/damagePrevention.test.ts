@@ -90,11 +90,11 @@ test("a one-point shield waits for damage to its recipient and expires unused at
 });
 
 test("source selection and prevention both check the configured creature and tapped requirements", () => {
-    const targetValidator = { cardType: CardType.Creature, tapped: true };
+    const predicate = { cardType: CardType.Creature, tapped: true };
     circle = addTestCard({ ...redCircle, abilities: [{ parts: {
         AbilityPart_Activate_Mana: { cost: "{0}" },
-        AbilityPart_Effect_ChooseDamageSource: { targetValidator, saveAs: "SOURCE", outSignal: "CHOSEN" },
-        AbilityPart_Effect_PreventNextDamageFromSource: { inSignal: "CHOSEN", source: "SOURCE", targetValidator },
+        AbilityPart_Effect_ChooseDamageSource: { predicate, saveAs: "SOURCE", outSignal: "CHOSEN" },
+        AbilityPart_Effect_PreventNextDamageFromSource: { inSignal: "CHOSEN", source: "SOURCE", predicate },
     } }] }, protectedPlayer, protectedPlayer.battlefield);
     const attacker = addTestCard(redCreature, opponent, opponent.battlefield);
     attacker.tapped = true;

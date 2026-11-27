@@ -1,17 +1,17 @@
 import type { Ability } from "@engine/abilities/Ability";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { beforeZoneChange } from "@engine/events/GameEvent_ChangeCardZone";
 import { game } from "@engine/Game";
 import { StackAbility } from "@engine/GameObject";
 import { Battlefield,Graveyard } from "@engine/Zone";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 
 @RegisterAbilityPart
 export class AbilityPart_Trigger_Dies extends AbilityPart_Trigger {
-    subject: GrammarKey | TargetValidator = "THIS";
+    subject: GrammarKey | CardPredicate = "THIS";
     storeAs?: GrammarKey;
     beforeMoveSignal?: string;
     private stopListening?: () => void;
@@ -26,7 +26,7 @@ export class AbilityPart_Trigger_Dies extends AbilityPart_Trigger {
             if (!dying || !(move.newZone instanceof Graveyard))
                 return;
             const matches = typeof this.subject === "string" ? dying === resolveAbilityGrammar(this.subject, ability)
-                : matchesTargetValidator(dying, this.subject);
+                : matchesCardPredicate(dying, this.subject);
             if (!matches)
                 return;
 

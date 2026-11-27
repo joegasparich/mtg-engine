@@ -47,7 +47,7 @@ test("a filtered destruction effect checks its whole batch and uses each permane
                 inSignal: "SPELL_RESOLVE",
                 saveAs: "WALLS",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature, cardSubtype: "Wall" },
+                predicate: { cardType: CardType.Creature, cardSubtype: "Wall" },
                 outSignal: "DESTROY_WALLS",
             },
             AbilityPart_Effect_DestroyPermanents: { inSignal: "DESTROY_WALLS", permanentsFrom: "WALLS" },

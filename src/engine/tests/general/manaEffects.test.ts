@@ -59,7 +59,7 @@ test("the instructed player chooses a legal mana ability from a selected permane
 
     castTestSpell({
         AbilityPart_SelectObjects: {
-            inSignal: "SPELL_RESOLVE", zone: ZoneKind.Battlefield, controlledBy: "TARGET", targetValidator: { cardType: CardType.Artifact },
+            inSignal: "SPELL_RESOLVE", zone: ZoneKind.Battlefield, controlledBy: "TARGET", predicate: { cardType: CardType.Artifact },
             saveAs: "ARTIFACTS", outSignal: "ACTIVATE_MANA",
         },
         AbilityPart_Effect_ActivateManaAbilities: { inSignal: "ACTIVATE_MANA", player: "TARGET", permanentsFrom: "ARTIFACTS" },

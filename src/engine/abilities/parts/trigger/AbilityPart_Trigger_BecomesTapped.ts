@@ -1,17 +1,17 @@
 import { type Ability,type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import gameEventManager from "@engine/events/GameEventManager";
 import { RulesEventType } from "@engine/events/RulesEvent";
 import { Battlefield } from "@engine/Zone";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 
 @RegisterAbilityPart
 export class AbilityPart_Trigger_BecomesTapped extends AbilityPart_Trigger {
     subject?: GrammarKey;
     storeAs?: GrammarKey;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     opponentOnly = false;
     private stopListening?: () => void;
 
@@ -24,7 +24,7 @@ export class AbilityPart_Trigger_BecomesTapped extends AbilityPart_Trigger {
         this.stopListening ??= gameEventManager.rules.on(RulesEventType.BecomesTapped,
             ({ permanent }) => this.onTrigger(this.storeAs ? { [this.storeAs]: [permanent] } : {}), {
                 matches: ({ permanent }) => (!this.subject || permanent === resolveAbilityGrammar(this.subject, ability))
-                    && matchesTargetValidator(permanent, this)
+                    && matchesCardPredicate(permanent, this.predicate)
                     && (!this.opponentOnly || permanent.controller !== ability.source.controller),
             });
     }

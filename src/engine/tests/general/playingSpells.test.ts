@@ -1,5 +1,5 @@
 import { RulesEventType } from "@engine/events/RulesEvent";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetType,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
@@ -32,7 +32,7 @@ test("shows each mode, rejects unavailable choices, and can cancel before choosi
     startMainPhase();
     const targetCreature = { parts: { AbilityPart_Target: {
         saveAs: "CREATURE", validTargets: [TargetTypeKeys.Permanent],
-        targetValidator: { cardType: CardType.Creature },
+        predicate: { cardType: CardType.Creature },
     } } };
     const targetPlayer = { parts: { AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] } } };
     const def: CardDef = {
@@ -188,26 +188,26 @@ test("manaValueEquals accepts a number or a numeric slate reference", () => {
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const forest = addForestToHand(player);
     const ability = makeAbility({ parts: {
-        AbilityPart_Target: { targetValidator: { manaValueEquals: "AMOUNT" } },
+        AbilityPart_Target: { predicate: { manaValueEquals: "AMOUNT" } },
     } }, bears);
-    expect(matchesTargetValidator(forest, { manaValueEquals: 0 })).toBe(true);
-    expect(matchesTargetValidator(bears, { manaValueEquals: 0 })).toBe(false);
-    const filter = ability.targeter.targetValidator;
-    expect(matchesTargetValidator(bears, filter)).toBe(false);
+    expect(matchesCardPredicate(forest, { manaValueEquals: 0 })).toBe(true);
+    expect(matchesCardPredicate(bears, { manaValueEquals: 0 })).toBe(false);
+    const filter = ability.targeter.predicate;
+    expect(matchesCardPredicate(bears, filter)).toBe(false);
     ability.slate.AMOUNT = [2];
-    expect(matchesTargetValidator(bears, filter)).toBe(true);
-    expect(matchesTargetValidator(player, filter)).toBe(false);
+    expect(matchesCardPredicate(bears, filter)).toBe(true);
     ability.slate.AMOUNT = [0];
-    expect(matchesTargetValidator(bears, filter)).toBe(false);
-    expect(matchesTargetValidator(forest, filter)).toBe(true);
+    expect(matchesCardPredicate(bears, filter)).toBe(false);
+    expect(matchesCardPredicate(forest, filter)).toBe(true);
 });
 
-test("an X-dependent target must be affordable and match X before casting and on resolution", () => {
+test("an X-dependent alternative must be affordable and match X before casting and on resolution", () => {
     startMainPhase();
     const source = addTestCard({
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{X}{U}",
         abilities: [{ parts: {
-            AbilityPart_Target: { saveAs: "SPELL", validTargets: [TargetTypeKeys.Spell], targetValidator: { manaValueEquals: "THIS.chosenX" } },
+            AbilityPart_Target: { saveAs: "SPELL", validTargets: [TargetTypeKeys.Spell],
+                predicate: { anyOf: [{ manaValueEquals: "THIS.chosenX" }, { cardType: CardType.Artifact }] } },
             AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "THIS.controller", amount: 1 },
         } }],
     }, player, player.hand);
@@ -241,6 +241,22 @@ test("an X-dependent target must be affordable and match X before casting and on
     expect(player.graveyard.objects.map(object => object.card)).toEqual([source.card]);
 });
 
+test("multiple targets can use different alternatives but must share one affordable X", () => {
+    const bears = cardData[GRIZZLY_BEARS];
+    const source = addTestCard({ ...bears, cost: "{X}", abilities: [{ parts: {
+        AbilityPart_Target: { validTargets: [TargetTypeKeys.Permanent], count: 2,
+            predicate: { anyOf: [{ cardType: CardType.Artifact }, { manaValueEquals: "THIS.chosenX" }] } },
+    } }] }, player, player.hand);
+    addTestCard(bears, player, player.battlefield);
+    const blocker = addTestCard({ ...bears, cost: "{3}" }, player, player.battlefield);
+    player.manaPool[ManaColour.G] = 3;
+    expect(source.spellTargeter.hasLegalTargets()).toBe(false);
+    blocker.types = [CardType.Artifact];
+    player.manaPool[ManaColour.G] = 2;
+    expect(source.spellTargeter.hasLegalTargets()).toBe(true);
+    expect(source.chosenX).toBeUndefined();
+});
+
 test("cancelling targets after announcing X leaves the spell and mana available", () => {
     const other = game.addPlayer([]);
     startMainPhase();
@@ -260,19 +276,20 @@ test("cancelling targets after announcing X leaves the spell and mana available"
     expect(game.priorityPlayer).toBe(player);
 });
 
-test("target card types accept any listed type and still enforce other target filters", () => {
+test("anyOf alternatives must also satisfy the shared fields, and player eligibility is explicit", () => {
     const creature = cardData[GRIZZLY_BEARS];
     const target = addTestCard(creature, player, player.battlefield);
     const spell = addTestCard({
         ...creature, types: [CardType.Instant], abilities: [{ parts: {
             AbilityPart_Target: {
-                saveAs: "TARGET", validTargets: [TargetTypeKeys.Permanent],
-                targetValidator: { cardTypes: [CardType.Creature, CardType.Artifact], tapped: true },
+                saveAs: "TARGET", validTargets: [TargetTypeKeys.Player, TargetTypeKeys.Permanent],
+                predicate: { anyOf: [{ cardType: CardType.Creature }, { cardType: CardType.Artifact }], tapped: true },
             },
         } }],
     }, player, player.hand);
     const { spellTargeter } = spell;
 
+    expect(spellTargeter.validateTargets([player])).toBe(true);
     expect(spellTargeter.validateTargets([target])).toBe(false);
     target.tapped = true;
     expect(spellTargeter.validateTargets([target])).toBe(true);

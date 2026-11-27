@@ -18,13 +18,13 @@ test("selecting lands with mana abilities follows grants even when the ability c
     const land = addTestCard({ ...cardData[FOREST], subtypes: [] }, player, player.battlefield);
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
         AbilityPart_SelectObjectsContinuously: {
-            zone: ZoneKind.Battlefield, targetValidator: { cardType: CardType.Land }, saveAs: "LANDS",
+            zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Land }, saveAs: "LANDS",
         },
         AbilityPart_GrantAbilityContinuously: { permanentsFrom: "LANDS", grant: getBasicLandMana(BasicLandType.Forest) },
     } }] }, player, player.battlefield);
     const [ability] = source.abilities;
     const select = () => selectObjectsFromZone(ability, {
-        zone: ZoneKind.Battlefield, targetValidator: { cardType: CardType.Land, hasManaAbility: true },
+        zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Land, hasManaAbility: true },
     });
     land.tapped = true;
     expect(select()).toEqual([land]);
@@ -36,7 +36,7 @@ test("reference selections can read the same object once on a signal or live as 
     Game.init();
     const player = game.addPlayer([]);
     const bears = cardData[GRIZZLY_BEARS];
-    const reference = { target: "MARKED", targetValidator: { cardType: CardType.Creature } };
+    const reference = { target: "MARKED", predicate: { cardType: CardType.Creature } };
     const source = addTestCard({ ...bears, abilities: [{ parts: {
         AbilityPart_SelectObjects: { ...reference, inSignal: "CAPTURE", saveAs: "SNAPSHOT" },
         AbilityPart_SelectObjectsContinuously: { ...reference, saveAs: "LIVE" },
@@ -77,7 +77,7 @@ test("a signalled selection stores a snapshot of matching cards in the chosen pl
                 saveAs: "CHOSEN",
                 zone: ZoneKind.Hand,
                 zoneOf: "PLAYER",
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
         } }],
     }, player, player.battlefield);
@@ -164,7 +164,7 @@ test("an unscoped graveyard target can return a card from another player's grave
     const source = addTestCard({
         ...cardData.find(card => card.name === "Resurrection"),
         abilities: [{ parts: {
-            AbilityPart_Target: { zone: ZoneKind.Graveyard, saveAs: "CHOSEN", targetValidator: { cardType: CardType.Creature } },
+            AbilityPart_Target: { zone: ZoneKind.Graveyard, saveAs: "CHOSEN", predicate: { cardType: CardType.Creature } },
             AbilityPart_Effect_ChangeZones: { inSignal: "SPELL_RESOLVE", target: "CHOSEN", destination: ZoneKind.Battlefield },
         } }],
     }, player, player.hand);
@@ -253,13 +253,13 @@ test("selection from the shared stack supports spells and stack abilities", () =
     expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack })).toEqual([spell, stackAbility]);
     expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack, controlledBy: "THIS.controller" })).toEqual([stackAbility]);
     expect(selectObjectsFromZone(ability, {
-        zone: ZoneKind.Stack, targetValidator: { cardType: CardType.Creature },
+        zone: ZoneKind.Stack, predicate: { cardType: CardType.Creature },
     })).toEqual([spell]);
-    const cardTypes = [CardType.Creature, CardType.Artifact];
-    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack, targetValidator: { cardTypes } })).toEqual([spell]);
-    const targetValidator = { cardTypes, onBattlefield: true };
-    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack, targetValidator })).toEqual([]);
-    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Battlefield, targetValidator })).toEqual([source]);
+    const anyOf = [{ cardType: CardType.Creature }, { cardType: CardType.Artifact }];
+    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack, predicate: { anyOf } })).toEqual([spell]);
+    const predicate = { anyOf, onBattlefield: true };
+    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Stack, predicate })).toEqual([]);
+    expect(selectObjectsFromZone(ability, { zone: ZoneKind.Battlefield, predicate })).toEqual([source]);
 });
 
 test.each([
@@ -273,7 +273,7 @@ test.each([
         ...cardData[GRIZZLY_BEARS],
         abilities: [{ parts: {
             AbilityPart_ChooseObject: {
-                selection: { zone, zoneOf: "THIS.controller", targetValidator: { cardType: CardType.Creature } },
+                selection: { zone, zoneOf: "THIS.controller", predicate: { cardType: CardType.Creature } },
                 prompt: "Choose a creature card to return.", saveAs: "CHOSEN", outSignal: "RETURN",
             },
             AbilityPart_Effect_ChangeZones: { inSignal: "RETURN", target: "CHOSEN", destination: ZoneKind.Hand },

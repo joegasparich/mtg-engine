@@ -15,6 +15,12 @@
         "keyword": "double strike",
         "parts": {}
     },
+    "fear": {
+        "keyword": "fear",
+        "parts": {
+            "AbilityPart_CanOnlyBeBlockedBy": { "blocker": { "anyOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } }
+        }
+    },
     "first strike": {
         "keyword": "first strike",
         "parts": {}

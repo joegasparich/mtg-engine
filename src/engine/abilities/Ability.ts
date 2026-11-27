@@ -48,6 +48,8 @@ export class Ability {
     wordSource?: () => readonly WordReplacement[];
 
     get wordReplacements(): readonly WordReplacement[] {
+        // 207.2a, 612.2: Words in a keyword's reminder text cannot be changed.
+        if (this.def.keyword) return [];
         return this.wordSource?.() ?? (this.grantedBy ? [] : this.source.characteristics.wordReplacements);
     }
 

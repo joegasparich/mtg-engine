@@ -1,5 +1,5 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_DiscardCard,GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
 import { CardChoiceVisibility,type PublicCardSelection } from "@engine/events/GameEvent_ResolutionChoice";
@@ -26,7 +26,7 @@ export class AbilityPart_Effect_EqualizeCards extends AbilityPart_Effect {
         // 101.4: Turn order starts with the player whose turn it is.
         const players = [...game.players.slice(active), ...game.players.slice(0, active)];
         const permanents = phase.action === "sacrifice"
-            ? players.flatMap(player => player.battlefield.objects.filter(card => matchesTargetValidator(card, phase)))
+            ? players.flatMap(player => player.battlefield.objects.filter(card => matchesCardPredicate(card, phase)))
             : [];
         // 608.2c–d: Read the game state when this instruction begins.
         const options = players.map(player => phase.action === "sacrifice"

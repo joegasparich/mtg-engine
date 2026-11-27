@@ -391,7 +391,7 @@ test.each([false, true])("continues without a prompt with zero or one legal opti
     const spell = addTestCard({ ...testSpell, abilities: [{ parts: {
         AbilityPart_Choice: { inSignal: "SPELL_RESOLVE", options: [CardType.Land, CardType.Creature].map(cardType => ({
             label: cardType,
-            when: { zone: ZoneKind.Battlefield, targetValidator: { cardType } },
+            when: { zone: ZoneKind.Battlefield, predicate: { cardType } },
             effect: { AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 } },
         })) },
     } }] }, caster, caster.hand);

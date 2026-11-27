@@ -30,9 +30,9 @@ beforeEach(() => {
         toughness: undefined,
         abilities: [{
             parts: {
-                AbilityPart_AuraTarget: { saveAs: "ENCHANTED", targetValidator: { cardType: CardType.Creature } },
+                AbilityPart_AuraTarget: { saveAs: "ENCHANTED", predicate: { cardType: CardType.Creature } },
                 AbilityPart_Aura: { attachmentFrom: "ATTACHMENT" },
-                AbilityPart_Attach: { inSignal: "SPELL_RESOLVE", target: "ENCHANTED", saveAs: "ATTACHMENT", cardType: CardType.Creature },
+                AbilityPart_Attach: { inSignal: "SPELL_RESOLVE", target: "ENCHANTED", saveAs: "ATTACHMENT", predicate: { cardType: CardType.Creature } },
             },
         }],
     }, caster, caster.hand);

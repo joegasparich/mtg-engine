@@ -17,7 +17,7 @@ let opponent: Player;
 
 const creature = cardData[GRIZZLY_BEARS];
 const protection = { parts: { AbilityPart_Protection: { colour: "B" } } };
-const enchantCreature = { parts: { SimpleAura: { targetValidator: { cardType: CardType.Creature } } } };
+const enchantCreature = { parts: { SimpleAura: { predicate: { cardType: CardType.Creature } } } };
 const destroyChosen = { inSignal: "SPELL_RESOLVE", permanentsFrom: "CHOSEN" };
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ test("black spells cannot choose protected targets and targets are rechecked on 
         abilities: [{ parts: {
             AbilityPart_Target: {
                 saveAs: "CHOSEN", validTargets: [TargetTypeKeys.Permanent],
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
             AbilityPart_Effect_DestroyPermanents: destroyChosen,
         } }],
@@ -68,7 +68,7 @@ test("a black spell that destroys creatures without targeting still affects a pr
         abilities: [{ parts: {
             AbilityPart_SelectObjects: {
                 inSignal: "SPELL_RESOLVE", saveAs: "CHOSEN", zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
             AbilityPart_Effect_DestroyPermanents: destroyChosen,
         } }],

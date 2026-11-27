@@ -85,7 +85,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": {
+                        "predicate": {
                             "cardType": "Creature",
                             "cardSubtype": "Wall"
                         }
@@ -109,7 +109,7 @@
                         "inSignal": "SPELL_RESOLVE",
                         "saveAs": "LANDS",
                         "zone": "battlefield",
-                        "targetValidator": { "cardType": "Land" },
+                        "predicate": { "cardType": "Land" },
                         "outSignal": "DESTROY_LANDS"
                     },
                     "AbilityPart_Effect_DestroyPermanents": {
@@ -163,7 +163,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -198,7 +198,7 @@
                     "AbilityPart_CastDuringSteps": { "steps": ["BeginningOfCombat", "DeclareAttackers"] },
                     "AbilityPart_Target": {
                         "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER",
-                        "targetValidator": { "cardType": "Creature" }, "saveAs": "BLOCKER"
+                        "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER"
                     },
                     "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": {
                         "inSignal": "SPELL_RESOLVE",
@@ -225,7 +225,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -253,7 +253,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -288,7 +288,7 @@
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "UNTAPPED_CREATURES",
                         "zone": "battlefield",
-                        "targetValidator": { "cardType": "Creature", "tapped": false },
+                        "predicate": { "cardType": "Creature", "tapped": false },
                         "controlledBy": "THIS.controller"
                     },
                     "AbilityPart_ModifyPowerToughness": {
@@ -310,7 +310,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -344,7 +344,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -378,7 +378,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -412,8 +412,8 @@
                 "activateString": "{1}: Prevent damage from a {color:U} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
-                    "AbilityPart_Effect_ChooseDamageSource": { "targetValidator": { "colour": "U" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
-                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "targetValidator": { "colour": "U" } }
+                    "AbilityPart_Effect_ChooseDamageSource": { "predicate": { "colour": "U" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "predicate": { "colour": "U" } }
                 }
             }
         ]
@@ -429,8 +429,8 @@
                 "activateString": "{1}: Prevent damage from a {color:G} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
-                    "AbilityPart_Effect_ChooseDamageSource": { "targetValidator": { "colour": "G" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
-                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "targetValidator": { "colour": "G" } }
+                    "AbilityPart_Effect_ChooseDamageSource": { "predicate": { "colour": "G" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "predicate": { "colour": "G" } }
                 }
             }
         ]
@@ -446,8 +446,8 @@
                 "activateString": "{1}: Prevent damage from a {color:R} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
-                    "AbilityPart_Effect_ChooseDamageSource": { "targetValidator": { "colour": "R" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
-                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "targetValidator": { "colour": "R" } }
+                    "AbilityPart_Effect_ChooseDamageSource": { "predicate": { "colour": "R" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "predicate": { "colour": "R" } }
                 }
             }
         ]
@@ -463,8 +463,8 @@
                 "activateString": "{1}: Prevent damage from a {color:W} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
-                    "AbilityPart_Effect_ChooseDamageSource": { "targetValidator": { "colour": "W" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
-                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "targetValidator": { "colour": "W" } }
+                    "AbilityPart_Effect_ChooseDamageSource": { "predicate": { "colour": "W" }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_PreventNextDamageFromSource": { "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "predicate": { "colour": "W" } }
                 }
             }
         ]
@@ -480,7 +480,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Land" }
+                        "predicate": { "cardType": "Land" }
                     },
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
                     "AbilityPart_GrantAbilityContinuously": {
@@ -511,7 +511,7 @@
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "MOUNTAINS",
                         "zone": "battlefield",
-                        "targetValidator": { "cardType": "Land", "cardSubtype": "Mountain" }
+                        "predicate": { "cardType": "Land", "cardSubtype": "Mountain" }
                     },
                     "AbilityPart_SetBasicLandType": { "landsFrom": "MOUNTAINS", "landType": "Plains" }
                 }
@@ -530,7 +530,7 @@
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "WHITE_CREATURES",
                         "zone": "battlefield",
-                        "targetValidator": { "cardType": "Creature", "colour": "W" }
+                        "predicate": { "cardType": "Creature", "colour": "W" }
                     },
                     "AbilityPart_ModifyPowerToughness": {
                         "permanentsFrom": "WHITE_CREATURES",
@@ -553,7 +553,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_CREATURE",
                         "validTargets": ["Permanent"],
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     },
                     "AbilityPart_Effect_Regenerate": {
                         "inSignal": "SPELL_RESOLVE",
@@ -575,7 +575,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_PERMANENT",
                         "validTargets": ["Permanent"],
-                        "targetValidator": { "cardTypes": ["Artifact", "Enchantment"] }
+                        "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Enchantment" }] }
                     },
                     "AbilityPart_Effect_DestroyPermanents": {
                         "inSignal": "SPELL_RESOLVE",
@@ -597,7 +597,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "RECIPIENT",
                         "validTargets": ["Player", "Permanent"],
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     },
                     "AbilityPart_Effect_GuardianAngel": {
                         "inSignal": "SPELL_RESOLVE",
@@ -631,7 +631,7 @@
                         "AbilityPart_Target": {
                             "saveAs": "RECIPIENT",
                             "validTargets": ["Player", "Permanent"],
-                            "targetValidator": { "cardType": "Creature" }
+                            "predicate": { "cardType": "Creature" }
                         },
                         "AbilityPart_Effect_PreventDamage": { "inSignal": "SPELL_RESOLVE", "target": "RECIPIENT", "amount": 3 }
                     }
@@ -650,7 +650,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Land" }
+                        "predicate": { "cardType": "Land" }
                     },
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
                     "AbilityPart_GrantAbilityContinuously": {
@@ -678,7 +678,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -711,7 +711,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -748,7 +748,7 @@
                     "AbilityPart_SelectObjects": {
                         "zone": "battlefield",
                         "controlledBy": "UPKEEP_PLAYER",
-                        "targetValidator": { "cardType": "Land", "cardSubtype": "Swamp" },
+                        "predicate": { "cardType": "Land", "cardSubtype": "Swamp" },
                         "saveAs": "SWAMPS",
                         "outSignal": "SWAMPS_SELECTED"
                     },
@@ -777,7 +777,7 @@
                         "saveAs": "OTHER_MERFOLK",
                         "zone": "battlefield",
                         "excludeSource": true,
-                        "targetValidator": { "cardSubtype": "Merfolk" }
+                        "predicate": { "cardSubtype": "Merfolk" }
                     },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
                     "AbilityPart_GrantAbilityContinuously": {
@@ -799,7 +799,7 @@
             {
                 "parts": {
                     "SimpleAura": {
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     }
                 }
             },
@@ -843,7 +843,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_PERMANENT",
                         "validTargets": ["Permanent"],
-                        "targetValidator": { "colour": "B" }
+                        "predicate": { "colour": "B" }
                     },
                     "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET_PERMANENT" }
                 }
@@ -914,7 +914,7 @@
                         "saveAs": "TARGET_CREATURE",
                         "zone": "graveyard",
                         "zoneOf": "THIS.controller",
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     },
                     "AbilityPart_Effect_ChangeZones": {
                         "inSignal": "SPELL_RESOLVE",
@@ -957,7 +957,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "BLOCKER",
                         "validTargets": ["Permanent"],
-                        "targetValidator": { "cardType": "Creature", "blocking": true }
+                        "predicate": { "cardType": "Creature", "blocking": true }
                     },
                     "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
                         "inSignal": "SPELL_RESOLVE",
@@ -986,7 +986,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "RECIPIENT",
                         "validTargets": ["Player", "Permanent"],
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     },
                     "AbilityPart_Effect_PreventDamage": { "target": "RECIPIENT", "amount": 1 }
                 }
@@ -1029,7 +1029,7 @@
                     "AbilityPart_Target": {
                         "saveAs": "CREATURE",
                         "validTargets": ["Permanent"],
-                        "targetValidator": { "cardType": "Creature" }
+                        "predicate": { "cardType": "Creature" }
                     },
                     "AbilityPart_ReadValue": {
                         "inSignal": "SPELL_RESOLVE", "value": "CREATURE.power", "saveAs": "POWER", "outSignal": "EXILE_CREATURE"
@@ -1055,8 +1055,8 @@
             {
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": [
-                        { "target": "THIS", "targetValidator": { "tapped": false }, "saveAs": "UNTAPPED_BODYGUARD" },
-                        { "zone": "battlefield", "targetValidator": { "unblocked": true }, "saveAs": "UNBLOCKED_ATTACKERS" }
+                        { "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED_BODYGUARD" },
+                        { "zone": "battlefield", "predicate": { "unblocked": true }, "saveAs": "UNBLOCKED_ATTACKERS" }
                     ],
                     "AbilityPart_Effect_RedirectDamage": {
                         "continuous": true, "from": "THIS.controller", "to": "UNTAPPED_BODYGUARD", "sourcesFrom": "UNBLOCKED_ATTACKERS"
@@ -1090,7 +1090,7 @@
                 "parts": {
                     "AbilityPart_SelectObjects": {
                         "inSignal": "SPELL_RESOLVE", "zone": "battlefield",
-                        "targetValidator": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "DESTROY_CREATURES"
+                        "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "DESTROY_CREATURES"
                     },
                     "AbilityPart_Effect_DestroyPermanents": {
                         "inSignal": "DESTROY_CREATURES", "permanentsFrom": "CREATURES"
@@ -1131,7 +1131,7 @@
         "subtypes": ["Aura"],
         "cost": "{3}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Artifact" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             { "parts": { "AbilityPart_AnimateArtifact": {} } }
         ]
     },
@@ -1171,7 +1171,7 @@
                 "abilities": [{
                     "parts": {
                         "AbilityPart_Target": {
-                            "saveAs": "SPELL", "validTargets": ["Spell"], "targetValidator": { "colour": "R" }
+                            "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "colour": "R" }
                         },
                         "AbilityPart_Effect_ChangeZones": {
                             "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard"
@@ -1184,7 +1184,7 @@
                 "abilities": [{
                     "parts": {
                         "AbilityPart_Target": {
-                            "saveAs": "PERMANENT", "validTargets": ["Permanent"], "targetValidator": { "colour": "R" }
+                            "saveAs": "PERMANENT", "validTargets": ["Permanent"], "predicate": { "colour": "R" }
                         },
                         "AbilityPart_Effect_DestroyPermanents": {
                             "inSignal": "SPELL_RESOLVE", "permanentsFrom": "PERMANENT"
@@ -1226,7 +1226,7 @@
                     },
                     "AbilityPart_ChooseObject": {
                         "inSignal": "CHOOSE_COPY", "outSignal": "CHOICE_COMPLETE", "saveAs": "ORIGINAL",
-                        "selection": { "zone": "battlefield", "targetValidator": { "cardType": "Creature" } },
+                        "selection": { "zone": "battlefield", "predicate": { "cardType": "Creature" } },
                         "prompt": "Choose which creature to copy.",
                         "optional": {
                             "prompt": "Have Clone enter as a copy?",
@@ -1251,7 +1251,7 @@
                 },
                 "AbilityPart_ChooseObject": {
                     "inSignal": "CHOOSE_COPY", "outSignal": "CHOICE_COMPLETE", "saveAs": "ORIGINAL",
-                    "selection": { "zone": "battlefield", "targetValidator": { "cardType": "Artifact" } },
+                    "selection": { "zone": "battlefield", "predicate": { "cardType": "Artifact" } },
                     "prompt": "Choose which artifact to copy.",
                     "optional": {
                         "prompt": "Have Copy Artifact enter as a copy?",
@@ -1272,7 +1272,7 @@
         "subtypes": ["Aura"],
         "cost": "{2}{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
@@ -1300,7 +1300,7 @@
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "parts": {
                 "AbilityPart_Trigger_Dies": {
                     "subject": "THIS.attachedTo",
@@ -1325,7 +1325,7 @@
                 "AbilityPart_Target": { "saveAs": "TARGET_PLAYER", "validTargets": ["Player"] },
                 "AbilityPart_SelectObjects": {
                     "inSignal": "SPELL_RESOLVE", "zone": "battlefield", "controlledBy": "TARGET_PLAYER",
-                    "targetValidator": { "cardType": "Land" }, "saveAs": "LANDS", "outSignal": "ACTIVATE_MANA"
+                    "predicate": { "cardType": "Land" }, "saveAs": "LANDS", "outSignal": "ACTIVATE_MANA"
                 },
                 "AbilityPart_Effect_ActivateManaAbilities": {
                     "inSignal": "ACTIVATE_MANA", "player": "TARGET_PLAYER", "permanentsFrom": "LANDS", "outSignal": "CLEAR_POOL"
@@ -1347,7 +1347,7 @@
         "subtypes": ["Aura"],
         "cost": "{2}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Enchantment" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
             { "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
@@ -1362,7 +1362,7 @@
         "subtypes": ["Aura"],
         "cost": "{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "flying" } }
@@ -1377,9 +1377,9 @@
         "subtypes": ["Aura"],
         "cost": "{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "parts": {
-                "AbilityPart_CanOnlyBeBlockedBy": { "attacker": "THIS.attachedTo", "allowedSubtypes": ["Wall"] }
+                "AbilityPart_CanOnlyBeBlockedBy": { "attacker": "THIS.attachedTo", "blocker": { "cardSubtype": "Wall" } }
             } }
         ]
     },
@@ -1391,7 +1391,7 @@
         "cost": "{U}",
         "abilities": [{
             "parts": {
-                "AbilityPart_Target": { "zone": "battlefield", "targetValidator": { "cardType": "Creature" }, "saveAs": "CREATURE" },
+                "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURE" },
                 "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": {
                     "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "grant": { "keyword": "flying" }
                 }
@@ -1407,7 +1407,7 @@
         "abilities": [{
             "parts": {
                 "AbilityPart_Trigger_BecomesTapped": {
-                    "targetValidator": { "cardType": "Land", "cardSubtype": "Forest" }, "opponentOnly": true
+                    "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "opponentOnly": true
                 },
                 "AbilityPart_Effect_GainLife": { "target": "CONTROLLER", "amount": 1 }
             }
@@ -1449,7 +1449,7 @@
             "AbilityPart_Target": { "saveAs": "TARGET_PLAYER", "validTargets": ["Player"] },
             "AbilityPart_SelectObjects": {
                 "inSignal": "SPELL_RESOLVE", "zone": "battlefield", "controlledBy": "TARGET_PLAYER",
-                "targetValidator": { "cardType": "Land" }, "saveAs": "LANDS", "outSignal": "TAP_LANDS"
+                "predicate": { "cardType": "Land" }, "saveAs": "LANDS", "outSignal": "TAP_LANDS"
             },
             "AbilityPart_Effect_TapPermanents": { "inSignal": "TAP_LANDS", "permanentsFrom": "LANDS", "outSignal": "CLEAR_POOL" },
             "AbilityPart_Effect_ClearManaPool": { "inSignal": "CLEAR_POOL", "target": "TARGET_PLAYER" }
@@ -1491,7 +1491,7 @@
         "subtypes": ["Aura"],
         "cost": "{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             { "parts": {
                 "AbilityPart_AsEnters": { "outSignal": "CHOOSE_TYPE", "inSignal": "TYPE_CHOSEN" },
                 "AbilityPart_Effect_ChooseBasicLandType": {
@@ -1525,20 +1525,20 @@
         "abilities": [
             { "parts": {
                 "AbilityPart_AttackRequiresDefenderPermanent": {
-                    "attacker": "THIS", "targetValidator": { "cardType": "Land", "cardSubtype": "Island" }
+                    "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
             { "activateString": "{T}: Deal 1 damage to any target", "parts": {
                 "AbilityPart_Activate_Tap": {},
                 "AbilityPart_Target": {
-                    "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "targetValidator": { "cardType": "Creature" }
+                    "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
                 },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 1 }] }
             } },
             { "parts": {
                 "AbilityPart_SelectObjectsContinuously": {
                     "zone": "battlefield", "controlledBy": "THIS.controller",
-                    "targetValidator": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
+                    "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
                 },
                 "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "ISLANDS" },
                 "AbilityPart_Effect_SacrificePermanent": { "target": "THIS" }
@@ -1553,7 +1553,7 @@
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Enchantment" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
             { "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                 "AbilityPart_Effect_PayAnyMana": { "player": "UPKEEP_PLAYER", "saveAs": "MANA_PAID", "outSignal": "PAYMENT_COMPLETE" },
@@ -1584,7 +1584,7 @@
             },
             "AbilityPart_SelectObjects": {
                 "inSignal": "SELECT_LANDS", "zone": "battlefield", "controlledBy": "PAYER",
-                "targetValidator": { "cardType": "Land", "hasManaAbility": true }, "saveAs": "LANDS", "outSignal": "TAP_LANDS"
+                "predicate": { "cardType": "Land", "hasManaAbility": true }, "saveAs": "LANDS", "outSignal": "TAP_LANDS"
             },
             "AbilityPart_Effect_TapPermanents": { "inSignal": "TAP_LANDS", "permanentsFrom": "LANDS", "outSignal": "CLEAR_POOL" },
             "AbilityPart_Effect_ClearManaPool": { "inSignal": "CLEAR_POOL", "target": "PAYER" }
@@ -1602,7 +1602,7 @@
         "abilities": [{ "activateString": "{T}: Deal 1 damage to any target", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": {
-                "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "targetValidator": { "cardType": "Creature" }
+                "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
             },
             "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 1 }] }
         } }]
@@ -1615,7 +1615,7 @@
         "cost": "{2}{U}",
         "abilities": [{ "parts": {
             "AbilityPart_Target": {
-                "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "targetValidator": { "cardType": "Creature" }
+                "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
             },
             "AbilityPart_Effect_DealDamage": {
                 "inSignal": "SPELL_RESOLVE", "source": "THIS",
@@ -1631,7 +1631,7 @@
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             { "parts": {
                 "AbilityPart_Trigger_BecomesTapped": { "subject": "THIS.attachedTo", "storeAs": "TAPPED_LAND" },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "TAPPED_LAND.controller", "amount": 2 }] }
@@ -1650,13 +1650,13 @@
         "abilities": [
             { "parts": {
                 "AbilityPart_AttackRequiresDefenderPermanent": {
-                    "attacker": "THIS", "targetValidator": { "cardType": "Land", "cardSubtype": "Island" }
+                    "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
             { "parts": {
                 "AbilityPart_SelectObjectsContinuously": {
                     "zone": "battlefield", "controlledBy": "THIS.controller",
-                    "targetValidator": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
+                    "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
                 },
                 "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "ISLANDS" },
                 "AbilityPart_Effect_SacrificePermanent": { "target": "THIS" }
@@ -1676,7 +1676,7 @@
             "AbilityPart_Trigger_NextStep": { "inSignal": "CALL", "step": "End", "outSignal": "SELECT_CREATURES" },
             "AbilityPart_SelectObjects": {
                 "inSignal": "SELECT_CREATURES", "zone": "battlefield", "controlledBy": "PLAYER",
-                "targetValidator": { "cardType": "Creature", "excludedSubtype": "Wall", "attackedThisTurn": false, "controlledSinceTurnStart": true },
+                "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "attackedThisTurn": false, "controlledSinceTurnStart": true },
                 "saveAs": "CREATURES", "outSignal": "DESTROY"
             },
             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "CREATURES" }
@@ -1704,7 +1704,7 @@
         "types": ["Instant"],
         "cost": "{X}{U}",
         "abilities": [{ "parts": {
-            "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "targetValidator": { "manaValueEquals": "THIS.chosenX" } },
+            "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "manaValueEquals": "THIS.chosenX" } },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard" }
         } }]
     },
@@ -1731,7 +1731,7 @@
         "subtypes": ["Aura"],
         "cost": "{2}{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Artifact" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             { "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_ARTIFACT" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_ARTIFACT" }
@@ -1784,11 +1784,11 @@
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [{ "parts": {
-            "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardTypes": ["Artifact", "Creature", "Land"] } },
+            "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Creature" }, { "cardType": "Land" }] } },
             "AbilityPart_Choice": { "inSignal": "SPELL_RESOLVE", "prompt": "Tap or untap the targeted permanent?", "options": [
-                { "label": "Tap", "when": { "target": "TARGET", "targetValidator": { "tapped": false } },
+                { "label": "Tap", "when": { "target": "TARGET", "predicate": { "tapped": false } },
                     "effect": { "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "TARGET" } } },
-                { "label": "Untap", "when": { "target": "TARGET", "targetValidator": { "tapped": true } },
+                { "label": "Untap", "when": { "target": "TARGET", "predicate": { "tapped": true } },
                     "effect": { "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" } } },
                 { "label": "Leave unchanged" }
             ] }
@@ -1801,7 +1801,7 @@
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [{ "parts": {
-            "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Creature" } },
+            "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "destination": "hand" }
         } }]
     },
@@ -1821,7 +1821,7 @@
             },
             "AbilityPart_ChooseObject": {
                 "inSignal": "CHOOSE_COPY", "outSignal": "CHOICE_COMPLETE", "saveAs": "ORIGINAL",
-                "selection": { "zone": "battlefield", "targetValidator": { "cardType": "Creature" } },
+                "selection": { "zone": "battlefield", "predicate": { "cardType": "Creature" } },
                 "prompt": "Choose which creature to copy.",
                 "optional": { "prompt": "Have Vesuvan Doppelganger enter as a copy?", "acceptLabel": "Choose creature", "declineLabel": "Enter without copying" }
             },
@@ -1834,9 +1834,9 @@
                     "rulesText": "At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.",
                     "parts": {
                         "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
-                        "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "targetValidator": { "cardType": "Creature" } },
+                        "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
                         "AbilityPart_Choice": { "prompt": "Become a copy of the targeted creature?", "options": [
-                            { "label": "Copy creature", "when": { "target": "THIS", "targetValidator": { "onBattlefield": true } },
+                            { "label": "Copy creature", "when": { "target": "THIS", "predicate": { "onBattlefield": true } },
                                 "effect": { "AbilityPart_Effect_BecomeCopy": {
                                     "target": "THIS", "copyFrom": "TARGET",
                                     "modify": { "signal": "READ_COLOURS", "saveAs": "COPY" }
@@ -1866,9 +1866,9 @@
         "types": ["Sorcery"],
         "cost": "{X}{U}{U}{U}",
         "abilities": [{ "parts": {
-            "AbilityPart_Target": { "saveAs": "MOUNTAINS", "zone": "battlefield", "count": "THIS.chosenX", "targetValidator": { "cardSubtype": "Mountain" } },
+            "AbilityPart_Target": { "saveAs": "MOUNTAINS", "zone": "battlefield", "count": "THIS.chosenX", "predicate": { "cardSubtype": "Mountain" } },
             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "MOUNTAINS", "saveAs": "DESTROYED", "outSignal": "SELECT_CREATURES" },
-            "AbilityPart_SelectObjects": { "inSignal": "SELECT_CREATURES", "zone": "battlefield", "targetValidator": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
+            "AbilityPart_SelectObjects": { "inSignal": "SELECT_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
             "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
             "AbilityPart_Effect_DealDamage": { "inSignal": "DAMAGE", "source": "THIS", "assignments": [
                 { "target": "CREATURES", "amount": { "countFrom": "DESTROYED" } },
@@ -1933,7 +1933,7 @@
         "abilities": [
             {
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "BLACK_CREATURES", "zone": "battlefield", "targetValidator": { "cardType": "Creature", "colour": "B" } },
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "BLACK_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature", "colour": "B" } },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "BLACK_CREATURES", "power": 1, "toughness": 1 }
                 }
             }
@@ -1969,7 +1969,7 @@
         "subtypes": ["Aura"],
         "cost": "{2}{B}{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             {
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
@@ -1997,7 +1997,7 @@
                 "activateString": "{B}{B}: Counter target {color:G} spell",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}{B}" },
-                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell"], "targetValidator": { "colour": "G" } },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell"], "predicate": { "colour": "G" } },
                     "AbilityPart_Effect_ChangeZones": { "target": "TARGET", "destination": "graveyard" }
                 }
             }
@@ -2032,7 +2032,7 @@
                 "activateString": "{T}: Destroy target land",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "LAND", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Land" } },
+                    "AbilityPart_Target": { "saveAs": "LAND", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
                     "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "LAND" }
                 }
             },
@@ -2044,7 +2044,7 @@
                     "AbilityPart_ChooseOpponent": { "inSignal": "CHOOSE_OPPONENT", "saveAs": "OPPONENT", "outSignal": "CHOOSE_LAND" },
                     "AbilityPart_ChooseObject": {
                         "inSignal": "CHOOSE_LAND", "player": "OPPONENT",
-                        "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "targetValidator": { "cardType": "Land" } },
+                        "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "predicate": { "cardType": "Land" } },
                         "prompt": "Choose which land is sacrificed.",
                         "saveAs": "LAND", "outSignal": "SACRIFICE"
                     },
@@ -2084,7 +2084,7 @@
         "cost": "{X}{1}{B}",
         "xPaymentColour": "B",
         "abilities": [{ "parts": {
-            "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "targetValidator": { "cardType": "Creature" } },
+            "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_DrainLife": { "inSignal": "SPELL_RESOLVE", "target": "RECIPIENT", "saveAs": "LIFE", "outSignal": "GAIN" },
             "AbilityPart_Effect_GainLife": { "inSignal": "GAIN", "target": "THIS.controller", "amount": "LIFE" }
         } }]
@@ -2113,13 +2113,28 @@
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             {
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "LAND", "target": "THIS.attachedTo" },
                     "AbilityPart_SetBasicLandType": { "landsFrom": "LAND", "landType": "Swamp" }
                 }
             }
+        ]
+    },
+    {
+        "name": "Fear",
+        "image_url": "https://cards.scryfall.io/large/front/8/8/880a95a6-e0f1-4522-81c4-63b5a153fb23.jpg?1783919532",
+        "oracle_text": "Enchant creature\nEnchanted creature has fear. (It can't be blocked except by artifact creatures and/or black creatures.)",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{B}{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "parts": {
+                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "fear" } }
+            } }
         ]
     },
     {
@@ -2150,7 +2165,7 @@
         "abilities": [
             {
                 "parts": {
-                    "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "graveyard", "zoneOf": "THIS.controller", "targetValidator": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "graveyard", "zoneOf": "THIS.controller", "predicate": { "cardType": "Creature" } },
                     "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "destination": "hand" }
                 }
             }
@@ -2170,7 +2185,7 @@
                 "activateString": "{T}: Destroy target tapped creature",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Creature", "tapped": true } },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature", "tapped": true } },
                     "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
                 }
             }
@@ -2196,7 +2211,7 @@
         "abilities": [
             {
                 "parts": {
-                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Land" } },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
                 }
             }
@@ -2210,7 +2225,7 @@
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
@@ -2244,7 +2259,7 @@
         "subtypes": ["Aura"],
         "cost": "{2}{B}{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Artifact" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             {
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
@@ -2261,7 +2276,7 @@
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
@@ -2303,14 +2318,14 @@
                         "saveAs": "ZOMBIE_CREATURES",
                         "zone": "battlefield",
                         "excludeSource": true,
-                        "targetValidator": { "cardType": "Creature", "cardSubtype": "Zombie" }
+                        "predicate": { "cardType": "Creature", "cardSubtype": "Zombie" }
                     },
                     "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
                 }
             },
             {
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "targetValidator": { "cardSubtype": "Zombie" } },
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "predicate": { "cardSubtype": "Zombie" } },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ZOMBIES",
                         "grant": {

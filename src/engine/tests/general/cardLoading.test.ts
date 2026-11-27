@@ -51,10 +51,10 @@ test("should load simple creature correctly", () => {
 test("SimpleAura expands into three parts using one filter for targeting and attachment", () => {
     const opponent = game.addPlayer([]);
     const target = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
-    const targetValidator = { cardType: CardType.Creature, cardSubtype: "Wall" };
+    const predicate = { cardType: CardType.Creature, cardSubtype: "Wall" };
     const shorthand = addTestCard({
         ...cardData.find(def => def.name === "Animate Wall"),
-        abilities: [{ parts: { SimpleAura: { targetValidator } } }],
+        abilities: [{ parts: { SimpleAura: { predicate } } }],
     }, player, player.hand);
     const parts = shorthand.abilities[0].parts;
     const targeting = parts.find(part => part instanceof AbilityPart_AuraTarget);
@@ -62,7 +62,7 @@ test("SimpleAura expands into three parts using one filter for targeting and att
     const auraPart = parts.find(part => part instanceof AbilityPart_Aura);
 
     expect(parts).toHaveLength(3);
-    expect(targeting.targetValidator).toBe(attachment.targetValidator);
+    expect(targeting.predicate).toBe(attachment.predicate);
     expect(targeting.saveAs).toBe(attachment.target);
     expect(attachment.saveAs).toBe(auraPart.attachmentFrom);
     expect(targeting.validateTargets([target])).toBe(false);

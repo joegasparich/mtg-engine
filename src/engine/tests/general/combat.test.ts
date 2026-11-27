@@ -328,12 +328,14 @@ test("flyer can't be blocked by non flyer", () => {
     expect(playerActionManager.getCardActions(bears, playerB, false).length).toBe(0);
 });
 
-test("a blocker restriction accepts any configured type or subtype on the blocker", () => {
+test("a blocker restriction accepts any configured type, subtype, or colour on the blocker", () => {
     const bears = cardData[GRIZZLY_BEARS];
     const attacker = addTestCard({
         ...bears,
         abilities: [{ parts: {
-            AbilityPart_CanOnlyBeBlockedBy: { allowedTypes: [CardType.Artifact], allowedSubtypes: bears.subtypes },
+            AbilityPart_CanOnlyBeBlockedBy: { blocker: {
+                anyOf: [{ cardType: CardType.Artifact }, { cardSubtype: "Bear" }, { colour: "B" }],
+            } },
         } }],
     }, playerA, playerA.battlefield);
     const otherAttacker = addTestCard(bears, playerA, playerA.battlefield);
@@ -347,6 +349,11 @@ test("a blocker restriction accepts any configured type or subtype on the blocke
     blocker.types = [CardType.Creature];
     blocker.subtypes = bears.subtypes;
     expect(gameEventManager.checkEvent(block)).toBe(true);
+    blocker.subtypes = [];
+    blocker.colours = new Set(["B", "G"]);
+    expect(gameEventManager.checkEvent(block)).toBe(true);
+    blocker.colours = new Set(["G"]);
+    expect(gameEventManager.checkEvent(block)).toBe(false);
 });
 
 test("islandwalk prevents blocks while the defender controls a land with the Island subtype", () => {

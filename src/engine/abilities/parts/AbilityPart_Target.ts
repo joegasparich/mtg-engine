@@ -1,7 +1,7 @@
 import playerActionManager,{ type ActionTarget,getTargetTypeKey,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { getSelectionZones } from "@engine/abilities/ZoneSelection";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -10,7 +10,7 @@ import { CardObject,Spell } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 // 400.2: Hand and library are hidden zones.
@@ -22,6 +22,10 @@ const getTargetTypesByZone: Record<TargetZone, () => readonly TargetTypeKeys[]> 
     [ZoneKind.Graveyard]: () => [],
 };
 
+function usesCastingX(predicate?: CardPredicate): boolean {
+    return predicate?.manaValueEquals === "THIS.chosenX" || !!predicate?.anyOf?.some(usesCastingX);
+}
+
 @RegisterAbilityPart
 export class AbilityPart_Target extends AbilityPart {
     saveAs: string;
@@ -30,7 +34,7 @@ export class AbilityPart_Target extends AbilityPart {
     zoneOf?: GrammarKey;
     controlledBy?: GrammarKey;
     count: number | GrammarKey = 1;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
 
     get requiredCount(): number {
         const count = typeof this.count === "number" ? this.count : resolveAbilityGrammar(this.count, this.ability);
@@ -80,21 +84,19 @@ export class AbilityPart_Target extends AbilityPart {
         if (required === 0)
             return true;
         const source = this.ability.source;
-        const needsX = source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
-            && typeof this.targetValidator?.manaValueEquals === "string";
-        const maxX = needsX ? playerActionManager.maxAffordableX(source, source.owner) : undefined;
-        const canChoose = (target: ActionTarget) => {
-            if (maxX === undefined)
-                return this.canTarget(target);
-            if (!(target instanceof CardObject))
-                return false;
-            // 601.2b–c: For each candidate, try the only X that could make it legal.
-            const x = ManaUtility.getManaValue(target.cost);
-            return x <= maxX && source.withCastingX(x, () => this.canTarget(target));
-        };
+        if (source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
+            && usesCastingX(this.predicate)) {
+            // 601.2b–c: All targets must be legal for the same affordable X.
+            // Zero covers alternatives that do not depend on mana value.
+            const maxX = playerActionManager.maxAffordableX(source, source.owner);
+            const values = new Set([0]);
+            for (const target of this.candidates())
+                if (target instanceof CardObject) values.add(ManaUtility.getManaValue(target.cost));
+            return [...values].some(x => x <= maxX && source.withCastingX(x, () => this.hasLegalTargets()));
+        }
         let count = 0;
         for (const candidate of this.candidates()) {
-            if (canChoose(candidate) && ++count === required)
+            if (this.canTarget(candidate) && ++count === required)
                 return true;
         }
         return false;
@@ -126,12 +128,12 @@ export class AbilityPart_Target extends AbilityPart {
             if (targetType === TargetTypeKeys.None || !this.validTargets.includes(targetType))
                 return false;
             if (target instanceof Player)
-                return matchesTargetValidator(target, this);
+                return true;
         }
 
         // 115.5: A spell on the stack can't target itself.
         return target instanceof CardObject && (!(target instanceof Spell) || target !== this.ability.source)
-            && matchesTargetValidator(target, this)
+            && matchesCardPredicate(target, this.predicate)
             && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target));
     }
 }

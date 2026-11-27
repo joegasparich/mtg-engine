@@ -103,7 +103,7 @@ test("three simultaneous deaths resolve independently using one pre-move slate p
                 { inSignal: "READ", value: "DYING.controller", saveAs: "PLAYER" },
             ],
             AbilityPart_SelectObjects: {
-                inSignal: "READ", zone: ZoneKind.Battlefield, targetValidator: { cardType: CardType.Creature }, saveAs: "CREATURES",
+                inSignal: "READ", zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Creature }, saveAs: "CREATURES",
             },
             AbilityPart_Effect_DealDamage: { source: "THIS", assignments: [{ target: "PLAYER", amount: "AMOUNT" }] },
         } }],

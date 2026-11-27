@@ -60,10 +60,10 @@ export function isCardColour(value: unknown): value is CardColour {
     return typeof value === "string" && Object.hasOwn(colourNames, value);
 }
 
-export type TargetValidator = {
+export type CardPredicate = {
     manaValueEquals?: number | GrammarKey;
     cardType?: CardType;
-    cardTypes?: readonly CardType[];
+    anyOf?: readonly CardPredicate[];
     onBattlefield?: boolean;
     cardSubtype?: string;
     excludedSubtype?: string;
@@ -90,7 +90,7 @@ export type AbilityDef = {
     keyword?: Keyword;
     isManaAbility?: boolean;
     parts: Record<ClassName, object> & {
-        SimpleAura?: { targetValidator?: TargetValidator };
+        SimpleAura?: { predicate?: CardPredicate };
     };
 };
 
@@ -104,6 +104,7 @@ export enum Keyword {
     Banding = "banding",
     Defender = "defender",
     DoubleStrike = "double strike",
+    Fear = "fear",
     FirstStrike = "first strike",
     Flying = "flying",
     Indestructible = "indestructible",

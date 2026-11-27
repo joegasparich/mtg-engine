@@ -158,7 +158,7 @@ describe("Guardian Angel", () => {
         abilities: [{ parts: {
             AbilityPart_Target: {
                 saveAs: "VICTIM", validTargets: [TargetTypeKeys.Permanent],
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
             AbilityPart_Effect_DealDamage: { inSignal: "SPELL_RESOLVE", source: "THIS", assignments: [{ target: "VICTIM", amount: 3 }] },
         } }],
@@ -520,7 +520,7 @@ describe("Death Ward", () => {
         const removal = addTestCard({ ...deathWard, name: "Test destruction spell", abilities: [{ parts: {
             AbilityPart_Target: {
                 saveAs: "TARGET", validTargets: [TargetTypeKeys.Permanent],
-                targetValidator: { cardType: CardType.Creature, onBattlefield: true },
+                predicate: { cardType: CardType.Creature, onBattlefield: true },
             },
             AbilityPart_Effect_DestroyPermanents: { inSignal: "SPELL_RESOLVE", permanentsFrom: "TARGET" },
         } }] }, opponent, opponent.hand);
@@ -772,7 +772,7 @@ describe("Consecrate Land", () => {
 
     test("makes other Auras illegal until it leaves the battlefield", () => {
         const otherAura = { ...consecrateLand, name: "Test land Aura", abilities: [{ parts: {
-            SimpleAura: { targetValidator: { cardType: CardType.Land } },
+            SimpleAura: { predicate: { cardType: CardType.Land } },
         } }] };
         const firstAura = addTestCard(otherAura, opponent, opponent.hand);
         expect(game.stack.spellCast(opponent, firstAura, [land])).toBe(true);

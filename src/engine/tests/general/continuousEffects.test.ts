@@ -1,6 +1,6 @@
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { modifyPowerToughness } from "@engine/effects/PowerToughness";
 import { GameEvent_DeclareAttacker } from "@engine/events";
@@ -24,7 +24,7 @@ test("control and permission to attack with defender follow a live selection of 
 
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
         AbilityPart_SelectObjectsContinuously: {
-            zone: ZoneKind.Battlefield, targetValidator: { cardSubtype: "Wall" }, saveAs: "WALLS",
+            zone: ZoneKind.Battlefield, predicate: { cardSubtype: "Wall" }, saveAs: "WALLS",
         },
         AbilityPart_ControlPermanents: { permanentsFrom: "WALLS" },
         AbilityPart_CanAttackWithDefender: { permanentsFrom: "WALLS" },
@@ -52,7 +52,7 @@ test("an attack restriction follows the attacker referenced by the slate", () =>
     const opponent = game.addPlayer([]);
     const bears = cardData[GRIZZLY_BEARS];
     const source = addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_AttackRequiresDefenderPermanent: { attacker: "MARKED", targetValidator: { cardType: CardType.Land } },
+        AbilityPart_AttackRequiresDefenderPermanent: { attacker: "MARKED", predicate: { cardType: CardType.Land } },
     } }] }, player, player.battlefield);
     const other = addTestCard(bears, player, player.battlefield);
     const canAttack = (creature: Permanent) => gameEventManager.checkEvent(new GameEvent_DeclareAttacker(creature, opponent));
@@ -112,7 +112,7 @@ test("a static modifier reads a live selection from the slate until the ability 
             AbilityPart_SelectObjectsContinuously: {
                 saveAs: "TAPPED_BEARS",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature, cardSubtype: "Bear", tapped: true },
+                predicate: { cardType: CardType.Creature, cardSubtype: "Bear", tapped: true },
             },
         } }],
     }, player, player.battlefield);
@@ -154,7 +154,7 @@ test("a continuous zone selection filters by current colour alongside card type"
             AbilityPart_SelectObjectsContinuously: {
                 saveAs: "GREEN_CREATURES",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature, colour: "G" },
+                predicate: { cardType: CardType.Creature, colour: "G" },
             },
         } }],
     }, player, player.battlefield);
@@ -183,7 +183,7 @@ test("setting an object's colour updates colour-dependent ability grants", () =>
             AbilityPart_SelectObjectsContinuously: {
                 saveAs: "BLUE_CREATURES",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature, colour: "U" },
+                predicate: { cardType: CardType.Creature, colour: "U" },
             },
             AbilityPart_GrantAbilityContinuously: {
                 permanentsFrom: "BLUE_CREATURES",
@@ -216,7 +216,7 @@ test("a continuous zone selection can exclude its source across all battlefields
                 saveAs: "OTHER_CREATURES",
                 zone: ZoneKind.Battlefield,
                 excludeSource: true,
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
         } }],
     };
@@ -245,7 +245,7 @@ test("a continuous grant follows battlefield membership and card types before en
             AbilityPart_SelectObjectsContinuously: {
                 saveAs: "CREATURES",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Creature },
+                predicate: { cardType: CardType.Creature },
             },
             AbilityPart_GrantAbilityContinuously: {
                 permanentsFrom: "CREATURES",
@@ -318,13 +318,13 @@ test("the tapped filter matches only permanents in the requested state", () => {
     const inHand = addTestCard(def, player, player.hand);
     const permanent = addTestCard(def, player, player.battlefield);
 
-    expect(matchesTargetValidator(inHand, { tapped: false })).toBe(false);
-    expect(matchesTargetValidator(permanent, { tapped: false })).toBe(true);
-    expect(matchesTargetValidator(permanent, { tapped: true })).toBe(false);
+    expect(matchesCardPredicate(inHand, { tapped: false })).toBe(false);
+    expect(matchesCardPredicate(permanent, { tapped: false })).toBe(true);
+    expect(matchesCardPredicate(permanent, { tapped: true })).toBe(false);
     permanent.tapped = true;
-    expect(matchesTargetValidator(permanent, { tapped: false })).toBe(false);
-    expect(matchesTargetValidator(permanent, { tapped: true })).toBe(true);
-    expect(matchesTargetValidator(permanent, {})).toBe(true);
+    expect(matchesCardPredicate(permanent, { tapped: false })).toBe(false);
+    expect(matchesCardPredicate(permanent, { tapped: true })).toBe(true);
+    expect(matchesCardPredicate(permanent, {})).toBe(true);
 });
 
 test("setting a basic land type suppresses native abilities and leaves grants active", () => {
@@ -349,15 +349,15 @@ test("setting a basic land type suppresses native abilities and leaves grants ac
             AbilityPart_SelectObjectsContinuously: {
                 saveAs: "MOUNTAINS",
                 zone: ZoneKind.Battlefield,
-                targetValidator: { cardType: CardType.Land, baseSubtype: BasicLandType.Mountain },
+                predicate: { cardType: CardType.Land, baseSubtype: BasicLandType.Mountain },
             },
             AbilityPart_SetBasicLandType: { landsFrom: "MOUNTAINS", landType: BasicLandType.Island },
         } }],
     }, player, player.battlefield);
 
     expect(source.abilities[0].slate.MOUNTAINS).toEqual([land]);
-    expect(matchesTargetValidator(land, { cardType: CardType.Land, baseSubtype: BasicLandType.Mountain })).toBe(true);
-    expect(matchesTargetValidator(land, { cardType: CardType.Land, cardSubtype: BasicLandType.Mountain })).toBe(false);
+    expect(matchesCardPredicate(land, { cardType: CardType.Land, baseSubtype: BasicLandType.Mountain })).toBe(true);
+    expect(matchesCardPredicate(land, { cardType: CardType.Land, cardSubtype: BasicLandType.Mountain })).toBe(false);
     expect(land.subtypes).toEqual([BasicLandType.Island]);
     expect(land.abilities).toHaveLength(2);
     expect(land.abilities[0].getPotentialMana()[ManaColour.U]).toBe(1);

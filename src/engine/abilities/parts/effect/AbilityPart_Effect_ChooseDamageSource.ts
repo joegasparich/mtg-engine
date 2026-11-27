@@ -1,15 +1,15 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { CardChoicePresentation,CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { CardObject,Spell } from "@engine/GameObject";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
 
 @RegisterAbilityPart
 export class AbilityPart_Effect_ChooseDamageSource extends AbilityPart_Effect {
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     saveAs: string;
     outSignal: string;
 
@@ -18,7 +18,7 @@ export class AbilityPart_Effect_ChooseDamageSource extends AbilityPart_Effect {
         if (!player)
             return;
 
-        const eligibleSources = () => this.getDamageSources().filter(source => matchesTargetValidator(source, this));
+        const eligibleSources = () => this.getDamageSources().filter(source => matchesCardPredicate(source, this.predicate));
         const options = eligibleSources();
         if (options.length === 0)
             return;

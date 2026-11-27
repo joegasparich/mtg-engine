@@ -4,7 +4,7 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { type ObjectSelection,selectObjects } from "@engine/abilities/ZoneSelection";
 import { Battlefield } from "@engine/Zone";
 import { defineComputedProperty } from "@utility/objectUtility";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 @RegisterAbilityPart
@@ -14,7 +14,7 @@ export class AbilityPart_SelectObjectsContinuously extends AbilityPart implement
     zone?: ObjectSelection["zone"];
     zoneOf?: GrammarKey;
     controlledBy?: GrammarKey;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     excludeSource?: boolean;
     private clearSelection?: () => void;
 

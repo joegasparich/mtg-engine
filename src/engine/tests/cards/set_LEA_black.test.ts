@@ -1,5 +1,8 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
+import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import { CombatManager } from "@engine/CombatManager";
+import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { CardChoiceVisibility,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -9,6 +12,7 @@ import { StepIndex } from "@engine/Step";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
+import { WordKind } from "~/rulesWords";
 
 const def = (name: string) => cardData.find(card => card.name === name);
 let caster: Player;
@@ -59,6 +63,41 @@ describe("Bog Wraith", () => {
         startMainPhase();
         const wraith = permanent("Bog Wraith");
         expect(AbilityPart_Landwalk.hasLandwalk(wraith, BasicLandType.Swamp)).toBe(true);
+    });
+});
+
+describe("Fear", () => {
+    test("only black or artifact creatures can block the enchanted attacker while Fear is attached", () => {
+        const attacker = permanent("Merfolk of the Pearl Trident");
+        const bears = permanent("Grizzly Bears", opponent);
+        const knight = permanent("Black Knight", opponent);
+        const prism = permanent("Celestial Prism", opponent);
+        startMainPhase();
+        const fear = inHand("Fear");
+        expect(game.stack.spellCast(caster, fear, [prism])).toBe(false);
+        expect(game.stack.spellCast(caster, fear, [attacker])).toBe(true);
+        passPriorityRound();
+        const aura = caster.battlefield.objects.find(object => object.card === fear.card);
+        expect(aura.attachedTo).toBe(attacker);
+        expect(attacker.hasKeyword(Keyword.Fear)).toBe(true);
+        expect(game.stack.spellCast(caster, inHand("Animate Artifact"), [prism])).toBe(true);
+        passPriorityRound();
+
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+        // 702.36b: Either being black or being an artifact creature satisfies fear.
+        expect(CombatManager.canBlockAttacker(knight, attacker)).toBe(true);
+        expect(CombatManager.canBlockAttacker(prism, attacker)).toBe(true);
+        expect(CombatManager.canBlockAttacker(bears, attacker)).toBe(false);
+        // The colour in fear's reminder text is part of the keyword's definition.
+        gameEventManager.effects.layers.registerResolved({ select: () => [aura],
+            changes: [replaceRulesWord({ kind: WordKind.Colour, from: "B", to: "G" })] });
+        expect(CombatManager.canBlockAttacker(knight, attacker)).toBe(true);
+        expect(CombatManager.canBlockAttacker(bears, attacker)).toBe(false);
+        moveTestCard(aura, caster.graveyard);
+        expect(attacker.hasKeyword(Keyword.Fear)).toBe(false);
+        expect(CombatManager.canBlockAttacker(bears, attacker)).toBe(true);
     });
 });
 

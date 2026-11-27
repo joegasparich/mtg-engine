@@ -1,11 +1,11 @@
 import { resolveAbilityGrammar,type GrammarKey } from "@engine/abilities";
 import type { Ability } from "@engine/abilities/Ability";
-import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { game } from "@engine/Game";
 import { CardObject,GameObject,Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { type Zone,ZoneKind } from "@engine/Zone";
-import type { TargetValidator } from "~/defs";
+import type { CardPredicate } from "~/defs";
 
 export type ZoneSelection = {
     zone: ZoneKind;
@@ -13,7 +13,7 @@ export type ZoneSelection = {
     zoneOf?: GrammarKey;
     // Filter each object's controller independently of where the engine stores it.
     controlledBy?: GrammarKey;
-    targetValidator?: TargetValidator;
+    predicate?: CardPredicate;
     excludeSource?: boolean;
 };
 
@@ -21,23 +21,23 @@ export type ZoneSelection = {
 export type ObjectSelection = Omit<ZoneSelection, "zone"> & { zone?: ZoneKind | readonly ZoneKind[]; target?: GrammarKey };
 
 export function selectObjects(ability: Ability, selection: ObjectSelection) {
-    const { target, zone, zoneOf, controlledBy, targetValidator, excludeSource } = selection;
+    const { target, zone, zoneOf, controlledBy, predicate, excludeSource } = selection;
     if ((target === undefined) === (zone === undefined))
         throw new Error("An object selector requires exactly one of 'target' and 'zone'");
     if (zone !== undefined) {
-        const fromZone = (kind: ZoneKind) => selectObjectsFromZone(ability, { zone: kind, zoneOf, controlledBy, targetValidator, excludeSource });
+        const fromZone = (kind: ZoneKind) => selectObjectsFromZone(ability, { zone: kind, zoneOf, controlledBy, predicate, excludeSource });
         return typeof zone === "string" ? fromZone(zone) : [...new Set(zone)].flatMap(fromZone);
     }
 
     const object = resolveAbilityGrammar(target, ability);
     if (!object || (excludeSource && object === ability.source)
-        || (targetValidator && !(object instanceof CardObject && matchesTargetValidator(object, targetValidator))))
+        || (predicate && !(object instanceof CardObject && matchesCardPredicate(object, predicate))))
         return [];
     return [object];
 }
 
 export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection): GameObject[] {
-    const { controlledBy, targetValidator } = selection;
+    const { controlledBy, predicate } = selection;
     const controller = controlledBy ? resolveAbilityGrammar(controlledBy, ability) : undefined;
     if (controlledBy && !(controller instanceof Player))
         return [];
@@ -51,7 +51,7 @@ export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection
         (!selection.excludeSource || object !== ability.source)
         && (!battlefieldScope || (object instanceof Permanent && object.controller === scope))
         && (!controller || ("controller" in object && object.controller === controller))
-        && (!targetValidator || (object instanceof CardObject && matchesTargetValidator(object, targetValidator)))));
+        && (!predicate || (object instanceof CardObject && matchesCardPredicate(object, predicate)))));
 }
 
 type ZoneClass = abstract new () => Zone;
