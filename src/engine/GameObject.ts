@@ -68,7 +68,7 @@ export class CardObject extends GameObject {
     get chosenX() { return this.announcedX; }
 
     // 601.2b–c: Check a proposed cast with its own X before the spell enters the stack.
-    withCastingX(x: number, check: () => boolean): boolean {
+    withCastingX<T>(x: number, check: () => T): T {
         const previous = this.announcedX;
         this.announcedX = x;
         try {
@@ -487,10 +487,9 @@ export class StackAbility extends GameObject {
 
         // 608.2b: Recheck targeting restrictions against the current game state.
         const targeter = this.ability.targeter;
-        if (targeter && !targeter.validateTargets(this.targets))
+        if (targeter && !targeter.applyLegalTargets(this.targets))
             return;
 
-        targeter?.applyTargets(this.targets);
         this.ability.fireSignal(this.signal);
     }
 }

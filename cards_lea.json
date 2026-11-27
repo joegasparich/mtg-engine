@@ -1858,5 +1858,61 @@
                 "inSignal": "MODIFY_COPY", "on": "COPY", "grant": "UPKEEP", "passValues": ["UPKEEP"]
             }
         } }]
+    },
+    {
+        "name": "Volcanic Eruption",
+        "image_url": "https://cards.scryfall.io/large/front/5/4/54a40a85-b314-4ee1-bcfe-db8a80c0a35f.jpg?1783919543",
+        "rulesTextTemplate": "Destroy X target {land:Mountain:plural}. Volcanic Eruption deals damage to each creature and each player equal to the number of {land:Mountain:plural} put into a graveyard this way.",
+        "types": ["Sorcery"],
+        "cost": "{X}{U}{U}{U}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "MOUNTAINS", "zone": "battlefield", "count": "THIS.chosenX", "targetValidator": { "cardSubtype": "Mountain" } },
+            "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "MOUNTAINS", "saveAs": "DESTROYED", "outSignal": "SELECT_CREATURES" },
+            "AbilityPart_SelectObjects": { "inSignal": "SELECT_CREATURES", "zone": "battlefield", "targetValidator": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
+            "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+            "AbilityPart_Effect_DealDamage": { "inSignal": "DAMAGE", "source": "THIS", "assignments": [
+                { "target": "CREATURES", "amount": { "countFrom": "DESTROYED" } },
+                { "target": "PLAYERS", "amount": { "countFrom": "DESTROYED" } }
+            ] }
+        } }]
+    },
+    {
+        "name": "Wall of Air",
+        "image_url": "https://cards.scryfall.io/large/front/f/2/f2f26902-e940-4ac2-9695-34bcf7fe7314.jpg?1783919540",
+        "oracle_text": "Defender, flying (This creature can't attack, and it can block creatures with flying.)",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{1}{U}{U}",
+        "power": 1,
+        "toughness": 5,
+        "abilities": [{ "keyword": "defender" }, { "keyword": "flying" }]
+    },
+    {
+        "name": "Wall of Water",
+        "image_url": "https://cards.scryfall.io/large/front/8/0/80b37268-b01b-41cd-b493-be4cfbd7ea49.jpg?1783919540",
+        "oracle_text": "Defender (This creature can't attack.)\n{U}: This creature gets +1/+0 until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{1}{U}{U}",
+        "power": 0,
+        "toughness": 5,
+        "abilities": [
+            { "keyword": "defender" },
+            { "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{U}" },
+                "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+            } }
+        ]
+    },
+    {
+        "name": "Water Elemental",
+        "image_url": "https://cards.scryfall.io/large/front/f/9/f9d3ab3c-1235-407f-b419-7a6af51d7cb9.jpg?1783919541",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Elemental"],
+        "cost": "{3}{U}{U}",
+        "power": 5,
+        "toughness": 4,
+        "abilities": []
     }
 ]

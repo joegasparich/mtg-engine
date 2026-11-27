@@ -21,12 +21,16 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
         const amounts = new Map<DamageRecipient, number>();
         // CR 608.2f,h: Read recipients on resolution and deal one instruction's damage simultaneously.
         for (const { target: key, amount } of this.assignments) {
-            const target = resolveAbilityGrammar(key, this.ability);
+            const targets = this.ability.slate[key] ?? [resolveAbilityGrammar(key, this.ability)];
             const damage = typeof amount === "string" ? resolveAbilityGrammar(amount, this.ability)
                 : typeof amount === "number" ? amount : this.ability.slate[amount.countFrom]?.length ?? 0;
             // 107.1b, 120.8: Zero or negative damage produces no event.
-            if ((target instanceof Permanent || target instanceof Player) && typeof damage === "number" && damage > 0)
-                amounts.set(target, (amounts.get(target) ?? 0) + damage);
+            if (typeof damage !== "number" || damage <= 0)
+                continue;
+            for (const target of targets) {
+                if (target instanceof Permanent || target instanceof Player)
+                    amounts.set(target, (amounts.get(target) ?? 0) + damage);
+            }
         }
 
         const events = source instanceof CardObject

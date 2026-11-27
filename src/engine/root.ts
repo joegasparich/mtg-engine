@@ -13,14 +13,12 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Island: 18,
-    Forest: 6,
-    "Vesuvan Doppelganger": 10,
-    Clone: 4,
-    "Grizzly Bears": 8,
-    "Prodigal Sorcerer": 6,
-    "Air Elemental": 4,
-    Unsummon: 4,
+    Island: 22,
+    Mountain: 10,
+    "Volcanic Eruption": 8,
+    "Wall of Air": 6,
+    "Wall of Water": 8,
+    "Water Elemental": 6,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

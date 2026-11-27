@@ -17,7 +17,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,type CardColour,type CardDef,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -5439,5 +5439,97 @@ describe("Vesuvan Doppelganger", () => {
         game.stack.resolveAll();
         expect(game.hasPendingPlayerInput).toBe(false);
         expect(player.battlefield.objects[0].name).toBe(bears.name);
+    });
+});
+
+describe("Volcanic Eruption", () => {
+    const eruption = cardData.find(card => card.name === "Volcanic Eruption");
+    let caster: Player;
+    let opponent: Player;
+
+    beforeEach(() => {
+        Game.init();
+        caster = game.addPlayer(BASIC_DECK);
+        opponent = game.addPlayer(BASIC_DECK);
+        startMainPhase();
+    });
+
+    test("requires X distinct Mountains and deals damage after their destruction finishes", () => {
+        const card = addTestCard(eruption, caster, caster.hand);
+        const first = addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield);
+        const second = addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield);
+        const wall = cardData.find(def => def.name === "Wall of Air");
+        const blockers = game.players.map(player => addTestCard(wall, player, player.battlefield));
+
+        caster.manaPool[ManaColour.U] = 6;
+        new PlayerActions.PlayCard(card).perform(caster);
+        const choice = game.pendingSpellXChoice;
+        choice.submit(caster, 3);
+        expect(game.pendingSpellXChoice).toBe(choice);
+        choice.submit(caster, 2);
+        const targeter = game.pendingTargeter;
+        expect(targeter.count).toBe(2);
+        for (const invalid of [[first], [first, first], [first, blockers[0]]])
+            expect(targeter.validateTargets(invalid)).toBe(false);
+        targeter.onTargeted([first, second]);
+        expect(caster.manaPool[ManaColour.U]).toBe(1);
+
+        passPriorityRound();
+        expect(game.players.map(player => player.life)).toEqual([20, 20]);
+        chooseEarliestTimestamps(opponent, first);
+        expect(opponent.graveyard.objects.map(object => object.card)).toEqual([first.card, second.card]);
+        expect(game.players.map(player => player.life)).toEqual([18, 18]);
+        expect(blockers.map(creature => creature.damageTaken)).toEqual([2, 2]);
+    });
+
+    test("counts only legal Mountains that reach a graveyard, including when another regenerates", () => {
+        const card = addTestCard(eruption, caster, caster.hand);
+        const [destroyed, regenerated, removed] = Array.from({ length: 3 }, () =>
+            addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield));
+        makeAbility({ parts: { AbilityPart_Effect_Regenerate: { recipient: "THIS" } } }, regenerated).fireSignal("default");
+        expect(game.stack.spellCast(caster, card, [destroyed, regenerated, removed], 3)).toBe(true);
+        const returned = moveTestCard(moveTestCard(removed, opponent.hand), opponent.battlefield);
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(object => object.card)).toEqual([destroyed.card]);
+        expect(regenerated.tapped).toBe(true);
+        expect(opponent.battlefield.objects).toEqual([regenerated, returned]);
+        expect(game.players.map(player => player.life)).toEqual([19, 19]);
+    });
+
+    test("casts for {U}{U}{U} with X zero and no Mountains or damage events", () => {
+        const card = addTestCard(eruption, caster, caster.hand);
+        caster.manaPool[ManaColour.U] = 3;
+        playerActionManager.getCardActions(card, caster)[0].perform(caster);
+        game.pendingSpellXChoice.submit(caster, 0);
+        expect(game.pendingTargeter).toBeNull();
+        expect(caster.manaPool[ManaColour.U]).toBe(0);
+        expect(game.stack.objects.at(-1)).toMatchObject({ chosenX: 0, targets: [] });
+        const damage = vi.fn();
+        gameEventManager.onGamePerformed(GameEventType.DealDamage, damage);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toEqual([card.card]);
+        expect(damage).not.toHaveBeenCalled();
+    });
+});
+
+describe("Wall of Water", () => {
+    test("each blue mana buys a separate +1/+0 activation that expires at cleanup", () => {
+        Game.init();
+        const caster = game.addPlayer(BASIC_DECK);
+        game.addPlayer(BASIC_DECK);
+        startMainPhase();
+        const wall = addTestCard(cardData.find(card => card.name === "Wall of Water"), caster, caster.battlefield);
+        expect(playerActionManager.getCardActions(wall, caster)).toHaveLength(0);
+        caster.manaPool[ManaColour.U] = 2;
+        playerActionManager.getCardActions(wall, caster)[0].perform(caster);
+        playerActionManager.getCardActions(wall, caster)[0].perform(caster);
+        expect(caster.manaPool[ManaColour.U]).toBe(0);
+        expect(wall.power).toBe(0);
+        passPriorityRound();
+        expect(wall.power).toBe(1);
+        passPriorityRound();
+        expect(wall).toMatchObject({ power: 2, toughness: 5 });
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+        expect(wall).toMatchObject({ power: 0, toughness: 5 });
     });
 });

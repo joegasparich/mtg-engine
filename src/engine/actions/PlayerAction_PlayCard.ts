@@ -84,12 +84,13 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
     private chooseTargets(player: Player, x: number, mode?: number) {
         const target = this.object.getSpellTargeter(mode);
-        if (target) {
+        const count = this.object.withCastingX(x, () => target?.requiredCount ?? 0);
+        if (count) {
             if (!playerActionManager.canAutoPayManaCost(this.getCost(x), player))
                 return;
 
             // 601.2c, 601.2h
-            playerActionManager.startTargeting(this.object, target.targetTypes, target.count,
+            playerActionManager.startTargeting(this.object, target.targetTypes, count,
                 targets => this.object.withCastingX(x, () => target.validateTargets(targets)), targets => {
                     if (this.canPlay(player, mode))
                         this.castSpell(player, x, targets, mode);

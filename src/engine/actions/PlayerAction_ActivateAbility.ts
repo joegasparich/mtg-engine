@@ -27,9 +27,9 @@ export class PlayerAction_ActivateAbility extends PlayerAction<Permanent> {
             gameEventManager.addEvent(new GameEvent_ActivateAbility(player, this.object, this.ability, targets));
         };
         const targeter = this.ability.targeter;
-        if (targeter) {
+        if (targeter?.requiredCount) {
             // 602.2b and 601.2c: Choose targets before paying activation costs.
-            playerActionManager.startTargeting(this.object, targeter.targetTypes, targeter.count,
+            playerActionManager.startTargeting(this.object, targeter.targetTypes, targeter.requiredCount,
                 targets => targeter.validateTargets(targets), activate, targeter.zone, {
                     player, canSelectTarget: target => targeter.canTarget(target),
                 });

@@ -6,7 +6,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { AbilityActivator,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -239,4 +239,26 @@ test("sacrificing the source pays an activation cost before its nonmana ability 
     expect(player.life).toBe(20);
     passPriorityRound();
     expect(player.life).toBe(22);
+});
+
+test.each([true, false])("a two-target ability resolves only if a target remains legal (one remains: %s)", oneRemains => {
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Activate_Mana: { cost: "{1}" },
+        AbilityPart_Target: { count: 2, saveAs: "TARGETS", validTargets: [TargetTypeKeys.Permanent] },
+        AbilityPart_Effect_TapPermanents: { permanentsFrom: "TARGETS" },
+        AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 },
+    } }] }, player, player.battlefield);
+    const [first, second] = Array.from({ length: 2 }, () => addTestCard(cardData[FOREST], opponent, opponent.battlefield));
+    player.manaPool[ManaColour.G] = 1;
+    playerActionManager.getCardActions(source, player)[0].perform(player);
+    game.pendingTargeter.onTargeted([first, second]);
+    const returned = moveTestCard(moveTestCard(first, opponent.hand), opponent.battlefield);
+    if (!oneRemains)
+        moveTestCard(second, opponent.hand);
+    passPriorityRound();
+    expect(returned.tapped).toBe(false);
+    expect(second.tapped).toBe(oneRemains);
+    expect(player.life).toBe(oneRemains ? 21 : 20);
 });

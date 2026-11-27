@@ -29,8 +29,14 @@ export class AbilityPart_Target extends AbilityPart {
     zone?: TargetZone;
     zoneOf?: GrammarKey;
     controlledBy?: GrammarKey;
-    count = 1;
+    count: number | GrammarKey = 1;
     targetValidator?: TargetValidator;
+
+    get requiredCount(): number {
+        const count = typeof this.count === "number" ? this.count : resolveAbilityGrammar(this.count, this.ability);
+        // 107.3g: Before a spell's X is announced, its value outside the stack is zero.
+        return typeof count === "number" ? count : 0;
+    }
 
     get targetTypes(): readonly TargetTypeKeys[] {
         return this.zone ? getTargetTypesByZone[this.zone]?.() ?? [] : this.validTargets;
@@ -55,7 +61,7 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     chooseTriggerTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void) {
-        if (!this.count) {
+        if (!this.requiredCount) {
             finish([]);
             return;
         }
@@ -63,14 +69,15 @@ export class AbilityPart_Target extends AbilityPart {
         if (!this.hasLegalTargets())
             return;
 
-        playerActionManager.startTargeting(this.ability.source, this.targetTypes, this.count,
+        playerActionManager.startTargeting(this.ability.source, this.targetTypes, this.requiredCount,
             targets => this.validateTargets(targets), finish, this.zone, {
                 player, required: true, canSelectTarget: target => this.canTarget(target),
             });
     }
 
     hasLegalTargets(): boolean {
-        if (this.count === 0)
+        const required = this.requiredCount;
+        if (required === 0)
             return true;
         const source = this.ability.source;
         const needsX = source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
@@ -87,18 +94,21 @@ export class AbilityPart_Target extends AbilityPart {
         };
         let count = 0;
         for (const candidate of this.candidates()) {
-            if (canChoose(candidate) && ++count === this.count)
+            if (canChoose(candidate) && ++count === required)
                 return true;
         }
         return false;
     }
 
     validateTargets(targets: readonly ActionTarget[]): boolean {
-        return targets.length === this.count && new Set(targets).size === this.count && targets.every(target => this.canTarget(target));
+        return targets.length === this.requiredCount && new Set(targets).size === targets.length && targets.every(target => this.canTarget(target));
     }
 
-    applyTargets(targets: readonly ActionTarget[]) {
-        this.ability.slate[this.saveAs] = targets;
+    applyLegalTargets(targets: readonly ActionTarget[]): boolean {
+        // 608.2b: A spell or ability still resolves if at least one chosen target remains legal.
+        const legal = targets.filter(target => this.canTarget(target));
+        this.ability.slate[this.saveAs] = legal;
+        return targets.length === 0 || legal.length > 0;
     }
 
     canTarget(target: ActionTarget): boolean {

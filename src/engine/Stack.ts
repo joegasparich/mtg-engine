@@ -171,12 +171,10 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     private resolveSpellEffects(spell: Spell): boolean {
-        // 400.7 and 608.2b: A target that changed zones is a different object.
         const target = spell.spellTargeter;
-        if (target && !target.validateTargets(spell.targets))
+        if (target && !target.applyLegalTargets(spell.targets))
             return false;
 
-        target?.applyTargets(spell.targets);
         for (const ability of spell.abilities)
             ability.fireSignal(HardcodedSignals.SpellResolve);
         return true;
