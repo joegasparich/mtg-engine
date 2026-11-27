@@ -10,12 +10,13 @@ import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } f
 import { GameEvent_CheckAttachment } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaAmount,ManaCost,ManaUtility } from "@engine/mana";
+import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { Battlefield,Zone } from "@engine/Zone";
 import { removeItem } from "@utility/arrayUtility";
 import { type AbilityDef,type CardColour,type CardDef,definitionColours,CardType,Keyword } from "~/defs";
+import { readWord,WordKind } from "~/rulesWords";
 
 let idCounter = 0;
 
@@ -99,6 +100,11 @@ export class CardObject extends GameObject {
     get cost() { return this.characteristics.cost; }
     set cost(cost: ManaCost) { this.baseValues.cost = cost; this.changed(); }
     get variableManaSymbols() { return ManaUtility.countVariableSymbols(this.def.cost); }
+    get xPaymentColour() {
+        const { definition, wordReplacements } = this.characteristics;
+        const colour = definition.xPaymentColour;
+        return colour ? ManaColour[readWord(colour, WordKind.Colour, wordReplacements)] : ManaColour.Generic;
+    }
     get colours() { return this.characteristics.colours; }
     set colours(value: ReadonlySet<CardColour>) {
         const colours = new Set(value);

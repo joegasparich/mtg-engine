@@ -156,6 +156,34 @@ test("announces a safe affordable X, with cancellation before mana is paid", () 
     expect(player.manaPool[ManaColour.U]).toBe(0);
 });
 
+test("a spending restriction applies to every X without changing the spell's mana cost on the stack", () => {
+    game.addPlayer([]);
+    startMainPhase();
+    const spell = addTestCard({
+        ...cardData[GRIZZLY_BEARS], types: [CardType.Sorcery], cost: "{X}{X}{1}{U}",
+        xPaymentColour: "G", abilities: [],
+    }, player, player.hand);
+    player.manaPool[ManaColour.U] = 1;
+    player.manaPool[ManaColour.G] = 4;
+    const action = new PlayerActions.PlayCard(spell);
+    action.perform(player);
+    expect(game.pendingSpellXChoice.max).toBe(1);
+    game.pendingSpellXChoice.submit(player, null);
+
+    player.manaPool[ManaColour.R] = 6;
+    action.perform(player);
+    const choice = game.pendingSpellXChoice;
+    expect(choice.max).toBe(2);
+    player.manaPool[ManaColour.G] = 3;
+    choice.submit(player, 2);
+    expect(game.pendingSpellXChoice).toBe(choice);
+    const forest = addTestCard(cardData[FOREST], player, player.battlefield);
+    choice.submit(player, 2);
+    expect(forest.tapped).toBe(true);
+    expect(player.manaPool).toEqual([0, 0, 0, 5, 0, 0]);
+    expect(game.stack.objects.at(-1)).toMatchObject({ chosenX: 2, cost: [0, 1, 0, 0, 0, 0, 5] });
+});
+
 test("manaValueEquals accepts a number or a numeric slate reference", () => {
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const forest = addForestToHand(player);

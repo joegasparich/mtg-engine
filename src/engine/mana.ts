@@ -62,9 +62,9 @@ export namespace ManaUtility {
         return cost?.reduce((total, amount) => total + amount, 0) ?? 0;
     }
 
-    export function withX(cost: Readonly<ManaCost>, symbols: number, x: number): ManaCost {
+    export function withX(cost: Readonly<ManaCost>, symbols: number, x: number, colour = ManaColour.Generic): ManaCost {
         const total: ManaCost = [...cost];
-        total[ManaColour.Generic] += symbols * x;
+        total[colour] += symbols * x;
         return total;
     }
 

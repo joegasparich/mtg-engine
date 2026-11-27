@@ -109,8 +109,9 @@ export class PlayerAction_PlayCard extends PlayerAction {
     }
 
     private getCost(x: number) {
+        // CR 107.4b, 601.2h: A restriction on spending mana applies only to payment.
         return this.object.variableManaSymbols
-            ? ManaUtility.withX(this.object.cost, this.object.variableManaSymbols, x)
+            ? ManaUtility.withX(this.object.cost, this.object.variableManaSymbols, x, this.object.xPaymentColour)
             : this.object.cost;
     }
 

@@ -4,6 +4,7 @@ import { replaceRulesWord } from "@engine/effects/TextChanges";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Spell } from "@engine/GameObject";
+import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { addTestCard } from "@engine/tests/testData";
 import { BasicLandType,CardType } from "~/defs";
@@ -32,6 +33,16 @@ test("colour substitutions compose in order and leave literal names, mana symbol
         { kind: WordKind.BasicLandType, from: Island, to: Forest },
         { kind: WordKind.Colour, from: "G", to: "U" },
     ])).toBe("Red Ward gives protection from blue. Blue spells cost {R}. Fetch a Forest.");
+});
+
+test("changing the colour word for X affects only that card's payment restriction", () => {
+    const def = cardData.find(card => card.name === "Drain Life");
+    const edited = addTestCard(def, player, player.hand);
+    const other = addTestCard(def, player, player.hand);
+    layers.registerResolved({ select: () => [edited], changes: [replaceRulesWord({ kind: WordKind.Colour, from: "B", to: "R" })] });
+    expect(edited.xPaymentColour).toBe(ManaColour.R);
+    expect(other.xPaymentColour).toBe(ManaColour.B);
+    expect(edited.cost).toEqual(other.cost);
 });
 
 test("part fields and nested filters read the current word while slate keys and shared definitions stay literal", () => {

@@ -7,7 +7,7 @@ import { GameEvent_ActivateAbility } from "@engine/events";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaAmount,ManaCost,ManaUtility } from "@engine/mana";
+import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
@@ -161,7 +161,11 @@ class PlayerActionManager {
             return -1;
 
         const total = game.infiniteMana ? Number.MAX_SAFE_INTEGER : ManaUtility.asGeneric(available);
-        return Math.floor((total - fixed) / object.variableManaSymbols);
+        let budget = total - fixed;
+        const colour = object.xPaymentColour;
+        if (!game.infiniteMana && colour !== ManaColour.Generic)
+            budget = Math.min(budget, available[colour] - object.cost[colour]);
+        return Math.floor(budget / object.variableManaSymbols);
     }
 
     public payManaCost(cost: Readonly<ManaCost>, actor: Player,

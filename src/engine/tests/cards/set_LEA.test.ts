@@ -7,6 +7,8 @@ import { PlayerActions } from "@engine/actions";
 import { type CardObject,type Permanent,type Spell,StackAbility } from "@engine/GameObject";
 import { type Zone,ZoneKind } from "@engine/Zone";
 import { CombatManager } from "@engine/CombatManager";
+import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
+import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { CardChoiceVisibility,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DeclareAttacker,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision,OptionalDecision } from "@engine/events";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
@@ -68,6 +70,80 @@ describe("Disenchant", () => {
         passPriorityRound();
         expect(returned.zone).toBe(opponent.battlefield);
         expect(caster.graveyard.objects.map(object => object.card)).toEqual([card.card]);
+    });
+});
+
+describe("Drain Life", () => {
+    const def = cardData.find(card => card.name === "Drain Life");
+    let caster: Player;
+    let opponent: Player;
+    let card: CardObject;
+
+    beforeEach(() => {
+        Game.init();
+        caster = game.addPlayer([]);
+        opponent = game.addPlayer([]);
+        startMainPhase();
+        card = addTestCard(def, caster, caster.hand);
+    });
+
+    test("spends only black on X and caps the gain at the player's life before damage", () => {
+        caster.manaPool[ManaColour.B] = 5;
+        caster.manaPool[ManaColour.G] = 3;
+        opponent.life = 2;
+        new PlayerActions.PlayCard(card).perform(caster);
+        const choice = game.pendingSpellXChoice;
+        expect(choice.max).toBe(4);
+        choice.submit(caster, 5);
+        expect(game.pendingSpellXChoice).toBe(choice);
+        choice.submit(caster, 4);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 2, 0]);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([22, -2]);
+    });
+
+    test("uses the creature's full toughness despite existing damage", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        gameEventManager.addEvent(new GameEvent_DealDamage(bears, bears, 1));
+        expect(game.stack.spellCast(caster, card, [bears], 5)).toBe(true);
+        passPriorityRound();
+        expect(caster.life).toBe(22);
+        expect(opponent.graveyard.objects[0].card).toBe(bears.card);
+    });
+
+    test.each([[0, 0, 0], [5, 2, 3], [5, 5, 0]])("X=%i with %i damage prevented gains %i life", (x, shield, dealt) => {
+        if (shield)
+            gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+                kind: ContinuousEffectKind.DamageEffect,
+                rule: { kind: DamagePreventionKind.Points, target: opponent, amount: shield },
+            });
+        expect(game.stack.spellCast(caster, card, [opponent], x)).toBe(true);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([20 + dealt, 20 - dealt]);
+    });
+
+    test("counts both portions of a partially redirected hit after prevention", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+            kind: ContinuousEffectKind.DamageEffect,
+            rule: { kind: DamageRedirectionKind.Points, recipient: opponent, destination: bears, amount: 2 },
+        });
+        gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+            kind: ContinuousEffectKind.DamageEffect,
+            rule: { kind: DamagePreventionKind.Points, target: bears, amount: 1 },
+        });
+        expect(game.stack.spellCast(caster, card, [opponent], 4)).toBe(true);
+        passPriorityRound();
+        expect([caster.life, opponent.life, bears.damageTaken]).toEqual([23, 18, 1]);
+    });
+
+    test("gains no life if the target leaves before resolution", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        expect(game.stack.spellCast(caster, card, [bears], 3)).toBe(true);
+        moveTestCard(bears, opponent.hand);
+        passPriorityRound();
+        expect(caster.life).toBe(20);
     });
 });
 

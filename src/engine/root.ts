@@ -15,10 +15,10 @@ declare global {
 const playtestDeck = Object.entries({
     Swamp: 28,
     Forest: 4,
-    "Demonic Hordes": 4,
+    "Drain Life": 4,
     "Dark Ritual": 4,
     "Demonic Tutor": 4,
-    "Raise Dead": 4,
+    "Wall of Bone": 4,
     "Drudge Skeletons": 4,
     "Black Knight": 4,
     "Grizzly Bears": 4,

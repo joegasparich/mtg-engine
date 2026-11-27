@@ -12,6 +12,7 @@ export interface CardDef {
     subtypes?: string[],
     colours?: readonly CardColour[],
     cost: string, // {3}{G}{G}
+    xPaymentColour?: CardColour,
     power: number,
     toughness: number,
     abilities: AbilityDef[],
