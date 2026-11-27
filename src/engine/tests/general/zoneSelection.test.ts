@@ -1,6 +1,7 @@
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { getObjectsFromSlateInZones,selectObjectsFromZone } from "@engine/abilities/ZoneSelection";
 import { PlayerAction_ActivateAbility,TargetType,TargetTypeKeys } from "@engine/actions";
+import { CardChoiceVisibility } from "@engine/events";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type EventCheck,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -261,7 +262,10 @@ test("selection from the shared stack supports spells and stack abilities", () =
     expect(selectObjectsFromZone(ability, { zone: ZoneKind.Battlefield, targetValidator })).toEqual([source]);
 });
 
-test("a resolving ability can choose a card from a zone and pass it to another effect", () => {
+test.each([
+    { zone: ZoneKind.Graveyard, visibility: CardChoiceVisibility.Public },
+    { zone: ZoneKind.Library, visibility: CardChoiceVisibility.Private },
+] as const)("a resolving ability can choose a $zone card and pass it to another effect", ({ zone, visibility }) => {
     Game.init();
     const player = game.addPlayer([]);
     const opponent = game.addPlayer([]);
@@ -269,19 +273,20 @@ test("a resolving ability can choose a card from a zone and pass it to another e
         ...cardData[GRIZZLY_BEARS],
         abilities: [{ parts: {
             AbilityPart_ChooseObject: {
-                selection: { zone: ZoneKind.Graveyard, zoneOf: "THIS.controller", targetValidator: { cardType: CardType.Creature } },
+                selection: { zone, zoneOf: "THIS.controller", targetValidator: { cardType: CardType.Creature } },
                 prompt: "Choose a creature card to return.", saveAs: "CHOSEN", outSignal: "RETURN",
             },
             AbilityPart_Effect_ChangeZones: { inSignal: "RETURN", target: "CHOSEN", destination: ZoneKind.Hand },
         } }],
     }, player, player.battlefield);
     const [ability] = source.abilities;
-    const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.graveyard);
-    const forest = addTestCard(cardData[FOREST], player, player.graveyard);
-    addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+    const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player[zone]);
+    const forest = addTestCard(cardData[FOREST], player, player[zone]);
+    addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent[zone]);
 
     ability.fireSignal("default");
     const choice = game.pendingResolutionChoice;
+    expect(choice.visibility).toBe(visibility);
     expect(choice.options).toEqual([bears]);
     choice.submit(opponent, [bears]);
     choice.submit(player, [forest]);

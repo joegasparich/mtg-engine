@@ -1,0 +1,286 @@
+import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import { CardChoiceVisibility,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
+import Game,{ game } from "@engine/Game";
+import { ManaColour } from "@engine/mana";
+import type Player from "@engine/Player";
+import { StepIndex } from "@engine/Step";
+import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { BasicLandType,Keyword } from "~/defs";
+import { cardData } from "~/index";
+
+const def = (name: string) => cardData.find(card => card.name === name);
+let caster: Player;
+let opponent: Player;
+
+beforeEach(() => {
+    Game.init();
+    caster = game.addPlayer([]);
+    opponent = game.addPlayer([]);
+});
+
+function permanent(name: string, owner = caster) {
+    return addTestCard(def(name), owner, owner.battlefield);
+}
+
+function inHand(name: string, owner = caster) {
+    return addTestCard(def(name), owner, owner.hand);
+}
+
+describe("Bad Moon", () => {
+    test("affects black creatures on both sides as their colors change", () => {
+        startMainPhase();
+        const moon = permanent("Bad Moon");
+        const knight = permanent("Black Knight");
+        const zombie = permanent("Scathe Zombies", opponent);
+        const bears = permanent("Grizzly Bears", opponent);
+        expect([knight.power, zombie.power, bears.power]).toEqual([3, 3, 2]);
+        expect(game.stack.spellCast(caster, inHand("Deathlace"), [bears])).toBe(true);
+        passPriorityRound();
+        expect(bears).toMatchObject({ power: 3, toughness: 3 });
+        moveTestCard(moon, caster.graveyard);
+        expect([knight.power, zombie.power, bears.power]).toEqual([2, 2, 2]);
+    });
+});
+
+describe("Black Knight", () => {
+    test("has first strike and protection from white", () => {
+        startMainPhase();
+        const knight = permanent("Black Knight");
+        expect(knight.hasKeyword(Keyword.FirstStrike)).toBe(true);
+        expect(game.stack.spellCast(caster, inHand("Holy Strength"), [knight])).toBe(false);
+        expect(game.stack.spellCast(caster, inHand("Unholy Strength"), [knight])).toBe(true);
+    });
+});
+
+describe("Bog Wraith", () => {
+    test("has swampwalk", () => {
+        startMainPhase();
+        const wraith = permanent("Bog Wraith");
+        expect(AbilityPart_Landwalk.hasLandwalk(wraith, BasicLandType.Swamp)).toBe(true);
+    });
+});
+
+describe.each([
+    ["Cursed Land", "Forest", "Celestial Prism"],
+    ["Warp Artifact", "Celestial Prism", "Forest"],
+])("%s", (name, valid, invalid) => {
+    test("enchants the specified permanent and damages its controller on their upkeep", () => {
+        startMainPhase();
+        const aura = inHand(name);
+        const target = permanent(valid, opponent);
+        expect(game.stack.spellCast(caster, aura, [permanent(invalid, opponent)])).toBe(false);
+        expect(game.stack.spellCast(caster, aura, [target])).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([20, 19]);
+    });
+});
+
+describe("Dark Ritual", () => {
+    test("spends one black mana and adds three only on resolution", () => {
+        startMainPhase();
+        caster.manaPool[ManaColour.B] = 1;
+        playerActionManager.getCardActions(inHand("Dark Ritual"), caster)[0].perform(caster);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        passPriorityRound();
+        expect(caster.manaPool[ManaColour.B]).toBe(3);
+        expect(opponent.manaPool[ManaColour.B]).toBe(0);
+    });
+});
+
+describe("Deathgrip", () => {
+    test("counters a green spell for two black mana", () => {
+        startMainPhase();
+        const grip = permanent("Deathgrip");
+        const green = inHand("Grizzly Bears", opponent);
+        expect(game.stack.spellCast(opponent, inHand("Air Elemental", opponent))).toBe(true);
+        expect(game.stack.spellCast(opponent, green)).toBe(true);
+        const [blueSpell, greenSpell] = game.stack.objects;
+        caster.manaPool[ManaColour.B] = 2;
+        playerActionManager.getCardActions(grip, caster)[0].perform(caster);
+        expect(game.pendingTargeter.validateTargets([blueSpell])).toBe(false);
+        game.pendingTargeter.onTargeted([greenSpell]);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(card => card.card)).toContain(green.card);
+        expect(game.stack.objects).toEqual([blueSpell]);
+    });
+});
+
+describe("Deathlace", () => {
+    test("a recolored creature spell enters the battlefield black", () => {
+        startMainPhase();
+        expect(game.stack.spellCast(opponent, inHand("Grizzly Bears", opponent))).toBe(true);
+        expect(game.stack.spellCast(caster, inHand("Deathlace"), [game.stack.objects[0]])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(opponent.battlefield.objects[0].colours).toEqual(new Set(["B"]));
+    });
+});
+
+describe("Demonic Tutor", () => {
+    test("privately searches the caster's library and shuffles after the card moves", () => {
+        startMainPhase();
+        const chosen = addTestCard(def("Forest"), caster, caster.library);
+        const other = addTestCard(def("Bad Moon"), caster, caster.library);
+        addTestCard(def("Swamp"), opponent, opponent.library);
+        const shuffle = vi.spyOn(caster.library, "shuffle").mockImplementation(() => {
+            expect(caster.library.objects).toEqual([other]);
+            expect(caster.hand.objects.map(card => card.card)).toContain(chosen.card);
+        });
+        const opposingShuffle = vi.spyOn(opponent.library, "shuffle");
+        expect(game.stack.spellCast(caster, inHand("Demonic Tutor"))).toBe(true);
+        passPriorityRound();
+        const choice = game.pendingResolutionChoice;
+        expect(choice.visibility).toBe(CardChoiceVisibility.Private);
+        expect(choice.player).toBe(caster);
+        expect(new Set(choice.options)).toEqual(new Set([chosen, other]));
+        expect(shuffle).not.toHaveBeenCalled();
+        choice.submit(caster, [chosen]);
+        expect(shuffle).toHaveBeenCalledTimes(1);
+        expect(opposingShuffle).not.toHaveBeenCalled();
+    });
+
+    test("still shuffles an empty library", () => {
+        startMainPhase();
+        const shuffle = vi.spyOn(caster.library, "shuffle");
+        expect(game.stack.spellCast(caster, inHand("Demonic Tutor"))).toBe(true);
+        passPriorityRound();
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect(shuffle).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe.each(["Drudge Skeletons", "Wall of Bone", "Will-o'-the-Wisp"])("%s", name => {
+    test("spends one black mana to regenerate itself once", () => {
+        startMainPhase();
+        const creature = permanent(name);
+        caster.manaPool[ManaColour.B] = 1;
+        playerActionManager.getCardActions(creature, caster)[0].perform(caster);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(creature));
+        expect(creature.zone).toBe(caster.battlefield);
+        expect(creature.tapped).toBe(true);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(creature));
+        expect(caster.graveyard.objects.map(card => card.card)).toContain(creature.card);
+    });
+});
+
+describe("Evil Presence", () => {
+    test("changes the enchanted land's type and intrinsic mana ability", () => {
+        startMainPhase();
+        const forest = permanent("Forest", opponent);
+        expect(game.stack.spellCast(caster, inHand("Evil Presence"), [forest])).toBe(true);
+        passPriorityRound();
+        expect(forest.subtypes).toEqual([BasicLandType.Swamp]);
+        expect(forest.getPotentialMana(opponent)[ManaColour.B]).toBe(1);
+        expect(forest.getPotentialMana(opponent)[ManaColour.G]).toBe(0);
+        moveTestCard(caster.battlefield.objects[0], caster.graveyard);
+        expect(forest.subtypes).toEqual([BasicLandType.Forest]);
+    });
+});
+
+describe("Frozen Shade", () => {
+    test("successive activations stack until cleanup", () => {
+        startMainPhase();
+        const shade = permanent("Frozen Shade");
+        caster.manaPool[ManaColour.B] = 2;
+        for (let i = 0; i < 2; i++) {
+            playerActionManager.getCardActions(shade, caster)[0].perform(caster);
+            passPriorityRound();
+        }
+        expect(shade).toMatchObject({ power: 2, toughness: 3 });
+        gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+        expect(shade).toMatchObject({ power: 0, toughness: 1 });
+    });
+});
+
+describe("Raise Dead", () => {
+    test("returns only a creature card from the caster's graveyard", () => {
+        startMainPhase();
+        const own = addTestCard(def("Scathe Zombies"), caster, caster.graveyard);
+        const theirs = addTestCard(def("Frozen Shade"), opponent, opponent.graveyard);
+        const spell = inHand("Raise Dead");
+        const land = addTestCard(def("Swamp"), caster, caster.graveyard);
+        expect(game.stack.spellCast(caster, spell, [theirs])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [land])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [own])).toBe(true);
+        passPriorityRound();
+        expect(caster.hand.objects.map(card => card.card)).toContain(own.card);
+    });
+});
+
+describe("Royal Assassin", () => {
+    test.each([true, false])("rechecks the target's tapped status (untap in response: %s)", untap => {
+        const assassin = permanent("Royal Assassin");
+        startMainPhase();
+        const victim = permanent("Scathe Zombies", opponent);
+        expect(playerActionManager.getCardActions(assassin, caster)).toEqual([]);
+        gameEventManager.addEvent(new GameEvent_TapCard(victim));
+        playerActionManager.getCardActions(assassin, caster)[0].perform(caster);
+        game.pendingTargeter.onTargeted([victim]);
+        expect(assassin.tapped).toBe(true);
+        if (untap)
+            gameEventManager.addEvent(new GameEvent_UntapCard(victim));
+        passPriorityRound();
+        expect(opponent.graveyard.objects.some(card => card.card === victim.card)).toBe(!untap);
+    });
+});
+
+describe("Sinkhole", () => {
+    test("destroys a target land", () => {
+        startMainPhase();
+        const spell = inHand("Sinkhole");
+        const land = permanent("Forest", opponent);
+        expect(game.stack.spellCast(caster, spell, [permanent("Frozen Shade")])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [land])).toBe(true);
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(card => card.card)).toContain(land.card);
+    });
+});
+
+describe.each([
+    { name: "Unholy Strength", power: 4, toughness: 3 },
+    { name: "Weakness", power: 0, toughness: 1 },
+])("$name", ({ name, power, toughness }) => {
+    test("modifies the enchanted creature while attached", () => {
+        startMainPhase();
+        const creature = permanent("Grizzly Bears", opponent);
+        expect(game.stack.spellCast(caster, inHand(name), [creature])).toBe(true);
+        passPriorityRound();
+        expect(creature).toMatchObject({ power, toughness });
+        moveTestCard(caster.battlefield.objects[0], caster.graveyard);
+        expect(creature).toMatchObject({ power: 2, toughness: 2 });
+    });
+});
+
+describe("Zombie Master", () => {
+    test("grants swampwalk and regeneration to other Zombies under either player's control", () => {
+        startMainPhase();
+        const lord = permanent("Zombie Master");
+        const friendly = permanent("Scathe Zombies");
+        const opposing = permanent("Scathe Zombies", opponent);
+        for (const zombie of [friendly, opposing]) {
+            expect(AbilityPart_Landwalk.hasLandwalk(zombie, BasicLandType.Swamp)).toBe(true);
+            expect(zombie.abilities.some(ability => ability.activatable)).toBe(true);
+        }
+        expect(AbilityPart_Landwalk.hasLandwalk(lord, BasicLandType.Swamp)).toBe(false);
+        expect(lord.abilities.some(ability => ability.activatable)).toBe(false);
+        caster.manaPool[ManaColour.B] = 1;
+        playerActionManager.getCardActions(friendly, caster)[0].perform(caster);
+        passPriorityRound();
+        moveTestCard(lord, caster.graveyard);
+        expect(AbilityPart_Landwalk.hasLandwalk(opposing, BasicLandType.Swamp)).toBe(false);
+        expect(opposing.abilities.some(ability => ability.activatable)).toBe(false);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(friendly));
+        expect(friendly.zone).toBe(caster.battlefield);
+        expect(friendly.tapped).toBe(true);
+    });
+});

@@ -1923,5 +1923,355 @@
         "subtypes": ["Aura"],
         "cost": "{1}{B}",
         "abilities": [{ "parts": { "AbilityPart_AnimateDead": {} } }]
+    },
+    {
+        "name": "Bad Moon",
+        "image_url": "https://cards.scryfall.io/large/front/e/c/ecdddb5a-e8b4-4c16-a431-6104b4ad899e.jpg?1664925084",
+        "rulesTextTemplate": "{color:B:capital} creatures get +1/+1.",
+        "types": ["Enchantment"],
+        "cost": "{1}{B}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "BLACK_CREATURES", "zone": "battlefield", "targetValidator": { "cardType": "Creature", "colour": "B" } },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "BLACK_CREATURES", "power": 1, "toughness": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Black Knight",
+        "image_url": "https://cards.scryfall.io/large/front/2/3/237f4aba-d33e-400d-8045-96fe1a38d046.jpg?1664925091",
+        "rulesTextTemplate": "First strike\nProtection from {color:W}",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Knight"],
+        "cost": "{B}{B}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [{ "keyword": "first strike" }, { "parts": { "AbilityPart_Protection": { "colour": "W" } } }]
+    },
+    {
+        "name": "Bog Wraith",
+        "image_url": "https://cards.scryfall.io/large/front/5/3/537e3c59-668e-48a5-a8da-5708f625170f.jpg?1664925112",
+        "rulesTextTemplate": "{land:Swamp:walk} (This creature can't be blocked as long as defending player controls {land:Swamp:article}.)",
+        "types": ["Creature"],
+        "subtypes": ["Wraith"],
+        "cost": "{3}{B}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [{ "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } }]
+    },
+    {
+        "name": "Cursed Land",
+        "image_url": "https://cards.scryfall.io/large/front/f/f/ff8bec8a-4707-4964-b932-544a936281f7.jpg?1664925119",
+        "oracle_text": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{2}{B}{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            {
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Dark Ritual",
+        "image_url": "https://cards.scryfall.io/large/front/f/d/fdb2f93b-3278-4b42-9fde-163b735da738.jpg?1664925141",
+        "oracle_text": "Add {B}{B}{B}.",
+        "types": ["Instant"],
+        "cost": "{B}",
+        "abilities": [{ "parts": { "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}{B}{B}" } } }]
+    },
+    {
+        "name": "Deathgrip",
+        "image_url": "https://cards.scryfall.io/large/front/e/6/e61395e8-b807-4283-b5b5-bf95954ba534.jpg?1664925154",
+        "rulesTextTemplate": "{B}{B}: Counter target {color:G} spell.",
+        "types": ["Enchantment"],
+        "cost": "{B}{B}",
+        "abilities": [
+            {
+                "activateString": "{B}{B}: Counter target {color:G} spell",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{B}{B}" },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell"], "targetValidator": { "colour": "G" } },
+                    "AbilityPart_Effect_ChangeZones": { "target": "TARGET", "destination": "graveyard" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Deathlace",
+        "image_url": "https://cards.scryfall.io/large/front/9/3/9306554c-6834-4e83-a6ae-8d6c4c225523.jpg?1664925168",
+        "rulesTextTemplate": "Target spell or permanent becomes {color:B}.",
+        "types": ["Instant"],
+        "cost": "{B}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "B" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Demonic Tutor",
+        "image_url": "https://cards.scryfall.io/large/front/c/4/c46ba8df-834e-47f0-981b-a296e79a2288.jpg?1664925183",
+        "oracle_text": "Search your library for a card, put that card into your hand, then shuffle.",
+        "types": ["Sorcery"],
+        "cost": "{1}{B}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_ChooseObject": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "selection": { "zone": "library", "zoneOf": "THIS.controller" },
+                        "prompt": "Choose a card from your library.",
+                        "saveAs": "CARD",
+                        "outSignal": "FOUND"
+                    },
+                    "AbilityPart_Effect_ChangeZones": { "inSignal": "FOUND", "target": "CARD", "destination": "hand", "outSignal": "SELECT_PLAYER" },
+                    "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYER", "target": "THIS.controller", "saveAs": "PLAYER", "outSignal": "SHUFFLE" },
+                    "AbilityPart_Effect_ShuffleLibrary": { "inSignal": "SHUFFLE", "playersFrom": "PLAYER" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Drudge Skeletons",
+        "image_url": "https://cards.scryfall.io/large/front/1/b/1b566d35-af4e-464b-8d9e-ea898a1bbad4.jpg?1664925198",
+        "oracle_text": "{B}: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Skeleton"],
+        "cost": "{1}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "activateString": "{B}: Regenerate this creature",
+                "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
+            }
+        ]
+    },
+    {
+        "name": "Evil Presence",
+        "image_url": "https://cards.scryfall.io/large/front/2/3/2314dcb0-cbdd-4c11-b8dd-69176303c4b3.jpg?1664925205",
+        "rulesTextTemplate": "Enchant land\nEnchanted land is {land:Swamp:article}.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Land" } } } },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "LAND", "target": "THIS.attachedTo" },
+                    "AbilityPart_SetBasicLandType": { "landsFrom": "LAND", "landType": "Swamp" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Frozen Shade",
+        "image_url": "https://cards.scryfall.io/large/front/4/2/422c80ce-635a-4112-a60e-8e41da061b6f.jpg?1664932143",
+        "oracle_text": "{B}: This creature gets +1/+1 until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Shade"],
+        "cost": "{2}{B}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            {
+                "activateString": "{B}: This creature gets +1/+1 until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{B}" },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1, "toughness": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Raise Dead",
+        "image_url": "https://cards.scryfall.io/large/front/3/a/3ac38813-21ba-4161-b2b0-dda9e62e8c83.jpg?1664925333",
+        "oracle_text": "Return target creature card from your graveyard to your hand.",
+        "types": ["Sorcery"],
+        "cost": "{B}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "graveyard", "zoneOf": "THIS.controller", "targetValidator": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "destination": "hand" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Royal Assassin",
+        "image_url": "https://cards.scryfall.io/large/front/4/a/4aea6d51-ea3d-4893-8b39-4a6f63ec0af9.jpg?1664925342",
+        "oracle_text": "{T}: Destroy target tapped creature.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Assassin"],
+        "cost": "{1}{B}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "activateString": "{T}: Destroy target tapped creature",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Creature", "tapped": true } },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Scathe Zombies",
+        "image_url": "https://cards.scryfall.io/large/front/3/8/386d1117-afe6-4c6f-8bb7-001812d25974.jpg?1687905609",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Zombie"],
+        "cost": "{2}{B}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": []
+    },
+    {
+        "name": "Sinkhole",
+        "image_url": "https://cards.scryfall.io/large/front/8/7/875737f1-bc26-42a4-ac8f-a2dc8bd55e43.jpg?1664925393",
+        "oracle_text": "Destroy target land.",
+        "types": ["Sorcery"],
+        "cost": "{B}{B}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Land" } },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Unholy Strength",
+        "image_url": "https://cards.scryfall.io/large/front/5/a/5af8018f-1529-409d-abbf-d1e3e70067fe.jpg?1664925409",
+        "oracle_text": "Enchant creature\nEnchanted creature gets +2/+1.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": 2, "toughness": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wall of Bone",
+        "image_url": "https://cards.scryfall.io/large/front/5/3/53ac8245-b43c-4358-bfcf-2c6755263da6.jpg?1664932144",
+        "oracle_text": "Defender\n{B}: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Skeleton", "Wall"],
+        "cost": "{2}{B}",
+        "power": 1,
+        "toughness": 4,
+        "abilities": [
+            { "keyword": "defender" },
+            {
+                "activateString": "{B}: Regenerate this creature",
+                "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
+            }
+        ]
+    },
+    {
+        "name": "Warp Artifact",
+        "image_url": "https://cards.scryfall.io/large/front/6/3/636c64a3-4455-46af-bbeb-69a7be005ec3.jpg?1664925425",
+        "oracle_text": "Enchant artifact\nAt the beginning of the upkeep of enchanted artifact's controller, this Aura deals 1 damage to that player.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{2}{B}{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Artifact" } } } },
+            {
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Weakness",
+        "image_url": "https://cards.scryfall.io/large/front/3/6/36ca06a1-9b9a-49a2-9c47-9b72228621bc.jpg?1559591434",
+        "oracle_text": "Enchant creature\nEnchanted creature gets -2/-1.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{B}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "targetValidator": { "cardType": "Creature" } } } },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": -2, "toughness": -1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Will-o'-the-Wisp",
+        "image_url": "https://cards.scryfall.io/large/front/3/2/32c2a459-13c6-4662-9114-b374b9f4574d.jpg?1664932495",
+        "oracle_text": "Flying\n{B}: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Spirit"],
+        "cost": "{B}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "activateString": "{B}: Regenerate this creature",
+                "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
+            }
+        ]
+    },
+    {
+        "name": "Zombie Master",
+        "image_url": "https://cards.scryfall.io/large/front/c/2/c2db7731-0314-4a7f-88aa-3f085cfdb4e7.jpg?1664925458",
+        "rulesTextTemplate": "Other Zombie creatures have {land:Swamp:walk}.\nOther Zombies have \"{B}: Regenerate this permanent.\"",
+        "types": ["Creature"],
+        "subtypes": ["Zombie"],
+        "cost": "{1}{B}{B}",
+        "power": 2,
+        "toughness": 3,
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": {
+                        "saveAs": "ZOMBIE_CREATURES",
+                        "zone": "battlefield",
+                        "excludeSource": true,
+                        "targetValidator": { "cardType": "Creature", "cardSubtype": "Zombie" }
+                    },
+                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
+                }
+            },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "targetValidator": { "cardSubtype": "Zombie" } },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ZOMBIES",
+                        "grant": {
+                            "activateString": "{B}: Regenerate this permanent",
+                            "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
+                        }
+                    }
+                }
+            }
+        ]
     }
 ]
