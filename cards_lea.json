@@ -1,80 +1,5 @@
 [
     {
-        "name": "Grizzly Bears",
-        "image_url": "https://cards.scryfall.io/large/front/b/f/bf11596e-e798-4126-b56c-e23a1ca2a25d.jpg?1783919471",
-        "oracle_text": "",
-        "types": ["Creature"],
-        "subtypes": ["Bear"],
-        "cost": "{1}{G}",
-        "power": 2,
-        "toughness": 2
-    },
-    {
-        "name": "Mons's Goblin Raiders",
-        "image_url": "https://cards.scryfall.io/large/front/3/4/34ac4e28-1677-4f88-9b1a-7a32635f0ab2.jpg?1664925688",
-        "oracle_text": "",
-        "types": ["Creature"],
-        "subtypes": ["Goblin"],
-        "cost": "{R}",
-        "power": 1,
-        "toughness": 1
-    },
-    {
-        "name": "Air Elemental",
-        "image_url": "https://cards.scryfall.io/large/front/2/2/2299d07b-f6d2-4f9c-bc15-24620ccf2a26.jpg?1664924688",
-        "oracle_text": "",
-        "types": ["Creature"],
-        "subtypes": ["Elemental"],
-        "cost": "{3}{U}{U}",
-        "power": 4,
-        "toughness": 4,
-        "abilities": [
-            {
-                "keyword": "flying"
-            }
-        ]
-    },
-    {
-        "name": "Ancestral Recall",
-        "image_url": "https://cards.scryfall.io/large/front/7/1/71283e4c-efd9-4a96-991c-6bbb169b99e7.jpg?1664924695",
-        "oracle_text": "Target player draws three cards.",
-        "types": ["Instant"],
-        "cost": "{U}",
-        "abilities": [
-            {
-                "parts": {
-                    "AbilityPart_Target": {
-                        "saveAs": "TARGET_PLAYER",
-                        "validTargets": ["Player"]
-                    },
-                    "AbilityPart_Effect_DrawCards": {
-                        "inSignal": "SPELL_RESOLVE",
-                        "playersFrom": "TARGET_PLAYER",
-                        "count": 3
-                    }
-                }
-            }
-        ]
-    },
-    {
-        "name": "Wall of Swords",
-        "image_url": "https://cards.scryfall.io/large/front/2/c/2ca96f03-51a2-4c98-8b1a-71db8fd3f3bb.jpg?1783919570",
-        "oracle_text": "Defender (This creature can't attack.)\nFlying",
-        "types": ["Creature"],
-        "cost": "{3}{W}",
-        "power": 3,
-        "toughness": 5,
-        "abilities": [
-            {
-                "keyword": "defender"
-            },
-            {
-                "keyword": "flying"
-            }
-        ],
-        "subtypes": ["Wall"]
-    },
-    {
         "name": "Animate Wall",
         "image_url": "https://cards.scryfall.io/large/front/8/1/8102657a-bdb1-49e7-94f2-ab885f9ff35a.jpg?1783919594",
         "oracle_text": "Enchant Wall\nEnchanted Wall can attack as though it didn't have defender.",
@@ -300,108 +225,6 @@
         ]
     },
     {
-        "name": "Green Ward",
-        "image_url": "https://cards.scryfall.io/large/front/4/e/4e265847-739d-47aa-8d99-24aff4d78e64.jpg?1783919582",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:G}. This effect doesn't remove this Aura.",
-        "types": ["Enchantment"],
-        "subtypes": ["Aura"],
-        "cost": "{W}",
-        "abilities": [
-            {
-                "parts": {
-                    "SimpleAura": {
-                        "predicate": { "cardType": "Creature" }
-                    }
-                }
-            },
-            {
-                "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
-                        "permanentsFrom": "ENCHANTED_CREATURE",
-                        "saveAs": "GRANTED_PROTECTION",
-                        "grant": {
-                            "parts": {
-                                "AbilityPart_Protection": { "colour": "G" }
-                            }
-                        }
-                    },
-                    "AbilityPart_KeepGrantingAuraAttached": {
-                        "grantsFrom": "GRANTED_PROTECTION"
-                    }
-                }
-            }
-        ]
-    },
-    {
-        "name": "Red Ward",
-        "image_url": "https://cards.scryfall.io/large/front/3/6/36df52ab-62bd-4a48-8c34-856e20a517c3.jpg?1783919574",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:R}. This effect doesn't remove this Aura.",
-        "types": ["Enchantment"],
-        "subtypes": ["Aura"],
-        "cost": "{W}",
-        "abilities": [
-            {
-                "parts": {
-                    "SimpleAura": {
-                        "predicate": { "cardType": "Creature" }
-                    }
-                }
-            },
-            {
-                "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
-                        "permanentsFrom": "ENCHANTED_CREATURE",
-                        "saveAs": "GRANTED_PROTECTION",
-                        "grant": {
-                            "parts": {
-                                "AbilityPart_Protection": { "colour": "R" }
-                            }
-                        }
-                    },
-                    "AbilityPart_KeepGrantingAuraAttached": {
-                        "grantsFrom": "GRANTED_PROTECTION"
-                    }
-                }
-            }
-        ]
-    },
-    {
-        "name": "White Ward",
-        "image_url": "https://cards.scryfall.io/large/front/d/d/dda1b5c6-ba71-4573-b4a8-872df961cc90.jpg?1783919567",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:W}. This effect doesn't remove this Aura.",
-        "types": ["Enchantment"],
-        "subtypes": ["Aura"],
-        "cost": "{W}",
-        "abilities": [
-            {
-                "parts": {
-                    "SimpleAura": {
-                        "predicate": { "cardType": "Creature" }
-                    }
-                }
-            },
-            {
-                "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
-                        "permanentsFrom": "ENCHANTED_CREATURE",
-                        "saveAs": "GRANTED_PROTECTION",
-                        "grant": {
-                            "parts": {
-                                "AbilityPart_Protection": { "colour": "W" }
-                            }
-                        }
-                    },
-                    "AbilityPart_KeepGrantingAuraAttached": {
-                        "grantsFrom": "GRANTED_PROTECTION"
-                    }
-                }
-            }
-        ]
-    },
-    {
         "name": "Circle of Protection: Blue",
         "image_url": "https://cards.scryfall.io/large/front/4/d/4dd460dc-8d50-4a8e-bb34-aa421a72fcdc.jpg?1783919589",
         "rulesTextTemplate": "{1}: The next time a {color:U} source of your choice would deal damage to you this turn, prevent that damage.",
@@ -586,6 +409,68 @@
         ]
     },
     {
+        "name": "Farmstead",
+        "image_url": "https://cards.scryfall.io/large/front/0/b/0b4a1194-ce5d-4491-9700-1a1abc6ee8e4.jpg?1783919584",
+        "oracle_text": "Enchant land\nEnchanted land has \"At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.\"",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{W}{W}{W}",
+        "abilities": [
+            {
+                "parts": {
+                    "SimpleAura": {
+                        "predicate": { "cardType": "Land" }
+                    },
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ENCHANTED_LAND",
+                        "grant": {
+                            "parts": {
+                                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                                "AbilityPart_Effect_ChooseManaPayment": { "cost": "{W}{W}", "onPaySignal": "GAIN_LIFE" },
+                                "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Green Ward",
+        "image_url": "https://cards.scryfall.io/large/front/4/e/4e265847-739d-47aa-8d99-24aff4d78e64.jpg?1783919582",
+        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:G}. This effect doesn't remove this Aura.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{W}",
+        "abilities": [
+            {
+                "parts": {
+                    "SimpleAura": {
+                        "predicate": { "cardType": "Creature" }
+                    }
+                }
+            },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ENCHANTED_CREATURE",
+                        "saveAs": "GRANTED_PROTECTION",
+                        "grant": {
+                            "parts": {
+                                "AbilityPart_Protection": { "colour": "G" }
+                            }
+                        }
+                    },
+                    "AbilityPart_KeepGrantingAuraAttached": {
+                        "grantsFrom": "GRANTED_PROTECTION"
+                    }
+                }
+            }
+        ]
+    },
+    {
         "name": "Guardian Angel",
         "image_url": "https://cards.scryfall.io/large/front/e/7/e74b0d4c-2a22-46ff-a852-d44306c5a731.jpg?1783919582",
         "oracle_text": "Prevent the next X damage that would be dealt to any target this turn. Until end of turn, you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage that would be dealt to that permanent or player this turn.",
@@ -636,34 +521,6 @@
                         "AbilityPart_Effect_PreventDamage": { "inSignal": "SPELL_RESOLVE", "target": "RECIPIENT", "amount": 3 }
                     }
                 }]
-            }
-        ]
-    },
-    {
-        "name": "Farmstead",
-        "image_url": "https://cards.scryfall.io/large/front/0/b/0b4a1194-ce5d-4491-9700-1a1abc6ee8e4.jpg?1783919584",
-        "oracle_text": "Enchant land\nEnchanted land has \"At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.\"",
-        "types": ["Enchantment"],
-        "subtypes": ["Aura"],
-        "cost": "{W}{W}{W}",
-        "abilities": [
-            {
-                "parts": {
-                    "SimpleAura": {
-                        "predicate": { "cardType": "Land" }
-                    },
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
-                    "AbilityPart_GrantAbilityContinuously": {
-                        "permanentsFrom": "ENCHANTED_LAND",
-                        "grant": {
-                            "parts": {
-                                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
-                                "AbilityPart_Effect_ChooseManaPayment": { "cost": "{W}{W}", "onPaySignal": "GAIN_LIFE" },
-                                "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
-                            }
-                        }
-                    }
-                }
             }
         ]
     },
@@ -756,33 +613,6 @@
                         "inSignal": "SWAMPS_SELECTED",
                         "source": "THIS",
                         "assignments": [{ "target": "UPKEEP_PLAYER", "amount": { "countFrom": "SWAMPS" } }]
-                    }
-                }
-            }
-        ]
-    },
-    {
-        "name": "Lord of Atlantis",
-        "image_url": "https://cards.scryfall.io/large/front/8/f/8f005191-0e0e-4ba3-acde-9c279ca589f6.jpg?1783919555",
-        "rulesTextTemplate": "Other Merfolk get +1/+1 and have {land:Island:walk}. (They can't be blocked as long as defending player controls {land:Island:article}.)",
-        "types": ["Creature"],
-        "subtypes": ["Merfolk"],
-        "cost": "{U}{U}",
-        "power": 2,
-        "toughness": 2,
-        "abilities": [
-            {
-                "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
-                        "saveAs": "OTHER_MERFOLK",
-                        "zone": "battlefield",
-                        "excludeSource": true,
-                        "predicate": { "cardSubtype": "Merfolk" }
-                    },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
-                    "AbilityPart_GrantAbilityContinuously": {
-                        "permanentsFrom": "OTHER_MERFOLK",
-                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Island" } } }
                     }
                 }
             }
@@ -897,6 +727,40 @@
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "W" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Red Ward",
+        "image_url": "https://cards.scryfall.io/large/front/3/6/36df52ab-62bd-4a48-8c34-856e20a517c3.jpg?1783919574",
+        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:R}. This effect doesn't remove this Aura.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{W}",
+        "abilities": [
+            {
+                "parts": {
+                    "SimpleAura": {
+                        "predicate": { "cardType": "Creature" }
+                    }
+                }
+            },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ENCHANTED_CREATURE",
+                        "saveAs": "GRANTED_PROTECTION",
+                        "grant": {
+                            "parts": {
+                                "AbilityPart_Protection": { "colour": "R" }
+                            }
+                        }
+                    },
+                    "AbilityPart_KeepGrantingAuraAttached": {
+                        "grantsFrom": "GRANTED_PROTECTION"
+                    }
                 }
             }
         ]
@@ -1066,6 +930,24 @@
         ]
     },
     {
+        "name": "Wall of Swords",
+        "image_url": "https://cards.scryfall.io/large/front/2/c/2ca96f03-51a2-4c98-8b1a-71db8fd3f3bb.jpg?1783919570",
+        "oracle_text": "Defender (This creature can't attack.)\nFlying",
+        "types": ["Creature"],
+        "cost": "{3}{W}",
+        "power": 3,
+        "toughness": 5,
+        "abilities": [
+            {
+                "keyword": "defender"
+            },
+            {
+                "keyword": "flying"
+            }
+        ],
+        "subtypes": ["Wall"]
+    },
+    {
         "name": "White Knight",
         "image_url": "https://cards.scryfall.io/large/front/3/2/32683d26-4b59-4460-b507-f3ab21daf151.jpg?1783919568",
         "rulesTextTemplate": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from {color:B} (This creature can't be blocked, targeted, dealt damage, or enchanted by anything {color:B}.)",
@@ -1077,6 +959,40 @@
         "abilities": [
             { "keyword": "first strike" },
             { "parts": { "AbilityPart_Protection": { "colour": "B" } } }
+        ]
+    },
+    {
+        "name": "White Ward",
+        "image_url": "https://cards.scryfall.io/large/front/d/d/dda1b5c6-ba71-4573-b4a8-872df961cc90.jpg?1783919567",
+        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:W}. This effect doesn't remove this Aura.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{W}",
+        "abilities": [
+            {
+                "parts": {
+                    "SimpleAura": {
+                        "predicate": { "cardType": "Creature" }
+                    }
+                }
+            },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ENCHANTED_CREATURE",
+                        "saveAs": "GRANTED_PROTECTION",
+                        "grant": {
+                            "parts": {
+                                "AbilityPart_Protection": { "colour": "W" }
+                            }
+                        }
+                    },
+                    "AbilityPart_KeepGrantingAuraAttached": {
+                        "grantsFrom": "GRANTED_PROTECTION"
+                    }
+                }
+            }
         ]
     },
     {
@@ -1101,23 +1017,37 @@
         ]
     },
     {
-        "name": "Black Lotus",
-        "image_url": "https://cards.scryfall.io/large/front/3/a/3a10650e-58f7-4a99-a77d-3f42d61ecf93.jpg?1783919447",
-        "oracle_text": "{T}, Sacrifice this artifact: Add three mana of any one color.",
-        "types": ["Artifact"],
-        "cost": "{0}",
+        "name": "Air Elemental",
+        "image_url": "https://cards.scryfall.io/large/front/2/2/2299d07b-f6d2-4f9c-bc15-24620ccf2a26.jpg?1664924688",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Elemental"],
+        "cost": "{3}{U}{U}",
+        "power": 4,
+        "toughness": 4,
         "abilities": [
             {
-                "activateString": "{T}, Sacrifice Black Lotus: Add three mana of any one color",
-                "isManaAbility": true,
+                "keyword": "flying"
+            }
+        ]
+    },
+    {
+        "name": "Ancestral Recall",
+        "image_url": "https://cards.scryfall.io/large/front/7/1/71283e4c-efd9-4a96-991c-6bbb169b99e7.jpg?1664924695",
+        "oracle_text": "Target player draws three cards.",
+        "types": ["Instant"],
+        "cost": "{U}",
+        "abilities": [
+            {
                 "parts": {
-                    "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Activate_Sacrifice": {},
-                    "AbilityPart_Effect_ChooseColour": {
-                        "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN"
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET_PLAYER",
+                        "validTargets": ["Player"]
                     },
-                    "AbilityPart_Effect_AddMana": {
-                        "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR", "amount": 3
+                    "AbilityPart_Effect_DrawCards": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "playersFrom": "TARGET_PLAYER",
+                        "count": 3
                     }
                 }
             }
@@ -1133,29 +1063,6 @@
         "abilities": [
             { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             { "parts": { "AbilityPart_AnimateArtifact": {} } }
-        ]
-    },
-    {
-        "name": "Celestial Prism",
-        "image_url": "https://cards.scryfall.io/large/front/1/f/1f3c5029-6a06-4048-8ad6-f193f7feddf4.jpg?1783919447",
-        "oracle_text": "{2}, {T}: Add one mana of any color.",
-        "types": ["Artifact"],
-        "cost": "{3}",
-        "abilities": [
-            {
-                "activateString": "{2}, {T}: Add one mana of any color",
-                "isManaAbility": true,
-                "parts": {
-                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
-                    "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Effect_ChooseColour": {
-                        "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN"
-                    },
-                    "AbilityPart_Effect_AddMana": {
-                        "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR"
-                    }
-                }
-            }
         ]
     },
     {
@@ -1238,6 +1145,21 @@
         ]
     },
     {
+        "name": "Control Magic",
+        "image_url": "https://cards.scryfall.io/large/front/0/4/04cbe4e4-37a3-49fb-81bd-85f1b06687df.jpg?1783919562",
+        "oracle_text": "Enchant creature\nYou control enchanted creature.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{2}{U}{U}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "parts": {
+                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
+            } }
+        ]
+    },
+    {
         "name": "Copy Artifact",
         "image_url": "https://cards.scryfall.io/large/front/1/e/1e346604-ce68-4216-aa62-022f459f35ef.jpg?1783919561",
         "oracle_text": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
@@ -1263,21 +1185,6 @@
                 }
             }
         }]
-    },
-    {
-        "name": "Control Magic",
-        "image_url": "https://cards.scryfall.io/large/front/0/4/04cbe4e4-37a3-49fb-81bd-85f1b06687df.jpg?1783919562",
-        "oracle_text": "Enchant creature\nYou control enchanted creature.",
-        "types": ["Enchantment"],
-        "subtypes": ["Aura"],
-        "cost": "{2}{U}{U}",
-        "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
-            } }
-        ]
     },
     {
         "name": "Counterspell",
@@ -1412,6 +1319,33 @@
                 "AbilityPart_Effect_GainLife": { "target": "CONTROLLER", "amount": 1 }
             }
         }]
+    },
+    {
+        "name": "Lord of Atlantis",
+        "image_url": "https://cards.scryfall.io/large/front/8/f/8f005191-0e0e-4ba3-acde-9c279ca589f6.jpg?1783919555",
+        "rulesTextTemplate": "Other Merfolk get +1/+1 and have {land:Island:walk}. (They can't be blocked as long as defending player controls {land:Island:article}.)",
+        "types": ["Creature"],
+        "subtypes": ["Merfolk"],
+        "cost": "{U}{U}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": {
+                        "saveAs": "OTHER_MERFOLK",
+                        "zone": "battlefield",
+                        "excludeSource": true,
+                        "predicate": { "cardSubtype": "Merfolk" }
+                    },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "OTHER_MERFOLK",
+                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Island" } } }
+                    }
+                }
+            }
+        ]
     },
     {
         "name": "Magical Hack",
@@ -2343,6 +2277,72 @@
                             "activateString": "{B}: Regenerate this permanent",
                             "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
                         }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Mons's Goblin Raiders",
+        "image_url": "https://cards.scryfall.io/large/front/3/4/34ac4e28-1677-4f88-9b1a-7a32635f0ab2.jpg?1664925688",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Goblin"],
+        "cost": "{R}",
+        "power": 1,
+        "toughness": 1
+    },
+    {
+        "name": "Grizzly Bears",
+        "image_url": "https://cards.scryfall.io/large/front/b/f/bf11596e-e798-4126-b56c-e23a1ca2a25d.jpg?1783919471",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Bear"],
+        "cost": "{1}{G}",
+        "power": 2,
+        "toughness": 2
+    },
+    {
+        "name": "Black Lotus",
+        "image_url": "https://cards.scryfall.io/large/front/3/a/3a10650e-58f7-4a99-a77d-3f42d61ecf93.jpg?1783919447",
+        "oracle_text": "{T}, Sacrifice this artifact: Add three mana of any one color.",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "activateString": "{T}, Sacrifice Black Lotus: Add three mana of any one color",
+                "isManaAbility": true,
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Activate_Sacrifice": {},
+                    "AbilityPart_Effect_ChooseColour": {
+                        "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN"
+                    },
+                    "AbilityPart_Effect_AddMana": {
+                        "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR", "amount": 3
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Celestial Prism",
+        "image_url": "https://cards.scryfall.io/large/front/1/f/1f3c5029-6a06-4048-8ad6-f193f7feddf4.jpg?1783919447",
+        "oracle_text": "{2}, {T}: Add one mana of any color.",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [
+            {
+                "activateString": "{2}, {T}: Add one mana of any color",
+                "isManaAbility": true,
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_ChooseColour": {
+                        "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN"
+                    },
+                    "AbilityPart_Effect_AddMana": {
+                        "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR"
                     }
                 }
             }
