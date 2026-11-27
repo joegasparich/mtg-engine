@@ -238,3 +238,9 @@ test("an attachment effect can move an Aura to another legal recipient", () => {
     ability.fireSignal("default");
     expect(attached.attachedTo).toBe(otherCreature);
 });
+
+test("a battlefield Aura cannot enchant a creature card in a graveyard", () => {
+    const card = moveTestCard(target, opponent.graveyard);
+    expect(aura.canAttachTo(card)).toBe(false);
+    expect(game.stack.spellCast(caster, aura, [card])).toBe(false);
+});

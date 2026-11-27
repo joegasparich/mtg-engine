@@ -30,7 +30,7 @@ export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((
 
 type ZoneChangeOptions = {
     controller?: Player;
-    attachedTo?: Permanent;
+    attachedTo?: CardObject;
     illegalAttachmentDestination?: Graveyard;
     targets?: readonly ActionTarget[];
     chosenX?: number;

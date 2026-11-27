@@ -1,11 +1,11 @@
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
-import type { Permanent } from "@engine/GameObject";
+import type { CardObject,Permanent } from "@engine/GameObject";
 import { Battlefield } from "@engine/Zone";
 
 export class GameEvent_AttachPermanent extends GameEvent {
     type = GameEventType.AttachPermanent;
 
-    constructor(readonly permanent: Permanent, readonly target: Permanent) {
+    constructor(readonly permanent: Permanent, readonly target: CardObject) {
         super();
         this.label = `${permanent.logName} attached to ${target.logName}`;
     }

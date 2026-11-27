@@ -3,7 +3,7 @@ import { resolveAbilityGrammar,type GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesTargetValidator } from "@engine/abilities/TargetValidator";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
-import { Permanent } from "@engine/GameObject";
+import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager from "@engine/events/GameEventManager";
 import { Battlefield } from "@engine/Zone";
@@ -44,7 +44,7 @@ export class AbilityPart_Attach extends AbilityPart_Effect {
         }
     }
 
-    canAttachTo(target: Permanent) {
-        return matchesTargetValidator(target, this);
+    canAttachTo(target: CardObject) {
+        return target.zone instanceof Battlefield && matchesTargetValidator(target, this);
     }
 }

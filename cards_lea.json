@@ -1914,5 +1914,14 @@
         "power": 5,
         "toughness": 4,
         "abilities": []
+    },
+    {
+        "name": "Animate Dead",
+        "image_url": "https://cards.scryfall.io/large/front/c/c/cccab61e-11af-441b-8f85-a9b4f1f721cf.jpg?1783919538",
+        "oracle_text": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets -1/-0.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{B}",
+        "abilities": [{ "parts": { "AbilityPart_AnimateDead": {} } }]
     }
 ]

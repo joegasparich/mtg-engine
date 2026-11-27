@@ -251,10 +251,11 @@ export class CardObject extends GameObject {
         return modes.get(mode);
     }
 
-    canAttachTo(target: Permanent): boolean {
+    canAttachTo(target: CardObject): boolean {
         // 701.3a: Check the attachment's own restrictions and effects on the intended recipient.
-        return target.id !== this.id && target.zone instanceof Battlefield
-            && this.abilities.every(ability => ability.parts.every(part => part.canAttachTo?.(target) ?? true))
+        const restrictions = this.abilities.flatMap(ability => ability.parts).filter(part => part.canAttachTo);
+        return target !== this && (restrictions.length ? restrictions.every(part => part.canAttachTo(target))
+            : target.zone instanceof Battlefield)
             && gameEventManager.checkEvent(new GameEvent_CheckAttachment(this, target));
     }
 
@@ -288,8 +289,8 @@ export class Permanent extends CardObject {
         previous?.();
     }
 
-    private attachment?: Permanent;
-    private observedAttachment?: Permanent;
+    private attachment?: CardObject;
+    private observedAttachment?: CardObject;
     private baseController: Player;
     private currentController: Player;
     private readonly controlOrAttachmentListeners = new Set<() => void>();
@@ -300,7 +301,7 @@ export class Permanent extends CardObject {
     set tapped(value: boolean) { this.isTapped = value; this.changed(); }
     damageTaken = 0;
 
-    constructor(card: Card, controller: Player, attachedTo?: Permanent) {
+    constructor(card: Card, controller: Player, attachedTo?: CardObject) {
         super(card);
         this.baseController = this.currentController = controller;
         this.controlledSinceTurn = game?.options ? game.turnNumber : -1;
@@ -360,9 +361,9 @@ export class Permanent extends CardObject {
 
     get attachedTo() { return this.attachment; }
 
-    set attachedTo(target: Permanent | undefined) { this.attachTo(target); }
+    set attachedTo(target: CardObject | undefined) { this.attachTo(target); }
 
-    attachTo(target: Permanent | undefined, timestamp?: number) {
+    attachTo(target: CardObject | undefined, timestamp?: number) {
         if (this.attachment === target)
             return;
 

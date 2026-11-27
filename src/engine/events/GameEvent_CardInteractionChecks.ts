@@ -15,7 +15,7 @@ export class GameEvent_CheckAttachment extends GameEvent {
     type = GameEventType.CheckAttachment;
     label = "";
 
-    constructor(readonly attachment: CardObject, readonly recipient: Permanent) {
+    constructor(readonly attachment: CardObject, readonly recipient: CardObject) {
         super();
     }
 }
