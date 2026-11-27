@@ -1,15 +1,17 @@
-import type { GrammarKey } from "@engine/abilities";
+import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { selectObjectsFromZone,type ZoneSelection } from "@engine/abilities/ZoneSelection";
 import { CardChoicePresentation,CardChoiceVisibility,type OptionalChoiceDetails,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
+import Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
 @RegisterAbilityPart
 export class AbilityPart_ChooseObject extends AbilityPart_Effect {
     selection: ZoneSelection;
+    player?: GrammarKey;
     saveAs: GrammarKey;
     prompt: string;
     optional?: Pick<OptionalChoiceDetails, "prompt" | "acceptLabel" | "declineLabel">;
@@ -17,7 +19,8 @@ export class AbilityPart_ChooseObject extends AbilityPart_Effect {
 
     perform() {
         const { ability, selection } = this;
-        const player = ability.controller ?? ability.source.controller;
+        const player = this.player === undefined ? ability.controller ?? ability.source.controller
+            : resolveAbilityGrammar(this.player, ability);
         const finish = (cards: readonly CardObject[]) => {
             ability.slate[this.saveAs] = cards;
             if (this.outSignal)
@@ -25,7 +28,7 @@ export class AbilityPart_ChooseObject extends AbilityPart_Effect {
         };
         const eligible = () => selectObjectsFromZone(ability, selection);
         const options = eligible().filter((object): object is CardObject => object instanceof CardObject);
-        if (!player || !options.length) {
+        if (!(player instanceof Player) || !options.length) {
             finish([]);
             return;
         }

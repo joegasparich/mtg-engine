@@ -1,6 +1,6 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { CardChoiceVisibility,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { CardChoiceVisibility,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
@@ -121,6 +121,87 @@ describe("Deathlace", () => {
         passPriorityRound();
         passPriorityRound();
         expect(opponent.battlefield.objects[0].colours).toEqual(new Set(["B"]));
+    });
+});
+
+describe("Demonic Hordes", () => {
+    test("can destroy a land in response to its upkeep trigger and still owes the sacrifice", () => {
+        startMainPhase();
+        const hordes = permanent("Demonic Hordes");
+        const ownLand = permanent("Swamp");
+        const theirLand = permanent("Forest", opponent);
+        expect(playerActionManager.getCardActions(hordes, caster)).toEqual([]);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+
+        playerActionManager.getCardActions(hordes, caster)[0].perform(caster);
+        expect(game.pendingTargeter.validateTargets([hordes])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([ownLand])).toBe(true);
+        game.pendingTargeter.onTargeted([theirLand]);
+        expect(hordes.tapped).toBe(true);
+        expect(theirLand.zone).toBe(opponent.battlefield);
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(object => object.card)).toContain(theirLand.card);
+        passPriorityRound();
+        expect(game.pendingManaPaymentChoice).toBeNull();
+        const choice = game.pendingResolutionChoice;
+        expect(choice.player).toBe(opponent);
+        expect(choice.options).toEqual([ownLand]);
+        choice.submit(opponent, [ownLand]);
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(ownLand.card);
+    });
+
+    test.each([ManaPaymentDecision.Pay, ManaPaymentDecision.Decline])("resolves the optional upkeep payment (%s)", decision => {
+        game.startGame();
+        const hordes = permanent("Demonic Hordes");
+        const swamps = Array.from({ length: 3 }, () => permanent("Swamp"));
+        const theirLand = permanent("Forest", opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        const payment = game.pendingManaPaymentChoice;
+        expect(payment).toMatchObject({ player: caster, cost: "{B}{B}{B}" });
+        payment.submit(caster, decision);
+        expect(swamps.every(land => land.tapped === (decision === ManaPaymentDecision.Pay))).toBe(true);
+        expect(hordes.tapped).toBe(decision === ManaPaymentDecision.Decline);
+        if (decision === ManaPaymentDecision.Decline) {
+            const choice = game.pendingResolutionChoice;
+            expect(choice.player).toBe(opponent);
+            expect(choice.options).toEqual(swamps);
+            choice.submit(caster, [swamps[0]]);
+            choice.submit(opponent, [theirLand]);
+            expect(game.pendingResolutionChoice).toBe(choice);
+            choice.submit(opponent, [swamps[1]]);
+            expect(caster.graveyard.objects.map(object => object.card)).toEqual([swamps[1].card]);
+        } else {
+            expect(caster.graveyard.objects).toHaveLength(0);
+        }
+        expect(game.pendingResolutionChoice).toBeNull();
+    });
+
+    test("taps even when there is no land to sacrifice", () => {
+        game.startGame();
+        const hordes = permanent("Demonic Hordes");
+        permanent("Swamp", opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        expect(hordes.tapped).toBe(true);
+        expect(game.hasPendingPlayerInput).toBe(false);
+    });
+
+    test("still requires a sacrifice if the creature leaves before resolution", () => {
+        game.startGame();
+        const hordes = permanent("Demonic Hordes");
+        const land = permanent("Forest");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        const returned = moveTestCard(moveTestCard(hordes, caster.hand), caster.battlefield);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(opponent, [land]);
+        expect(returned.tapped).toBe(false);
+        expect(caster.graveyard.objects.map(object => object.card)).toEqual([land.card]);
     });
 });
 

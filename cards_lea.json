@@ -2019,6 +2019,41 @@
         ]
     },
     {
+        "name": "Demonic Hordes",
+        "image_url": "https://cards.scryfall.io/large/front/8/2/826622da-c7fa-438d-821c-3482ef6bcac5.jpg",
+        "oracle_text": "{T}: Destroy target land.\nAt the beginning of your upkeep, unless you pay {B}{B}{B}, tap this creature and sacrifice a land of an opponent's choice.",
+        "types": ["Creature"],
+        "subtypes": ["Demon"],
+        "cost": "{3}{B}{B}{B}",
+        "power": 5,
+        "toughness": 5,
+        "abilities": [
+            {
+                "activateString": "{T}: Destroy target land",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "LAND", "validTargets": ["Permanent"], "targetValidator": { "cardType": "Land" } },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "LAND" }
+                }
+            },
+            {
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{B}{B}{B}", "onDeclineSignal": "TAP" },
+                    "AbilityPart_Effect_TapPermanents": { "inSignal": "TAP", "permanentsFrom": "THIS", "outSignal": "CHOOSE_OPPONENT" },
+                    "AbilityPart_ChooseOpponent": { "inSignal": "CHOOSE_OPPONENT", "saveAs": "OPPONENT", "outSignal": "CHOOSE_LAND" },
+                    "AbilityPart_ChooseObject": {
+                        "inSignal": "CHOOSE_LAND", "player": "OPPONENT",
+                        "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "targetValidator": { "cardType": "Land" } },
+                        "prompt": "Choose which land is sacrificed.",
+                        "saveAs": "LAND", "outSignal": "SACRIFICE"
+                    },
+                    "AbilityPart_Effect_SacrificePermanent": { "inSignal": "SACRIFICE", "target": "LAND" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Demonic Tutor",
         "image_url": "https://cards.scryfall.io/large/front/c/4/c46ba8df-834e-47f0-981b-a296e79a2288.jpg?1664925183",
         "oracle_text": "Search your library for a card, put that card into your hand, then shuffle.",

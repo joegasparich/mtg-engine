@@ -299,3 +299,31 @@ test.each([
     expect(game.hasPendingPlayerInput).toBe(false);
     expect(ability.slate.CHOSEN).toEqual([]);
 });
+
+test("the controller can designate which opponent makes an object choice", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const first = game.addPlayer([]);
+    const second = game.addPlayer([]);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_ChooseOpponent: { saveAs: "OPPONENT", outSignal: "CHOOSE" },
+        AbilityPart_ChooseObject: {
+            inSignal: "CHOOSE", player: "OPPONENT", selection: { zone: ZoneKind.Battlefield },
+            prompt: "Choose a permanent.", saveAs: "PERMANENT",
+        },
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    ability.fireSignal("default");
+    const opponents = game.pendingOptionChoice;
+    expect(opponents.options).toEqual([`Player ${first.id}`, `Player ${second.id}`]);
+    opponents.submit(first, 1);
+    opponents.submit(player, 2);
+    expect(game.pendingOptionChoice).toBe(opponents);
+    opponents.submit(player, 1);
+    const choice = game.pendingResolutionChoice;
+    expect(choice.player).toBe(second);
+    choice.submit(first, [source]);
+    expect(game.pendingResolutionChoice).toBe(choice);
+    choice.submit(second, [source]);
+    expect(ability.slate.PERMANENT).toEqual([source]);
+});
