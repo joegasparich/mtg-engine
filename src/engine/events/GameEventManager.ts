@@ -56,6 +56,8 @@ export enum GameEventType {
     RegeneratePermanent,
     TakeSpecialAction,
     LoseMana,
+    GainLife,
+    LoseGame,
 }
 
 export interface TimestampAssignment {
@@ -118,6 +120,7 @@ class GameEventManager {
     private resolutionSteps: (() => void)[] = [];
     private readonly suspendedSteps: (() => void)[][] = [];
     private readonly idleCallbacks: (() => void)[] = [];
+    private gameOver?: () => boolean;
     private settleState?: () => boolean;
     private waitingForChoice?: () => boolean;
     private advanceWhileIdle?: () => boolean;
@@ -134,7 +137,7 @@ class GameEventManager {
             update();
     }
 
-    startGame(settle: () => boolean, waitingForChoice: () => boolean, advanceWhileIdle: () => boolean,
+    startGame(gameOver: () => boolean, settle: () => boolean, waitingForChoice: () => boolean, advanceWhileIdle: () => boolean,
         damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp) {
         for (const listeners of this.gameListenersByType.values())
             listeners.clear();
@@ -149,6 +152,7 @@ class GameEventManager {
         this.resolutionSteps.length = 0;
         this.suspendedSteps.length = 0;
         this.idleCallbacks.length = 0;
+        this.gameOver = gameOver;
         this.settleState = settle;
         this.waitingForChoice = waitingForChoice;
         this.advanceWhileIdle = advanceWhileIdle;
@@ -246,18 +250,21 @@ class GameEventManager {
     }
 
     addEvents(events: GameEvent[]) {
+        if (this.gameOver?.()) return;
         this.activeEvents.push(...events);
         this.checkForEffects(this.activeEvents);
         this.performAllEvents();
     }
 
     checkEvent(event: GameEvent) {
+        if (this.gameOver?.()) return false;
         const checked = this.checkForEffects([event], event);
         const preview = checked && this.effects.checkEvents([checked], checked, EventCheckPhase.PreviewCommit);
         return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview));
     }
 
     performImmediate(event: GameEvent): boolean {
+        if (this.gameOver?.()) return false;
         if (this.commitPending) {
             this.addEvent(event);
             return false;
@@ -279,6 +286,7 @@ class GameEventManager {
     }
 
     performSimultaneous(events: GameEvent[]): boolean {
+        if (this.gameOver?.()) return false;
         if (this.commitPending) {
             const batch = [...events];
             this.onResolved(() => this.performSimultaneous(batch));
@@ -330,7 +338,7 @@ class GameEventManager {
         this.performingEvents = true;
 
         try {
-            for (;;) {
+            while (!this.gameOver?.()) {
                 if (this.commitPending) {
                     // 614.12a, 510.2: Only the choice exchange may run while a commit is suspended.
                     const index = this.activeEvents.findIndex(event => event.type === GameEventType.RequestResolutionChoice

@@ -5,10 +5,15 @@ import { AbilityPart } from "./AbilityPart";
 @RegisterAbilityPart
 export class AbilityPart_AsEnters extends AbilityPart {
     outSignal: string;
-    inSignal: string;
+    inSignal?: string;
     private finishEntry?: () => void;
 
-    replaceEntry(_entering: Permanent, resume: () => void) {
+    replaceEntry(_entering: Permanent, resume: (onEntry?: () => void) => void) {
+        if (!this.inSignal) {
+            // Apply the instruction only if this prepared entry actually happens.
+            resume(() => this.ability.fireSignal(this.outSignal));
+            return;
+        }
         // 614.12a: Finish the choice before the permanent enters the battlefield.
         this.finishEntry = resume;
         this.ability.fireSignal(this.outSignal);

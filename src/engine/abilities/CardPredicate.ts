@@ -1,4 +1,6 @@
 import { CombatManager } from "@engine/CombatManager";
+import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import gameEventManager from "@engine/events/GameEventManager";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import { Battlefield } from "@engine/Zone";
@@ -10,6 +12,7 @@ export function matchesCardPredicate(card: CardObject, predicate: CardPredicate 
         excludedSubtype, hasManaAbility, manaValueEquals, onBattlefield, tapped, unblocked } = predicate;
     // 105.2: An object can match any of its current colours.
     return (!onBattlefield || card.zone instanceof Battlefield)
+        && (predicate.token === undefined || card.card.isToken === predicate.token)
         // 202.3e: A spell's stack cost includes its own announced X.
         && (manaValueEquals === undefined || ManaUtility.getManaValue(card.cost) === manaValueEquals)
         && (!cardType || card.hasType(cardType))
@@ -23,5 +26,7 @@ export function matchesCardPredicate(card: CardObject, predicate: CardPredicate 
         && (hasManaAbility === undefined || card.abilities.some(ability => ability.def.isManaAbility) === hasManaAbility)
         && (tapped === undefined || (card instanceof Permanent && card.tapped === tapped))
         && (blocking === undefined || (card instanceof Permanent && CombatManager.isBlocking(card) === blocking))
-        && (unblocked === undefined || (card instanceof Permanent && CombatManager.isUnblocked(card) === unblocked));
+        && (unblocked === undefined || (card instanceof Permanent && CombatManager.isUnblocked(card) === unblocked))
+        && (predicate.canBeSacrificed === undefined || (card instanceof Permanent && card.zone instanceof Battlefield
+            && gameEventManager.checkEvent(new GameEvent_SacrificePermanent(card.controller, card))) === predicate.canBeSacrificed);
 }

@@ -35,7 +35,7 @@ export class Stack extends Zone<Spell | StackAbility> {
 
     spellCast(caster: Player, handObject: CardObject, targets: readonly ActionTarget[] = [], chosenX = 0,
         chosenMode?: number): boolean {
-        if (game.hasPendingPlayerInput || handObject.zone !== caster.hand || handObject.owner !== caster || handObject.hasType(CardType.Land))
+        if (game.isOver || game.hasPendingPlayerInput || handObject.zone !== caster.hand || handObject.owner !== caster || handObject.hasType(CardType.Land))
             return false;
 
         const variable = handObject.variableManaSymbols;
@@ -91,7 +91,7 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     resolveTop(onFinished: (resolved: boolean) => void): boolean {
-        if (this.isResolving || !this.objects.length)
+        if (game.isOver || this.isResolving || !this.objects.length)
             return false;
 
         this.resolutionScheduled = true;

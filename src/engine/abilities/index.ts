@@ -1,5 +1,6 @@
 import { CardObject,Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
+import Player from "@engine/Player";
 import { CombatManager } from "@engine/CombatManager";
 import { type AbilityDef,isAbilityDef } from "~/defs";
 import { Ability } from ".";
@@ -60,6 +61,7 @@ export function makeAbility(def: AbilityDef, source: CardObject, grantedBy?: Car
 enum GrammarProperty {
     Controller = "controller",
     Owner = "owner",
+    Life = "life",
     AttachedTo = "attachedTo",
     Power = "power",
     Toughness = "toughness",
@@ -75,6 +77,10 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     if (variable === "DEFENDING_PLAYER") result = CombatManager.defendingPlayer ?? undefined;
     if (variable === "ACTIVE_PLAYER") result = game.currentTurnPlayer();
     for (const property of properties) {
+        if (result instanceof Player && property === GrammarProperty.Life) {
+            result = result.life;
+            continue;
+        }
         if (!(result instanceof CardObject))
             return undefined;
         switch (property) {

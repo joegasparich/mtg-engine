@@ -2,6 +2,7 @@ import type { CardObject,Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import type { Zone } from "@engine/Zone";
 import type { GameEvent_ChangeCardZone } from "./GameEvent_ChangeCardZone";
+import type { GameLossReason } from "./GameEvent_LoseGame";
 import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamage";
 import type { GameEvent } from "./GameEventManager";
 
@@ -10,6 +11,8 @@ export enum RulesEventType {
     BecomesTapped,
     ZoneChanged,
     DamageDealt,
+    LifeGained,
+    PlayerLost,
 }
 
 export interface DamageDealt {
@@ -40,7 +43,19 @@ interface Attacks {
     readonly defender: Player;
 }
 
-export type RulesEvent = ZoneChanged | BecomesTapped | Attacks | DamageDealt;
+interface LifeGained {
+    readonly type: RulesEventType.LifeGained;
+    readonly player: Player;
+    readonly amount: number;
+}
+
+interface PlayerLost {
+    readonly type: RulesEventType.PlayerLost;
+    readonly player: Player;
+    readonly reason: GameLossReason;
+}
+
+export type RulesEvent = ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
 export type RecordRulesEvent = (event: RulesEvent) => void;
 export type RulesBatchListener = (events: readonly RulesEvent[]) => void;

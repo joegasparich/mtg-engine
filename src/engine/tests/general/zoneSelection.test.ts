@@ -304,7 +304,7 @@ test.each([
     const source = addTestCard({
         ...cardData[GRIZZLY_BEARS],
         abilities: [{ parts: {
-            AbilityPart_ChooseObject: {
+            AbilityPart_ChooseObjects: {
                 selection: { zone, zoneOf: "THIS.controller", predicate: { cardType: CardType.Creature } },
                 prompt: "Choose a creature card to return.", saveAs: "CHOSEN", outSignal: "RETURN",
             },
@@ -339,7 +339,7 @@ test("the controller can designate which opponent makes an object choice", () =>
     const second = game.addPlayer([]);
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
         AbilityPart_ChooseOpponent: { saveAs: "OPPONENT", outSignal: "CHOOSE" },
-        AbilityPart_ChooseObject: {
+        AbilityPart_ChooseObjects: {
             inSignal: "CHOOSE", player: "OPPONENT", selection: { zone: ZoneKind.Battlefield },
             prompt: "Choose a permanent.", saveAs: "PERMANENT",
         },
@@ -358,4 +358,39 @@ test("the controller can designate which opponent makes an object choice", () =>
     expect(game.pendingResolutionChoice).toBe(choice);
     choice.submit(second, [source]);
     expect(ability.slate.PERMANENT).toEqual([source]);
+});
+
+test("choosing multiple library cards saves the whole selection before signalling the next part", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_ChooseObjects: {
+            selection: { zone: ZoneKind.Library, zoneOf: "THIS.controller" }, count: "COUNT",
+            prompt: "Choose two cards.", saveAs: "CARDS", outSignal: "CHOSEN", ifUnable: "TOO_FEW",
+        },
+        AbilityPart_SaveValue: [
+            { inSignal: "CHOSEN", literal: true, saveAs: "SUCCESS" },
+            { inSignal: "TOO_FEW", literal: false, saveAs: "SUCCESS" },
+        ],
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    const first = addTestCard(cardData[FOREST], player, player.library);
+    const second = addTestCard(cardData[GRIZZLY_BEARS], player, player.library);
+    ability.slate.COUNT = [2];
+    ability.fireSignal("default");
+    game.pendingResolutionChoice.submit(player, [second]);
+    expect(ability.slate.SUCCESS).toBeUndefined();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toEqual([first]);
+    expect(choice.visibility).toBe(CardChoiceVisibility.Private);
+    choice.submit(player, [first]);
+    expect(ability.slate.CARDS).toEqual([second, first]);
+    expect(ability.slate.SUCCESS).toEqual([true]);
+    expect(player.library.objects).toEqual([first, second]);
+
+    ability.slate.COUNT = [3];
+    ability.fireSignal("default");
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(ability.slate.CARDS).toEqual([]);
+    expect(ability.slate.SUCCESS).toEqual([false]);
 });

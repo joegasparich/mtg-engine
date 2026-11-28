@@ -1,7 +1,7 @@
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { ZoneKind } from "@engine/Zone";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
-import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_StepStart } from "@engine/events";
+import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToStep,GameEvent_StepStart,GameLossReason } from "@engine/events";
 import gameEventManager,{ type EventCheck,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type CardObject,Spell,StackAbility } from "@engine/GameObject";
@@ -204,4 +204,39 @@ test("a targeted death trigger keeps its controller and can target a player afte
     const life = opponent.life;
     game.stack.resolveAll();
     expect(opponent.life).toBe(life + 1);
+});
+
+test("life gain records the actual gain and state-based actions see the final life total", () => {
+    const player = game.addPlayer([]);
+    const gained = vi.fn();
+    gameEventManager.rules.on(RulesEventType.LifeGained, gained);
+    const recover = new GameEvent_Log(GameEventType.Log, "Lose and regain life during resolution");
+    recover.then(() => {
+        player.life = -1;
+        gameEventManager.addEvents([new GameEvent_GainLife(player, 0), new GameEvent_GainLife(player, 2)]);
+    });
+    gameEventManager.addEvent(recover);
+    expect(gained).toHaveBeenCalledExactlyOnceWith({ type: RulesEventType.LifeGained, player, amount: 2 });
+    expect(player.life).toBe(1);
+    expect(game.isOver).toBe(false);
+});
+
+test("all players at zero or less lose simultaneously before anyone receives priority", () => {
+    const first = game.addPlayer([]);
+    const second = game.addPlayer([]);
+    const batches: number[][] = [];
+    gameEventManager.rules.onBatch(events => {
+        const losses = events.filter(event => event.type === RulesEventType.PlayerLost);
+        if (losses.length) batches.push(losses.map(loss => loss.player.id));
+    });
+    first.life = 0;
+    second.life = -1;
+    game.checkState();
+    expect(batches).toEqual([[first.id, second.id]]);
+    expect([first.lossReason, second.lossReason]).toEqual([GameLossReason.LifeTotal, GameLossReason.LifeTotal]);
+    expect(game.isOver).toBe(true);
+    expect(game.priorityPlayer).toBeNull();
+    gameEventManager.addEvent(new GameEvent_GainLife(first, 3));
+    expect(first.life).toBe(0);
+    expect(game.nextStep(false)).toBe(false);
 });

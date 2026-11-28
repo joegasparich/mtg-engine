@@ -51,6 +51,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
     }
 
     private entering?: Permanent;
+    private readonly entryInstructions: (() => void)[] = [];
     private timestamp?: number;
 
     override get timestampAssignment() {
@@ -103,7 +104,10 @@ export class GameEvent_ChangeCardZone extends GameEvent {
                 return;
             }
             applied.add(part);
-            part.replaceEntry(entering, next);
+            part.replaceEntry(entering, onEntry => {
+                if (onEntry) this.entryInstructions.push(onEntry);
+                next();
+            });
         };
         next();
     }
@@ -131,6 +135,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
                 this.newZone = destination;
                 this.newObject = new CardObject(oldObject.card);
             } else {
+                for (const apply of this.entryInstructions) apply();
                 permanent.attachedTo = attachment;
                 this.newObject = permanent;
             }

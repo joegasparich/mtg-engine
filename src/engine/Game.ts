@@ -9,6 +9,7 @@ import {
     GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
+import { GameEvent_LoseGame,GameLossReason } from "@engine/events/GameEvent_LoseGame";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
@@ -91,7 +92,8 @@ export default class Game {
     get hasPendingResolutionChoice() { return this.resolutionChoice !== null; }
     get pendingCombatDamageChoice() { return this.combatDamageChoice; }
     get hasPendingPlayerInput() { return !!(this.pendingTargeter || this.resolutionChoice || this.combatDamageChoice); }
-    get priorityPlayer() { return this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priority; }
+    get isOver() { return this.players.some(player => player.lossReason !== undefined); }
+    get priorityPlayer() { return this.isOver || this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priority; }
     get canEndTurn() {
         return this.currentStepIndex === StepIndex.End && !this.stack.objects.length
             && this.priorityPlayer === this.currentTurnPlayer();
@@ -112,7 +114,7 @@ export default class Game {
         }
         CombatManager.reset();
         game = new Game();
-        gameEventManager.startGame(() => game.settleState(),
+        gameEventManager.startGame(() => game.isOver, () => game.settleState(),
             () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
                 turnOrder: () => [...game.players.slice(game.currentTurnPlayerID), ...game.players.slice(0, game.currentTurnPlayerID)],
@@ -256,7 +258,7 @@ export default class Game {
         return this.players[this.currentTurnPlayerID];
     }
     activePlayer(): Player | null {
-        return this.declarationPlayer ?? this.priorityPlayer;
+        return this.isOver ? null : this.declarationPlayer ?? this.priorityPlayer;
     }
     randomOpponent(player: Player): Player {
         return this.players[(player.id + 1) % this.players.length]; // TODO: Randomize
@@ -293,7 +295,7 @@ export default class Game {
     }
 
     advance(player: Player | null): boolean {
-        if (!this.options || this.hasPendingPlayerInput || this.stack.isResolving || player !== this.activePlayer())
+        if (this.isOver || !this.options || this.hasPendingPlayerInput || this.stack.isResolving || player !== this.activePlayer())
             return false;
 
         this.autoAdvance = this.options.allowAutoSkip;
@@ -404,7 +406,7 @@ export default class Game {
     }
 
     nextStep(doAutoSkip: boolean, skipEmptyCombat = false): boolean {
-        if (this.hasPendingPlayerInput || this.stack.isResolving || this.stack.objects.length
+        if (this.isOver || this.hasPendingPlayerInput || this.stack.isResolving || this.stack.objects.length
             || (this.declarationPlayer && !this.confirmDeclaration()))
             return false;
 
@@ -543,6 +545,9 @@ export default class Game {
 
         const actions: GameEvent[] = [];
         for (const player of this.players) {
+            // CR 704.5a: Check life totals together with the other state-based actions.
+            if (player.life <= 0)
+                actions.push(new GameEvent_LoseGame(player, GameLossReason.LifeTotal));
             for (const permanent of player.battlefield.objects)
                 permanent.checkState(actions);
         }

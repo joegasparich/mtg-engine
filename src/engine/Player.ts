@@ -1,3 +1,4 @@
+import type { GameLossReason } from "@engine/events/GameEvent_LoseGame";
 import Card from "@engine/Card";
 import { CardObject } from "@engine/GameObject";
 import { Battlefield,Graveyard,Hand,Library } from "@engine/Zone";
@@ -8,6 +9,7 @@ export default class Player {
     id: number;
 
     life = 20;
+    lossReason?: GameLossReason;
     manaPool: ManaAmount = [0, 0, 0, 0, 0, 0];
     lastTurnStartedAt = -1;
 

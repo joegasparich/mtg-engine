@@ -18,7 +18,7 @@ export abstract class AbilityPart {
 
     resolvePermanentSpell?(spell: Spell): GameEvent;
     readonly entryReplacementOrder: EntryReplacementOrder = EntryReplacementOrder.Other;
-    replaceEntry?(permanent: Permanent, resume: () => void): void;
+    replaceEntry?(permanent: Permanent, resume: (onEntry?: () => void) => void): void;
     checkState?(actions: GameEvent[]): void;
     canAttachTo?(target: CardObject): boolean;
     canCast?(): boolean;

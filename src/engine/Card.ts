@@ -6,5 +6,5 @@ let cardId = 0;
 export default class Card {
     readonly id = cardId++;
 
-    constructor(readonly def: CardDef, readonly owner: Player) {}
+    constructor(readonly def: CardDef, readonly owner: Player, readonly isToken = false) {}
 }

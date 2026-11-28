@@ -276,6 +276,8 @@ export default class UIRoot extends PIXI.Container {
                 this.updateLifeTotal(event.recipient);
         }, { acrossGames: true });
 
+        gameEventManager.rules.on(RulesEventType.LifeGained, event => this.updateLifeTotal(event.player), { acrossGames: true });
+
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
         const addDevCheckbox = (text: string, checked: boolean, onChange: (enabled: boolean) => void) => {
@@ -369,6 +371,14 @@ export default class UIRoot extends PIXI.Container {
         });
 
         const syncTurnControls = () => {
+            if (game.isOver) {
+                const winner = game.players.find(player => player.lossReason === undefined);
+                turnLabel.text = winner ? `Player ${winner.id} wins` : "Draw";
+                turnLabel.show();
+                currentStepLabel.hide();
+                advanceButton.hide();
+                return;
+            }
             const hidden = game.declarationPlayer || game.pendingCombatDamageChoice;
             for (const control of turnControls) {
                 if (hidden)
@@ -383,6 +393,11 @@ export default class UIRoot extends PIXI.Container {
                 : game.canEndTurn ? "End turn"
                 : priority ? `Player ${priority.id} · Pass priority` : "Next step";
         };
+        gameEventManager.rules.on(RulesEventType.PlayerLost, event => {
+            removeCustomContextMenu();
+            this.updateLifeTotal(event.player);
+            syncTurnControls();
+        }, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.TurnStart, (event: GameEvent_TurnStart) => turnLabel.text = `Player ${event.player.id}'s turn`);
         gameEventManager.onPerformed(GameEventType.PriorityChanged, () => {
             removeCustomContextMenu();

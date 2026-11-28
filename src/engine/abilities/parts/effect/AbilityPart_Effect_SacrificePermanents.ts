@@ -1,0 +1,26 @@
+import type { GrammarKey } from "@engine/abilities";
+import { RegisterAbilityPart } from "@engine/abilities/registry";
+import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
+import type { OneShotEffect } from "@engine/effects/EffectSystem";
+import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import { Battlefield } from "@engine/Zone";
+import { AbilityPart_Effect } from "./AbilityPart_Effect";
+
+@RegisterAbilityPart
+export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
+    permanentsFrom: GrammarKey;
+
+    perform(effect: OneShotEffect) {
+        const { ability } = this;
+        const player = ability.controller ?? ability.source.controller;
+        if (!player) return;
+
+        const permanents = new Set(getObjectsFromSlateInZones(ability, this.permanentsFrom, Battlefield));
+        const sacrifices = [...permanents].filter(permanent => permanent.controller === player)
+            .map(permanent => new GameEvent_SacrificePermanent(player, permanent));
+        if (sacrifices.length === 1)
+            effect.emit(sacrifices[0]);
+        else if (sacrifices.length)
+            effect.performSimultaneous(sacrifices);
+    }
+}

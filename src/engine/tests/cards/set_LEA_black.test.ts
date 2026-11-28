@@ -1,12 +1,13 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import Card from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
-import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import { Spell } from "@engine/GameObject";
+import { CardObject,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -574,5 +575,144 @@ describe("Zombie Master", () => {
         gameEventManager.addEvent(new GameEvent_DestroyPermanent(friendly));
         expect(friendly.zone).toBe(caster.battlefield);
         expect(friendly.tapped).toBe(true);
+    });
+});
+
+describe("Lich", () => {
+    test("loses life as it enters and replaces its controller's life gain once across multiple copies", () => {
+        startMainPhase();
+        const lich = inHand("Lich");
+        const lifeAtEntry: number[] = [];
+        gameEventManager.rules.on(RulesEventType.ZoneChanged, move => {
+            if (move.newObject.card === lich.card && move.newZone === caster.battlefield)
+                lifeAtEntry.push(caster.life);
+        });
+        expect(game.stack.spellCast(caster, lich)).toBe(true);
+        expect(caster.life).toBe(20);
+        passPriorityRound();
+        expect(lifeAtEntry).toEqual([0]);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(game.isOver).toBe(false);
+
+        permanent("Lich");
+        for (let i = 0; i < 4; i++)
+            addTestCard(def("Swamp"), caster, caster.library);
+        const salve = inHand("Healing Salve");
+        expect(game.stack.spellCast(caster, salve, [caster], 0, 0)).toBe(true);
+        passPriorityRound();
+        expect(caster.hand.objects).toHaveLength(3);
+        expect(caster.library.objects).toHaveLength(1);
+        expect(caster.life).toBe(0);
+        gameEventManager.addEvent(new GameEvent_GainLife(opponent, 3));
+        expect(opponent.life).toBe(23);
+    });
+
+    test("combines simultaneous damage and sacrifices the chosen nontoken permanents together", () => {
+        startMainPhase();
+        const lich = permanent("Lich");
+        const first = permanent("Swamp");
+        const second = permanent("Swamp");
+        const token = moveTestCard(new CardObject(new Card(def("Grizzly Bears"), caster, true)), caster.battlefield);
+        const attacker = permanent("Black Knight", opponent);
+        gameEventManager.performSimultaneous([
+            new GameEvent_DealDamage(attacker, caster, 1),
+            new GameEvent_DealDamage(token, caster, 1),
+        ]);
+        game.checkState();
+        expect(caster.life).toBe(-2);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        const choice = game.pendingResolutionChoice;
+        expect(choice.options).toEqual([lich, first, second]);
+        expect(choice.count).toBe(2);
+        choice.submit(caster, [first, token]);
+        expect(game.pendingResolutionChoice).toBe(choice);
+
+        const batches: number[] = [];
+        gameEventManager.rules.onBatch(events => {
+            const sacrifices = events.filter(e => e.type === RulesEventType.ZoneChanged && e.cause instanceof GameEvent_SacrificePermanent);
+            if (sacrifices.length) batches.push(sacrifices.length);
+        });
+        choice.submit(caster, [first, second]);
+        chooseEarliestTimestamps(caster, first);
+        expect(batches).toEqual([2]);
+        expect(caster.battlefield.objects).toEqual([lich, token]);
+        expect(game.isOver).toBe(false);
+        permanent("Lich");
+        expect(caster.life).toBe(-2);
+    });
+
+    test("prevented damage produces no sacrifice trigger and each Lich triggers for damage dealt", () => {
+        startMainPhase();
+        const lich = permanent("Lich");
+        permanent("Lich");
+        expect(game.stack.spellCast(caster, inHand("Healing Salve"), [caster], 0, 1)).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 3));
+        expect(caster.life).toBe(0);
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 1));
+        expect(caster.life).toBe(-1);
+        expect(game.stack.objects).toHaveLength(2);
+    });
+
+    test("automatically sacrifices the only legal permanent and loses if the next cost cannot be paid", () => {
+        startMainPhase();
+        const lich = permanent("Lich");
+        const land = permanent("Swamp");
+        gameEventManager.onCheck(check => {
+            check.removeWhere(event => event instanceof GameEvent_SacrificePermanent && event.permanent === lich);
+        });
+
+        gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 1));
+        passPriorityRound();
+        expect(game.hasPendingPlayerInput).toBe(false);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([land.card]);
+        expect(game.isOver).toBe(false);
+
+        gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 1));
+        passPriorityRound();
+        expect(caster.lossReason).toBe(GameLossReason.Effect);
+        expect(caster.battlefield.objects).toEqual([lich]);
+    });
+
+    test("loses on resolution if the full sacrifice cost cannot be paid", () => {
+        startMainPhase();
+        const lich = permanent("Lich");
+        gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 2));
+        expect(game.isOver).toBe(false);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.lossReason).toBe(GameLossReason.Effect);
+        expect(game.priorityPlayer).toBeNull();
+        expect(caster.battlefield.objects).toEqual([lich]);
+    });
+
+    test("a destroyed Lich triggers for its last controller even with another Lich in play", () => {
+        startMainPhase();
+        const stolen = permanent("Lich");
+        permanent("Lich");
+        stolen.controller = opponent;
+        game.checkState();
+        permanent("Lich", opponent);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(stolen));
+        expect(caster.graveyard.objects[0].card).toBe(stolen.card);
+        expect(game.isOver).toBe(false);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(opponent.lossReason).toBe(GameLossReason.Effect);
+        expect(caster.lossReason).toBeUndefined();
+    });
+
+    test("exile bypasses the graveyard trigger and changing control moves life-total protection", () => {
+        const first = permanent("Lich");
+        const second = permanent("Lich");
+        moveTestCard(first, game.exile);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(game.isOver).toBe(false);
+        second.controller = opponent;
+        game.checkState();
+        expect(caster.lossReason).toBe(GameLossReason.LifeTotal);
+        expect(opponent.life).toBe(20);
     });
 });

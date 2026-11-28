@@ -65,6 +65,8 @@ export type CardPredicate = {
     cardType?: CardType;
     anyOf?: readonly CardPredicate[];
     onBattlefield?: boolean;
+    token?: boolean;
+    canBeSacrificed?: boolean;
     cardSubtype?: string;
     excludedSubtype?: string;
     attackedThisTurn?: boolean;
