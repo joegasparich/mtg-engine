@@ -210,6 +210,80 @@ describe("Hypnotic Specter", () => {
     });
 });
 
+describe("Lord of the Pit", () => {
+    test("tramples over a flying blocker for its remaining damage", () => {
+        const lord = permanent("Lord of the Pit");
+        const blocker = permanent("Air Elemental", opponent);
+        game.startGame();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        new PlayerActions.DeclareAttacker(lord).perform(caster, [opponent]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+        new PlayerActions.DeclareBlocker(blocker).perform(opponent, [lord]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.CombatDamage));
+        const choice = game.pendingCombatDamageChoice;
+        expect(choice.recipients).toEqual([blocker, opponent]);
+        choice.submit(caster, [4, 3]);
+        expect(blocker.retired).toBe(true);
+        expect(lord.damageTaken).toBe(4);
+        expect(opponent.life).toBe(17);
+    });
+
+    test("requires its controller to choose another creature on their upkeep", () => {
+        game.startGame();
+        const lord = permanent("Lord of the Pit");
+        const skeletons = permanent("Drudge Skeletons");
+        const knight = permanent("Black Knight");
+        permanent("Swamp");
+        permanent("Lord of the Pit", opponent);
+        expect(lord.hasKeyword(Keyword.Flying)).toBe(true);
+        expect(lord.hasKeyword(Keyword.Trample)).toBe(true);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        const choice = game.pendingResolutionChoice;
+        expect(choice.player).toBe(caster);
+        expect(choice.options).toEqual([skeletons, knight]);
+        choice.submit(caster, []);
+        expect(game.pendingResolutionChoice).toBe(choice);
+        choice.submit(caster, [knight]);
+        expect(caster.graveyard.objects.map(object => object.card)).toEqual([knight.card]);
+        expect(caster.life).toBe(20);
+    });
+
+    test("deals 7 damage if no other creature can be sacrificed when the trigger resolves", () => {
+        game.startGame();
+        const lord = permanent("Lord of the Pit");
+        const skeletons = permanent("Drudge Skeletons");
+        const knight = permanent("Black Knight");
+        gameEventManager.onCheck(check => {
+            check.removeWhere(event => event instanceof GameEvent_SacrificePermanent && event.permanent === knight);
+        });
+        const damage = vi.fn();
+        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        moveTestCard(skeletons, caster.hand);
+        passPriorityRound();
+        expect(damage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ source: lord, recipient: caster, amount: 7 }));
+        expect(caster.life).toBe(13);
+        expect(caster.battlefield.objects).toEqual([lord, knight]);
+    });
+
+    test("two Lords can sacrifice each other as their triggers resolve", () => {
+        game.startGame();
+        const first = permanent("Lord of the Pit");
+        const second = permanent("Lord of the Pit");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(2);
+        passPriorityRound();
+        expect(caster.graveyard.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toEqual(expect.arrayContaining([first.card, second.card]));
+        expect(caster.life).toBe(20);
+    });
+});
+
 describe("Mind Twist", () => {
     test.each([0, 2, 5])("discards as many of the targeted player's cards as possible for X = %i", x => {
         startMainPhase();

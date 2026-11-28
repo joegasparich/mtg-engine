@@ -83,21 +83,86 @@ test("a confirmed blocker remains blocking after its attacker leaves until comba
     expect(CombatManager.isBlocking(blocker)).toBe(false);
 });
 
-describe("first strike and double strike", () => {
-    function beginDamage(attackers: Permanent[], blocks: [Permanent, Permanent][] = []) {
-        game.startGame();
-        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
-        for (const attacker of attackers)
-            new PlayerActions.DeclareAttacker(attacker).perform(playerA, [playerB]);
-        gameEventManager.addEvent(new GameEvent_Advance(playerA));
-        passPriorityRound();
+function beginDamage(attackers: Permanent[], blocks: [Permanent, Permanent][] = []) {
+    game.startGame();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of attackers)
+        new PlayerActions.DeclareAttacker(attacker).perform(playerA, [playerB]);
+    gameEventManager.addEvent(new GameEvent_Advance(playerA));
+    passPriorityRound();
 
-        for (const [blocker, attacker] of blocks)
-            new PlayerActions.DeclareBlocker(blocker).perform(playerB, [attacker]);
-        gameEventManager.addEvent(new GameEvent_Advance(playerB));
-        passPriorityRound();
+    for (const [blocker, attacker] of blocks)
+        new PlayerActions.DeclareBlocker(blocker).perform(playerB, [attacker]);
+    gameEventManager.addEvent(new GameEvent_Advance(playerB));
+    passPriorityRound();
+}
+
+describe("trample", () => {
+    function creature(player: Player, power: number, toughness: number, ...keywords: Keyword[]) {
+        return addTestCard({ ...cardData[GRIZZLY_BEARS], power, toughness,
+            abilities: keywords.map(keyword => ({ keyword, parts: {} })) }, player, player.battlefield);
     }
 
+    test("requires lethal on every blocker before assigning any damage to the defender", () => {
+        const attacker = creature(playerA, 7, 7, Keyword.Trample);
+        const first = creature(playerB, 1, 4);
+        const second = creature(playerB, 1, 3);
+        first.damageTaken = 2;
+        beginDamage([attacker], [[first, attacker], [second, attacker]]);
+        const choice = game.pendingCombatDamageChoice;
+        expect(choice.recipients).toEqual([first, second, playerB]);
+        expect(choice.canAssign([7, 0, 0])).toBe(true);
+        choice.submit(playerA, [3, 2, 2]);
+        expect(game.pendingCombatDamageChoice).toBe(choice);
+        choice.submit(playerA, [2, 3, 2]);
+        expect([first.damageTaken, second.damageTaken, attacker.damageTaken]).toEqual([4, 3, 2]);
+        expect(playerB.life).toBe(18);
+    });
+
+    test("tramples for full damage in the second strike step after the blocker dies", () => {
+        const attacker = creature(playerA, 4, 4, Keyword.Trample, Keyword.DoubleStrike);
+        const blocker = creature(playerB, 1, 2);
+        beginDamage([attacker], [[blocker, attacker]]);
+        game.pendingCombatDamageChoice.submit(playerA, [4, 0]);
+        expect(blocker.retired).toBe(true);
+        expect(playerB.life).toBe(20);
+        passPriorityRound();
+        expect(game.currentStepIndex).toBe(StepIndex.CombatDamage);
+        expect(playerB.life).toBe(16);
+    });
+
+    test("banding lets the defender assign all damage to their blocker and trample does not apply while blocking", () => {
+        const attacker = creature(playerA, 7, 7, Keyword.Trample);
+        const blocker = creature(playerB, 9, 3, Keyword.Banding, Keyword.Trample);
+        beginDamage([attacker], [[blocker, attacker]]);
+        const choice = game.pendingCombatDamageChoice;
+        expect(choice.player).toBe(playerB);
+        choice.submit(playerB, [7, 0]);
+        expect(attacker.damageTaken).toBe(9);
+        expect(blocker.damageTaken).toBe(7);
+        expect([playerA.life, playerB.life]).toEqual([20, 20]);
+    });
+
+    test("counts a later attacker's assignment to a shared blocker and retries an illegal combined split", () => {
+        const trampler = creature(playerA, 4, 4, Keyword.Trample);
+        const partner = creature(playerA, 2, 2);
+        const shared = addTestCard({ ...cardData[GRIZZLY_BEARS], power: 0,
+            abilities: [{ parts: { AbilityPart_BlockAnyNumber: {} } }] }, playerB, playerB.battlefield);
+        const other = creature(playerB, 0, 3);
+        beginDamage([trampler, partner], [[shared, trampler], [shared, partner], [other, partner]]);
+        game.pendingCombatDamageChoice.submit(playerA, [0, 4]);
+        game.pendingCombatDamageChoice.submit(playerA, [0, 2]);
+        const retry = game.pendingCombatDamageChoice;
+        expect(retry.source).toBe(trampler);
+        expect(retry.reassign).toBe(true);
+        expect([playerB.life, shared.damageTaken, other.damageTaken]).toEqual([20, 0, 0]);
+        retry.submit(playerA, [0, 4]);
+        game.pendingCombatDamageChoice.submit(playerA, [2, 0]);
+        expect([playerB.life, shared.damageTaken, other.damageTaken]).toEqual([16, 2, 0]);
+    });
+});
+
+describe("first strike and double strike", () => {
     test.each(["attacker", "blocker"])("a first-striking %s survives lethal combat", firstStriker => {
         const attacker = addTestCard(cardData[GRIZZLY_BEARS], playerA, playerA.battlefield);
         const blocker = addTestCard(cardData[GRIZZLY_BEARS], playerB, playerB.battlefield);

@@ -2165,6 +2165,30 @@
         ]
     },
     {
+        "name": "Lord of the Pit",
+        "image_url": "https://cards.scryfall.io/large/front/5/d/5db30a28-2a4b-45a6-a367-ae40fa58a113.jpg",
+        "oracle_text": "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.",
+        "types": ["Creature"],
+        "subtypes": ["Demon"],
+        "cost": "{4}{B}{B}{B}",
+        "power": 7,
+        "toughness": 7,
+        "abilities": [
+            { "keyword": "flying" },
+            { "keyword": "trample" },
+            { "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                "AbilityPart_ChooseObjects": {
+                    "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "excludeSource": true, "predicate": { "cardType": "Creature", "canBeSacrificed": true } },
+                    "prompt": "Choose another creature to sacrifice.", "autoChooseIfForced": true,
+                    "saveAs": "CREATURE", "outSignal": "SACRIFICE", "ifUnable": "DEAL_DAMAGE"
+                },
+                "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "CREATURE" },
+                "AbilityPart_Effect_DealDamage": { "inSignal": "DEAL_DAMAGE", "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 7 }] }
+            } }
+        ]
+    },
+    {
         "name": "Mind Twist",
         "image_url": "https://cards.scryfall.io/large/front/3/0/30f82168-3426-457f-b598-07441a9b9c7e.jpg",
         "oracle_text": "Target player discards X cards at random.",

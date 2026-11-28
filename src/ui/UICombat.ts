@@ -10,6 +10,7 @@ import type { CombatDamageChoice } from "@engine/events/GameEvent_CombatDamageCh
 import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
+import Player from "@engine/Player";
 import { Step,StepIndex } from "@engine/Step";
 import { drawArrow } from "@ui/drawUtility";
 import type UICard from "@ui/UICard";
@@ -301,7 +302,12 @@ export class UICombat {
 
         this.heading.textContent = 'Assign combat damage';
         this.status.textContent = `Player ${choice.player.id} · ${this.combatantName(choice.source)}`;
-        this.instruction.textContent = `Divide ${choice.total} damage among these creatures.`;
+        const hasDefender = choice.recipients.some(recipient => recipient instanceof Player);
+        this.instruction.textContent = hasDefender
+            ? `Assign ${choice.total} damage. To assign damage to the defending player, all blockers must be assigned lethal damage.`
+            : `Divide ${choice.total} damage among these creatures.`;
+        if (choice.reassign)
+            this.instruction.textContent += ' Reassign damage because a shared blocker received less than lethal in the previous assignment.';
 
         const inputs = choice.recipients.map(recipient => {
             const input = document.createElement('input');
@@ -312,7 +318,7 @@ export class UICombat {
             input.required = true;
             input.value = '0';
             const label = document.createElement('label');
-            label.append(this.combatantName(recipient), input);
+            label.append(recipient instanceof Player ? `Defending player ${recipient.id}` : this.combatantName(recipient), input);
             this.damageForm.append(label);
             return input;
         });
@@ -324,9 +330,10 @@ export class UICombat {
         submit.textContent = 'Confirm damage';
 
         const update = () => {
-            const assigned = inputs.reduce((total, input) => total + (input.valueAsNumber || 0), 0);
+            const amounts = inputs.map(input => input.valueAsNumber);
+            const assigned = amounts.reduce((total, amount) => total + (amount || 0), 0);
             progress.textContent = `${assigned} of ${choice.total} assigned`;
-            submit.disabled = assigned !== choice.total || !this.damageForm.checkValidity();
+            submit.disabled = !choice.canAssign(amounts);
         };
         for (const input of inputs)
             input.addEventListener('input', update);

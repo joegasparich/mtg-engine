@@ -44,7 +44,7 @@ export enum GameEventType {
     DiscardCard,
     RequestResolutionChoice,
     SubmitResolutionChoice,
-    CheckCombatDamageChooser,
+    CheckCombatDamageAssignment,
     RequestCombatDamageChoice,
     SubmitCombatDamageChoice,
     CheckTarget,

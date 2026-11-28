@@ -187,21 +187,24 @@ export default class Game {
         gameEventManager.addEvent(event);
     }
 
-    requestCombatDamageChoice(details: CombatDamageAssignment, resume: (amounts: readonly number[]) => void) {
+    requestCombatDamageChoice(details: CombatDamageAssignment, reassign: boolean,
+        allowsSplit: (amounts: readonly number[]) => boolean, resume: (amounts: readonly number[]) => void) {
         if (this.hasPendingPlayerInput)
             throw new Error("A player choice is already pending");
 
         const choice: CombatDamageChoice = {
             ...details,
+            reassign,
+            canAssign: amounts => amounts.length === details.recipients.length
+                && amounts.every(amount => Number.isSafeInteger(amount) && amount >= 0)
+                && amounts.reduce((sum, amount) => sum + amount, 0) === details.total && allowsSplit(amounts),
             submit: (player, amounts) => {
                 if (game !== this || this.combatDamageChoice !== choice || player !== choice.player)
                     return;
 
                 const assigned = [...amounts];
                 gameEventManager.addEvent(new GameEvent_SubmitCombatDamageChoice(choice, () => {
-                    if (this.combatDamageChoice !== choice || assigned.length !== choice.recipients.length
-                        || assigned.some(amount => !Number.isInteger(amount) || amount < 0)
-                        || assigned.reduce((total, amount) => total + amount, 0) !== choice.total)
+                    if (this.combatDamageChoice !== choice || !choice.canAssign(assigned))
                         return false;
 
                     this.combatDamageChoice = null;

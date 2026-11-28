@@ -1,21 +1,25 @@
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
+import type { DamageRecipient } from "./GameEvent_DealDamage";
 import { GameEvent,GameEventType } from "./GameEventManager";
 
 export type CombatDamageAssignment = {
     readonly player: Player;
     readonly source: Permanent;
-    readonly recipients: readonly Permanent[];
+    readonly recipients: readonly DamageRecipient[];
     readonly total: number;
 };
 
 export type CombatDamageChoice = CombatDamageAssignment & {
+    readonly reassign: boolean;
+    canAssign(amounts: readonly number[]): boolean;
     submit(player: Player, amounts: readonly number[]): void;
 };
 
-export class GameEvent_CheckCombatDamageChooser extends GameEvent {
-    type = GameEventType.CheckCombatDamageChooser;
+export class GameEvent_CheckCombatDamageAssignment extends GameEvent {
+    type = GameEventType.CheckCombatDamageAssignment;
     player: Player;
+    canAssignExcess = false;
 
     constructor(readonly source: Permanent, readonly recipients: readonly Permanent[]) {
         super();

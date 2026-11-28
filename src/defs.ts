@@ -111,5 +111,6 @@ export enum Keyword {
     Flying = "flying",
     Indestructible = "indestructible",
     Reach = "reach",
+    Trample = "trample",
     Vigilance = "vigilance",
 }

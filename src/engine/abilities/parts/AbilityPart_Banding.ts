@@ -1,6 +1,6 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { type ContinuousEffect,ContinuousEffectKind,type EventCheck } from "@engine/effects/EffectSystem";
-import { GameEvent_CheckCombatDamageChooser } from "@engine/events/GameEvent_CombatDamageChoice";
+import { GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
 import type { Permanent } from "@engine/GameObject";
 import { Keyword } from "~/defs";
 import { AbilityPart_ContinuousEffect } from "./AbilityPart_ContinuousEffect";
@@ -21,7 +21,7 @@ export class AbilityPart_Banding extends AbilityPart_ContinuousEffect {
         const creature = this.ability.source;
         // 702.22j–k: Check the current ability of each opposing combatant at assignment time.
         for (const event of check.events) {
-            if (event instanceof GameEvent_CheckCombatDamageChooser
+            if (event instanceof GameEvent_CheckCombatDamageAssignment
                 && event.recipients.some(recipient => recipient === creature) && creature.hasKeyword(Keyword.Banding))
                 event.player = creature.controller;
         }

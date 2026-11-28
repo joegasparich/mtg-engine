@@ -43,6 +43,12 @@
             "AbilityPart_Reach": {}
         }
     },
+    "trample": {
+        "keyword": "trample",
+        "parts": {
+            "AbilityPart_Trample": {}
+        }
+    },
     "vigilance": {
         "keyword": "vigilance",
         "parts": {

@@ -2,8 +2,8 @@ import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding
 import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
 import { GameEvent_TapAttacker } from "@engine/events/GameEvent_TapCard";
-import { GameEvent_CheckCombatDamageChooser } from "@engine/events/GameEvent_CombatDamageChoice";
-import { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
+import { type CombatDamageAssignment,GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
+import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
@@ -339,52 +339,35 @@ export class CombatManager {
                 blockersByAttacker.get(attacker).push(blocker);
         }
 
-        // 510.1: Assign damage from attackers first, then from blockers.
-        const sources = [...blockersByAttacker, ...CombatManager.effectiveBlocks].filter(([source]) => {
-            // 510.4: Earlier sources assign in the second step only with current double strike.
-            const firstStrikeSource = CombatManager.firstStrikeSources.has(source);
-            return firstStrike ? firstStrikeSource : !firstStrikeSource || source.hasKeyword(Keyword.DoubleStrike);
-        });
-        const damage: GameEvent_DealDamage[] = [];
-        let index = 0;
-        const addDamage = (source: Permanent, recipient: Permanent | Player, amount: number) => {
-            if (amount > 0)
-                damage.push(new GameEvent_DealDamage(source, recipient, amount));
-        };
+        const assignments = (sources: ReadonlyMap<Permanent, Iterable<Permanent>>, attacking: boolean) => {
+            const result: CombatDamageAssignment[] = [];
+            for (const [source, opponents] of sources) {
+                // 510.4: Earlier sources assign in the second step only with current double strike.
+                const struckFirst = CombatManager.firstStrikeSources.has(source);
+                if (source.power <= 0 || (firstStrike ? !struckFirst : struckFirst && !source.hasKeyword(Keyword.DoubleStrike)))
+                    continue;
 
-        const assignNext = () => {
-            while (index < sources.length) {
-                const [source, opponents] = sources[index++];
-                const recipients = [...opponents];
-                const total = source.power;
-                if (total <= 0)
-                    continue;
-                if (!recipients.length) {
-                    // 509.1h and 510.1b–c: Only unblocked attackers deal damage to the defender.
-                    const defender = CombatManager.attackingCreatures.get(source);
-                    if (defender && CombatManager.isUnblocked(source))
-                        addDamage(source, defender, total);
-                    continue;
-                }
-                if (recipients.length === 1) {
-                    addDamage(source, recipients[0], total);
-                    continue;
-                }
-
-                const chooser = new GameEvent_CheckCombatDamageChooser(source, recipients);
-                gameEventManager.checkEvent(chooser);
-                game.requestCombatDamageChoice({ player: chooser.player, source, recipients, total }, amounts => {
-                    recipients.forEach((recipient, i) => addDamage(source, recipient, amounts[i]));
-                    assignNext();
-                });
-                return;
+                const creatures = [...opponents];
+                const check = new GameEvent_CheckCombatDamageAssignment(source, creatures);
+                gameEventManager.checkEvent(check);
+                const recipients: DamageRecipient[] = [...creatures];
+                // 510.1b–d, 702.19a,d: Only an attacker can assign to the defender, even if its blockers left.
+                if (attacking && (CombatManager.isUnblocked(source) || check.canAssignExcess))
+                    recipients.push(CombatManager.attackingCreatures.get(source));
+                if (recipients.length)
+                    result.push({ player: check.player, source, recipients, total: source.power });
             }
-
-            // 510.2: Deal all assigned damage before the next state-based action check.
-            if (damage.length)
-                gameEventManager.performSimultaneous(damage);
+            return result;
         };
-        assignNext();
+
+        // 510.1–2: Assign attackers first, then blockers, before dealing any damage.
+        assignDamageForSide(assignments(blockersByAttacker, true), attackers => {
+            assignDamageForSide(assignments(CombatManager.effectiveBlocks, false), blockers => {
+                const damage = [...attackers, ...blockers];
+                if (damage.length)
+                    gameEventManager.performSimultaneous(damage);
+            });
+        });
     }
 
     static potentialAttackTargetsFor(attacker: Permanent): Player[] {
@@ -401,4 +384,57 @@ export class CombatManager {
 
         return blockTargets;
     }
+}
+
+// CR 510.1e, 702.19b: Check shared blockers against the entire side's assignment.
+function assignDamageForSide(assignments: readonly CombatDamageAssignment[], finish: (damage: GameEvent_DealDamage[]) => void) {
+    const damage: GameEvent_DealDamage[] = [];
+    const needsLethal = new Set<Permanent>();
+    let index = 0;
+    let reassign = false;
+
+    function remainingToughness(creature: Permanent) {
+        return creature.toughness - creature.damageTaken - damage.reduce((sum, hit) =>
+            sum + (hit.recipient === creature ? hit.amount : 0), 0);
+    }
+
+    function assignNext() {
+        while (index < assignments.length) {
+            const assignment = assignments[index++];
+            const { source, recipients, total } = assignment;
+            const defender = recipients.at(-1) instanceof Player;
+            const blockers = defender ? recipients.filter(recipient => recipient instanceof Permanent) : [];
+            // A later attacker may help cover a shared blocker. Check the actual split after all choices.
+            const minimums = blockers.map(blocker => remainingToughness(blocker) - assignments.slice(index)
+                .reduce((sum, other) => sum + (other.recipients.includes(blocker) ? other.total : 0), 0));
+            if (recipients.length === 1 || (blockers.length === 1 && minimums[0] >= total)) {
+                damage.push(new GameEvent_DealDamage(source, recipients[0], total));
+                continue;
+            }
+
+            const allowsSplit = (amounts: readonly number[]) => !defender || amounts.at(-1) === 0
+                || minimums.every((needed, i) => amounts[i] >= needed);
+            game.requestCombatDamageChoice(assignment, reassign, allowsSplit, amounts => {
+                if (defender && amounts.at(-1) > 0)
+                    blockers.forEach(blocker => needsLethal.add(blocker));
+                recipients.forEach((recipient, i) => {
+                    if (amounts[i] > 0)
+                        damage.push(new GameEvent_DealDamage(source, recipient, amounts[i]));
+                });
+                assignNext();
+            });
+            return;
+        }
+
+        if ([...needsLethal].some(blocker => remainingToughness(blocker) > 0)) {
+            damage.length = 0;
+            needsLethal.clear();
+            index = 0;
+            reassign = true;
+            assignNext();
+        } else {
+            finish(damage);
+        }
+    }
+    assignNext();
 }

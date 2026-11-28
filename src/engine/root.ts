@@ -13,15 +13,12 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Swamp: 20,
-    Plains: 6,
-    Lich: 8,
-    "Drain Life": 6,
-    "Healing Salve": 4,
-    Disenchant: 4,
-    "Black Knight": 4,
-    "Drudge Skeletons": 4,
-    "Dark Ritual": 4,
+    Swamp: 24,
+    "Lord of the Pit": 8,
+    "Dark Ritual": 8,
+    "Will-o'-the-Wisp": 8,
+    "Drudge Skeletons": 8,
+    "Hypnotic Specter": 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)
