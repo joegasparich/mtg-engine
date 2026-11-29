@@ -18,11 +18,11 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
     mana = "";
     manaFrom?: GrammarKey;
     colourFrom?: GrammarKey;
-    amount = 1;
+    amount: number | GrammarKey = 1;
 
-    perform(effect: OneShotEffect) {
-        const player = resolveAbilityGrammar(this.target, this.ability);
-        if (!(player instanceof Player))
+    getMana(): Readonly<ManaAmount> | undefined {
+        const amount = typeof this.amount === "number" ? this.amount : resolveAbilityGrammar(this.amount, this.ability);
+        if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0)
             return;
 
         let mana: Readonly<ManaAmount>;
@@ -32,17 +32,26 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
                 return;
             mana = stored;
         } else if (this.colourFrom) {
-            const colour = this.ability.slate[this.colourFrom]?.[0];
-            if (!isCardColour(colour) || !Number.isSafeInteger(this.amount) || this.amount <= 0)
+            const colour = resolveAbilityGrammar(this.colourFrom, this.ability);
+            if (!isCardColour(colour))
                 return;
             const chosen: ManaAmount = [0, 0, 0, 0, 0, 0];
-            chosen[ManaColour[colour]] = this.amount;
-            mana = chosen;
+            chosen[ManaColour[colour]] = amount;
+            return chosen;
         } else {
             mana = ManaUtility.parseManaString<ManaAmount>(this.mana);
         }
+        if (amount === 1) return mana;
+        const scaled: ManaAmount = [0, 0, 0, 0, 0, 0];
+        for (let i = 0; i < scaled.length; i++)
+            scaled[i] = mana[i] * amount;
+        return scaled;
+    }
 
-        // 605.3b: Mana is available immediately, including while paying a cost.
-        effect.performImmediate(new GameEvent_AddMana(player, mana));
+    perform(effect: OneShotEffect) {
+        const player = resolveAbilityGrammar(this.target, this.ability);
+        const mana = this.getMana();
+        if (player instanceof Player && mana)
+            effect.performImmediate(new GameEvent_AddMana(player, mana));
     }
 }

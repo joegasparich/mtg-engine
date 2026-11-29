@@ -117,6 +117,10 @@ export class Ability {
         return text && renderRulesText(text, this.wordReplacements);
     }
 
+    get castingCosts() {
+        return this.parts.filter(part => part.getCastingCost).map(part => part.getCastingCost());
+    }
+
     get activatable() { return this.activationParts.length > 0; }
     get isFreeTap() {
         return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap
@@ -165,9 +169,11 @@ export class Ability {
     getPotentialMana(): ManaAmount {
         const mana: ManaAmount = [0, 0, 0, 0, 0, 0];
 
-        this.parts
-            .filter(p => p instanceof AbilityPart_Effect_AddMana)
-            .forEach((p: AbilityPart_Effect_AddMana) => ManaUtility.addMana(mana, ManaUtility.parseManaString(p.mana)));
+        for (const part of this.parts) {
+            if (!(part instanceof AbilityPart_Effect_AddMana)) continue;
+            const produced = part.getMana();
+            if (produced) ManaUtility.addMana(mana, produced);
+        }
 
         return mana;
     }

@@ -1,3 +1,5 @@
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import type { CastingPayment } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
 import { Ability,HardcodedSignals } from "@engine/abilities";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
@@ -34,7 +36,7 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     spellCast(caster: Player, handObject: CardObject, targets: readonly ActionTarget[] = [], chosenX = 0,
-        chosenMode?: number): boolean {
+        chosenMode?: number, payment: CastingPayment = {}): boolean {
         if (game.isOver || game.hasPendingPlayerInput || handObject.zone !== caster.hand || handObject.owner !== caster || handObject.hasType(CardType.Land))
             return false;
 
@@ -52,13 +54,28 @@ export class Stack extends Zone<Spell | StackAbility> {
         });
         if (!legal)
             return false;
+        const cost = handObject.getCastingCost(chosenMode);
+        if (cost ? !cost.options().includes(payment.card) : payment.card !== undefined)
+            return false;
+        if (payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster))
+            return false;
 
         const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, targets, chosenX, chosenMode });
+        // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
+        let cast = false;
+        move.then(() => {
+            const spell = move.newObject;
+            if (!(spell instanceof Spell)) return;
+            const payAdditional = () => !cost || spell.getCastingCost()?.pay(payment.card) === true;
+            cast = payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();
+            if (!cast)
+                gameEventManager.performImmediate(new GameEvent_ChangeCardZone(spell, caster.hand));
+        });
         if (gameEventManager.performingEvents)
-            return gameEventManager.performImmediate(move);
-
-        gameEventManager.addEvent(move);
-        return !!move.newObject;
+            gameEventManager.performImmediate(move);
+        else
+            gameEventManager.addEvent(move);
+        return cast;
     }
 
     abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[]) {

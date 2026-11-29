@@ -1,10 +1,11 @@
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import playerActionManager,{ ActionTarget } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CastSpell,GameEvent_PlayLand } from "@engine/events";
-import { ResolutionChoiceKind,type SpellModeChoice,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
+import type { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { CardType } from "~/defs";
 
@@ -109,7 +110,19 @@ export class PlayerAction_PlayCard extends PlayerAction {
     }
 
     private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number) {
-        if (playerActionManager.payManaCost(GameEvent_CheckManaCost.forSpell(this.object, x), player))
-            gameEventManager.addEvent(new GameEvent_CastSpell(player, this.object, targets, x, mode));
+        if (!playerActionManager.canAutoPay(this.object, player, x))
+            return;
+        const cast = (card?: CardObject) => gameEventManager.addEvent(new GameEvent_CastSpell(player, this.object, targets, x, mode,
+            { card, mana: GameEvent_CheckManaCost.forSpell(this.object, x) }));
+        const cost = this.object.getCastingCost(mode);
+        if (!cost) {
+            cast();
+            return;
+        }
+
+        game.requestResolutionChoice({
+            sourceName: this.object.name, player, prompt: cost.prompt, options: cost.options(), count: 1,
+            visibility: CardChoiceVisibility.Public, earlierChoices: [], cancellable: true,
+        }, ([card]) => cast(card), card => cost.options().includes(card));
     }
 }

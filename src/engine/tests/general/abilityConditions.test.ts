@@ -65,3 +65,15 @@ test("activation requires all conditions before costs and resolves even if payin
     passPriorityRound();
     expect(player.life).toBe(21);
 });
+
+test("a no-matches condition checks only the objects in its selection", () => {
+    const source = addTestCard({ ...creature, abilities: [{ parts: {
+        AbilityPart_Condition: { zone: ZoneKind.Battlefield, controlledBy: "THIS.controller",
+            predicate: { cardType: CardType.Land }, none: true },
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    const land = addTestCard(cardData[FOREST], game.players[1], game.players[1].battlefield);
+    expect(ability.meetsConditions()).toBe(true);
+    land.controller = player;
+    expect(ability.meetsConditions()).toBe(false);
+});

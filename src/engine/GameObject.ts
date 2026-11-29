@@ -232,10 +232,20 @@ export class CardObject extends GameObject {
         return this.getSpellTargeter();
     }
 
+    private castingAbilities(mode?: number) {
+        return mode === undefined ? this.abilities : [...this.abilities, ...this.getSpellModeAbilities(mode)];
+    }
+
+    getCastingCost(mode?: number) {
+        const costs = this.castingAbilities(mode).flatMap(ability => ability.castingCosts);
+        if (costs.length > 1)
+            throw new Error("Multiple additional casting costs are not supported");
+        return costs[0];
+    }
+
     getSpellTargeter(mode?: number): AbilityPart_Target | undefined {
         // 700.2c: Only the chosen mode contributes its targets.
-        const abilities = mode === undefined ? this.abilities : [...this.abilities, ...this.getSpellModeAbilities(mode)];
-        for (const ability of abilities) {
+        for (const ability of this.castingAbilities(mode)) {
             // 115.1c–d: Activated and triggered abilities choose their targets separately from the spell.
             if (ability.activatable || ability.triggered)
                 continue;

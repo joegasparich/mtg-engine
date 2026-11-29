@@ -1,4 +1,5 @@
 import type { Ability } from "@engine/abilities";
+import type { CastingCost } from "@engine/CastingCost";
 import type { GameEvent } from "@engine/events/GameEventManager";
 import type { Characteristics,LayerEffect } from "@engine/effects/Layers";
 import type { CardObject,Permanent,Spell } from "@engine/GameObject";
@@ -22,6 +23,7 @@ export abstract class AbilityPart {
     checkState?(actions: GameEvent[]): void;
     meetsCondition?(): boolean;
     canAttachTo?(target: CardObject): boolean;
+    getCastingCost?(): CastingCost;
     canCast?(): boolean;
 
     setup(ability: Ability) {

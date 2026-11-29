@@ -3,8 +3,8 @@ import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetType,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_CastSpell,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_PlayLand } from "@engine/events";
-import gameEventManager,{ GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
+import { GameEvent_CastSpell,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_PlayLand,GameEvent_SacrificePermanent } from "@engine/events";
+import gameEventManager,{ type EventCheck,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
@@ -609,4 +609,68 @@ test("should play creature card from hand with generic mana", () => {
 
     expect(player.battlefield.objects.length).toBe(1);
     expect(player.battlefield.objects[0].def).toBe(cardData[GRIZZLY_BEARS]);
+});
+
+test("an additional sacrifice cost requires an eligible permanent and can be cancelled before any payment", () => {
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const spell = addTestCard(cardData.find(def => def.name === "Sacrifice"), player, player.hand);
+    const swamp = addTestCard(cardData.find(def => def.name === "Swamp"), player, player.battlefield);
+    const bears = cardData[GRIZZLY_BEARS];
+    const theirs = addTestCard(bears, opponent, opponent.battlefield);
+    expect(playerActionManager.getCardActions(spell, player)).toEqual([]);
+    expect(game.stack.spellCast(player, spell)).toBe(false);
+    const ours = addTestCard(bears, player, player.battlefield);
+    const action = new PlayerActions.PlayCard(spell);
+    action.perform(player);
+    const first = game.pendingResolutionChoice;
+    expect(first.options).toEqual([ours]);
+    first.submit(opponent, [ours]);
+    first.submit(player, [theirs]);
+    first.submit(player, [swamp]);
+    expect(game.pendingResolutionChoice).toBe(first);
+    first.cancel(player);
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(spell.zone).toBe(player.hand);
+    expect(swamp.tapped).toBe(false);
+    expect(ours.retired).toBe(false);
+
+    action.perform(player);
+    const second = game.pendingResolutionChoice;
+    first.submit(player, [ours]);
+    const forbidSacrifice = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_SacrificePermanent);
+    gameEventManager.onCheck(forbidSacrifice);
+    try {
+        second.submit(player, [ours]);
+        expect(game.pendingResolutionChoice).toBe(second);
+        second.cancel(player);
+        expect(playerActionManager.getCardActions(spell, player)).toEqual([]);
+        expect(game.stack.spellCast(player, spell, [], 0, undefined, { card: ours })).toBe(false);
+        expect(swamp.tapped).toBe(false);
+        expect(ours.zone).toBe(player.battlefield);
+    } finally {
+        gameEventManager.offCheck(forbidSacrifice);
+    }
+});
+
+test("a creature's death trigger from a casting cost goes above the spell", () => {
+    game.addPlayer([]);
+    startMainPhase();
+    const spell = addTestCard(cardData.find(def => def.name === "Sacrifice"), player, player.hand);
+    const creature = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Trigger_Dies: {},
+        AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
+    } }] }, player, player.battlefield);
+    const pay = vi.fn(() => expect(game.stack.objects[0]).toMatchObject({ card: spell.card }));
+    gameEventManager.rules.on(RulesEventType.ZoneChanged, pay, { matches: event => event.oldObject === creature });
+    player.manaPool[ManaColour.B] = 1;
+    new PlayerActions.PlayCard(spell).perform(player);
+    game.pendingResolutionChoice.submit(player, [creature]);
+    expect(pay).toHaveBeenCalledOnce();
+    expect(game.stack.objects).toMatchObject([{ card: spell.card }, { source: creature }]);
+    passPriorityRound();
+    expect(player.life).toBe(21);
+    expect(player.manaPool[ManaColour.B]).toBe(0);
+    passPriorityRound();
+    expect(player.manaPool[ManaColour.B]).toBe(2);
 });

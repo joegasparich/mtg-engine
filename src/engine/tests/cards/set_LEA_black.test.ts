@@ -1080,3 +1080,121 @@ describe("Paralyze", () => {
         expect(creature.tapped).toBe(false);
     });
 });
+
+describe("Pestilence", () => {
+    test("each {B} activation deals a separate simultaneous batch to the creatures and players present on resolution", () => {
+        startMainPhase();
+        const source = permanent("Pestilence");
+        const wall = permanent("Wall of Bone");
+        const wisp = permanent("Will-o'-the-Wisp", opponent);
+        caster.manaPool[ManaColour.B] = 2;
+        for (let i = 0; i < 2; i++)
+            playerActionManager.getCardActions(source, caster)[0].perform(caster);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        expect(game.stack.objects).toHaveLength(2);
+
+        moveTestCard(source, caster.graveyard);
+        const lateCreature = permanent("Scathe Zombies", opponent);
+        const batches: Set<GameEvent_DealDamage["recipient"]>[] = [];
+        gameEventManager.rules.onBatch(events => {
+            const hits = events.filter(event => event.type === RulesEventType.DamageDealt);
+            if (hits.length) {
+                expect(hits.every(hit => hit.source === source && hit.amount === 1)).toBe(true);
+                batches.push(new Set(hits.map(hit => hit.recipient)));
+            }
+        });
+        passPriorityRound();
+        expect(batches).toEqual([new Set([wall, wisp, lateCreature, caster, opponent])]);
+        expect(wisp.retired).toBe(true);
+        expect([caster.life, opponent.life]).toEqual([19, 19]);
+        passPriorityRound();
+        expect(batches).toHaveLength(2);
+        expect(batches[1]).toEqual(new Set([wall, lateCreature, caster, opponent]));
+        expect(wall.damageTaken).toBe(2);
+        expect(lateCreature.retired).toBe(true);
+        expect([caster.life, opponent.life]).toEqual([18, 18]);
+    });
+
+    test("losing the last creature after the end step begins leaves Pestilence until the next end step", () => {
+        startMainPhase();
+        const source = permanent("Pestilence");
+        const creature = permanent("Scathe Zombies", opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+        moveTestCard(creature, opponent.graveyard);
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.currentTurnPlayer()).toBe(opponent);
+        expect(game.stack.objects[0]).toMatchObject({ source, controller: caster });
+        passPriorityRound();
+        expect(caster.graveyard.objects.at(-1).card).toBe(source.card);
+    });
+
+    test("a creature entering in response keeps Pestilence on the battlefield", () => {
+        startMainPhase();
+        const source = permanent("Pestilence");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        permanent("Wall of Bone", opponent);
+        passPriorityRound();
+        expect(game.stack.objects).toHaveLength(0);
+        expect(caster.battlefield.objects).toContain(source);
+    });
+});
+
+describe("Sacrifice", () => {
+    beforeEach(() => startMainPhase());
+
+    function chooseCreature() {
+        const card = inHand("Sacrifice");
+        new PlayerActions.PlayCard(card).perform(caster);
+        const choice = game.pendingResolutionChoice;
+        expect(choice).toMatchObject({ player: caster, count: 1, sourceName: "Sacrifice" });
+        return { card, choice };
+    }
+
+    test("pays {B} and sacrifices on casting, then adds mana using the creature's last battlefield mana value", () => {
+        const swamp = permanent("Swamp");
+        const original = permanent("Air Elemental", opponent);
+        const copy = permanent("Scathe Zombies", opponent);
+        CopyUtility.becomeCopyOf(copy, original);
+        copy.controller = caster;
+        const { choice } = chooseCreature();
+        expect(choice.options).toEqual([copy]);
+        expect(swamp.tapped).toBe(false);
+        choice.submit(caster, [copy]);
+        expect(swamp.tapped).toBe(true);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0]).toMatchObject({ name: "Sacrifice", targets: [] });
+        const dead = opponent.graveyard.objects.at(-1);
+        expect(dead.name).toBe("Scathe Zombies");
+        moveTestCard(dead, opponent.hand);
+        passPriorityRound();
+        expect(caster.manaPool).toEqual([0, 0, 5, 0, 0, 0]);
+    });
+
+    test("countering the instant leaves both costs paid and produces no mana", () => {
+        caster.manaPool[ManaColour.B] = 1;
+        const creature = permanent("Scathe Zombies");
+        const { card, choice } = chooseCreature();
+        choice.submit(caster, [creature]);
+        expect(game.stack.spellCast(opponent, inHand("Counterspell", opponent), [game.stack.objects[0]])).toBe(true);
+        passPriorityRound();
+        expect(game.stack.objects).toHaveLength(0);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        expect(caster.graveyard.objects.map(object => object.card)).toEqual([creature.card, card.card]);
+    });
+
+    test("a zero-mana-value token pays the cost and produces zero mana", () => {
+        caster.manaPool[ManaColour.B] = 1;
+        const token = moveTestCard(new CardObject(new Card({ ...def("Scathe Zombies"), cost: "" }, caster, true)), caster.battlefield);
+        const { choice } = chooseCreature();
+        choice.submit(caster, [token]);
+        expect(token.retired).toBe(true);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+    });
+});

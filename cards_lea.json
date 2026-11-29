@@ -2291,6 +2291,29 @@
         ]
     },
     {
+        "name": "Pestilence",
+        "image_url": "https://cards.scryfall.io/large/front/e/c/ecaa8272-a83a-449d-a574-d8d6354d0bb5.jpg",
+        "oracle_text": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{B}: This enchantment deals 1 damage to each creature and each player.",
+        "types": ["Enchantment"],
+        "cost": "{2}{B}{B}",
+        "abilities": [
+            { "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "End" },
+                "AbilityPart_Condition": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "none": true },
+                "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+            } },
+            { "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{B}" },
+                "AbilityPart_SelectObjects": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
+                "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+                "AbilityPart_Effect_DealDamage": { "inSignal": "DAMAGE", "source": "THIS", "assignments": [
+                    { "target": "CREATURES", "amount": 1 },
+                    { "target": "PLAYERS", "amount": 1 }
+                ] }
+            } }
+        ]
+    },
+    {
         "name": "Plague Rats",
         "image_url": "https://cards.scryfall.io/large/front/5/c/5c7c3a2d-92f9-43d8-ad61-13a8a4113b77.jpg",
         "oracle_text": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.",
@@ -2338,6 +2361,17 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Sacrifice",
+        "image_url": "https://cards.scryfall.io/large/front/8/f/8f067622-edb8-4c52-b2d7-cea1370b9a16.jpg",
+        "oracle_text": "As an additional cost to cast this spell, sacrifice a creature.\nAdd an amount of {B} equal to the sacrificed creature's mana value.",
+        "types": ["Instant"],
+        "cost": "{B}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Cast_Sacrifice": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice.", "saveAs": "SACRIFICED" },
+            "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}", "amount": "SACRIFICED.manaValue" }
+        } }]
     },
     {
         "name": "Scathe Zombies",

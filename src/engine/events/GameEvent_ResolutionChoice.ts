@@ -21,6 +21,7 @@ export enum CardChoiceVisibility {
 }
 
 type CardChoiceDetails = {
+    readonly cancellable?: boolean;
     readonly player: Player;
     readonly sourceName: string;
     readonly prompt: string;
@@ -87,6 +88,7 @@ export type ColourChoice = {
 
 export type CardResolutionChoice = CardChoice & {
     readonly kind: ResolutionChoiceKind.Card;
+    cancel?(player: Player): void;
     submit(player: Player, cards: readonly CardObject[]): void;
 };
 

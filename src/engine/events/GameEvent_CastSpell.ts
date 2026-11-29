@@ -1,3 +1,4 @@
+import type { CastingPayment } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
 import { CardObject } from "@engine/GameObject";
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
@@ -11,7 +12,7 @@ export class GameEvent_CastSpell extends GameEvent {
     handObject: CardObject;
 
     constructor(caster: Player, handObject: CardObject, readonly targets: readonly ActionTarget[] = [],
-        readonly chosenX = 0, readonly chosenMode?: number) {
+        readonly chosenX = 0, readonly chosenMode?: number, readonly payment?: CastingPayment) {
         super();
 
         this.caster = caster;
@@ -23,7 +24,7 @@ export class GameEvent_CastSpell extends GameEvent {
 
     perform(): boolean {
         if (this.handObject.owner !== this.caster || !this.handObject.withCastingX(this.chosenX, () => this.handObject.canPlay())
-            || !game.stack.spellCast(this.caster, this.handObject, this.targets, this.chosenX, this.chosenMode))
+            || !game.stack.spellCast(this.caster, this.handObject, this.targets, this.chosenX, this.chosenMode, this.payment))
             return false;
 
         game.notePriorityAction();

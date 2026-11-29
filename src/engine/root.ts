@@ -14,12 +14,12 @@ declare global {
 
 const playtestDeck = Object.entries({
     Swamp: 24,
-    Paralyze: 8,
-    "Royal Assassin": 4,
-    "Black Knight": 8,
+    Sacrifice: 8,
+    "Nether Shadow": 6,
     "Scathe Zombies": 8,
-    "Dark Ritual": 4,
-    "Raise Dead": 4,
+    "Wall of Bone": 4,
+    Nightmare: 4,
+    "Raise Dead": 6,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

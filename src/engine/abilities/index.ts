@@ -1,5 +1,6 @@
 import { CardObject,Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
+import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { CombatManager } from "@engine/CombatManager";
 import { type AbilityDef,isAbilityDef } from "~/defs";
@@ -63,6 +64,7 @@ enum GrammarProperty {
     Owner = "owner",
     Life = "life",
     AttachedTo = "attachedTo",
+    ManaValue = "manaValue",
     Power = "power",
     Toughness = "toughness",
     ChosenX = "chosenX",
@@ -93,6 +95,9 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
             case GrammarProperty.AttachedTo:
                 // 303.4m and 608.2h: A retired source keeps its last known attachment.
                 result = result instanceof Permanent ? result.attachedTo : undefined;
+                break;
+            case GrammarProperty.ManaValue:
+                result = ManaUtility.getManaValue(result.cost);
                 break;
             case GrammarProperty.Power:
                 result = result.power;

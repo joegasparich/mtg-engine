@@ -12,8 +12,10 @@ export class AbilityPart_Condition extends AbilityPart implements ObjectSelectio
     controlledBy?: GrammarKey;
     predicate?: CardPredicate;
     excludeSource?: boolean;
+    none = false;
 
     meetsCondition(): boolean {
-        return selectObjects(this.ability, this).length > 0;
+        const count = selectObjects(this.ability, this).length;
+        return this.none ? count === 0 : count > 0;
     }
 }

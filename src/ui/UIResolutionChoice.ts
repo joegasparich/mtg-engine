@@ -113,6 +113,12 @@ export class UIResolutionChoice {
         prompt.textContent = choice.prompt;
         this.panel.append(prompt);
 
+        if (choice.cancel) {
+            const cancel = document.createElement("button");
+            cancel.textContent = "Cancel";
+            cancel.addEventListener("click", () => choice.cancel(choice.player));
+            this.panel.append(cancel);
+        }
         if (choice.presentation === CardChoicePresentation.SingleCardList) {
             const select = (card: CardObject) => choice.submit(choice.player, [card]);
             this.selection = new UICardSelection((card, selected) => {

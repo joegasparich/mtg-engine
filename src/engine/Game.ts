@@ -165,6 +165,9 @@ export default class Game {
         const choice: CardResolutionChoice = {
             ...details,
             kind: ResolutionChoiceKind.Card,
+            cancel: details.cancellable
+                ? actor => this.submitResolutionChoice(choice, actor, () => true, () => {})
+                : undefined,
             submit: (player, cards) => {
                 const selected = [...cards];
                 this.submitResolutionChoice(choice, player, () => selected.length === choice.count
