@@ -876,3 +876,89 @@ describe("Lich", () => {
         expect(opponent.life).toBe(20);
     });
 });
+
+describe("Nettling Imp", () => {
+    let imp: ReturnType<typeof permanent>;
+    let creature: ReturnType<typeof permanent>;
+
+    beforeEach(() => {
+        imp = permanent("Nettling Imp");
+        creature = permanent("Scathe Zombies", opponent);
+        startMainPhase();
+    });
+
+    function beginOpponentsCombat() {
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.BeginningOfCombat));
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    }
+
+    function targetCreature() {
+        playerActionManager.getCardActions(imp, caster)[0].perform(caster);
+        game.pendingTargeter.onTargeted([creature]);
+        expect(imp.tapped).toBe(true);
+    }
+
+    test("can tap only before attackers on the opponent's turn and only for an eligible target", () => {
+        const ownCreature = permanent("Black Knight");
+        const wall = permanent("Wall of Bone", opponent);
+        const regained = permanent("Scathe Zombies", opponent);
+        const other = permanent("Drudge Skeletons", opponent);
+        expect(playerActionManager.getCardActions(imp, caster)).toHaveLength(0);
+        beginOpponentsCombat();
+        const newcomer = permanent("Nether Shadow", opponent);
+        regained.controller = caster;
+        regained.controller = opponent;
+        playerActionManager.getCardActions(imp, caster)[0].perform(caster);
+        for (const invalid of [wall, ownCreature, regained, newcomer])
+            expect(game.pendingTargeter.validateTargets([invalid])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([creature])).toBe(true);
+        game.pendingTargeter.onTargeted([creature]);
+        creature.controller = caster;
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_UntapCard(imp));
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        expect(game.priorityPlayer).toBe(caster);
+        expect(imp.abilities[0].targeter.canTarget(other)).toBe(true);
+        expect(playerActionManager.getCardActions(imp, caster)).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("only the targeted creature must attack, and attacking saves it", () => {
+        const other = permanent("Black Knight", opponent);
+        beginOpponentsCombat();
+        targetCreature();
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        expect(CombatManager.canConfirmAttackers()).toBe(false);
+        new PlayerActions.DeclareAttacker(creature).perform(opponent, [caster]);
+        expect(CombatManager.canConfirmAttackers()).toBe(true);
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+        expect(opponent.battlefield.objects).toEqual(expect.arrayContaining([creature, other]));
+    });
+
+    test.each([false, true])("the delayed destruction follows the original permanent after the Imp leaves (blink = %s)", blink => {
+        beginOpponentsCombat();
+        gameEventManager.addEvent(new GameEvent_TapCard(creature));
+        targetCreature();
+        moveTestCard(imp, caster.graveyard);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        expect(CombatManager.canConfirmAttackers()).toBe(true);
+        creature.controller = caster;
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.pendingTargeter).toBeNull();
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0].controller).toBe(caster);
+        if (blink)
+            moveTestCard(moveTestCard(creature, opponent.hand), opponent.battlefield);
+        passPriorityRound();
+        const zone = blink ? opponent.battlefield : opponent.graveyard;
+        expect(zone.objects.map(object => object.card)).toContain(creature.card);
+    });
+});

@@ -1,0 +1,67 @@
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import { GameEvent_ActivateAbility,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
+import Game,{ game } from "@engine/Game";
+import type Player from "@engine/Player";
+import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { ZoneKind } from "@engine/Zone";
+import { CardType } from "~/defs";
+import { cardData } from "~/index";
+
+let player: Player;
+const creature = cardData[GRIZZLY_BEARS];
+
+beforeEach(() => {
+    Game.init();
+    player = game.addPlayer([]);
+    game.addPlayer([]);
+});
+
+test("a trigger checks the object supplied by its event, then checks the same object on resolution", () => {
+    startMainPhase();
+    const land = addTestCard(cardData[FOREST], player, player.battlefield);
+    const bear = addTestCard(creature, player, player.battlefield);
+    const opponent = game.players[1];
+    const otherBear = addTestCard(creature, opponent, opponent.battlefield);
+    addTestCard({ ...creature, abilities: [{ parts: {
+        AbilityPart_Trigger_BecomesTapped: { storeAs: "TAPPED" },
+        AbilityPart_Condition: { target: "TAPPED", controlledBy: "CONTROLLER", predicate: { cardType: CardType.Creature, tapped: true } },
+        AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
+    } }] }, player, player.battlefield);
+
+    gameEventManager.addEvent(new GameEvent_TapCard(land));
+    gameEventManager.addEvent(new GameEvent_TapCard(otherBear));
+    expect(game.stack.objects).toHaveLength(0);
+    gameEventManager.addEvent(new GameEvent_TapCard(bear));
+    expect(game.stack.objects).toHaveLength(1);
+    gameEventManager.addEvent(new GameEvent_UntapCard(bear));
+    passPriorityRound();
+    expect(player.life).toBe(20);
+
+    gameEventManager.addEvent(new GameEvent_TapCard(bear));
+    passPriorityRound();
+    expect(player.life).toBe(21);
+});
+
+test("activation requires all conditions before costs and resolves even if paying the cost changes one", () => {
+    const source = addTestCard({ ...creature, abilities: [{ parts: {
+        AbilityPart_Activate_Tap: {},
+        AbilityPart_Condition: [
+            { target: "THIS", predicate: { tapped: false } },
+            { zone: ZoneKind.Battlefield, controlledBy: "THIS.controller", predicate: { cardType: CardType.Land } },
+        ],
+        AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
+    } }] }, player, player.battlefield);
+    startMainPhase();
+    expect(playerActionManager.getCardActions(source, player)).toHaveLength(0);
+    gameEventManager.addEvent(new GameEvent_ActivateAbility(player, source, source.abilities[0]));
+    expect(source.tapped).toBe(false);
+    expect(game.stack.objects).toHaveLength(0);
+
+    addTestCard(cardData[FOREST], player, player.battlefield);
+    playerActionManager.getCardActions(source, player)[0].perform(player);
+    expect(source.tapped).toBe(true);
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    expect(player.life).toBe(21);
+});

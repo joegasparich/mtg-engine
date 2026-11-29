@@ -6,7 +6,8 @@ import { StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { ZoneKind } from "@engine/Zone";
 import { cardData } from "~/index";
 
 let player: Player;
@@ -146,6 +147,27 @@ test("a step-start trigger can pass the turn player to its effect", () => {
     passPriorityRound();
     expect(player.life).toBe(21);
     expect(controller.life).toBe(20);
+});
+
+test("a graveyard step-start trigger belongs to its owner and stops listening when the card leaves", () => {
+    const owner = game.addPlayer(BASIC_DECK);
+    startMainPhase();
+    const buried = addTestCard({
+        ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+            AbilityPart_Trigger_StepStart: { step: "End", sourceZone: ZoneKind.Graveyard },
+            AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
+        } }],
+    }, owner, owner.graveyard);
+
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toHaveLength(1);
+    expect(game.stack.objects[0]).toMatchObject({ source: buried, controller: owner });
+    passPriorityRound();
+    expect(owner.life).toBe(21);
+
+    moveTestCard(buried, owner.battlefield);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toHaveLength(0);
 });
 
 test("a step-start trigger can filter by a configured player", () => {

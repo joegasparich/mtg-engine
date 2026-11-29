@@ -2,14 +2,14 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import type { Characteristics } from "@engine/effects/Layers";
 import { game } from "@engine/Game";
-import { type CardObject,StackAbility } from "@engine/GameObject";
+import type { CardObject,TriggeredStackAbility } from "@engine/GameObject";
 import { Battlefield } from "@engine/Zone";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 
 @RegisterAbilityPart
 export class AbilityPart_Trigger_NoPermanents extends AbilityPart_Trigger {
     permanentsFrom: string;
-    private pending?: StackAbility;
+    private pending?: TriggeredStackAbility;
 
     reconcileLayers(states: ReadonlyMap<CardObject, Characteristics>) {
         const { source } = this.ability;
@@ -22,7 +22,6 @@ export class AbilityPart_Trigger_NoPermanents extends AbilityPart_Trigger {
         if (this.pending && !this.pending.retired) return;
         if (getObjectsFromSlateInZones(this.ability, this.permanentsFrom, Battlefield).length) return;
 
-        this.pending = new StackAbility(state.controller, source, this.ability, this.outSignal);
-        game.stack.queueTrigger(this.pending);
+        this.pending = game.stack.abilityTriggered(state.controller, this.ability, this.outSignal);
     }
 }

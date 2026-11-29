@@ -4,7 +4,7 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { beforeZoneChange } from "@engine/events/GameEvent_ChangeCardZone";
 import { game } from "@engine/Game";
-import { StackAbility } from "@engine/GameObject";
+import { TriggeredStackAbility } from "@engine/GameObject";
 import { Battlefield,Graveyard } from "@engine/Zone";
 import type { CardPredicate } from "~/defs";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
@@ -32,7 +32,9 @@ export class AbilityPart_Trigger_Dies extends AbilityPart_Trigger {
 
             // 603.2c, 603.10a: Each matching death reads the pre-move battlefield into its own slate.
             const inputs = this.storeAs ? { [this.storeAs]: [dying] } : {};
-            const trigger = new StackAbility(ability.source.controller, ability.source, ability, this.outSignal, inputs);
+            const trigger = TriggeredStackAbility.create(ability.source.controller, ability, this.outSignal, inputs);
+            if (!trigger)
+                return;
             if (this.beforeMoveSignal)
                 trigger.ability.fireSignal(this.beforeMoveSignal);
             return () => game.stack.queueTrigger(trigger);

@@ -122,6 +122,10 @@ export function resolveAbilityGrant(ability: Ability, grant: GrammarKey | Abilit
     const definition = typeof grant === "string" ? resolveAbilityGrammar(grant, ability) : grant;
     if (!isAbilityDef(definition))
         return;
+    return withPassedValues(definition, ability, passValues);
+}
+
+export function withPassedValues(definition: AbilityDef, ability: Ability, passValues?: readonly string[]): AbilityDef {
     if (!passValues?.length)
         return definition;
 

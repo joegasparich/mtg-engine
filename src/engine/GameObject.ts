@@ -504,3 +504,17 @@ export class StackAbility extends GameObject {
         this.ability.fireSignal(this.signal);
     }
 }
+
+export class TriggeredStackAbility extends StackAbility {
+    static create(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"] = {}): TriggeredStackAbility | undefined {
+        // 603.4: Evaluate the condition against this occurrence, including its event inputs.
+        const trigger = new TriggeredStackAbility(controller, ability.source, ability, signal, inputs);
+        return trigger.ability.meetsConditions() ? trigger : undefined;
+    }
+
+    override resolve() {
+        // 608.2a: Check the intervening condition again before any resolution instructions.
+        if (this.ability.meetsConditions())
+            super.resolve();
+    }
+}

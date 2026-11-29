@@ -30,6 +30,11 @@ export function selectObjects(ability: Ability, selection: ObjectSelection) {
     }
 
     const object = resolveAbilityGrammar(target, ability);
+    if (controlledBy) {
+        const controller = resolveAbilityGrammar(controlledBy, ability);
+        if (!(controller instanceof Player) || !(object instanceof GameObject) || !("controller" in object) || object.controller !== controller)
+            return [];
+    }
     if (!object || (excludeSource && object === ability.source)
         || (predicate && !(object instanceof CardObject && matchesCardPredicate(object, predicate))))
         return [];

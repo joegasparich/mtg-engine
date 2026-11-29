@@ -1608,14 +1608,18 @@
         "abilities": [{ "parts": {
             "AbilityPart_CastDuringSteps": { "opponentsTurnOnly": true, "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_ReadValue": { "inSignal": "SPELL_RESOLVE", "value": "ACTIVE_PLAYER", "saveAs": "PLAYER", "outSignal": "CALL" },
-            "AbilityPart_Effect_RequireAttacksThisTurn": { "inSignal": "CALL", "player": "PLAYER" },
-            "AbilityPart_Trigger_NextStep": { "inSignal": "CALL", "step": "End", "outSignal": "SELECT_CREATURES" },
-            "AbilityPart_SelectObjects": {
-                "inSignal": "SELECT_CREATURES", "zone": "battlefield", "controlledBy": "PLAYER",
-                "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "attackedThisTurn": false, "controlledSinceTurnStart": true },
-                "saveAs": "CREATURES", "outSignal": "DESTROY"
-            },
-            "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "CREATURES" }
+            "AbilityPart_Effect_RequireAttacksThisTurn": { "inSignal": "CALL", "subject": "PLAYER" },
+            "AbilityPart_Effect_CreateDelayedAbility": {
+                "inSignal": "CALL", "passValues": ["PLAYER"], "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "End" },
+                    "AbilityPart_SelectObjects": {
+                        "zone": "battlefield", "controlledBy": "PLAYER",
+                        "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "attackedThisTurn": false, "controlledSinceTurnStart": true },
+                        "saveAs": "CREATURES", "outSignal": "DESTROY"
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "CREATURES" }
+                } }
+            }
         } }]
     },
     {
@@ -2211,13 +2215,40 @@
         "abilities": [
             { "keyword": "haste" },
             { "parts": {
-                "AbilityPart_NetherShadowGraveyardTrigger": {},
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.owner", "sourceZone": "graveyard" },
+                "AbilityPart_NetherShadowGraveyardCondition": {},
                 "AbilityPart_Choice": { "prompt": "Return Nether Shadow to the battlefield?", "options": [
                     { "label": "Return it", "effect": { "AbilityPart_Effect_ChangeZones": { "target": "THIS", "destination": "battlefield" } } },
                     { "label": "Leave it in the graveyard" }
                 ] }
             } }
         ]
+    },
+    {
+        "name": "Nettling Imp",
+        "image_url": "https://cards.scryfall.io/large/front/4/9/492040f2-5975-4540-a217-d95cda623081.jpg",
+        "oracle_text": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.",
+        "types": ["Creature"],
+        "subtypes": ["Imp"],
+        "cost": "{2}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
+            "AbilityPart_Activate_Tap": {},
+            "AbilityPart_Activate_DuringSteps": { "opponentsTurnOnly": true, "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
+            "AbilityPart_Target": {
+                "zone": "battlefield", "controlledBy": "ACTIVE_PLAYER", "saveAs": "CREATURE",
+                "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "controlledSinceTurnStart": true }
+            },
+            "AbilityPart_Effect_RequireAttacksThisTurn": { "subject": "CREATURE" },
+            "AbilityPart_Effect_CreateDelayedAbility": {
+                "passValues": ["CREATURE"], "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "End" },
+                    "AbilityPart_Condition": { "target": "CREATURE", "predicate": { "attackedThisTurn": false } },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "CREATURE" }
+                } }
+            }
+        } }]
     },
     {
         "name": "Raise Dead",

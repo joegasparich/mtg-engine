@@ -68,3 +68,18 @@ test("losing control of the last matching permanent triggers even though it stay
     expect(player.life).toBe(21);
     expect(game.stack.objects).toHaveLength(0);
 });
+
+test("a state trigger can become eligible after its condition first fails", () => {
+    const source = addTestCard({ ...watcher, abilities: [{ parts: {
+        ...watcher.abilities[0].parts,
+        AbilityPart_Condition: { target: "THIS", predicate: { tapped: true } },
+    } }] }, player, player.battlefield);
+    expect(game.stack.objects).toHaveLength(0);
+    source.tapped = true;
+    game.checkState();
+    expect(game.stack.objects).toHaveLength(1);
+    source.tapped = false;
+    passPriorityRound();
+    expect(player.life).toBe(20);
+    expect(game.stack.objects).toHaveLength(0);
+});

@@ -20,6 +20,7 @@ export abstract class AbilityPart {
     readonly entryReplacementOrder: EntryReplacementOrder = EntryReplacementOrder.Other;
     replaceEntry?(permanent: Permanent, resume: (onEntry?: () => void) => void): void;
     checkState?(actions: GameEvent[]): void;
+    meetsCondition?(): boolean;
     canAttachTo?(target: CardObject): boolean;
     canCast?(): boolean;
 

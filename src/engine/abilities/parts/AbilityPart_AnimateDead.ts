@@ -1,21 +1,28 @@
 import type { Ability } from "@engine/abilities/Ability";
+import { createDelayedAbility } from "@engine/abilities/createDelayedAbility";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { statModifier } from "@engine/effects/PowerToughness";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
-import { GameEvent_ChangeCardZone,GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { RulesEventType } from "@engine/events/RulesEvent";
 import { game } from "@engine/Game";
 import { CardObject,Permanent,type Spell } from "@engine/GameObject";
 import { Battlefield,Graveyard,ZoneKind } from "@engine/Zone";
-import { CardType } from "~/defs";
+import { type AbilityDef,CardType } from "~/defs";
 import { AbilityPart_AuraTarget } from "./AbilityPart_AuraTarget";
 
 enum AnimateDeadSignal {
     Return = "RETURN",
-    Sacrifice = "SACRIFICE",
 }
+
+const sacrificeWhenAuraLeaves: AbilityDef = {
+    parts: {
+        AbilityPart_Trigger_LeavesBattlefield: { subject: "THIS" },
+        AbilityPart_Effect_SacrificePermanents: { permanentsFrom: "RETURNED", player: "RETURNED.controller" },
+    },
+};
 
 @RegisterAbilityPart
 export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
@@ -90,12 +97,6 @@ export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
     onSignalFired(signal: string) {
         if (signal === AnimateDeadSignal.Return)
             gameEventManager.effects.resolveOneShot(this.ability, effect => this.returnCreature(effect));
-        if (signal === AnimateDeadSignal.Sacrifice) {
-            const creature = this.ability.slate.RETURNED[0];
-            if (creature instanceof Permanent && creature.zone instanceof Battlefield)
-                gameEventManager.effects.resolveOneShot(this.ability, effect =>
-                    effect.emit(new GameEvent_SacrificePermanent(creature.controller, creature)));
-        }
     }
 
     private returnCreature(effect: OneShotEffect) {
@@ -116,12 +117,9 @@ export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
             if (returned instanceof Permanent)
                 effect.performImmediate(new GameEvent_AttachPermanent(source, returned));
 
-            // 603.7c,e: The delayed trigger remembers its controller and creature even if attachment failed.
-            const stop = gameEventManager.rules.on(RulesEventType.ZoneChanged, () => {
-                stop();
-                game.stack.abilityTriggered(controller, this.ability, AnimateDeadSignal.Sacrifice,
-                    { RETURNED: returned instanceof Permanent ? [returned] : [] });
-            }, { matches: event => event.oldObject === source });
+            // 603.7c: Remember the returned permanent even if the Aura failed to attach.
+            this.ability.slate.RETURNED = returned instanceof Permanent ? [returned] : [];
+            createDelayedAbility(this.ability, sacrificeWhenAuraLeaves, ["RETURNED"]);
         });
     }
 }

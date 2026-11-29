@@ -30,8 +30,8 @@ export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<
             continue;
         }
 
-        // Keep saved literals intact. Granted abilities bind their own words when instantiated (612.3).
-        if (key === "grant" || key === "literal" || !value || typeof value !== "object"
+        // Keep literals intact. Granted and delayed abilities bind their own parts when instantiated.
+        if (key === "grant" || key === "delayedAbility" || key === "literal" || !value || typeof value !== "object"
             || !(Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype))
             continue;
         const child = bindPartConfig(value, ability, cache);

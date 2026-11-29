@@ -136,8 +136,13 @@ export class Ability {
         return GameEvent_CheckManaCost.total(action, this.source, total);
     }
 
+    meetsConditions(): boolean {
+        return this.parts.every(part => part.meetsCondition?.() ?? true);
+    }
+
     canActivate(action = ManaCostAction.ActivateAbility): boolean {
-        return this.activatable && this.activationParts.every(part => part.canActivate())
+        // 602.5: Check activation restrictions before paying any costs.
+        return this.activatable && this.meetsConditions() && this.activationParts.every(part => part.canActivate())
             && playerActionManager.canAutoPayManaCost(this.activationManaCost(action),
                 this.controller ?? this.activator, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);

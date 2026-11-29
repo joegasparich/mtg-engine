@@ -306,3 +306,49 @@ test("a taxed tap-only mana ability must pay its increase and cannot auto-pay ot
         gameEventManager.offCheck(increase);
     }
 });
+
+test("a step-restricted activation uses the activator's opponent and the configured steps", () => {
+    const opponent = game.addPlayer([]);
+    const source = addTestCard({
+        ...cardData[GRIZZLY_BEARS],
+        abilities: [{ activator: AbilityActivator.Owner, parts: {
+            AbilityPart_Activate_DuringSteps: { opponentsTurnOnly: true, steps: ["Upkeep"] },
+        } }],
+    }, player, player.battlefield);
+    game.startGame();
+    source.controller = opponent;
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+    expect(source.abilities[0].canActivate()).toBe(false);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+    expect(source.abilities[0].canActivate()).toBe(true);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Draw));
+    expect(source.abilities[0].canActivate()).toBe(false);
+});
+
+test("each delayed ability remembers its own activation target without targeting again", () => {
+    const opponent = game.addPlayer([]);
+    const source = addTestCard({
+        ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+            AbilityPart_Activate_Mana: { cost: "{0}" },
+            AbilityPart_Target: { validTargets: [TargetTypeKeys.Player], saveAs: "PLAYER" },
+            AbilityPart_Effect_CreateDelayedAbility: { passValues: ["PLAYER"], delayedAbility: { parts: {
+                AbilityPart_Trigger_StepStart: { step: "End" },
+                AbilityPart_Effect_GainLife: { target: "PLAYER", amount: 1 },
+            } } },
+        } }],
+    }, player, player.battlefield);
+    startMainPhase();
+    for (const target of [player, opponent]) {
+        gameEventManager.addEvent(new GameEvent_ActivateAbility(player, source, source.abilities[0], [target]));
+        passPriorityRound();
+    }
+    moveTestCard(source, player.graveyard);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.pendingTargeter).toBeNull();
+    expect(game.stack.objects).toHaveLength(2);
+    passPriorityRound();
+    passPriorityRound();
+    expect([player.life, opponent.life]).toEqual([21, 21]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toHaveLength(0);
+});

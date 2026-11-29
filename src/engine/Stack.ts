@@ -4,7 +4,7 @@ import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZon
 import { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { CardObject,Spell,StackAbility } from "@engine/GameObject";
+import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Zone } from "@engine/Zone";
@@ -14,7 +14,7 @@ export class Stack extends Zone<Spell | StackAbility> {
     name = "Stack";
     private resolutionScheduled = false;
     private completeResolution?: () => void;
-    private readonly waitingTriggers: StackAbility[] = [];
+    private readonly waitingTriggers: TriggeredStackAbility[] = [];
 
     get isResolving() { return this.resolutionScheduled || !!this.completeResolution; }
 
@@ -65,11 +65,14 @@ export class Stack extends Zone<Spell | StackAbility> {
         this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, {}, targets));
     }
 
-    abilityTriggered(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"]) {
-        this.queueTrigger(new StackAbility(controller, ability.source, ability, signal, inputs));
+    abilityTriggered(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"] = {}) {
+        const trigger = TriggeredStackAbility.create(controller, ability, signal, inputs);
+        if (trigger)
+            this.queueTrigger(trigger);
+        return trigger;
     }
 
-    queueTrigger(trigger: StackAbility) {
+    queueTrigger(trigger: TriggeredStackAbility) {
         this.waitingTriggers.push(trigger);
     }
 

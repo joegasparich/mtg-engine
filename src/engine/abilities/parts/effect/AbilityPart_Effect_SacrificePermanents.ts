@@ -1,19 +1,21 @@
-import type { GrammarKey } from "@engine/abilities";
+import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import Player from "@engine/Player";
 import { Battlefield } from "@engine/Zone";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
 
 @RegisterAbilityPart
 export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
     permanentsFrom: GrammarKey;
+    player?: GrammarKey;
 
     perform(effect: OneShotEffect) {
         const { ability } = this;
-        const player = ability.controller ?? ability.source.controller;
-        if (!player) return;
+        const player = this.player ? resolveAbilityGrammar(this.player, ability) : ability.controller ?? ability.source.controller;
+        if (!(player instanceof Player)) return;
 
         const permanents = new Set(getObjectsFromSlateInZones(ability, this.permanentsFrom, Battlefield));
         const sacrifices = [...permanents].filter(permanent => permanent.controller === player)
