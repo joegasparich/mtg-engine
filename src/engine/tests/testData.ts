@@ -41,6 +41,17 @@ export function chooseEarliestTimestamps(player: Player, ...cards: CardObject[])
     }
 }
 
+export function keepGraveyardOrder(player: Player) {
+    let choice = game.pendingResolutionChoice;
+    expect(choice?.sourceName).toBe("Graveyard order");
+    expect(choice.player).toBe(player);
+    while (choice?.sourceName === "Graveyard order" && choice.player === player) {
+        choice.submit(player, [choice.options[0]]);
+        expect(game.pendingResolutionChoice).not.toBe(choice);
+        choice = game.pendingResolutionChoice;
+    }
+}
+
 export function moveTestCard<T extends CardObject>(object: CardObject, zone: Zone<T>): T {
     const event = new GameEvent_ChangeCardZone(object, zone);
     gameEventManager.addEvent(event);

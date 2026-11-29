@@ -3,7 +3,7 @@ import type Player from "@engine/Player";
 import type { Ability } from "@engine/abilities";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
-import { type RecordRulesEvent,type RulesBatchListener,type RulesEvent,RulesEventStream } from "./RulesEvent";
+import { type RecordRulesEvent,type RulesBatchListener,type RulesEvent,RulesEventStream,RulesEventType } from "./RulesEvent";
 import type { GameEvent_DealDamage } from "./GameEvent_DealDamage";
 
 export type { CheckSource,EventCheck } from "@engine/effects/EffectSystem";
@@ -37,6 +37,7 @@ export enum GameEventType {
     CheckManaCost,
     CheckRequiredBlock,
     CheckRequiredAttack,
+    CheckSummoningSickness,
     AttackersDeclared,
     StartTargeting,
     PlayLand,
@@ -66,6 +67,7 @@ export interface TimestampAssignment {
     assign(timestamp: number): void;
 }
 type ChooseTimestamp = (player: Player, cards: CardObject[], next: (card: CardObject) => void) => void;
+type OrderGraveyard = (player: Player, cards: CardObject[], resume: () => void) => void;
 
 export abstract class GameEvent {
     type: GameEventType;
@@ -126,6 +128,7 @@ class GameEventManager {
     private advanceWhileIdle?: () => boolean;
     private choices: DamagePreventionChoices;
     private chooseTimestamp: ChooseTimestamp;
+    private orderGraveyard: OrderGraveyard;
     private commitPending = false;
     private currentBatch: GameEvent[] = [];
     private afterBatch?: Set<() => void>;
@@ -138,7 +141,7 @@ class GameEventManager {
     }
 
     startGame(gameOver: () => boolean, settle: () => boolean, waitingForChoice: () => boolean, advanceWhileIdle: () => boolean,
-        damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp) {
+        damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp, orderGraveyard: OrderGraveyard) {
         for (const listeners of this.gameListenersByType.values())
             listeners.clear();
         this.gameListenersByType.clear();
@@ -158,6 +161,7 @@ class GameEventManager {
         this.advanceWhileIdle = advanceWhileIdle;
         this.choices = damageChoices;
         this.chooseTimestamp = chooseTimestamp;
+        this.orderGraveyard = orderGraveyard;
     }
 
     onPerformed(eventType: GameEventType, listener: Listener) {
@@ -444,11 +448,16 @@ class GameEventManager {
                 if (!enclosingSimultaneous)
                     updates?.forEach(update => update());
             }
-            if (!enclosingRules) this.rules.publish(batch.events, batch.captured);
-            // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
-            for (const followUp of afterDamage)
-                followUp();
-            notify(performed, checkedPerformed, captured);
+            const finish = () => {
+                if (!enclosingRules) this.rules.publish(batch.events, batch.captured);
+                // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
+                for (const followUp of afterDamage)
+                    followUp();
+                notify(performed, checkedPerformed, captured);
+            };
+            if (!enclosingRules && batch.events.length > 1)
+                this.orderGraveyardEntries(batch.events, finish);
+            else finish();
         };
 
         const resolveDamage = () => {
@@ -486,6 +495,24 @@ class GameEventManager {
             this.orderTimestamps(events, resolveDamage);
         };
         next(0);
+    }
+
+    private orderGraveyardEntries(events: readonly RulesEvent[], finish: () => void) {
+        // CR 404.3: Order only cards that actually entered together, before observers see the pile.
+        const entrants = events.flatMap(event => event.type === RulesEventType.ZoneChanged
+            && event.newObject.zone === event.newObject.owner.graveyard ? [event.newObject] : []);
+        if (entrants.length < 2) return finish();
+        const groups = Map.groupBy(entrants, card => card.owner);
+        const owners = this.choices.turnOrder().filter(player => (groups.get(player)?.length ?? 0) > 1);
+        if (!owners.length) return finish();
+        this.commitPending = true;
+        const next = () => {
+            const owner = owners.shift();
+            if (owner) return this.orderGraveyard(owner, groups.get(owner), next);
+            this.commitPending = false;
+            finish();
+        };
+        next();
     }
 
     private orderTimestamps(events: GameEvent[], resume: () => void) {

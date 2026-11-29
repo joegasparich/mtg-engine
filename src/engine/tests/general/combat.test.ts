@@ -10,7 +10,7 @@ import Game,{ game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import type { CardObject,Permanent } from "@engine/GameObject";
-import { addTestCard,chooseEarliestTimestamps,AIR_ELEMENTAL,BASIC_DECK,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,AIR_ELEMENTAL,BASIC_DECK,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -752,12 +752,33 @@ test("collects and validates normal damage splits before dealing all assigned da
     next.submit(playerA, [0, 2]);
     chooseEarliestTimestamps(playerA, second);
     chooseEarliestTimestamps(playerB, blockers[3]);
+    keepGraveyardOrder(playerA);
+    keepGraveyardOrder(playerB);
     expect(game.pendingCombatDamageChoice).toBeNull();
     expect(game.currentStepIndex).toBe(StepIndex.EndOfCombat);
     expect(blockers.map(blocker => blocker.damageTaken)).toEqual([2, 1, 0, 2]);
     expect([first, second].map(attacker => attacker.damageTaken)).toEqual([4, 4]);
     expect(playerA.graveyard.objects.map(object => object.card)).toEqual(expect.arrayContaining([first.card, second.card]));
     expect(playerB.graveyard.objects.map(object => object.card)).toEqual(expect.arrayContaining([blockers[0].card, blockers[3].card]));
+});
+
+test("gaining or losing haste immediately changes attack and tap-cost eligibility", () => {
+    game.startGame();
+    const sorcerer = addTestCard(cardData.find(card => card.name === "Prodigal Sorcerer"), playerA, playerA.battlefield);
+    const other = addTestCard(cardData[GRIZZLY_BEARS], playerA, playerA.battlefield);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    const tapAbility = sorcerer.abilities.find(ability => ability.activatable);
+    expect([CombatManager.canAttack(sorcerer), tapAbility.canActivate()]).toEqual([false, false]);
+    const { revoke } = sorcerer.grantAbility({ keyword: Keyword.Haste, parts: {} }, sorcerer);
+    expect(sorcerer.controlledSinceTurnStart).toBe(false);
+    expect([CombatManager.canAttack(other), other.canPayTapCost]).toEqual([false, false]);
+    expect([CombatManager.canAttack(sorcerer), tapAbility.canActivate()]).toEqual([true, true]);
+    expect(tapAbility.payActivationCost()).toBe(true);
+    expect(sorcerer.tapped).toBe(true);
+    expect([CombatManager.canAttack(sorcerer), tapAbility.canActivate()]).toEqual([false, false]);
+    sorcerer.tapped = false;
+    revoke();
+    expect([CombatManager.canAttack(sorcerer), tapAbility.canActivate()]).toEqual([false, false]);
 });
 
 test("attacking and tap costs require continuous control since the turn began", () => {

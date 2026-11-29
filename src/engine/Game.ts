@@ -132,7 +132,31 @@ export default class Game {
                 },
                 ...(options.some(card => card.zone instanceof Hand || card.zone instanceof Library)
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
-            }, ([card]) => next(card), card => !card.retired));
+            }, ([card]) => next(card), card => !card.retired),
+            (owner, cards, resume) => game.orderGraveyard(owner, cards, resume));
+    }
+
+    private orderGraveyard(player: Player, cards: CardObject[], resume: () => void) {
+        const pile = player.graveyard.objects;
+        const positions = cards.map(card => pile.indexOf(card)).sort((a, b) => a - b);
+        const ordered: CardObject[] = [];
+        const next = (remaining: CardObject[]) => {
+            if (remaining.length === 1) {
+                ordered.push(remaining[0]);
+                positions.forEach((position, i) => { pile[position] = ordered[i]; });
+                resume();
+                return;
+            }
+            this.requestResolutionChoice({
+                player, options: remaining, count: 1, presentation: CardChoicePresentation.SingleCardList,
+                sourceName: "Graveyard order", prompt: "Choose the lowest of the remaining cards in your graveyard.",
+                visibility: CardChoiceVisibility.Public, earlierChoices: [],
+            }, ([card]) => {
+                ordered.push(card);
+                next(remaining.filter(other => other !== card));
+            });
+        };
+        next(cards);
     }
 
     requestResolutionChoice(details: CardChoice, resume: (cards: readonly CardObject[]) => void,

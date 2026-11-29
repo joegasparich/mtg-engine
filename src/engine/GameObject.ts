@@ -7,7 +7,7 @@ import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
-import { GameEvent_CheckAttachment } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
@@ -359,10 +359,14 @@ export class Permanent extends CardObject {
         return this.controlledSinceTurn < this.controller.lastTurnStartedAt;
     }
 
+    get hasSummoningSickness() {
+        // CR 302.6: The control-duration restriction applies to attacks and tap costs.
+        return this.hasType(CardType.Creature) && !this.controlledSinceTurnStart
+            && gameEventManager.checkEvent(new GameEvent_CheckSummoningSickness(this));
+    }
+
     get canPayTapCost() {
-        // 302.6: Creatures must have been controlled since the start of their controller's most recent turn.
-        return this.zone instanceof Battlefield && !this.tapped
-            && (!this.hasType(CardType.Creature) || this.controlledSinceTurnStart);
+        return this.zone instanceof Battlefield && !this.tapped && !this.hasSummoningSickness;
     }
 
     get attachedTo() { return this.attachment; }

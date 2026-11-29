@@ -248,8 +248,7 @@ export class CombatManager {
         if (!attacker.hasType(CardType.Creature))
             return false;
 
-        // 302.6: Count continuous control of the permanent, including time before it was a creature.
-        if (attacker.tapped || !attacker.controlledSinceTurnStart)
+        if (attacker.tapped || attacker.hasSummoningSickness)
             return false;
 
         // 508.1c: Check restrictions on declaring this creature as an attacker.

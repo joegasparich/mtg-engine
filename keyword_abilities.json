@@ -31,6 +31,12 @@
             "AbilityPart_Flying": {}
         }
     },
+    "haste": {
+        "keyword": "haste",
+        "parts": {
+            "AbilityPart_Haste": {}
+        }
+    },
     "indestructible": {
         "keyword": "indestructible",
         "parts": {

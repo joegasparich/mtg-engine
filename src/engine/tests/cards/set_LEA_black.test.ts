@@ -11,7 +11,7 @@ import { CardObject,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -284,6 +284,90 @@ describe("Lord of the Pit", () => {
     });
 });
 
+describe("Nether Shadow", () => {
+    const bury = (name: string, owner = caster) => addTestCard(def(name), owner, owner.graveyard);
+
+    test.each([true, false])("the owner may return it when three creature cards are above it (return = %s)", accept => {
+        game.startGame();
+        const shadow = bury("Nether Shadow");
+        for (const name of ["Black Knight", "Dark Ritual", "Scathe Zombies", "Swamp", "Drudge Skeletons"])
+            bury(name);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.pendingOptionChoice).toBeNull();
+        passPriorityRound();
+        const choice = game.pendingOptionChoice;
+        expect(choice.player).toBe(caster);
+        choice.submit(opponent, 0);
+        expect(game.pendingOptionChoice).toBe(choice);
+        choice.submit(caster, accept ? 0 : 1);
+        expect(caster.graveyard.objects.includes(shadow)).toBe(!accept);
+        expect(caster.battlefield.objects.map(object => object.card)).toEqual(accept ? [shadow.card] : []);
+        if (accept) {
+            const [returned] = caster.battlefield.objects;
+            expect(returned.hasKeyword(Keyword.Haste)).toBe(true);
+            gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+            new PlayerActions.DeclareAttacker(returned).perform(caster, [opponent]);
+            expect(CombatManager.attackingCreatures.get(returned)).toBe(opponent);
+        }
+    });
+
+    test("can return after its owner puts it below three creatures destroyed at the same time", () => {
+        game.startGame();
+        const creatures = ["Black Knight", "Drudge Skeletons", "Scathe Zombies", "Nether Shadow"].map(name => permanent(name));
+        const shadow = creatures[3];
+        gameEventManager.performSimultaneous(creatures.map(creature => new GameEvent_DestroyPermanent(creature)));
+        chooseEarliestTimestamps(caster, ...creatures.slice(0, 3));
+        const order = game.pendingResolutionChoice;
+        order.submit(caster, [order.options.find(card => card.card === shadow.card)]);
+        keepGraveyardOrder(caster);
+        expect(caster.graveyard.objects[0].card).toBe(shadow.card);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        game.pendingOptionChoice.submit(caster, 0);
+        expect(caster.battlefield.objects[0].card).toBe(shadow.card);
+    });
+
+    test("counts only creatures above this copy in its owner's graveyard at the start of that player's upkeep", () => {
+        game.startGame();
+        bury("Black Knight");
+        bury("Nether Shadow");
+        bury("Scathe Zombies");
+        bury("Dark Ritual");
+        bury("Drudge Skeletons");
+        bury("Nether Shadow", opponent);
+        for (let i = 0; i < 3; i++) bury("Black Knight", opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(0);
+        bury("Black Knight");
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(game.pendingOptionChoice.player).toBe(opponent);
+    });
+
+    test.each(["remove creature", "reenter graveyard"])("rechecks the condition for the original graveyard object (%s)", response => {
+        game.startGame();
+        const shadow = bury("Nether Shadow");
+        bury("Black Knight");
+        bury("Drudge Skeletons");
+        const third = bury("Scathe Zombies");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        if (response === "remove creature") {
+            moveTestCard(third, caster.hand);
+        } else {
+            moveTestCard(moveTestCard(shadow, caster.hand), caster.graveyard);
+            for (let i = 0; i < 3; i++) bury("Black Knight");
+        }
+        passPriorityRound();
+        expect(game.pendingOptionChoice).toBeNull();
+        expect(caster.battlefield.objects).toHaveLength(0);
+    });
+});
+
 describe("Mind Twist", () => {
     test.each([0, 2, 5])("discards as many of the targeted player's cards as possible for X = %i", x => {
         startMainPhase();
@@ -306,6 +390,7 @@ describe("Mind Twist", () => {
             const selected = game.pendingResolutionChoice.options;
             expect(selected).toHaveLength(count);
             chooseEarliestTimestamps(opponent, ...selected.slice(0, -1));
+            keepGraveyardOrder(opponent);
         }
         expect(opponent.hand.objects).toHaveLength(3 - count);
         expect(opponent.graveyard.objects).toHaveLength(count);
@@ -709,6 +794,7 @@ describe("Lich", () => {
         });
         choice.submit(caster, [first, second]);
         chooseEarliestTimestamps(caster, first);
+        keepGraveyardOrder(caster);
         expect(batches).toEqual([2]);
         expect(caster.battlefield.objects).toEqual([lich, token]);
         expect(game.isOver).toBe(false);

@@ -19,7 +19,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,type CardColour,type CardDef,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -1282,6 +1282,7 @@ describe("Armageddon", () => {
             passPriorityRound();
 
             chooseEarliestTimestamps(caster, ...casterLands.slice(1));
+            keepGraveyardOrder(caster);
             expect(onDestroy).toHaveBeenCalledTimes(casterLands.length + 1);
             expect(game.pendingTargeter).toBeNull();
             expect(game.stack.objects).toHaveLength(0);
@@ -1360,6 +1361,7 @@ describe("Balance", () => {
         game.pendingResolutionChoice.submit(caster, discard);
         expect(game.pendingResolutionChoice.visibility).toBe(CardChoiceVisibility.Private);
         chooseEarliestTimestamps(caster, discard[1]);
+        keepGraveyardOrder(caster);
 
         expect(game.stack.objects).toEqual([spell]);
         expect(caster.hand.objects).toEqual([keepInHand]);
@@ -1498,6 +1500,7 @@ describe("Blaze of Glory", () => {
         expect(game.pendingCombatDamageChoice).toMatchObject({ player: defender, source: blocker, recipients: [first, second], total: 2 });
         game.pendingCombatDamageChoice.submit(defender, [1, 1]);
         chooseEarliestTimestamps(attacker, second);
+        keepGraveyardOrder(attacker);
         expect(blocker.damageTaken).toBe(2);
         expect(attacker.graveyard.objects.map(object => object.card)).toEqual([first.card, second.card]);
 
@@ -3752,6 +3755,7 @@ describe("Creature Bond", () => {
             new GameEvent_DestroyPermanent(creature),
         ]);
         chooseEarliestTimestamps(caster, creature);
+        keepGraveyardOrder(caster);
         game.checkState();
         expect(game.stack.objects).toHaveLength(1);
         expect(game.stack.objects[0]).toMatchObject({ controller: caster, source: aura });
@@ -5553,6 +5557,7 @@ describe("Volcanic Eruption", () => {
         passPriorityRound();
         expect(game.players.map(player => player.life)).toEqual([20, 20]);
         chooseEarliestTimestamps(opponent, first);
+        keepGraveyardOrder(opponent);
         expect(opponent.graveyard.objects.map(object => object.card)).toEqual([first.card, second.card]);
         expect(game.players.map(player => player.life)).toEqual([18, 18]);
         expect(blockers.map(creature => creature.damageTaken)).toEqual([2, 2]);

@@ -3,7 +3,7 @@ import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { beforeZoneChange,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import { addTestCard,chooseEarliestTimestamps,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { StackAbility } from "@engine/GameObject";
 import { Battlefield,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
@@ -37,6 +37,7 @@ test("beforeZoneChange prepares each candidate before the batch and confirms onl
 
     gameEventManager.performSimultaneous([destroy, obsolete, returnToHand, discard]);
     chooseEarliestTimestamps(player, returned, destroyed);
+    keepGraveyardOrder(player);
 
     expect(prepare.mock.calls.map(([event]) => event)).toEqual([destroy, obsolete, returnToHand, discard]);
     expect(departures.mock.calls.map(([event]) => event.cause)).toEqual([destroy, returnToHand]);
@@ -65,6 +66,7 @@ test("a death trigger is captured even if the permanent granting it dies in the 
         recipient.toughness = 0;
         game.checkState();
         chooseEarliestTimestamps(player, recipient);
+        keepGraveyardOrder(player);
 
         expect(game.stack.objects).toHaveLength(1);
         expect(game.stack.objects[0]).toMatchObject({ source: recipient });
@@ -126,6 +128,7 @@ test("three simultaneous deaths resolve independently using one pre-move slate p
         new GameEvent_DestroyPermanent(land),
     ]);
     chooseEarliestTimestamps(player, watcher, land, third);
+    keepGraveyardOrder(player);
     game.checkState();
 
     const slates = game.stack.objects.map(object => {

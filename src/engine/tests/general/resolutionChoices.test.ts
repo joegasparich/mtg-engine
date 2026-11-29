@@ -12,7 +12,7 @@ import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
-import { addTestCard,chooseEarliestTimestamps,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -53,6 +53,7 @@ test("random discards choose distinct cards and move them together without reord
         random.mockRestore();
     }
     chooseEarliestTimestamps(player, second);
+    keepGraveyardOrder(player);
     expect(batches).toEqual([2]);
     expect(player.graveyard.objects.map(object => object.card)).toEqual([second.card, third.card]);
     expect(player.hand.objects).toEqual([first, fourth]);
@@ -213,6 +214,7 @@ test("collects multiplayer choices in turn order and commits each batch simultan
         expect(onSacrifice).not.toHaveBeenCalled();
         second.submit(next, nextLands.slice(0, 2));
         chooseEarliestTimestamps(active, activeLands[3]);
+        keepGraveyardOrder(active);
         expect(onSacrifice).toHaveBeenCalledTimes(3);
 
         const privateFirst = game.pendingResolutionChoice;

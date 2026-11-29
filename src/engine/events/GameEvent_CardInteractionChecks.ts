@@ -29,6 +29,14 @@ export class GameEvent_DeclareAttacker extends GameEvent {
     }
 }
 
+export class GameEvent_CheckSummoningSickness extends GameEvent {
+    type = GameEventType.CheckSummoningSickness;
+
+    constructor(readonly creature: Permanent) {
+        super();
+    }
+}
+
 export class GameEvent_DeclareBlocker extends GameEvent {
     type = GameEventType.DeclareBlocker;
     label = "";

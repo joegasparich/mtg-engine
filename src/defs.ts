@@ -109,6 +109,7 @@ export enum Keyword {
     Fear = "fear",
     FirstStrike = "first strike",
     Flying = "flying",
+    Haste = "haste",
     Indestructible = "indestructible",
     Reach = "reach",
     Trample = "trample",

@@ -282,15 +282,22 @@ test("simultaneous entry assigns timestamps in APNAP and each controller's chose
     expect(observed).toHaveBeenCalledTimes(4);
 });
 
-test("the owner orders simultaneous graveyard timestamps even for creatures with no abilities", () => {
+test("the owner chooses simultaneous graveyard order independently of timestamps", () => {
+    const older = addTestCard(bears, player, player.graveyard);
     const first = addTestCard(bears, player, player.battlefield);
     const second = addTestCard(bears, player, player.battlefield);
     const moves = [first, second].map(card => new GameEvent_ChangeCardZone(card, player.graveyard));
     gameEventManager.performSimultaneous(moves);
     expect(game.pendingResolutionChoice?.player).toBe(player);
-    expect(player.graveyard.objects).toHaveLength(0);
+    expect(player.graveyard.objects).toEqual([older]);
     game.pendingResolutionChoice.submit(player, [second]);
-    expect(player.graveyard.objects).toHaveLength(2);
+    const order = game.pendingResolutionChoice;
+    expect(order.options).toEqual(moves.map(move => move.newObject));
+    order.submit(opponent, [moves[0].newObject]);
+    order.submit(player, [older]);
+    expect(game.pendingResolutionChoice).toBe(order);
+    order.submit(player, [moves[0].newObject]);
+    expect(player.graveyard.objects).toEqual([older, moves[0].newObject, moves[1].newObject]);
     expect(moves[1].newObject.timestamp).toBeLessThan(moves[0].newObject.timestamp);
     expect(game.hasPendingResolutionChoice).toBe(false);
 });
