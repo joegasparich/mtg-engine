@@ -1,32 +1,26 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import { RegisterAbilityPart } from "@engine/abilities/registry";
 import gameEventManager from "@engine/events/GameEventManager";
+import { RulesEventType } from "@engine/events/RulesEvent";
 import { Permanent } from "@engine/GameObject";
-import { Battlefield } from "@engine/Zone";
-import { CardType } from "~/defs";
-import { Ability,GrammarKey } from "../..";
-import { RegisterAbilityPart } from "../../registry";
-import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
+import type { CardType } from "~/defs";
+import { AbilityPart_EventTrigger,type PrepareTrigger } from "./AbilityPart_EventTrigger";
 
 @RegisterAbilityPart
-export class AbilityPart_Trigger_Enters extends AbilityPart_Trigger {
-    type: CardType;
-    storeAs: GrammarKey;
-    private stopListening?: () => void;
+export class AbilityPart_Trigger_Enters extends AbilityPart_EventTrigger {
+    subject?: GrammarKey;
+    type?: CardType;
+    storeAs?: GrammarKey;
 
-    setup(ability: Ability) {
-        super.setup(ability);
-        if (!(ability.source.zone instanceof Battlefield))
-            return;
-
-        // 603.6a: An enters trigger checks the permanent that entered the battlefield.
-        this.stopListening ??= gameEventManager.rules.on(RulesEventType.ZoneChanged,
-            event => this.onTrigger(this.storeAs ? { [this.storeAs]: [event.newObject] } : {}), {
-                matches: ({ newObject }) => newObject instanceof Permanent && newObject.hasType(this.type),
-            });
-    }
-
-    cleanup() {
-        this.stopListening?.();
-        this.stopListening = undefined;
+    protected subscribe(prepare: PrepareTrigger) {
+        // 603.6a: Check the new permanent, including the source of its own enters trigger.
+        return gameEventManager.rules.on(RulesEventType.ZoneChanged, ({ newObject }) => {
+            const queue = prepare(this.storeAs ? { [this.storeAs]: [newObject] } : {});
+            queue();
+        }, {
+            matches: ({ newObject }) => newObject instanceof Permanent
+                && (!this.subject || newObject === resolveAbilityGrammar(this.subject, this.ability))
+                && (!this.type || newObject.hasType(this.type)),
+        });
     }
 }

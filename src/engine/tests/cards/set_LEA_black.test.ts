@@ -2,6 +2,7 @@ import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwa
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import Card from "@engine/Card";
+import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
@@ -12,7 +13,7 @@ import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
-import { BasicLandType,Keyword } from "~/defs";
+import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
 
@@ -960,5 +961,122 @@ describe("Nettling Imp", () => {
         passPriorityRound();
         const zone = blink ? opponent.battlefield : opponent.graveyard;
         expect(zone.objects.map(object => object.card)).toContain(creature.card);
+    });
+});
+
+describe("Nightmare", () => {
+    test("counts its controller's Swamps in hand, on the stack, and on the battlefield", () => {
+        const nightmare = inHand("Nightmare");
+        const swamp = permanent("Swamp");
+        addTestCard({ ...def("Swamp"), name: "Another Swamp" }, caster, caster.battlefield);
+        permanent("Swamp", opponent);
+        expect(nightmare.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+        expect(game.stack.spellCast(caster, nightmare)).toBe(true);
+        expect(game.stack.objects[0]).toMatchObject({ power: 2, toughness: 2 });
+        game.stack.resolveAll();
+        const horse = caster.battlefield.objects.find(card => card.card === nightmare.card);
+        expect(horse.hasKeyword(Keyword.Flying)).toBe(true);
+        horse.controller = opponent;
+        expect(horse.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+        swamp.controller = opponent;
+        expect(horse.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+    });
+
+    test("Changing Swamps to Islands updates its text and losing the last Island kills it", () => {
+        permanent("Swamp");
+        const island = permanent("Island");
+        const horse = permanent("Nightmare");
+        gameEventManager.effects.layers.register({ select: () => [horse],
+            changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: BasicLandType.Island })] });
+        expect(horse.characteristics.rulesText).toContain("number of Islands");
+        moveTestCard(island, caster.hand);
+        game.checkState();
+        expect(caster.graveyard.objects.find(card => card.card === horse.card)?.getPowerToughness())
+            .toEqual({ power: 1, toughness: 1 });
+    });
+});
+
+describe("Plague Rats", () => {
+    test("counts itself and named creatures on either side, including copies", () => {
+        const inGraveyard = addTestCard(def("Plague Rats"), caster, caster.graveyard);
+        expect(inGraveyard.getPowerToughness()).toEqual({ power: 0, toughness: 0 });
+        const rats = permanent("Plague Rats");
+        const otherRat = addTestCard({ ...def("Scathe Zombies"), subtypes: ["Rat"] }, opponent, opponent.battlefield);
+        addTestCard({ ...def("Swamp"), name: "Plague Rats" }, caster, caster.battlefield);
+        expect(rats.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+        CopyUtility.becomeCopyOf(otherRat, rats);
+        for (const card of [inGraveyard, rats, otherRat])
+            expect(card.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+        otherRat.types = [CardType.Artifact];
+        expect(rats.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+        moveTestCard(rats, caster.hand);
+        expect(inGraveyard.getPowerToughness()).toEqual({ power: 0, toughness: 0 });
+    });
+});
+
+describe("Paralyze", () => {
+    let creature: ReturnType<typeof permanent>;
+
+    beforeEach(() => {
+        creature = permanent("Scathe Zombies", opponent);
+        startMainPhase();
+    });
+
+    function castParalyze() {
+        const card = inHand("Paralyze");
+        expect(game.stack.spellCast(caster, card, [creature])).toBe(true);
+        passPriorityRound();
+        const aura = caster.battlefield.objects.find(object => object.card === card.card);
+        expect(aura.attachedTo).toBe(creature);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0]).toMatchObject({ source: aura, controller: caster });
+        return aura;
+    }
+
+    test("the entry trigger taps on resolution even if the Aura has already left", () => {
+        const aura = castParalyze();
+        expect(creature.tapped).toBe(false);
+        moveTestCard(aura, caster.graveyard);
+        passPriorityRound();
+        expect(creature.tapped).toBe(true);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(creature.tapped).toBe(false);
+    });
+
+    test.each([ManaPaymentDecision.Pay, ManaPaymentDecision.Decline])("the creature's controller can %s during upkeep", decision => {
+        const aura = castParalyze();
+        passPriorityRound();
+        const other = permanent("Scathe Zombies", opponent);
+        gameEventManager.addEvent(new GameEvent_TapCard(other));
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect([creature.tapped, other.tapped]).toEqual([true, false]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0]).toMatchObject({ source: aura, controller: caster });
+        opponent.manaPool[ManaColour.B] = 4;
+        passPriorityRound();
+        const choice = game.pendingManaPaymentChoice;
+        expect(choice).toMatchObject({ player: opponent, cost: "{4}" });
+        choice.submit(opponent, decision);
+        expect(creature.tapped).toBe(decision === ManaPaymentDecision.Decline);
+        expect(opponent.manaPool[ManaColour.B]).toBe(decision === ManaPaymentDecision.Pay ? 0 : 4);
+    });
+
+    test("two Paralyzes can enchant the same tapped creature and paying once untaps it", () => {
+        gameEventManager.addEvent(new GameEvent_TapCard(creature));
+        castParalyze();
+        passPriorityRound();
+        castParalyze();
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(2);
+        opponent.manaPool[ManaColour.B] = 4;
+        passPriorityRound();
+        game.pendingManaPaymentChoice.submit(opponent, ManaPaymentDecision.Pay);
+        expect(creature.tapped).toBe(false);
+        passPriorityRound();
+        expect(game.pendingManaPaymentChoice).toBeNull();
+        expect(creature.tapped).toBe(false);
     });
 });

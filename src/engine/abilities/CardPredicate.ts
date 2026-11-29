@@ -8,13 +8,14 @@ import type { CardPredicate } from "~/defs";
 
 // Fields are conjunctive. An anyOf group also requires at least one matching alternative.
 export function matchesCardPredicate(card: CardObject, predicate: CardPredicate = {}): boolean {
-    const { attackedThisTurn, baseSubtype, blocking, cardType, anyOf, cardSubtype, colour, controlledSinceTurnStart,
+    const { attackedThisTurn, baseSubtype, blocking, cardName, cardType, anyOf, cardSubtype, colour, controlledSinceTurnStart,
         excludedSubtype, hasManaAbility, manaValueEquals, onBattlefield, tapped, unblocked } = predicate;
     // 105.2: An object can match any of its current colours.
     return (!onBattlefield || card.zone instanceof Battlefield)
         && (predicate.token === undefined || card.card.isToken === predicate.token)
         // 202.3e: A spell's stack cost includes its own announced X.
         && (manaValueEquals === undefined || ManaUtility.getManaValue(card.cost) === manaValueEquals)
+        && (cardName === undefined || card.name === cardName)
         && (!cardType || card.hasType(cardType))
         && (!anyOf || anyOf.some(alternative => matchesCardPredicate(card, alternative)))
         && (!colour || card.colours.has(colour))

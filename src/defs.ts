@@ -61,6 +61,7 @@ export function isCardColour(value: unknown): value is CardColour {
 }
 
 export type CardPredicate = {
+    cardName?: string;
     manaValueEquals?: number | GrammarKey;
     cardType?: CardType;
     anyOf?: readonly CardPredicate[];

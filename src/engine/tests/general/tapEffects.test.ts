@@ -5,7 +5,7 @@ import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager"
 import { RulesEventType } from "@engine/events/RulesEvent";
 import Game,{ game } from "@engine/Game";
 import { type Permanent,StackAbility } from "@engine/GameObject";
-import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
 import { cardData } from "~/index";
 
 test("each tap trigger stores its own permanent when two permanents tap simultaneously", () => {
@@ -64,4 +64,27 @@ test("untapping a selection emits events only for tapped permanents on the battl
 
     expect(events).toEqual([first, second]);
     expect(first.tapped || second.tapped || untapped.tapped).toBe(false);
+});
+
+test("an untap-step restriction follows its selected permanents and ends with its source", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    const creature = cardData[GRIZZLY_BEARS];
+    const first = addTestCard(creature, player, player.battlefield);
+    const second = addTestCard(creature, opponent, opponent.battlefield);
+    const source = addTestCard({ ...creature, abilities: [{ parts: {
+        AbilityPart_PreventUntapDuringUntapStep: { permanentsFrom: "SELECTED" },
+    } }] }, opponent, opponent.battlefield);
+    const { slate } = source.abilities[0];
+    slate.SELECTED = [first, second];
+    game.startGame();
+    const canUntap = (permanent: Permanent) => gameEventManager.checkEvent(new GameEvent_UntapCard(permanent));
+    expect(canUntap(first)).toBe(false);
+    expect(canUntap(second)).toBe(true);
+    slate.SELECTED = [second];
+    expect(canUntap(first)).toBe(true);
+    slate.SELECTED = [first];
+    moveTestCard(source, opponent.graveyard);
+    expect(canUntap(first)).toBe(true);
 });

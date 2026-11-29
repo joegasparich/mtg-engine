@@ -484,3 +484,18 @@ test("land-type changes update intrinsic mana abilities while determining same-l
     expect(forest.abilities).toHaveLength(1);
     expect(forest.abilities[0].getPotentialMana()[ManaColour.G]).toBe(1);
 });
+
+test("a selection count defines base P/T before setters and modifiers", () => {
+    const object = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "CREATURES",
+            predicate: { cardType: CardType.Creature } },
+        AbilityPart_DefinePowerToughnessByCount: { permanentsFrom: "CREATURES" },
+    } }] }, player, player.battlefield);
+    const select = () => [object];
+    layers.register({ select, changes: [statModifier(2, 1)] });
+    const end = layers.register({ select, changes: [setPT(4, 5)] });
+    expect(object.characteristics).toMatchObject({ basePower: 4, baseToughness: 5, power: 6, toughness: 6 });
+    addTestCard(bears, opponent, opponent.battlefield);
+    end();
+    expect(object.characteristics).toMatchObject({ basePower: 2, baseToughness: 2, power: 4, toughness: 3 });
+});
