@@ -1,7 +1,7 @@
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import gameEventManager from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { Permanent } from "@engine/GameObject";
 import type { CardType } from "~/defs";
 import { AbilityPart_EventTrigger,type PrepareTrigger } from "./AbilityPart_EventTrigger";
@@ -14,7 +14,7 @@ export class AbilityPart_Trigger_Enters extends AbilityPart_EventTrigger {
 
     protected subscribe(prepare: PrepareTrigger) {
         // 603.6a: Check the new permanent, including the source of its own enters trigger.
-        return gameEventManager.rules.on(RulesEventType.ZoneChanged, ({ newObject }) => {
+        return gameEventManager.records.on(GameRecordType.ZoneChanged, ({ newObject }) => {
             const queue = prepare(this.storeAs ? { [this.storeAs]: [newObject] } : {});
             queue();
         }, {

@@ -1,4 +1,6 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { makeAbility } from "@engine/abilities";
+import { GameEvent_AddMana } from "@engine/events/GameEvent_AddMana";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import type { GameEvent_LoseMana } from "@engine/events/GameEvent_LoseMana";
 import { type GameEvent_RequestResolutionChoice,type ManaAbilityChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
@@ -56,7 +58,7 @@ test("the instructed player chooses a legal mana ability from a selected permane
             choice = event.choice;
     });
     const activations = vi.fn();
-    gameEventManager.rules.on(RulesEventType.AbilityActivated, activations);
+    gameEventManager.records.on(GameRecordType.AbilityActivated, activations);
 
     castTestSpell({
         AbilityPart_SelectObjects: {
@@ -104,6 +106,25 @@ test("clearing mana saves the amount lost for another part to add", () => {
     expect(caster.manaPool).toEqual([0, 0, 0, 0, 1, 3]);
 });
 
+test("a mana-type choice stores one mana and the receiving effect determines the amount and recipient", () => {
+    const source = addTestCard(cardData[FOREST], caster, caster.battlefield);
+    const ability = makeAbility({ initialSlate: { PRODUCED: [[0, 0, 0, 3, 0, 2]], RECIPIENT: [opponent] }, parts: {
+        AbilityPart_Effect_ChooseManaType: { chooser: "THIS.controller", manaFrom: "PRODUCED", saveAs: "CHOSEN", outSignal: "ADD" },
+        AbilityPart_Effect_AddMana: { inSignal: "ADD", target: "RECIPIENT", manaFrom: "CHOSEN", amount: 2 },
+    } }, source);
+    expect(ability.manaOutputOptions(opponent, "default")).toEqual([
+        { mana: [0, 0, 0, 2, 0, 0], choices: [[0, 0, 0, 1, 0, 0]] },
+        { mana: [0, 0, 0, 0, 0, 2], choices: [[0, 0, 0, 0, 0, 1]] },
+    ]);
+    expect(ability.slate.CHOSEN).toBeUndefined();
+    ability.fireSignal("default");
+    expect(game.pendingOptionChoice.options).toEqual(["{R}", "{C}"]);
+    game.pendingOptionChoice.submit(caster, 1);
+    expect(ability.slate.CHOSEN).toEqual([[0, 0, 0, 0, 0, 1]]);
+    expect(opponent.manaPool[ManaColour.Colourless]).toBe(2);
+    expect(caster.manaPool[ManaColour.Colourless]).toBe(0);
+});
+
 test("preventing the mana loss leaves the caster with no mana to add", () => {
     opponent.manaPool[ManaColour.U] = 1;
     const preventLoss = (check: EventCheck) => {
@@ -121,4 +142,59 @@ test("preventing the mana loss leaves the caster with no mana to add", () => {
 
     expect(opponent.manaPool[ManaColour.U]).toBe(1);
     expect(caster.manaPool[ManaColour.U]).toBe(0);
+});
+
+test("tapped-for-mana records the combined output of one activation after replacements", () => {
+    const land = addTestCard({ ...cardData[FOREST], subtypes: [], abilities: [{ isManaAbility: true, parts: {
+        AbilityPart_Activate_Tap: {},
+        AbilityPart_Effect_AddMana: [
+            { target: "THIS.controller", mana: "{R}" },
+            { target: "THIS.controller", mana: "{C}{C}" },
+        ],
+    } }] }, caster, caster.battlefield);
+    const replace = (check: EventCheck) => {
+        for (const event of check.events)
+            if (event instanceof GameEvent_AddMana && event.mana[ManaColour.R])
+                check.replace(event, new GameEvent_AddMana(caster, [1, 0, 0, 0, 0, 0]));
+    };
+    gameEventManager.onCheck(replace);
+    try {
+        gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, land, land.abilities[0]));
+        const taps = gameEventManager.records.thisTurn(GameRecordType.TappedForMana);
+        expect(taps).toHaveLength(1);
+        expect(taps[0]).toMatchObject({ permanent: land, player: caster, mana: [1, 0, 0, 0, 0, 2] });
+    } finally {
+        gameEventManager.offCheck(replace);
+    }
+});
+
+test("the tap symbol and positive mana production are both required", () => {
+    const nonTap = addTestCard({ ...cardData[FOREST], subtypes: [], abilities: [{ isManaAbility: true, parts: {
+        AbilityPart_Activate_Mana: { cost: "{0}" },
+        AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: "{G}" },
+    } }] }, caster, caster.battlefield);
+    gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, nonTap, nonTap.abilities[0]));
+    const forest = addTestCard(cardData[FOREST], caster, caster.battlefield);
+    const prevent = (check: EventCheck) => { check.removeWhere(event => event instanceof GameEvent_AddMana); };
+    gameEventManager.onCheck(prevent);
+    try {
+        gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, forest, forest.abilities[0]));
+        expect(forest.tapped).toBe(true);
+        expect(caster.manaPool[ManaColour.G]).toBe(1);
+        expect(gameEventManager.records.thisTurn(GameRecordType.TappedForMana)).toEqual([]);
+    } finally {
+        gameEventManager.offCheck(prevent);
+    }
+});
+
+test("a tapped mana ability that requires a choice reports its output after the player chooses", () => {
+    const land = addTestCard({ ...cardData[FOREST], subtypes: [], abilities: [{ isManaAbility: true, parts: {
+        AbilityPart_Activate_Tap: {},
+        AbilityPart_Effect_ChooseColour: { chooser: "THIS.controller", saveAs: "COLOUR", outSignal: "ADD" },
+        AbilityPart_Effect_AddMana: { inSignal: "ADD", target: "THIS.controller", colourFrom: "COLOUR" },
+    } }] }, caster, caster.battlefield);
+    gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, land, land.abilities[0]));
+    expect(gameEventManager.records.thisTurn(GameRecordType.TappedForMana)).toEqual([]);
+    game.pendingColourChoice.submit(caster, "U");
+    expect(gameEventManager.records.thisTurn(GameRecordType.TappedForMana).map(event => event.mana)).toEqual([[0, 1, 0, 0, 0, 0]]);
 });

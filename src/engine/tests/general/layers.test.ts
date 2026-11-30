@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { AbilityPart,makeAbility } from "@engine/abilities";
 import { AbilityParts } from "@engine/abilities/registry";
 import { abilityGrant,AbilityRemoval,removeAbilities } from "@engine/effects/AbilityGrant";
@@ -214,7 +214,7 @@ test("tapping and untapping reconcile a shared ability grant and stat modifier b
         AbilityPart_GrantAbilityContinuously: { permanentsFrom: "TAPPED", grant: { keyword: Keyword.Flying } },
     } }] }, player, player.battlefield);
     const observed: number[] = [];
-    gameEventManager.rules.on(RulesEventType.BecomesTapped, () => {
+    gameEventManager.records.on(GameRecordType.BecomesTapped, () => {
         expect(target.hasKeyword(Keyword.Flying)).toBe(true);
         observed.push(target.power);
     });
@@ -266,7 +266,7 @@ test("simultaneous entry assigns timestamps in APNAP and each controller's chose
     const cards = [other, active, other, active].map(p => addTestCard(bears, p, p.hand));
     const moves = cards.map(card => new GameEvent_ChangeCardZone(card, card.owner.battlefield));
     const observed = vi.fn();
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, observed);
+    gameEventManager.records.on(GameRecordType.ZoneChanged, observed);
     gameEventManager.performSimultaneous(moves);
     expect(game.pendingResolutionChoice.player).toBe(active);
     game.pendingResolutionChoice.submit(other, [cards[3]]);

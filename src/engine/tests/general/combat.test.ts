@@ -4,7 +4,7 @@ import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DeclareAttacker,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapAttacker,GameEvent_TapCard } from "@engine/events";
-import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
+import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { GameEvent_CheckRequiredAttack,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -237,7 +237,7 @@ describe("first strike and double strike", () => {
         gainsStrike.grantAbility({ keyword: Keyword.FirstStrike, parts: {} }, gainsStrike);
 
         const hits: CardObject[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
+        gameEventManager.records.on(GameRecordType.DamageDealt, event => {
             if (event.recipient === playerB)
                 hits.push(event.source);
         });
@@ -294,7 +294,7 @@ test("unblocked attackers deal player damage simultaneously with blocked combat 
         expect(playerB.life).toBe(19);
         expect(event.source).toBe(unblocked);
     });
-    gameEventManager.rules.on(RulesEventType.DamageDealt, observeDamage, { matches: event => event.recipient === playerB });
+    gameEventManager.records.on(GameRecordType.DamageDealt, observeDamage, { matches: event => event.recipient === playerB });
     gameEventManager.addEvent(new GameEvent_GoToNextStep());
     expect(observeDamage).toHaveBeenCalledOnce();
 });
@@ -630,7 +630,7 @@ test("a legal ground block also blocks a flyer in the band, even if the declared
     expect(CombatManager.blockingCreatures.has(blocker)).toBe(false);
     block.perform(playerB, [bander]);
     expect([...CombatManager.blockRelationships()]).toEqual([[blocker, bander], [blocker, flyer]]);
-    const blockedBy = () => gameEventManager.rules.eventsThisTurn(RulesEventType.BecomesBlockedBy)
+    const blockedBy = () => gameEventManager.records.thisTurn(GameRecordType.BecomesBlockedBy)
         .map(event => [event.blocker, event.attacker]);
     expect(blockedBy()).toEqual([]);
     CombatManager.confirmBlocks();
@@ -821,8 +821,8 @@ test("confirmation enforces legal required attacks and records only confirmed at
         },
     });
     const attacks: Permanent[][] = [];
-    gameEventManager.rules.onBatch(events => {
-        const declared = events.filter(event => event.type === RulesEventType.Attacks);
+    gameEventManager.records.onBatch(events => {
+        const declared = events.filter(event => event.type === GameRecordType.Attacks);
         if (declared.length) {
             expect(declared.every(event => event.defender === playerB && event.attacker.attackedThisTurn)).toBe(true);
             attacks.push(declared.map(event => event.attacker));

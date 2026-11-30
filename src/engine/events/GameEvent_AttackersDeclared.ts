@@ -2,7 +2,7 @@ import { game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { GameEvent,GameEventType } from "./GameEventManager";
-import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
 export class GameEvent_AttackersDeclared extends GameEvent {
     type = GameEventType.AttackersDeclared;
@@ -12,11 +12,11 @@ export class GameEvent_AttackersDeclared extends GameEvent {
         super();
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         // 508.1k–m: Only the creatures in the completed declaration have attacked.
         for (const [attacker, defender] of this.attacks) {
             attacker.lastAttackedTurn = game.turnNumber;
-            record({ type: RulesEventType.Attacks, attacker, defender });
+            record({ type: GameRecordType.Attacks, attacker, defender });
         }
         return true;
     }

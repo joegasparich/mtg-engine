@@ -2,7 +2,7 @@ import { makeAbility } from "@engine/abilities";
 import { GameEvent_UntapCard } from "@engine/events/GameEvent_UntapCard";
 import { GameEvent_TapCard } from "@engine/events/GameEvent_TapCard";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { type Permanent,StackAbility } from "@engine/GameObject";
 import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
@@ -34,8 +34,8 @@ test("tapping a selection produces one simultaneous batch for its untapped perma
     gameEventManager.addEvent(new GameEvent_TapCard(tapped));
 
     const batches: Permanent[][] = [];
-    gameEventManager.rules.onBatch(events => {
-        const taps = events.filter(event => event.type === RulesEventType.BecomesTapped);
+    gameEventManager.records.onBatch(events => {
+        const taps = events.filter(event => event.type === GameRecordType.BecomesTapped);
         if (taps.length)
             batches.push(taps.map(event => event.permanent));
     });

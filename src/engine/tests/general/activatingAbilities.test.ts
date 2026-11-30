@@ -1,6 +1,6 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard,RulesEventType } from "@engine/events";
+import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType } from "@engine/events";
 import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import gameEventManager,{ type EventCheck,type GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -59,7 +59,7 @@ test("two queued activations cannot pay with the same tap", () => {
 
     expect(forest.tapped).toBe(true);
     expect(player.manaPool[ManaColour.G]).toBe(1);
-    const activations = gameEventManager.rules.eventsThisTurn(RulesEventType.AbilityActivated);
+    const activations = gameEventManager.records.thisTurn(GameRecordType.AbilityActivated);
     expect(activations).toHaveLength(1);
     expect(activations[0].ability).toBe(ability);
     expect(activations[0].player).toBe(player);

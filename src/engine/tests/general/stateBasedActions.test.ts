@@ -1,6 +1,6 @@
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { ZoneKind } from "@engine/Zone";
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToStep,GameEvent_StepStart,GameLossReason } from "@engine/events";
 import gameEventManager,{ type EventCheck,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -22,7 +22,7 @@ test("zero toughness and lethal damage are processed together outside combat", (
         expect(opponent.graveyard.objects.map(object => object.card)).toEqual([lethal.card]);
     });
     const onDestroy = vi.fn();
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onMove);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     gameEventManager.onPerformed(GameEventType.DestroyPermanent, onDestroy);
     try {
         const changeState = new GameEvent_Log(GameEventType.Log, "Change toughness and mark damage");
@@ -117,7 +117,7 @@ test("a host and its Aura are dealt with before a waiting trigger is put on the 
             expect(game.stack.objects[0]).toBeInstanceOf(StackAbility);
         });
     });
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, observeZoneChange);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, observeZoneChange);
     try {
         gameEventManager.addEvent(enter);
         expect(removed).toEqual([host, attached]);
@@ -209,14 +209,14 @@ test("a targeted death trigger keeps its controller and can target a player afte
 test("life gain records the actual gain and state-based actions see the final life total", () => {
     const player = game.addPlayer([]);
     const gained = vi.fn();
-    gameEventManager.rules.on(RulesEventType.LifeGained, gained);
+    gameEventManager.records.on(GameRecordType.LifeGained, gained);
     const recover = new GameEvent_Log(GameEventType.Log, "Lose and regain life during resolution");
     recover.then(() => {
         player.life = -1;
         gameEventManager.addEvents([new GameEvent_GainLife(player, 0), new GameEvent_GainLife(player, 2)]);
     });
     gameEventManager.addEvent(recover);
-    expect(gained).toHaveBeenCalledExactlyOnceWith({ type: RulesEventType.LifeGained, player, amount: 2 });
+    expect(gained).toHaveBeenCalledExactlyOnceWith({ type: GameRecordType.LifeGained, player, amount: 2 });
     expect(player.life).toBe(1);
     expect(game.isOver).toBe(false);
 });
@@ -225,8 +225,8 @@ test("all players at zero or less lose simultaneously before anyone receives pri
     const first = game.addPlayer([]);
     const second = game.addPlayer([]);
     const batches: number[][] = [];
-    gameEventManager.rules.onBatch(events => {
-        const losses = events.filter(event => event.type === RulesEventType.PlayerLost);
+    gameEventManager.records.onBatch(events => {
+        const losses = events.filter(event => event.type === GameRecordType.PlayerLost);
         if (losses.length) batches.push(losses.map(loss => loss.player.id));
     });
     first.life = 0;

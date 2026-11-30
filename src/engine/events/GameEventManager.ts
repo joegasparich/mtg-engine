@@ -4,7 +4,7 @@ import { ZoneKind } from "@engine/Zone";
 import type { Ability } from "@engine/abilities";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
-import { type PendingRulesEvent,type RecordRulesEvent,type RulesBatchListener,type RulesEvent,RulesEventStream,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,type GameRecord,type GameRecordBatchListener,GameRecordStream,GameRecordType,type PendingGameRecord } from "./GameRecord";
 import type { GameEvent_DealDamage } from "./GameEvent_DealDamage";
 
 export type { CheckSource,EventCheck } from "@engine/effects/EffectSystem";
@@ -38,6 +38,7 @@ export enum GameEventType {
     DeclareBlocker,
     CheckBlockLimit,
     CheckManaCost,
+    CheckTappedMana,
     CheckRequiredBlock,
     CheckRequiredAttack,
     CheckSummoningSickness,
@@ -87,7 +88,7 @@ export abstract class GameEvent {
 
     captureBeforeBatch?(): void;
 
-    perform(_record: RecordRulesEvent): boolean {
+    perform(_record: AppendGameRecord): boolean {
         return true;
     }
     then(callback: () => void) {
@@ -120,9 +121,9 @@ interface GameSubscriptionOptions<T extends GameEvent> {
 }
 
 class GameEventManager {
-    readonly rules = new RulesEventStream();
+    readonly records = new GameRecordStream();
     manualGraveyardOrdering = false;
-    private simultaneousRules?: { events: PendingRulesEvent[]; captured: RulesBatchListener[] };
+    private simultaneousRecords?: { records: PendingGameRecord[]; captured: GameRecordBatchListener[] };
     readonly effects = new EffectSystem(this);
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
     private readonly gameListenersByType = new Map<GameEventType, Set<GameSubscription>>();
@@ -154,7 +155,7 @@ class GameEventManager {
         for (const listeners of this.gameListenersByType.values())
             listeners.clear();
         this.gameListenersByType.clear();
-        this.rules.reset();
+        this.records.reset();
         this.manualGraveyardOrdering = false;
         this.effects.layers.reset();
         this.effects.endContinuousEffects();
@@ -330,6 +331,21 @@ class GameEventManager {
         this.performAllEvents();
     }
 
+    // Complete a mana activation synchronously during payment, or after its own choices and instructions.
+    resolveInstructions(resolve: () => void, onDeferredFinish: () => void): boolean {
+        const outer = this.resolutionSteps;
+        this.resolutionSteps = [];
+        const wasChoosing = this.waitingForChoice?.();
+        try {
+            resolve();
+            if (!this.resolutionSteps.length && this.waitingForChoice?.() === wasChoosing) return true;
+            outer.unshift(...this.resolutionSteps, onDeferredFinish);
+            return false;
+        } finally {
+            this.resolutionSteps = outer;
+        }
+    }
+
     continueResolution(callback: () => void) {
         this.resolutionSteps.push(callback);
         this.performAllEvents();
@@ -428,9 +444,9 @@ class GameEventManager {
                 return portions;
             }) : events;
             const captured = this.captureGameListeners(pending);
-            const enclosingRules = this.simultaneousRules;
-            const batch = enclosingRules ?? { events: [], captured: [] };
-            batch.captured.push(...this.rules.capture(pending));
+            const enclosingRecords = this.simultaneousRecords;
+            const batch = enclosingRecords ?? { records: [], captured: [] };
+            batch.captured.push(...this.records.capture(pending));
             const performed: GameEvent[] = [];
             let checkedPerformed = false;
             const previousBatch = this.afterBatch;
@@ -441,18 +457,18 @@ class GameEventManager {
                 if (pending.length > 1) layers.beginSimultaneousChanges();
             }
             // Nested immediate actions contribute outcomes to the enclosing simultaneous event (CR 700.1).
-            if (pending.length > 1) this.simultaneousRules = batch;
+            if (pending.length > 1) this.simultaneousRecords = batch;
             try {
                 // CR 603.10a: Departures share the battlefield and combat state before any action in the batch.
                 for (const event of pending) event.captureBeforeBatch?.();
                 for (const event of pending) {
-                    if (event.perform(outcome => batch.events.push(outcome))) {
+                    if (event.perform(outcome => batch.records.push(outcome))) {
                         performed.push(event);
                         checkedPerformed ||= event === checked || checkedPortions.includes(event);
                     }
                 }
             } finally {
-                this.simultaneousRules = enclosingRules;
+                this.simultaneousRecords = enclosingRecords;
                 if (!enclosingSimultaneous && pending.length > 1) layers.endSimultaneousChanges();
                 layers.changed();
                 const updates = this.afterBatch;
@@ -461,9 +477,9 @@ class GameEventManager {
                     updates?.forEach(update => update());
             }
             // CR 603.6a: All simultaneous entrants and their continuous effects are now in place.
-            const outcomes = enclosingRules ? [] : batch.events.map(event => typeof event === "function" ? event() : event);
+            const outcomes = enclosingRecords ? [] : batch.records.map(record => typeof record === "function" ? record() : record);
             const finish = () => {
-                if (!enclosingRules) this.rules.publish(outcomes, batch.captured);
+                if (!enclosingRecords) this.records.publish(outcomes, batch.captured);
                 // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
                 for (const followUp of afterDamage)
                     followUp();
@@ -511,10 +527,10 @@ class GameEventManager {
         next(0);
     }
 
-    private orderGraveyardEntries(events: readonly RulesEvent[], finish: () => void) {
+    private orderGraveyardEntries(records: readonly GameRecord[], finish: () => void) {
         // CR 404.3: Order only cards that actually entered together, before observers see the pile.
-        const entrants = events.flatMap(event => event.type === RulesEventType.ZoneChanged
-            && event.newObject.zone === event.newObject.owner.graveyard ? [event.newObject] : []);
+        const entrants = records.flatMap(record => record.type === GameRecordType.ZoneChanged
+            && record.newObject.zone === record.newObject.owner.graveyard ? [record.newObject] : []);
         if (entrants.length < 2) return finish();
         const groups = Map.groupBy(entrants, card => card.owner);
         const owners = this.choices.turnOrder().filter(player => (groups.get(player)?.length ?? 0) > 1);

@@ -3,9 +3,9 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent } from "@engine/events";
+import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Permanent,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
@@ -380,7 +380,7 @@ describe("Fireball", () => {
         expect(ManaUtility.getManaValue((game.stack.objects[0] as Spell).cost)).toBe(6);
         passPriorityRound();
         expect([giant.damageTaken, ogre.damageTaken, opponent.life]).toEqual([1, 1, 19]);
-        const batches = gameEventManager.rules.batchesThisTurn.filter(batch => batch.some(e => e.type === RulesEventType.DamageDealt));
+        const batches = gameEventManager.records.batchesThisTurn.filter(batch => batch.some(e => e.type === GameRecordType.DamageDealt));
         expect(batches.map(batch => batch.length)).toEqual([3]);
     });
 
@@ -404,7 +404,7 @@ describe("Fireball", () => {
         expect(game.stack.objects[0]).toMatchObject({ chosenX: 3, targets: [] });
         passPriorityRound();
         expect(caster.graveyard.objects.map(object => object.card)).toContain(fireball.card);
-        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.DamageDealt)).toEqual([]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toEqual([]);
     });
 
     test.each([0, 1])("two targets with X of %i take no damage", x => {
@@ -415,7 +415,7 @@ describe("Fireball", () => {
         game.pendingTargeter.onTargeted([caster, opponent]);
         expect(caster.manaPool[ManaColour.R]).toBe(0);
         passPriorityRound();
-        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.DamageDealt)).toEqual([]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toEqual([]);
     });
 
     test("one target takes all of X at the base cost", () => {
@@ -554,7 +554,7 @@ describe("False Orders", () => {
         expect(CombatManager.isBlocking(blocker)).toBe(false);
         choice.submit(caster, [flyer]);
         expect([...CombatManager.blockRelationships()]).toEqual([[blocker, flyer]]);
-        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.BecomesBlockedBy).map(event => event.attacker)).toEqual([ogre, flyer]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.BecomesBlockedBy).map(event => event.attacker)).toEqual([ogre, flyer]);
         passPriorityRound();
         expect(opponent.life).toBe(18);
         expect(flyer.retired).toBe(true);
@@ -1020,6 +1020,112 @@ describe("Fork", () => {
         moveTestCard(counter, opponent.graveyard);
         passPriorityRound();
         expect(game.stack.objects).toEqual([creature]);
-        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.SpellCopied)).toHaveLength(0);
+        expect(gameEventManager.records.thisTurn(GameRecordType.SpellCopied)).toHaveLength(0);
+    });
+});
+
+describe("Mana Flare and Manabarbs", () => {
+    beforeEach(() => startMainPhase());
+
+    function mixedManaLand() {
+        return addTestCard({ ...def("Mountain"), subtypes: [], abilities: [{ isManaAbility: true, parts: {
+            AbilityPart_Activate_Tap: {},
+            AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: "{R}{C}{C}" },
+        } }] }, caster, caster.battlefield);
+    }
+
+    test("each Flare gives the tapping player one independent choice among the types actually produced", () => {
+        permanent("Mana Flare", opponent);
+        permanent("Mana Flare");
+        const land = mixedManaLand();
+        new PlayerActions.ActivateAbility(land, land.abilities[0]).perform(caster);
+        const first = game.pendingOptionChoice;
+        expect(first.options).toEqual(["{R}", "{C}"]);
+        first.submit(opponent, 0);
+        expect(game.pendingOptionChoice).toBe(first);
+        first.submit(caster, 1);
+        game.pendingOptionChoice.submit(caster, 0);
+        expect(caster.manaPool).toEqual([0, 0, 0, 2, 0, 3]);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(gameEventManager.records.thisTurn(GameRecordType.TappedForMana)).toHaveLength(1);
+    });
+
+    test("autopay can choose a Flare's colour to pay a spell with a single mixed-mana land", () => {
+        permanent("Mana Flare", opponent);
+        const land = mixedManaLand();
+        const whelp = inHand("Dragon Whelp");
+        expect(playerActionManager.canPayForSpell(whelp, caster)).toBe(true);
+        new PlayerActions.PlayCard(whelp).perform(caster);
+        expect(land.tapped).toBe(true);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(game.hasPendingPlayerInput).toBe(false);
+        passPriorityRound();
+        expect(caster.battlefield.objects.map(object => object.card)).toContain(whelp.card);
+    });
+
+    test("Flare pays for the spell immediately and each tapped land puts one Manabarbs trigger above it", () => {
+        const barbs = permanent("Manabarbs", opponent);
+        permanent("Mana Flare", opponent);
+        const lands = [permanent("Mountain"), permanent("Mountain"), permanent("Mountain")];
+        const giant = inHand("Hill Giant");
+        new PlayerActions.PlayCard(giant).perform(caster);
+        expect(lands.filter(land => land.tapped)).toHaveLength(2);
+        expect(game.stack.objects).toHaveLength(3);
+        expect(caster.life).toBe(20);
+        moveTestCard(barbs, opponent.graveyard);
+        passPriorityRound();
+        expect(caster.life).toBe(19);
+        passPriorityRound();
+        expect(caster.life).toBe(18);
+        expect(opponent.life).toBe(20);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt).map(hit => hit.source)).toEqual([barbs, barbs]);
+        passPriorityRound();
+        expect(caster.battlefield.objects.map(object => object.card)).toContain(giant.card);
+    });
+
+    test("tapping a land for another effect and tapping an artifact for mana leave both enchantments idle", () => {
+        permanent("Manabarbs");
+        permanent("Mana Flare");
+        const land = permanent("Mountain");
+        gameEventManager.addEvent(new GameEvent_TapCard(land));
+        const lotus = permanent("Black Lotus");
+        new PlayerActions.ActivateAbility(lotus, lotus.abilities[0]).perform(caster);
+        game.pendingColourChoice.submit(caster, "R");
+        expect(caster.manaPool[ManaColour.R]).toBe(3);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("Drain Power transfers the opponent's Flare mana before the Manabarbs trigger resolves", () => {
+        permanent("Mana Flare");
+        permanent("Manabarbs");
+        permanent("Island", opponent);
+        expect(game.stack.spellCast(caster, inHand("Drain Power"), [opponent])).toBe(true);
+        passPriorityRound();
+        expect(caster.manaPool[ManaColour.U]).toBe(2);
+        expect(opponent.manaPool[ManaColour.U]).toBe(0);
+        expect(opponent.life).toBe(20);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(opponent.life).toBe(19);
+    });
+
+    test("the X picker counts Flare mana exactly once per land", () => {
+        permanent("Mana Flare");
+        permanent("Mountain");
+        permanent("Mountain");
+        new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(3);
+    });
+
+    test("Manabarbs also damages its controller, and a departed Flare stops adding mana", () => {
+        const flare = permanent("Mana Flare");
+        permanent("Manabarbs");
+        const land = permanent("Mountain");
+        moveTestCard(flare, caster.graveyard);
+        new PlayerActions.ActivateAbility(land, land.abilities[0]).perform(caster);
+        expect(caster.manaPool[ManaColour.R]).toBe(1);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.life).toBe(19);
     });
 });

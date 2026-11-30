@@ -7,11 +7,11 @@ import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Battlefield,type Graveyard,type Zone } from "@engine/Zone";
-import { type RecordRulesEvent,RulesEventType,type ZoneChanged } from "./RulesEvent";
+import { type AppendGameRecord,GameRecordType,type ZoneChanged } from "./GameRecord";
 
 // CR 603.10a: Read the battlefield before any move, then confirm which moves actually occurred.
 export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((event: ZoneChanged) => void) | undefined) {
-    return gameEventManager.rules.beforeBatch(actions => {
+    return gameEventManager.records.beforeBatch(actions => {
         const callbacks = new Map<GameEvent_ChangeCardZone, (event: ZoneChanged) => void>();
         for (const action of actions) {
             if (action instanceof GameEvent_ChangeCardZone) {
@@ -22,7 +22,7 @@ export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((
         if (!callbacks.size) return;
         return events => {
             for (const event of events) {
-                if (event.type === RulesEventType.ZoneChanged)
+                if (event.type === GameRecordType.ZoneChanged)
                     callbacks.get(event.cause)?.(event);
             }
         };
@@ -120,7 +120,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         next();
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         const { oldObject, oldZone, newZone, options } = this;
         const origin = oldObject.zone;
         if (!this.canMove)
@@ -167,7 +167,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         this.newZone.onEnter(this.newObject);
         const newObject = this.newObject;
         const destination = this.newZone;
-        record(() => ({ type: RulesEventType.ZoneChanged, oldObject, oldZone: origin, before,
+        record(() => ({ type: GameRecordType.ZoneChanged, oldObject, oldZone: origin, before,
             newObject, newZone: destination, after: snapshotCardState(newObject), cause: this }));
         this.label = `Card ${oldObject.logName} changed zones from ${oldZone?.name} to ${this.newZone.name}`;
         return true;
@@ -182,7 +182,7 @@ export class GameEvent_DestroyPermanent extends GameEvent_ChangeCardZone {
         this.label = `Permanent ${permanent.logName} destroyed`;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (!(this.permanent.zone instanceof Battlefield) || !super.perform(record))
             return false;
         this.label = `Permanent ${this.permanent.logName} destroyed`;
@@ -202,7 +202,7 @@ export class GameEvent_SacrificePermanent extends GameEvent_ChangeCardZone {
         return this.permanent.controller === this.player && this.permanent.zone instanceof Battlefield && super.canMove;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (!super.perform(record))
             return false;
 
@@ -223,7 +223,7 @@ export class GameEvent_DiscardCard extends GameEvent_ChangeCardZone {
         return this.cardObject.owner === this.player && this.cardObject.zone === this.player.hand && super.canMove;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (!super.perform(record))
             return false;
 

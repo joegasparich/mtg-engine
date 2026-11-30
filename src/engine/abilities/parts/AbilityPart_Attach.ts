@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { resolveAbilityGrammar,type GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
@@ -25,7 +25,7 @@ export class AbilityPart_Attach extends AbilityPart_Effect {
             return;
 
         // 701.3d: The attachment ends when the object changes zones.
-        this.stopListening ??= gameEventManager.rules.on(RulesEventType.ZoneChanged,
+        this.stopListening ??= gameEventManager.records.on(GameRecordType.ZoneChanged,
             () => { source.attachedTo = undefined; }, { matches: event => event.oldObject === source.attachedTo });
     }
 

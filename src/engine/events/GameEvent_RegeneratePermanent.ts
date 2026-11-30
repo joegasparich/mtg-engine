@@ -3,7 +3,7 @@ import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import type { Permanent } from "@engine/GameObject";
 import { Battlefield } from "@engine/Zone";
 import { tapPermanent } from "./GameEvent_TapCard";
-import type { RecordRulesEvent } from "./RulesEvent";
+import type { AppendGameRecord } from "./GameRecord";
 
 export class GameEvent_RegeneratePermanent extends GameEvent {
     type = GameEventType.RegeneratePermanent;
@@ -13,7 +13,7 @@ export class GameEvent_RegeneratePermanent extends GameEvent {
         this.label = `Permanent ${permanent.logName} regenerated`;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (this.permanent.retired || !(this.permanent.zone instanceof Battlefield))
             return false;
 

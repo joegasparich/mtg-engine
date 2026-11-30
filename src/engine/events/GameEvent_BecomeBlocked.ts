@@ -1,7 +1,7 @@
 import { CombatManager } from "@engine/CombatManager";
 import type { Permanent } from "@engine/GameObject";
 import { GameEvent,GameEventType } from "./GameEventManager";
-import type { RecordRulesEvent } from "./RulesEvent";
+import type { AppendGameRecord } from "./GameRecord";
 
 export class GameEvent_BecomeBlocked extends GameEvent {
     type = GameEventType.BecomeBlocked;
@@ -11,7 +11,7 @@ export class GameEvent_BecomeBlocked extends GameEvent {
         this.label = blocker ? `${attacker.name} is blocked by ${blocker.name}` : `${attacker.name} becomes blocked`;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         return CombatManager.markBlocked(this.attacker, this.blocker, record);
     }
 }

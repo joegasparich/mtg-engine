@@ -24,15 +24,23 @@ const landColours: Record<BasicLandType, CardColour> = {
     [BasicLandType.Mountain]: "R", [BasicLandType.Forest]: "G",
 };
 
-export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet<CardColour>) {
+export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet<CardColour>, subtypes: readonly string[] = def.subtypes ?? []) {
     const colours = currentColours ? [...currentColours] : definitionColours(def);
     if (def.types.includes(CardType.Land) && colours.length <= 1) {
-        const lands = def.subtypes?.filter(isBasicLandType) ?? [];
+        const lands = subtypes.filter(isBasicLandType);
+        if (!colours.length && lands.length === 2) {
+            const [left, right] = lands.map(type => `l${landColours[type].toLowerCase()}`);
+            return { frame: left, rightFrame: right, stats: "m15PTC" };
+        }
         const colour = colours[0] ?? (lands.length === 1 ? landColours[lands[0]] : undefined);
         return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}` };
     }
     const style = colours.length > 1 ? "M" : colours[0] ?? "A";
     return { frame: `m15Frame${style}`, stats: `m15PT${style}` };
+}
+
+export function frameKey(layers: ReturnType<typeof frameLayers>) {
+    return layers.rightFrame ? `${layers.frame}/${layers.rightFrame}` : layers.frame;
 }
 
 type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "rulesText" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
@@ -43,11 +51,12 @@ export function faceValues(def: Readonly<CardDef>, state?: Readonly<FaceState>, 
     const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
     let rulesText = displayRulesText(state?.rulesText ?? def.oracle_text);
     let manaSymbol: CardColour | undefined;
-    // A basic land's intrinsic ability follows its current land type (CR 305.6).
-    if (basic && types.includes(CardType.Land) && subtypes.length === 1 && isBasicLandType(subtypes[0])
-        && /^\{T\}: Add \{[WUBRG]\}\.$/.test(rulesText)) {
-        manaSymbol = landColours[subtypes[0]];
-        rulesText = `{T}: Add {${manaSymbol}}.`;
+    // CR 305.6: The reminder on a land with only intrinsic mana abilities follows its current land types.
+    if (types.includes(CardType.Land) && /^\{T\}: Add \{[WUBRG]\}(?: or \{[WUBRG]\})?\.$/.test(rulesText)
+        && def.oracle_text.startsWith("({T}: Add ")) {
+        const mana = subtypes.filter(isBasicLandType).map(type => landColours[type]);
+        rulesText = mana.length ? `{T}: Add ${mana.map(colour => `{${colour}}`).join(" or ")}.` : "";
+        if (basic && mana.length === 1) manaSymbol = mana[0];
     }
     const creature = types.includes(CardType.Creature);
     const power = state?.power ?? def.power ?? 0;
@@ -108,7 +117,7 @@ export class CardFace {
     readonly texture: Texture;
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
-        private readonly frame: Texture, private readonly stats: Texture, private readonly landSymbols?: Texture) {
+        private readonly frame: CanvasImageSource, private readonly stats: Texture, private readonly landSymbols?: Texture) {
         this.values = faceValues(def);
         this.paint(this.canvas, this.values);
         this.texture = Texture.from(this.canvas, true);
@@ -138,7 +147,7 @@ export class CardFace {
         const sh = artWindow.height / scale;
         ctx.drawImage(this.art.source.resource, (this.art.width - sw) / 2, (this.art.height - sh) / 2, sw, sh,
             artWindow.x, artWindow.y, artWindow.width, artWindow.height);
-        ctx.drawImage(this.frame.source.resource, 0, 0, WIDTH, HEIGHT);
+        ctx.drawImage(this.frame, 0, 0, WIDTH, HEIGHT);
 
         const cost = cardTextRuns(this.def.cost ?? "");
         const pipSize = 32;
@@ -191,13 +200,31 @@ export class CardFace {
 }
 
 const faces = new WeakMap<Readonly<CardDef>, Map<string, Promise<CardFace | undefined>>>();
-export function loadCardFace(def: Readonly<CardDef>, { frame, stats } = frameLayers(def)) {
+
+function blendLandFrames(left: Texture, right: Texture) {
+    const canvas = createFaceCanvas();
+    const ctx = canvas.getContext("2d");
+    const fade = ctx.createLinearGradient(WIDTH * 0.40, 0, WIDTH * 0.60, 0);
+    fade.addColorStop(0, "transparent");
+    fade.addColorStop(1, "#000");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.drawImage(right.source.resource, 0, 0, WIDTH, HEIGHT);
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.drawImage(left.source.resource, 0, 0, WIDTH, HEIGHT);
+    return canvas;
+}
+
+export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) {
+    const { frame, rightFrame, stats } = layers;
+    const key = frameKey(layers);
     let variants = faces.get(def);
     if (!variants) {
         variants = new Map();
         faces.set(def, variants);
     }
-    let pending = variants.get(frame);
+    let pending = variants.get(key);
     if (!pending) {
         const base = `${import.meta.env.BASE_URL}frames/m15/`;
         const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
@@ -206,12 +233,16 @@ export function loadCardFace(def: Readonly<CardDef>, { frame, stats } = frameLay
             loadImageFromExternalUrl(base + frame + ".webp"),
             loadImageFromExternalUrl(base + stats + ".webp"),
             basic ? loadImageFromExternalUrl(base + "basic-mana.webp") : undefined,
+            rightFrame ? loadImageFromExternalUrl(base + rightFrame + ".webp") : undefined,
             loadCardFonts(),
-        ]).then(([art, background, plate, landSymbols]) => {
-            if (art && background && plate) return new CardFace(def, art, background, plate, landSymbols);
-            variants.delete(frame);
+        ]).then(([art, left, plate, landSymbols, right]) => {
+            if (art && left && plate && (!rightFrame || right)) {
+                const background = right ? blendLandFrames(left, right) : left.source.resource;
+                return new CardFace(def, art, background, plate, landSymbols);
+            }
+            variants.delete(key);
         });
-        variants.set(frame, pending);
+        variants.set(key, pending);
     }
     return pending;
 }

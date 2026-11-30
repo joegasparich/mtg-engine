@@ -1,5 +1,5 @@
 import { setCardText } from "./cardSymbols";
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { TargetType } from "@engine/actions";
@@ -85,12 +85,12 @@ export default class UIRoot extends PIXI.Container {
 
         this.cardOverlay.eventMode = 'none';
         pixi.stage.addChild(this.cardOverlay);
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, this.onCardChangedZone, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.ZoneChanged, this.onCardChangedZone, { acrossGames: true });
         pixi.renderer.on('resize', this.layoutBoard);
         this.combat = new UICombat(this);
         this.stack = new UIStack(game.stack, this);
         this.zones.set(game.stack, this.stack);
-        gameEventManager.rules.on(RulesEventType.SpellCopied, ({ copy }) => this.stack.addCard(this.createCardView(copy)), { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.SpellCopied, ({ copy }) => this.stack.addCard(this.createCardView(copy)), { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.CeaseToExist, ({ object, zone }: GameEvent_CeaseToExist) => {
             const view = this.getCardView(object);
             if (view) {
@@ -110,15 +110,15 @@ export default class UIRoot extends PIXI.Container {
         this.lifeTotalsPanel.append(this.cardPiles.addPile(game.exile, 'Exile'));
         this.lifeTotalsPanel.append(this.manaPool);
         document.body.append(this.lifeTotalsPanel);
-        gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
+        gameEventManager.records.on(GameRecordType.DamageDealt, event => {
             if (event.recipient instanceof Player)
                 this.updatePlayerStatus(event.recipient);
         }, { acrossGames: true });
 
-        gameEventManager.rules.on(RulesEventType.LifeGained, event => this.updatePlayerStatus(event.player), { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.LifeGained, event => this.updatePlayerStatus(event.player), { acrossGames: true });
 
-        for (const type of [RulesEventType.CountersPut, RulesEventType.CountersRemoved] as const)
-            gameEventManager.rules.on(type, ({ holder }) => {
+        for (const type of [GameRecordType.CountersPut, GameRecordType.CountersRemoved] as const)
+            gameEventManager.records.on(type, ({ holder }) => {
                 if (holder instanceof Player) this.updatePlayerStatus(holder);
             }, { acrossGames: true });
 
@@ -221,7 +221,7 @@ export default class UIRoot extends PIXI.Container {
                 : game.canEndTurn ? "End turn"
                 : priority ? `Player ${priority.id} · Pass priority` : "Next step";
         };
-        gameEventManager.rules.on(RulesEventType.PlayerLost, event => {
+        gameEventManager.records.on(GameRecordType.PlayerLost, event => {
             removeCustomContextMenu();
             this.updatePlayerStatus(event.player);
             syncTurnControls();
@@ -238,7 +238,7 @@ export default class UIRoot extends PIXI.Container {
             syncTurnControls();
         });
         gameEventManager.onPerformed(GameEventType.SubmitCombatDamageChoice, syncTurnControls);
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, syncTurnControls, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.ZoneChanged, syncTurnControls, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.StackAbilityChanged, syncTurnControls);
         gameEventManager.onPerformed(GameEventType.StartTargeting, syncTurnControls);
         gameEventManager.onPerformed(GameEventType.StepStart, () => {

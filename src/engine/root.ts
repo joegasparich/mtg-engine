@@ -13,13 +13,25 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Mountain: 12,
-    Island: 6,
-    Fork: 6,
-    Fireball: 4,
-    "Lightning Bolt": 4,
-    "Ancestral Recall": 4,
-    "Gray Ogre": 4,
+    Badlands: 2,
+    Bayou: 2,
+    Plateau: 2,
+    Savannah: 2,
+    Scrubland: 2,
+    Taiga: 2,
+    "Tropical Island": 2,
+    Tundra: 2,
+    "Underground Sea": 2,
+    "Volcanic Island": 2,
+    "Mana Flare": 4,
+    Manabarbs: 2,
+    Fireball: 2,
+    Counterspell: 2,
+    "White Knight": 2,
+    "Black Knight": 2,
+    "Grizzly Bears": 2,
+    "Phantasmal Terrain": 2,
+    "Lightning Bolt": 2,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

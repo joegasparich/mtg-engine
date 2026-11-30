@@ -10,7 +10,7 @@ import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost"
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
+import { ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
@@ -155,26 +155,25 @@ class PlayerActionManager {
         if (game.infiniteMana || ManaUtility.canPay(cost, actor.manaPool))
             return true;
 
-        const availableMana: ManaAmount = [...actor.manaPool];
-        ManaUtility.addMana(availableMana, actor.getPotentialMana(reservedManaSource));
-        return ManaUtility.canPay(cost, availableMana);
+        return ManaPaymentSelection.forAutoPay(actor, reservedManaSource).canPay(cost);
     }
 
     public maxAffordableX(object: CardObject, actor: Player, instruction?: PlayInstruction): number {
         const fixedCost = GameEvent_CheckManaCost.forSpell(object);
-        const selection = instruction && !game.infiniteMana && new ManaPaymentSelection(actor, instruction.allowManaSource);
-        const available: ManaAmount = selection ? selection.upperManaBound() : [...actor.manaPool];
-        if (!selection) ManaUtility.addMana(available, actor.getPotentialMana());
-        if (!game.infiniteMana && !ManaUtility.canPay(fixedCost, available))
+        const fixedValue = ManaUtility.getManaValue(fixedCost);
+        if (game.infiniteMana)
+            return Math.floor((Number.MAX_SAFE_INTEGER - fixedValue) / object.variableManaSymbols);
+        const selection = instruction ? new ManaPaymentSelection(actor, instruction.allowManaSource) : ManaPaymentSelection.forAutoPay(actor);
+        const { byType, total } = selection.upperManaBound();
+        if (total < fixedValue || !ManaUtility.canPay(fixedCost, byType))
             return -1;
 
-        const total = game.infiniteMana ? Number.MAX_SAFE_INTEGER : ManaUtility.asGeneric(available);
-        let budget = total - ManaUtility.getManaValue(fixedCost);
+        let budget = total - fixedValue;
         const colour = object.xPaymentColour;
-        if (!game.infiniteMana && colour !== ManaColour.Generic)
-            budget = Math.min(budget, available[colour] - fixedCost[colour]);
+        if (colour !== ManaColour.Generic)
+            budget = Math.min(budget, byType[colour] - fixedCost[colour]);
         let max = Math.floor(budget / object.variableManaSymbols);
-        while (selection && max >= 0 && !selection.canPay(GameEvent_CheckManaCost.forSpell(object, max))) max--;
+        while (max >= 0 && !selection.canPay(GameEvent_CheckManaCost.forSpell(object, max))) max--;
         return max;
     }
 
@@ -184,11 +183,7 @@ class PlayerActionManager {
             return payOtherCosts?.() ?? true;
 
         if (!ManaUtility.canPay(cost, actor.manaPool)) {
-            if (!this.canAutoPayManaCost(cost, actor, reservedManaSource))
-                return false;
-
-            this.duringManaPayment(actor, () => this.tapManaSources(cost, actor, reservedManaSource));
-            if (!ManaUtility.canPay(cost, actor.manaPool))
+            if (!this.tapManaSources(cost, actor, reservedManaSource) || !ManaUtility.canPay(cost, actor.manaPool))
                 return false;
         }
 
@@ -197,10 +192,7 @@ class PlayerActionManager {
 
     paySelectedMana(player: Player, cost: ManaCost, payment: SelectedManaPayment, payOtherCosts: () => boolean) {
         return this.duringManaPayment(player, () => {
-            for (const { permanent, ability, spend } of payment.activations) {
-                const event = new GameEvent_ActivateAbility(player, permanent, ability, [], undefined, spend);
-                if (!gameEventManager.performImmediate(event)) return false;
-            }
+            if (!this.activateManaSources(player, payment.activations)) return false;
             if (!ManaUtility.isExactPayment(cost, player.manaPool, payment.spend) || !payOtherCosts()) return false;
             payment.spend.forEach((n, i) => { player.manaPool[i] -= n; });
             return true;
@@ -219,96 +211,18 @@ class PlayerActionManager {
     }
 
     public autoPay(object: CardObject, actor: Player) {
-        const remaining = this.tapManaSources(GameEvent_CheckManaCost.forSpell(object), actor);
-        if (remaining.some(v => v > 0))
-            throw new Error(`Failed to auto pay for card ${object.def.name}, remaining cost: ${remaining}`);
+        if (!this.tapManaSources(GameEvent_CheckManaCost.forSpell(object), actor))
+            throw new Error(`Failed to auto pay for card ${object.def.name}`);
     }
 
-    private tapManaSources(cost: Readonly<ManaCost>, actor: Player, reservedManaSource?: CardObject) {
-        const remaining = [...cost];
-        const poolCopy = [...actor.manaPool]; // We don't want to actually pay until we have tapped all our lands etc.
-        const sources = reservedManaSource
-            ? actor.battlefield.objects.filter(permanent => permanent !== reservedManaSource)
-            : actor.battlefield.objects;
+    private tapManaSources(cost: Readonly<ManaCost>, player: Player, reserved?: CardObject) {
+        const activations = ManaPaymentSelection.forAutoPay(player, reserved).findActivations(cost);
+        return !!activations && this.duringManaPayment(player, () => this.activateManaSources(player, activations));
+    }
 
-        // First pay specific colours directly from what we have in the pool
-        for (let i = 0; i < 6; i++) {
-            const diff = Math.min(remaining[i], poolCopy[i]);
-            remaining[i] -= diff;
-            poolCopy[i] -= diff;
-        }
-
-        // Then, pay generic from what we have in the pool
-        for (let i = 0; i < 6; i++) {
-            if (remaining[6] == 0)
-                break;
-
-            const diff = Math.min(remaining[6], poolCopy[i]);
-            remaining[6] -= diff;
-            poolCopy[i] -= diff;
-        }
-
-        // Then, look for cards with mana abilities matching the specific colours
-        for (let i = 0; i < 6; i++) {
-            if (remaining[i] == 0)
-                continue;
-
-            for (const permanent of sources) {
-                for (const ability of permanent.abilities) {
-                    if (!ability.def.isManaAbility)
-                        continue;
-
-                    // TODO: Currently doesn't handle mana abilities that cost, e.g. filtering
-                    if (!ability.isFreeTap || !ability.canActivate())
-                        continue;
-
-                    const potentialMana = ability.getPotentialMana();
-                    if (potentialMana[i] == 0)
-                        continue;
-
-                    if (!gameEventManager.performImmediate(new GameEvent_ActivateAbility(actor, permanent, ability)))
-                        continue;
-
-                    const diff = Math.min(remaining[i], potentialMana[i]);
-                    remaining[i] -= diff;
-
-                    if (remaining[i] == 0)
-                        break;
-                }
-                if (remaining[i] == 0)
-                    break;
-            }
-        }
-
-        // Finally, look for cards with mana abilities to pay the generic
-        if (remaining[6] > 0) {
-            for (const permanent of sources) {
-                for (const ability of permanent.abilities) {
-                    if (!ability.def.isManaAbility)
-                        continue;
-
-                    // TODO: Currently doesn't handle mana abilities that cost, e.g. filtering
-                    if (!ability.isFreeTap || !ability.canActivate())
-                        continue;
-
-                    const potentialMana = ability.getPotentialMana();
-                    const generic = ManaUtility.asGeneric(potentialMana);
-
-                    if (!gameEventManager.performImmediate(new GameEvent_ActivateAbility(actor, permanent, ability)))
-                        continue;
-
-                    const diff = Math.min(remaining[6], generic);
-                    remaining[6] -= diff;
-
-                    if (remaining[6] == 0)
-                        break;
-                }
-                if (remaining[6] == 0)
-                    break;
-            }
-        }
-
-        return remaining;
+    private activateManaSources(player: Player, activations: SelectedManaPayment["activations"]) {
+        return activations.every(({ permanent, ability, spend, adds }) => gameEventManager.performImmediate(
+            new GameEvent_ActivateAbility(player, permanent, ability, [], undefined, spend, adds)));
     }
 
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,

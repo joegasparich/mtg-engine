@@ -1,6 +1,6 @@
 import { CardDefinitionDraft } from "@engine/CardDefinitionDraft";
 import { CopyUtility } from "@engine/CopyUtility";
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { Ability } from "@engine/abilities";
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
 import { AbilityParts } from "@engine/abilities/registry";
@@ -32,7 +32,7 @@ test("entry previews are side-effect free and simultaneous choices see only exis
     expect(gameEventManager.checkEvent(moves[0])).toBe(true);
     expect(game.hasPendingPlayerInput).toBe(false);
     const observe = vi.fn(() => expect(player.battlefield.objects).toHaveLength(3));
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, observe);
+    gameEventManager.records.on(GameRecordType.ZoneChanged, observe);
     gameEventManager.performSimultaneous(moves);
     for (const move of moves) {
         expect(move.newObject).toBeUndefined();
@@ -85,7 +85,7 @@ test("a copied entry replacement applies before observers and the copied enters 
         const observe = vi.fn((event: ZoneChanged) => {
             expect(event.newObject).toMatchObject({ tapped: true, name: original.name });
         });
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, observe, { matches: event => event.oldObject === incoming });
+        gameEventManager.records.on(GameRecordType.ZoneChanged, observe, { matches: event => event.oldObject === incoming });
         gameEventManager.addEvent(new GameEvent_ChangeCardZone(incoming, player.battlefield));
         game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
         game.pendingResolutionChoice.submit(player, [original]);

@@ -1,7 +1,7 @@
 import { makeAbility } from "@engine/abilities";
 import { CopyUtility } from "@engine/CopyUtility";
 import { CounterKind,CounterOperation } from "@engine/Counters";
-import { GameEvent_ChangeCounters,RulesEventType } from "@engine/events";
+import { GameEvent_ChangeCounters,GameRecordType } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
@@ -18,8 +18,8 @@ test("counter kinds stack independently, and removal reports only counters actua
     const [player] = game.players;
     const card = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const put = vi.fn(), remove = vi.fn();
-    gameEventManager.rules.on(RulesEventType.CountersPut, put);
-    gameEventManager.rules.on(RulesEventType.CountersRemoved, remove);
+    gameEventManager.records.on(GameRecordType.CountersPut, put);
+    gameEventManager.records.on(GameRecordType.CountersRemoved, remove);
     for (const amount of [2, 1])
         gameEventManager.addEvent(new GameEvent_ChangeCounters(card, CounterKind.Corpse, CounterOperation.Put, amount));
     gameEventManager.addEvent(new GameEvent_ChangeCounters(card, CounterKind.PlusOnePlusOne, CounterOperation.Put, 2));
@@ -53,7 +53,7 @@ test("counters stay with an object through control and copy changes and cease to
     original.types = [CardType.Creature];
     expect(original.power).toBe(5);
     const removed = vi.fn();
-    gameEventManager.rules.on(RulesEventType.CountersRemoved, removed);
+    gameEventManager.records.on(GameRecordType.CountersRemoved, removed);
     const returned = moveTestCard(moveTestCard(original, player.graveyard), player.battlefield);
     expect(returned.counters.size).toBe(0);
     expect(returned.power).toBe(2);

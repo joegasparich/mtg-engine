@@ -5,7 +5,7 @@ import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { Permanent } from "@engine/GameObject";
 import { AbilityPart_Effect } from "../effect/AbilityPart_Effect";
@@ -18,7 +18,7 @@ export class AbilityPart_FalseOrders extends AbilityPart_Effect {
         const blocker = resolveAbilityGrammar(this.blocker, this.ability);
         if (!(blocker instanceof Permanent)) return;
 
-        const otherBlocks = new Set(gameEventManager.rules.eventsThisTurn(RulesEventType.BecomesBlockedBy)
+        const otherBlocks = new Set(gameEventManager.records.thisTurn(GameRecordType.BecomesBlockedBy)
             .filter(event => event.combatNumber === CombatManager.combatNumber && event.blocker !== blocker)
             .map(event => event.attacker));
         for (const [currentBlocker, attacker] of CombatManager.blockRelationships()) {

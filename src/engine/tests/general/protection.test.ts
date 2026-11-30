@@ -1,4 +1,4 @@
-import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
+import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { PlayerActions } from "@engine/actions";
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
@@ -171,7 +171,7 @@ test("combat damage keeps each source and marks unprevented damage simultaneousl
     const observeDamage = (event: DamageDealt) => {
         snapshots.push([event.source as Permanent, blocker.damageTaken, green.damageTaken]);
     };
-    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, observeDamage);
+    const stopListening = gameEventManager.records.on(GameRecordType.DamageDealt, observeDamage);
     try {
         const choice = game.pendingCombatDamageChoice;
         choice.submit(player, choice.recipients.map(recipient => recipient === green ? 2 : 0));

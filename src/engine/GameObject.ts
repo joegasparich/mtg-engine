@@ -1,7 +1,7 @@
 import type { PlayInstruction } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
 import type Card from "@engine/Card";
-import { Ability,makeAbility } from "@engine/abilities";
+import { Ability,copyAbilityForResolution,makeAbility } from "@engine/abilities";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import type { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
 import { countersOn,counterStatEffect } from "@engine/Counters";
@@ -9,6 +9,7 @@ import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
+import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
@@ -404,12 +405,16 @@ export class Permanent extends CardObject {
 
     public getPotentialMana(actor: Player): Readonly<ManaAmount> {
         // TODO: Optimise with a canAddMana flag?
-        const potentialMana: ManaAmount = [0, 0, 0, 0, 0, 0];
+        let potentialMana: ManaAmount = [0, 0, 0, 0, 0, 0];
 
         if (this.zone === actor.battlefield && this.controller === actor) {
             for (const ability of this.abilities) {
-                if (ability.def.isManaAbility && ability.isFreeTap && ability.canActivate())
-                    ManaUtility.addMana(potentialMana, ability.getPotentialMana());
+                if (!ability.def.isManaAbility || !ability.isFreeTap || !ability.canActivate()) continue;
+                for (const { mana } of GameEvent_CheckTappedMana.plans(this, ability)) {
+                    // Each free tap is an alternative use of this permanent.
+                    if (ManaUtility.asGeneric(mana) > ManaUtility.asGeneric(potentialMana))
+                        potentialMana = mana;
+                }
             }
         }
 
@@ -502,13 +507,7 @@ export class StackAbility extends GameObject {
         private readonly signal: string, inputs: Ability["slate"] = {}, targets: readonly ActionTarget[] = []) {
         super();
         this.chosenTargets = [...targets];
-        // 113.7a: Each occurrence resolves independently of its source and other occurrences.
-        this.ability = makeAbility(ability.def, source, ability.grantedBy);
-        const words = ability.wordReplacements;
-        this.ability.wordSource = () => words;
-        for (const [key, value] of Object.entries({ ...ability.slate, ...inputs }))
-            this.ability.slate[key] = Array.isArray(value) ? [...value] : value;
-        this.ability.slate.CONTROLLER = [controller];
+        this.ability = copyAbilityForResolution(ability, controller, inputs);
     }
 
     chooseTriggerTargets(ready: () => void) {
@@ -524,7 +523,7 @@ export class StackAbility extends GameObject {
     }
 
     resolve() {
-        if (!this.zone)
+        if (!this.zone && !this.ability.def.isManaAbility)
             return;
 
         // 608.2b: Recheck targeting restrictions against the current game state.

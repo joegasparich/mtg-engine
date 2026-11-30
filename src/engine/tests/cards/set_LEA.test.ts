@@ -1,6 +1,6 @@
 import { CopyUtility } from "@engine/CopyUtility";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
-import { type DamageDealt,RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { type DamageDealt,GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import playerActionManager,{ TargetType,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { PlayerActions } from "@engine/actions";
@@ -864,7 +864,7 @@ describe("Ancestral Recall", () => {
                 });
             }
         };
-        const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, afterDraw);
+        const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, afterDraw);
         try {
             beginCasting().onTargeted([opponent]);
             passPriorityRound();
@@ -1966,7 +1966,7 @@ describe("Karma", () => {
         gameEventManager.addEvent(new GameEvent_DestroyPermanent(karma));
 
         const onDamage = vi.fn();
-        const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, onDamage);
+        const stopListening = gameEventManager.records.on(GameRecordType.DamageDealt, onDamage);
         try {
             passPriorityRound();
             expect(opponent.life).toBe(18);
@@ -2463,7 +2463,7 @@ describe("Purelace", () => {
             expect(event.newObject.colours).toEqual(new Set(["W"]));
             expect(event.newObject.cost).toEqual(inHand.cost);
         });
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, onEntry, {
+        gameEventManager.records.on(GameRecordType.ZoneChanged, onEntry, {
             matches: event => event.oldObject === spell && event.newZone === opponent.battlefield,
         });
         passPriorityRound();
@@ -2787,7 +2787,7 @@ describe("Swords to Plowshares", () => {
         target.controller = opponent;
         addTestCard(cardData.find(card => card.name === "Crusade"), opponent, opponent.battlefield);
         expect(target.power).toBe(7);
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, (event: ZoneChanged) => {
+        gameEventManager.records.on(GameRecordType.ZoneChanged, (event: ZoneChanged) => {
             if (event.oldObject === target)
                 expect(opponent.life).toBe(20);
         });
@@ -2867,7 +2867,7 @@ describe("Veteran Bodyguard", () => {
         const angel = addTestCard(cardData.find(card => card.name === "Serra Angel"), active, active.battlefield);
         declareAttackers(attacker, angel);
         const hits: DamageDealt[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, event => hits.push(event));
+        gameEventManager.records.on(GameRecordType.DamageDealt, event => hits.push(event));
         gameEventManager.addEvent(new GameEvent_Advance(defender));
         passPriorityRound();
 
@@ -3743,7 +3743,7 @@ describe("Creature Bond", () => {
         creature.damageTaken = 1;
         expect(creature.toughness).toBe(4);
         const hits: DamageDealt[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
+        gameEventManager.records.on(GameRecordType.DamageDealt, hit => hits.push(hit));
 
         // 603.10a: All three permanents leave together, including the toughness bonus.
         gameEventManager.performSimultaneous([
@@ -3772,7 +3772,7 @@ describe("Creature Bond", () => {
 
     test("triggers at negative toughness and deals zero damage", () => {
         const hits = vi.fn();
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hits);
+        gameEventManager.records.on(GameRecordType.DamageDealt, hits);
         creature.toughness = -1;
         game.checkState();
         expect(game.stack.objects).toHaveLength(1);
@@ -3883,7 +3883,7 @@ describe("Feedback", () => {
         const aura = caster.battlefield.objects.find(object => object.card === card.card);
         expect(aura.attachedTo).toBe(target);
         const hits: DamageDealt[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
+        gameEventManager.records.on(GameRecordType.DamageDealt, hit => hits.push(hit));
 
         function beginNextUpkeep() {
             gameEventManager.addEvent(new GameEvent_GoToNextTurn());
@@ -4248,7 +4248,7 @@ describe("Mana Short", () => {
         playerActionManager.getCardActions(forest, opponent)[0].perform(opponent);
         expect(opponent.manaPool[ManaColour.G]).toBe(1);
         const activations = vi.fn();
-        gameEventManager.rules.on(RulesEventType.AbilityActivated, activations);
+        gameEventManager.records.on(GameRecordType.AbilityActivated, activations);
         passPriorityRound();
 
         expect([borrowed.tapped, nonManaLand.tapped, forest.tapped]).toEqual([true, true, true]);
@@ -4466,7 +4466,7 @@ describe("Power Leak", () => {
     test.each([0, 1, 2, 3])("paying %i prevents that much of this trigger's damage", paid => {
         opponent.manaPool[ManaColour.R] = 3;
         const hits: DamageDealt[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => hits.push(hit));
+        gameEventManager.records.on(GameRecordType.DamageDealt, hit => hits.push(hit));
         passPriorityRound();
         const choice = game.pendingManaAmountPaymentChoice;
         expect(choice).toMatchObject({ kind: ResolutionChoiceKind.ManaAmountPayment, player: opponent, max: 3 });
@@ -4646,14 +4646,14 @@ describe("Psionic Blast", () => {
         expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
 
         const observed: number[][] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, () => observed.push([opponent.life, caster.life]));
+        gameEventManager.records.on(GameRecordType.DamageDealt, () => observed.push([opponent.life, caster.life]));
         passPriorityRound();
         expect(observed).toEqual([[16, 18], [16, 18]]);
     });
 
     test("targeting yourself deals 6 damage in one hit", () => {
         const amounts: number[] = [];
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => amounts.push(hit.amount));
+        gameEventManager.records.on(GameRecordType.DamageDealt, hit => amounts.push(hit.amount));
         expect(game.stack.spellCast(caster, blast, [caster])).toBe(true);
         passPriorityRound();
         expect(amounts).toEqual([6]);
@@ -5582,7 +5582,7 @@ describe("Volcanic Eruption", () => {
         expect(caster.manaPool[ManaColour.U]).toBe(0);
         expect(game.stack.objects.at(-1)).toMatchObject({ chosenX: 0, targets: [] });
         const damage = vi.fn();
-        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
+        gameEventManager.records.on(GameRecordType.DamageDealt, damage);
         passPriorityRound();
         expect(caster.graveyard.objects.map(object => object.card)).toEqual([card.card]);
         expect(damage).not.toHaveBeenCalled();

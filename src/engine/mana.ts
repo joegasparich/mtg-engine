@@ -23,6 +23,11 @@ export type Mana = ManaAmount | ManaCost;
 export namespace ManaUtility {
     const manaStringCache = new Map<string, Mana>();
 
+    export function isAmount(value: unknown): value is Readonly<ManaAmount> {
+        return Array.isArray(value) && value.length === ManaColour.Generic
+            && value.every(amount => Number.isSafeInteger(amount) && amount >= 0);
+    }
+
     export function addMana(pool: Mana, added: Readonly<Mana>) {
         for (let i = 0; i < 6; i++) {
             pool[i] += added[i];

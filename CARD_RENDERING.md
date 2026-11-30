@@ -21,9 +21,11 @@ The M15 face uses Beleren Bold for card names and types, MPlantin for rules text
 
 Title-bar mana pips have a crisp shadow below them. Inline mana and tap symbols sit flat on the rules box. Basic lands use the five full-colour M15 symbols in `public/frames/m15/basic-mana.webp`, arranged left to right in white, blue, black, red, green order. The current land type selects the symbol. [Upstream land symbols][land-symbols]
 
+Dual lands blend the two M15 land frames in subtype order. Their type line and inline mana symbols follow their current land types.
+
 ## Adding a special frame
 
-1. **Choose the illustration.** Set the card definition’s `image_url` to the selected printing’s Scryfall `image_uris.art_crop` and record its `artist`. The Alpha catalogue and basic lands use Limited Edition Alpha. Circle of Protection: Black uses Limited Edition Beta.
+1. **Choose the illustration.** Set the card definition’s `image_url` to the selected printing’s Scryfall `image_uris.art_crop` and record its `artist`. The Alpha catalogue and basic lands use Limited Edition Alpha. Circle of Protection: Black and Volcanic Island use Limited Edition Beta.
 2. **Import the layers.** Take the full-resolution PNGs referenced by the pack, preserve transparency, and encode the layers as WebP under `public/frames/<family>/`. Record the upstream commit and source directory in the [frame credits](public/licenses/cardconjurer.txt). The regular M15 face is 672 × 936 pixels and its P/T plate is a separate 126 × 69 image. Size new overlays from their own pack bounds.
 3. **Select and position the frame.** Extend `frameLayers` to select the family from the printed definition and `loadCardFace` to resolve its assets. The current loader uses `frames/m15/`. In `CardFace.paint`, fit the art behind the frame opening and give each printed field its own bounds. Scale the pack’s fractional x and width by the face width, and y and height by the face height. Check the pack’s orientation for landscape layouts. [Renderer](src/ui/cardFace.ts)
 4. **Render values that can change.** Add each new displayed value to `faceValues`, compare it in `sameFace`, and paint it over the appropriate layer. This lets a loyalty or defense value update while the frame stays cached. Use Oracle text and brace notation for inline mana and tap symbols. Keep keyword reminders and flavour text off the face and previews. [Rules text](src/ui/cardRulesText.ts) · [Symbols](src/ui/cardSymbols.ts)

@@ -6,7 +6,7 @@ import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { CounterKind } from "@engine/Counters";
-import { CardChoicePresentation,CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
+import { CardChoicePresentation,CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,GameRecordType } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { CardObject,Spell } from "@engine/GameObject";
@@ -263,7 +263,7 @@ describe("Lord of the Pit", () => {
             check.removeWhere(event => event instanceof GameEvent_SacrificePermanent && event.permanent === knight);
         });
         const damage = vi.fn();
-        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
+        gameEventManager.records.on(GameRecordType.DamageDealt, damage);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         moveTestCard(skeletons, caster.hand);
         passPriorityRound();
@@ -770,7 +770,7 @@ describe("Lich", () => {
         startMainPhase();
         const lich = inHand("Lich");
         const lifeAtEntry: number[] = [];
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, move => {
+        gameEventManager.records.on(GameRecordType.ZoneChanged, move => {
             if (move.newObject.card === lich.card && move.newZone === caster.battlefield)
                 lifeAtEntry.push(caster.life);
         });
@@ -816,8 +816,8 @@ describe("Lich", () => {
         expect(game.pendingResolutionChoice).toBe(choice);
 
         const batches: number[] = [];
-        gameEventManager.rules.onBatch(events => {
-            const sacrifices = events.filter(e => e.type === RulesEventType.ZoneChanged && e.cause instanceof GameEvent_SacrificePermanent);
+        gameEventManager.records.onBatch(events => {
+            const sacrifices = events.filter(e => e.type === GameRecordType.ZoneChanged && e.cause instanceof GameEvent_SacrificePermanent);
             if (sacrifices.length) batches.push(sacrifices.length);
         });
         choice.submit(caster, [first, second]);
@@ -1121,8 +1121,8 @@ describe("Pestilence", () => {
         moveTestCard(source, caster.graveyard);
         const lateCreature = permanent("Scathe Zombies", opponent);
         const batches: Set<GameEvent_DealDamage["recipient"]>[] = [];
-        gameEventManager.rules.onBatch(events => {
-            const hits = events.filter(event => event.type === RulesEventType.DamageDealt);
+        gameEventManager.records.onBatch(events => {
+            const hits = events.filter(event => event.type === GameRecordType.DamageDealt);
             if (hits.length) {
                 expect(hits.every(hit => hit.source === source && hit.amount === 1)).toBe(true);
                 batches.push(new Set(hits.map(hit => hit.recipient)));
@@ -1264,7 +1264,7 @@ describe("Scavenging Ghoul", () => {
         gameEventManager.addEvent(new GameEvent_DestroyPermanent(ghoul));
         expect(ghoul.zone).toBe(caster.battlefield);
         expect(ghoul.tapped).toBe(true);
-        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.ZoneChanged).some(move => move.oldObject === ghoul)).toBe(false);
+        expect(gameEventManager.records.thisTurn(GameRecordType.ZoneChanged).some(move => move.oldObject === ghoul)).toBe(false);
         gameEventManager.addEvent(new GameEvent_DestroyPermanent(ghoul));
         expect(ghoul.retired).toBe(true);
     });
@@ -1354,18 +1354,18 @@ describe("Simulacrum", () => {
         expect(game.stack.spellCast(caster, inHand("Simulacrum"), [wall])).toBe(true);
         const spell = game.stack.objects.at(-1);
         gameEventManager.addEvent(new GameEvent_DealDamage(wall, caster, 1));
-        const outcomes: RulesEventType[] = [];
-        gameEventManager.rules.on(RulesEventType.LifeGained, gain => {
+        const outcomes: GameRecordType[] = [];
+        gameEventManager.records.on(GameRecordType.LifeGained, gain => {
             expect([gain.player, gain.amount]).toEqual([caster, 4]);
             outcomes.push(gain.type);
         });
-        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => {
+        gameEventManager.records.on(GameRecordType.DamageDealt, hit => {
             expect(hit.source).toBe(spell);
             expect([hit.recipient, hit.amount]).toEqual([wall, 4]);
             outcomes.push(hit.type);
         });
         passPriorityRound();
-        expect(outcomes).toEqual([RulesEventType.LifeGained, RulesEventType.DamageDealt]);
+        expect(outcomes).toEqual([GameRecordType.LifeGained, GameRecordType.DamageDealt]);
         expect(caster.life).toBe(17);
         expect(wall.damageTaken).toBe(4);
     });
@@ -1393,8 +1393,8 @@ describe("Simulacrum", () => {
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         const gain = vi.fn(), damage = vi.fn();
-        gameEventManager.rules.on(RulesEventType.LifeGained, gain);
-        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
+        gameEventManager.records.on(GameRecordType.LifeGained, gain);
+        gameEventManager.records.on(GameRecordType.DamageDealt, damage);
         expect(game.stack.spellCast(caster, inHand("Simulacrum"), [vampire])).toBe(true);
         passPriorityRound();
         expect(gain).not.toHaveBeenCalled();

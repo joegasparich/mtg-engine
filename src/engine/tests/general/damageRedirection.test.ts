@@ -1,4 +1,4 @@
-import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
+import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { DamageAllocationAction,DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
@@ -133,7 +133,7 @@ test.each([
     const destination = to();
     redirect(recipient, destination);
     const dealt = vi.fn();
-    gameEventManager.rules.on(RulesEventType.DamageDealt, dealt);
+    gameEventManager.records.on(GameRecordType.DamageDealt, dealt);
 
     gameEventManager.addEvent(new GameEvent_DealDamage(source, recipient, 2));
 
@@ -191,7 +191,7 @@ test("redirection splits damage within one event batch and preserves attribution
         expect(event.source).toBe(source);
         expect(event.cause.effect).toBe(hit.effect);
     });
-    gameEventManager.rules.on(RulesEventType.DamageDealt, committed);
+    gameEventManager.records.on(GameRecordType.DamageDealt, committed);
 
     expect(gameEventManager.performImmediate(hit)).toBe(true);
 
@@ -237,7 +237,7 @@ test("the controller allocates limited redirection among simultaneous damage sou
     const second = addTestCard(bear, controller, controller.battlefield);
     redirect();
     const dealt = vi.fn();
-    gameEventManager.rules.on(RulesEventType.DamageDealt, dealt);
+    gameEventManager.records.on(GameRecordType.DamageDealt, dealt);
     gameEventManager.performSimultaneous([
         new GameEvent_DealDamage(source, creature, 2),
         new GameEvent_DealDamage(second, creature, 2),

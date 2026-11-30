@@ -12,7 +12,7 @@ import {
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_LoseGame,GameLossReason } from "@engine/events/GameEvent_LoseGame";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
@@ -156,7 +156,7 @@ export default class Game {
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => next(card), card => !card.retired),
             (owner, cards, resume) => game.orderGraveyard(owner, cards, resume));
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, ({ oldObject, newObject, newZone }) => {
+        gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject, newObject, newZone }) => {
             if (newObject.card.kind !== CardKind.SpellCopy) return;
             game.offStackSpellCopies.delete(oldObject);
             if (newZone !== game.stack) game.offStackSpellCopies.add(newObject);
@@ -514,7 +514,7 @@ export default class Game {
     }
 
     private startTurn() {
-        gameEventManager.rules.startTurn();
+        gameEventManager.records.startTurn();
         const player = this.currentTurnPlayer();
         player.lastTurnStartedAt = this.turnNumber;
         gameEventManager.addEvent(new GameEvent_TurnStart(player));

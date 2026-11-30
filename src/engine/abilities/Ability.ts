@@ -13,7 +13,11 @@ import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
 import { AbilityPart_Activate_Sacrifice } from "./parts/activate/AbilityPart_Activate_Sacrifice";
 import { AbilityPart_Activate_Tap } from "./parts/activate/AbilityPart_Activate_Tap";
-import { AbilityPart_Effect_AddMana } from "./parts/effect/AbilityPart_Effect_AddMana";
+
+export interface ManaOutput {
+    mana: ManaAmount;
+    choices: readonly ManaAmount[];
+}
 
 interface AbilitySlate {
     [key: string]: readonly unknown[];
@@ -186,15 +190,27 @@ export class Ability {
         return this.activationParts[0].resolve();
     }
 
-    getPotentialMana(): ManaAmount {
-        const mana: ManaAmount = [0, 0, 0, 0, 0, 0];
+    plannedManaChoices?: ManaAmount[];
 
+    manaOutputOptions(player: Player, signal: string): ManaOutput[] {
+        let outputs: ManaOutput[] = [{ mana: [0, 0, 0, 0, 0, 0], choices: [] }];
         for (const part of this.parts) {
-            if (!(part instanceof AbilityPart_Effect_AddMana)) continue;
-            const produced = part.getMana();
-            if (produced) ManaUtility.addMana(mana, produced);
+            const options = part.manaOutputs?.(player, signal);
+            if (!options?.length) continue;
+            outputs = outputs.flatMap(output => options.map(option => {
+                const mana: ManaAmount = [...output.mana];
+                ManaUtility.addMana(mana, option.mana);
+                return { mana, choices: [...output.choices, ...option.choices] };
+            }));
         }
+        return outputs;
+    }
 
-        return mana;
+    getPotentialMana(): ManaAmount {
+        if (this.activatable) {
+            const options = this.manaOutputOptions(this.activator, this.activationSignal);
+            if (options.length === 1) return options[0].mana;
+        }
+        return [0, 0, 0, 0, 0, 0];
     }
 }

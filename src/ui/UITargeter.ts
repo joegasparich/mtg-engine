@@ -1,7 +1,7 @@
 import * as PIXI from "pixi.js";
 import { type ActionTarget,getTargetTypeKey,type Targeter,TargetType,TargetTypesMap } from "@engine/actions";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
@@ -58,7 +58,7 @@ export class UITargeter {
         }
         pixi.stage.on("pointerup", this.onStagePointerUp);
         gameEventManager.onPerformed(GameEventType.StepEnd, this.remove);
-        this.stopWatchingSource = gameEventManager.rules.on(RulesEventType.ZoneChanged, this.onSourceMoved);
+        this.stopWatchingSource = gameEventManager.records.on(GameRecordType.ZoneChanged, this.onSourceMoved);
     }
 
     layoutPreview() {

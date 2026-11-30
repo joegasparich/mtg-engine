@@ -2,7 +2,7 @@ import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding
 import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
-import { type RecordRulesEvent,RulesEventType } from "@engine/events/RulesEvent";
+import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
 import { GameEvent_TapAttacker } from "@engine/events/GameEvent_TapCard";
 import { type CombatDamageAssignment,GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
 import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
@@ -213,7 +213,7 @@ export class CombatManager {
     }
 
     // 702.22h–i: A declared blocker or an effect that makes a creature blocked applies to its whole band.
-    static markBlocked(attacker: Permanent, blocker: Permanent | undefined, record: RecordRulesEvent): boolean {
+    static markBlocked(attacker: Permanent, blocker: Permanent | undefined, record: AppendGameRecord): boolean {
         if (!CombatManager.attackingCreatures.has(attacker)
             || (blocker && (!(blocker.zone instanceof Battlefield) || !blocker.hasType(CardType.Creature))))
             return false;
@@ -228,7 +228,7 @@ export class CombatManager {
                 if (blocked.has(member)) continue;
                 blocked.add(member);
                 // 509.3d: Each new attacker/blocker pair counts, including blocks created by effects.
-                record({ type: RulesEventType.BecomesBlockedBy, attacker: member, blocker, combatNumber: CombatManager.combatNumber });
+                record({ type: GameRecordType.BecomesBlockedBy, attacker: member, blocker, combatNumber: CombatManager.combatNumber });
             }
             CombatManager.effectiveBlocks.set(blocker, blocked);
         }

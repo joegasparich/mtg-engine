@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import {
     CardChoiceVisibility,GameEvent_ActivateAbility,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,
@@ -63,8 +63,8 @@ test("random discards choose distinct cards and move them together without reord
     } }] }, player, player.battlefield);
     const [first, second, third, fourth] = hand(player, 4);
     const batches: number[] = [];
-    gameEventManager.rules.onBatch(events => {
-        batches.push(events.filter(event => event.type === RulesEventType.ZoneChanged && event.cause instanceof GameEvent_DiscardCard).length);
+    gameEventManager.records.onBatch(events => {
+        batches.push(events.filter(event => event.type === GameRecordType.ZoneChanged && event.cause instanceof GameEvent_DiscardCard).length);
     });
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
     try {
@@ -329,7 +329,7 @@ test("sacrifice uses the controller, moves to the owner's graveyard, and bypasse
     const onChange = vi.fn();
     const onDestroy = vi.fn();
     gameEventManager.onCheck(preventDestroy);
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onChange);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onChange);
     gameEventManager.onPerformed(GameEventType.DestroyPermanent, onDestroy);
     try {
         expect(gameEventManager.performImmediate(new GameEvent_DestroyPermanent(permanent))).toBe(false);

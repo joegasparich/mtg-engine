@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { selectObjectsFromZone } from "@engine/abilities/ZoneSelection";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_DrawCards,GameEvent_GoToNextTurn,GameEvent_GoToStep,OptionalDecision } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
@@ -46,7 +46,7 @@ test("changing control preserves the permanent and its pending battlefield depar
     const land = addTestCard(cardData[FOREST], opponent, opponent.battlefield);
     const destroy = new GameEvent_DestroyPermanent(land);
     const moves = vi.fn();
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, moves);
+    gameEventManager.records.on(GameRecordType.ZoneChanged, moves);
 
     land.controller = player;
     expect(moves).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { beforeZoneChange,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -33,7 +33,7 @@ test("beforeZoneChange prepares each candidate before the batch and confirms onl
             return (outcome: ZoneChanged) => departures(outcome, battlefieldSize);
     });
     beforeZoneChange(prepare);
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, moves);
+    gameEventManager.records.on(GameRecordType.ZoneChanged, moves);
 
     gameEventManager.performSimultaneous([destroy, obsolete, returnToHand, discard]);
     chooseEarliestTimestamps(player, returned, destroyed);
@@ -131,7 +131,7 @@ test("three simultaneous deaths resolve independently using one pre-move slate p
         expect(object).toBeInstanceOf(StackAbility);
         return (object as StackAbility).ability.slate;
     });
-    const deaths = gameEventManager.rules.eventsThisTurn(RulesEventType.ZoneChanged).filter(move =>
+    const deaths = gameEventManager.records.thisTurn(GameRecordType.ZoneChanged).filter(move =>
         move.oldZone?.kind === ZoneKind.Battlefield && move.newZone.kind === ZoneKind.Graveyard && move.before.types.includes(CardType.Creature));
     expect(deaths.map(move => move.oldObject)).toEqual([watcher, second, third]);
     expect(slates.map(slate => slate.DYING[0])).toEqual([watcher, second, third]);

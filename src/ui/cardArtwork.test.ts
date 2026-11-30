@@ -1,7 +1,7 @@
 import { loadTextures } from "pixi.js";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
-import { faceValues,frameLayers,sameFace } from "./cardFace";
+import { faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
 import { CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -15,6 +15,8 @@ test.each([
     ["Circle of Protection: Red", "b3dd94c5-42f6-4148-be6e-2a3a4226cc0e"],
     ["Crusade", "057986c7-20c0-4157-b4df-beae4ef5c66d"],
     ["Mountain", "eace2c85-976c-425e-9800-5a6ccbd91b56"],
+    ["Plateau", "6eafa00b-c628-40f6-86eb-88e1361fc7a0"],
+    ["Volcanic Island", "0324641d-af55-4c53-b4dc-c8262e967da5"],
 ])("%s uses the art crop from its selected printing", (name, id) => {
     expect(cardData.find(card => card.name === name)?.image_url)
         .toBe(`https://cards.scryfall.io/art_crop/front/${id[0]}/${id[1]}/${id}.jpg`);
@@ -110,4 +112,17 @@ test("a basic land's symbol and accessible rules follow its current land type", 
     const forest = faceValues(island, { ...island, definition: island, abilities: [], subtypes: ["Forest"], rulesText: island.oracle_text,
         basePower: 0, baseToughness: 0 });
     expect(forest).toMatchObject({ manaSymbol: "G", rulesText: "{T}: Add {G}." });
+});
+
+test("a dual land shows its two frame colours and updates both the frame and mana text when its types change", () => {
+    const bayou = cardData.find(card => card.name === "Bayou");
+    expect(faceValues(bayou)).toMatchObject({ basic: false, rulesText: "{T}: Add {B} or {G}." });
+    expect(frameLayers(bayou)).toEqual({ frame: "lb", rightFrame: "lg", stats: "m15PTC" });
+
+    const subtypes = ["Swamp"];
+    const changed = frameLayers(bayou, new Set(), subtypes);
+    expect(changed).toEqual({ frame: "lb", stats: "m15PTB" });
+    expect(frameKey(changed)).not.toBe(frameKey(frameLayers(bayou)));
+    const state = { ...bayou, definition: bayou, abilities: [] as const, subtypes, rulesText: bayou.oracle_text, basePower: 0, baseToughness: 0 };
+    expect(faceValues(bayou, state)).toMatchObject({ basic: false, manaSymbol: undefined, rulesText: "{T}: Add {B}." });
 });

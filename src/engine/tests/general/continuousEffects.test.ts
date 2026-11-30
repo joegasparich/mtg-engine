@@ -1,4 +1,4 @@
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { snapshotCardState } from "@engine/CardState";
@@ -260,7 +260,7 @@ test("a continuous grant follows battlefield membership and card types before en
         expect(event.newObject).toBeInstanceOf(Permanent);
         expect(event.newObject.hasKeyword(Keyword.Flying)).toBe(true);
     });
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, observeEntry, {
+    gameEventManager.records.on(GameRecordType.ZoneChanged, observeEntry, {
         matches: event => event.newZone === player.battlefield && event.oldObject.def === bearsDef,
     });
     const source = addTestCard({

@@ -1,11 +1,13 @@
-import type { ManaAmount } from "@engine/mana";
+import { type ManaAmount,ManaUtility } from "@engine/mana";
 import { Ability } from "@engine/abilities";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { Permanent } from "@engine/GameObject";
-import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
+import { GameEvent_CheckTappedMana,type ManaProductionPlan } from "./GameEvent_CheckTappedMana";
+import type { GameEvent_AddMana } from "./GameEvent_AddMana";
 import Player from "@engine/Player";
-import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,type GameRecord,GameRecordType } from "./GameRecord";
 
 export enum AbilityActivationTiming {
     Normal,
@@ -19,9 +21,11 @@ export class GameEvent_ActivateAbility extends GameEvent {
     permanent: Permanent;
     ability: Ability;
     readonly targets: readonly ActionTarget[];
+    manaPlan?: ManaProductionPlan;
 
     constructor(player: Player, permanent: Permanent, ability: Ability, targets: readonly ActionTarget[] = [],
-        private readonly timing = AbilityActivationTiming.Normal, private readonly spend?: ManaAmount) {
+        private readonly timing = AbilityActivationTiming.Normal, private readonly spend?: ManaAmount,
+        private readonly expectedMana?: ManaAmount) {
         super();
 
         this.player = player;
@@ -33,7 +37,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
         this.label = `Player ${player.id} activated ability of ${permanent.logName} (TODO)`;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
         const instructed = this.timing === AbilityActivationTiming.InstructedDuringResolution
             && !!this.effect && game.stack.isResolving && !game.hasPendingPlayerInput;
@@ -48,6 +52,11 @@ export class GameEvent_ActivateAbility extends GameEvent {
         if (targeter ? !targeter.validateTargets(this.targets) : this.targets.length > 0)
             return false;
 
+        if (this.expectedMana) {
+            this.manaPlan = GameEvent_CheckTappedMana.plans(this.permanent, this.ability)
+                .find(plan => plan.mana.every((n, i) => n === this.expectedMana[i]));
+            if (!this.manaPlan) return false;
+        }
         if (!this.ability.payActivationCost(undefined, this.spend))
             return false;
 
@@ -55,11 +64,11 @@ export class GameEvent_ActivateAbility extends GameEvent {
             game.notePriorityAction();
 
         // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
-        record({ type: RulesEventType.AbilityActivated, ability: this.ability, player: this.player });
+        record({ type: GameRecordType.AbilityActivated, ability: this.ability, player: this.player });
 
         // 605.3b
         if (this.ability.def.isManaAbility) {
-            this.ability.resolveActivation();
+            this.resolveManaAbility(record);
             return true;
         }
 
@@ -67,5 +76,22 @@ export class GameEvent_ActivateAbility extends GameEvent {
         game.stack.abilityActivated(this.player, this.ability, this.targets);
 
         return true;
+    }
+
+    private resolveManaAbility(record: AppendGameRecord) {
+        if (!this.ability.tapsSource) return this.ability.resolveActivation();
+
+        // CR 106.12a: Count the mana actually produced by this activation, after replacements.
+        const mana: ManaAmount = [0, 0, 0, 0, 0, 0];
+        const stop = gameEventManager.onGamePerformed<GameEvent_AddMana>(GameEventType.AddMana,
+            event => ManaUtility.addMana(mana, event.mana), { matches: event => event.effect?.ability === this.ability });
+        const finish = (recordOutcome: (outcome: GameRecord) => void) => {
+            stop();
+            if (mana.some(n => n > 0))
+                recordOutcome({ type: GameRecordType.TappedForMana, permanent: this.permanent, player: this.player, mana, cause: this });
+        };
+        if (gameEventManager.resolveInstructions(() => this.ability.resolveActivation(),
+            () => finish(outcome => gameEventManager.records.publish([outcome], []))))
+            finish(record);
     }
 }

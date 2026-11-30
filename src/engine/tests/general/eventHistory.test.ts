@@ -2,7 +2,7 @@ import { makeAbility } from "@engine/abilities";
 import { ComparisonOperator } from "@engine/abilities/NumericComparison";
 import Card,{ CardKind } from "@engine/Card";
 import { change,Layer } from "@engine/effects/Layers";
-import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
+import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,GameRecordType } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
@@ -11,7 +11,7 @@ import { ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
-const { rules } = gameEventManager;
+const { records } = gameEventManager;
 const bear = cardData[GRIZZLY_BEARS];
 
 beforeEach(() => {
@@ -26,24 +26,24 @@ test("a listener can query the full committed batch, and an extra turn and a new
     const first = addTestCard(bear, player, player.battlefield);
     const second = addTestCard(bear, player, player.battlefield);
     const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
-        event: { type: RulesEventType.BecomesTapped }, saveAs: "TAPS",
+        event: { type: GameRecordType.BecomesTapped }, saveAs: "TAPS",
     } } }, first);
     const observe = vi.fn(events => {
-        expect(rules.batchesThisTurn.at(-1)).toBe(events);
+        expect(records.batchesThisTurn.at(-1)).toBe(events);
         ability.fireSignal("default");
         expect(ability.slate.TAPS).toEqual([2]);
     });
-    const stop = rules.onBatch(observe);
+    const stop = records.onBatch(observe);
     gameEventManager.performSimultaneous([new GameEvent_TapCard(first), new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
     stop();
     expect(observe).toHaveBeenCalledTimes(1);
     game.addExtraTurn(player);
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     expect(game.currentTurnPlayer()).toBe(player);
-    expect(rules.eventsThisTurn(RulesEventType.BecomesTapped)).toEqual([]);
+    expect(records.thisTurn(GameRecordType.BecomesTapped)).toEqual([]);
     addTestCard(bear, player, player.hand);
     Game.init();
-    expect(rules.batchesThisTurn).toEqual([]);
+    expect(records.batchesThisTurn).toEqual([]);
 });
 
 test("zone queries match the controller, type and token status on the requested side of a move", () => {
@@ -56,11 +56,11 @@ test("zone queries match the controller, type and token status on the requested 
     const source = addTestCard(bear, owner, owner.battlefield);
     moveTestCard(token, owner.graveyard);
     const ability = makeAbility({ parts: { AbilityPart_CountEvents: [
-        { event: { type: RulesEventType.ZoneChanged,
+        { event: { type: GameRecordType.ZoneChanged,
             after: { zone: ZoneKind.Battlefield, controlledBy: "THIS.controller", object: "TOKEN",
                 predicate: { cardType: CardType.Creature, token: true, tapped: false, anyOf: [{ colour: "U" }, { cardSubtype: "Bear" }] } },
         }, saveAs: "TOKEN_ENTRIES" },
-        { event: { type: RulesEventType.ZoneChanged,
+        { event: { type: GameRecordType.ZoneChanged,
             before: { zone: ZoneKind.Battlefield, controlledBy: "OPPONENT", predicate: { cardType: CardType.Artifact, token: true, tapped: true, cardSubtype: "Zombie", manaValueEquals: "VALUE" } },
             after: { zone: ZoneKind.Graveyard },
         }, saveAs: "ARTIFACTS_LOST" },
@@ -86,7 +86,7 @@ test("a departure predicate compares the permanent's last power and toughness ag
     creature.toughness = 1;
     const card = moveTestCard(creature, player.graveyard);
     const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
-        event: { type: RulesEventType.ZoneChanged, before: { zone: ZoneKind.Battlefield, predicate: {
+        event: { type: GameRecordType.ZoneChanged, before: { zone: ZoneKind.Battlefield, predicate: {
             power: { operator: ComparisonOperator.GreaterThan, compareTo: "LIMIT" },
             toughness: { operator: ComparisonOperator.LessThan, compareTo: "LIMIT" },
         } } }, saveAs: "MATCHES",
@@ -110,7 +110,7 @@ test("entrants see continuous effects from simultaneous arrivals and departures 
     gameEventManager.performSimultaneous([enter, new GameEvent_ChangeCardZone(second, opponent.battlefield)]);
     const leave = new GameEvent_ChangeCardZone(enter.newObject, player.graveyard);
     gameEventManager.performSimultaneous([new GameEvent_ChangeCardZone(opponent.battlefield.objects[0], opponent.graveyard), leave]);
-    const moves = rules.eventsThisTurn(RulesEventType.ZoneChanged);
+    const moves = records.thisTurn(GameRecordType.ZoneChanged);
     expect(moves.find(move => move.cause === enter).after.types).toContain(CardType.Artifact);
     expect(moves.find(move => move.cause === leave).before.types).toContain(CardType.Artifact);
     expect(moves.find(move => move.cause === leave).after.types).toEqual([CardType.Creature]);
@@ -121,7 +121,7 @@ test("a departure predicate reads tap status and sacrifice restrictions before t
     const creature = addTestCard(bear, player, player.battlefield);
     const source = addTestCard(bear, player, player.hand);
     const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
-        event: { type: RulesEventType.ZoneChanged, before: { predicate: {
+        event: { type: GameRecordType.ZoneChanged, before: { predicate: {
             onBattlefield: true, tapped: false, canBeSacrificed: false, baseSubtype: "Bear",
         } }, after: { zone: ZoneKind.Graveyard } }, saveAs: "MATCHES",
     } } }, source);
@@ -143,7 +143,7 @@ test("damage queries distinguish the source, the recipient, and the number of da
     const source = addTestCard(bear, player, player.battlefield);
     const other = addTestCard(bear, opponent, opponent.battlefield);
     const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
-        event: { type: RulesEventType.DamageDealt, source: "THIS", recipient: "RECIPIENT" }, saveAs: "HITS",
+        event: { type: GameRecordType.DamageDealt, source: "THIS", recipient: "RECIPIENT" }, saveAs: "HITS",
     } } }, source);
     gameEventManager.addEvent(new GameEvent_DealDamage(source, opponent, 3));
     gameEventManager.addEvent(new GameEvent_DealDamage(other, opponent, 1));

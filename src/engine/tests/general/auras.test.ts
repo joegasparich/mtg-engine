@@ -1,4 +1,4 @@
-import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_ChangeCardZone } from "@engine/events";
@@ -138,7 +138,7 @@ test("an Aura goes straight to its owner's graveyard if its attachment becomes i
             moves(event.newZone);
     };
     gameEventManager.onCheck(beforeEntry);
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onMove);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     try {
         game.stack.resolveAll();
     } finally {
@@ -162,7 +162,7 @@ test("an Aura waits for pending zone changes before it starts resolving", () => 
         if (event.newObject.card === aura.card)
             auraMoves(event.newZone);
     };
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onMove);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     try {
         gameEventManager.addEvent(moveThenResolve);
         expect(auraMoves.mock.calls).toEqual([[caster.graveyard]]);
@@ -187,7 +187,7 @@ test("the next spell waits for events and follow-ups from the top spell", () => 
             gameEventManager.addEvent(followUp);
         }
     };
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onMove);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     try {
         game.stack.resolveAll();
         expect(moves.mock.calls).toEqual([

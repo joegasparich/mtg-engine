@@ -10,7 +10,7 @@ import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { Hand } from "@engine/Zone";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
-import { type CardFace,createFaceCanvas,faceValues,frameLayers,loadCardFace,sameFace } from "@ui/cardFace";
+import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCardFace,sameFace } from "@ui/cardFace";
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
@@ -116,8 +116,9 @@ export default class UICard extends PIXI.Container {
 
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
         const face = object instanceof Permanent ? object.printedFace : state.definition;
-        const layers = frameLayers(face, state.colours);
-        if (this.face !== face || this.frame !== layers.frame) {
+        const layers = frameLayers(face, state.colours, state.subtypes);
+        const key = frameKey(layers);
+        if (this.face !== face || this.frame !== key) {
             if (this.face !== face) {
                 this.printedImage = undefined;
                 this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
@@ -125,9 +126,9 @@ export default class UICard extends PIXI.Container {
                 this.liveTexture = undefined;
             }
             this.face = face;
-            this.frame = layers.frame;
+            this.frame = key;
             loadCardFace(face, layers).then(image => {
-                if (image && !this.destroyed && this.face === face && this.frame === layers.frame) {
+                if (image && !this.destroyed && this.face === face && this.frame === key) {
                     this.printedImage = image;
                     this.displayedValues = undefined;
                     this.halo.texture = image.texture;

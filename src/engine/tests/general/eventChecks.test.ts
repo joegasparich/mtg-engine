@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Card from "@engine/Card";
 import { GameEvent_DrawCard,GameEvent_RegeneratePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { GameEvent_DeclareAttacker } from "@engine/events/GameEvent_CardInteractionChecks";
@@ -18,10 +18,10 @@ test("becomes-tapped listeners observe only actual tap transitions", () => {
     const regenerate = new GameEvent_RegeneratePermanent(other, vi.fn());
     const listener = vi.fn();
     const batch = vi.fn();
-    gameEventManager.rules.onBatch(batch);
-    gameEventManager.rules.on(RulesEventType.BecomesTapped, listener);
-    const firstTap = { type: RulesEventType.BecomesTapped, permanent: creature };
-    const secondTap = { type: RulesEventType.BecomesTapped, permanent: other };
+    gameEventManager.records.onBatch(batch);
+    gameEventManager.records.on(GameRecordType.BecomesTapped, listener);
+    const firstTap = { type: GameRecordType.BecomesTapped, permanent: creature };
+    const secondTap = { type: GameRecordType.BecomesTapped, permanent: other };
 
     gameEventManager.performSimultaneous([tap, new GameEvent_TapCard(creature), regenerate]);
     expect(listener.mock.calls).toEqual([[firstTap], [secondTap]]);
@@ -41,14 +41,14 @@ test("a draw's nested zone move and a simultaneous tap reach observers together"
     const top = addTestCard(cardData[GRIZZLY_BEARS], player, player.library);
     const permanent = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const batch = vi.fn(() => expect(permanent.tapped).toBe(true));
-    gameEventManager.rules.onBatch(batch);
+    gameEventManager.records.onBatch(batch);
 
     gameEventManager.performSimultaneous([new GameEvent_DrawCard(player), new GameEvent_TapCard(permanent)]);
 
     expect(batch).toHaveBeenCalledExactlyOnceWith([
-        expect.objectContaining({ type: RulesEventType.ZoneChanged, oldObject: top, oldZone: player.library,
+        expect.objectContaining({ type: GameRecordType.ZoneChanged, oldObject: top, oldZone: player.library,
             newObject: player.hand.objects[0], newZone: player.hand }),
-        { type: RulesEventType.BecomesTapped, permanent },
+        { type: GameRecordType.BecomesTapped, permanent },
     ]);
 });
 
@@ -59,13 +59,13 @@ test("sequential taps publish separate batches and game subscriptions expire on 
     const second = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const batch = vi.fn();
     const application = vi.fn();
-    gameEventManager.rules.onBatch(batch);
-    const stop = gameEventManager.rules.on(RulesEventType.BecomesTapped, application, { acrossGames: true });
+    gameEventManager.records.onBatch(batch);
+    const stop = gameEventManager.records.on(GameRecordType.BecomesTapped, application, { acrossGames: true });
     try {
         gameEventManager.addEvents([new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
         expect(batch.mock.calls).toEqual([
-            [[{ type: RulesEventType.BecomesTapped, permanent: first }]],
-            [[{ type: RulesEventType.BecomesTapped, permanent: second }]],
+            [[{ type: GameRecordType.BecomesTapped, permanent: first }]],
+            [[{ type: GameRecordType.BecomesTapped, permanent: second }]],
         ]);
         Game.init();
         const nextPlayer = game.addPlayer([]);

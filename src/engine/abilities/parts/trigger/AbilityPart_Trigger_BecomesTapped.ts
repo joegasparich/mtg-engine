@@ -2,7 +2,7 @@ import { type Ability,type GrammarKey,resolveAbilityGrammar } from "@engine/abil
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import gameEventManager from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { Battlefield } from "@engine/Zone";
 import type { CardPredicate } from "~/defs";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
@@ -21,7 +21,7 @@ export class AbilityPart_Trigger_BecomesTapped extends AbilityPart_Trigger {
             return;
 
         // 603.10: Check the permanent's current characteristics and controller after the event.
-        this.stopListening ??= gameEventManager.rules.on(RulesEventType.BecomesTapped,
+        this.stopListening ??= gameEventManager.records.on(GameRecordType.BecomesTapped,
             ({ permanent }) => this.onTrigger(this.storeAs ? { [this.storeAs]: [permanent] } : {}), {
                 matches: ({ permanent }) => (!this.subject || permanent === resolveAbilityGrammar(this.subject, ability))
                     && matchesCardPredicate(permanent, this.predicate)

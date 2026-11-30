@@ -10,7 +10,6 @@ import type { Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Battlefield } from "@engine/Zone";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
-import { AbilityPart_Effect_AddMana } from "./AbilityPart_Effect_AddMana";
 
 type ManaActivation = { permanent: Permanent; ability: Ability };
 
@@ -59,11 +58,7 @@ export class AbilityPart_Effect_ActivateManaAbilities extends AbilityPart_Effect
                 kind: ResolutionChoiceKind.ManaAbility,
                 player,
                 sourceName: this.ability.source.name,
-                options: options.map(option => {
-                    const { permanent, ability } = option;
-                    const mana = isIntrinsic(option) && ability.parts.find(part => part instanceof AbilityPart_Effect_AddMana)?.mana;
-                    return `${permanent.name} · ${mana ? `{T}: Add ${mana}` : ability.activateString ?? "Activate mana ability"}`;
-                }),
+                options: options.map(({ permanent, ability }) => `${permanent.name} · ${ability.activateString ?? "Activate mana ability"}`),
                 submit: (actor, index) => currentGame.submitResolutionChoice(choice, actor,
                     () => Number.isInteger(index) && !!options[index] && canActivate(options[index]),
                     () => activate(options[index])),

@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { makeAbility } from "@engine/abilities";
 import { TargetCount } from "@engine/abilities/parts/AbilityPart_Target";
@@ -389,7 +389,7 @@ test.each([StepIndex.Main, StepIndex.SecondMain])("plays the first land directly
     const onPlay = vi.fn();
     const onMove = vi.fn();
     gameEventManager.onPerformed(GameEventType.PlayLand, onPlay);
-    const stopObservingMoves = gameEventManager.rules.on(RulesEventType.ZoneChanged, onMove);
+    const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     try {
         action.perform(player);
     } finally {
@@ -707,7 +707,7 @@ test("a creature's death trigger from a casting cost goes above the spell", () =
         AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
     } }] }, player, player.battlefield);
     const pay = vi.fn(() => expect(game.stack.objects[0]).toMatchObject({ card: spell.card }));
-    gameEventManager.rules.on(RulesEventType.ZoneChanged, pay, { matches: event => event.oldObject === creature });
+    gameEventManager.records.on(GameRecordType.ZoneChanged, pay, { matches: event => event.oldObject === creature });
     player.manaPool[ManaColour.B] = 1;
     new PlayerActions.PlayCard(spell).perform(player);
     game.pendingResolutionChoice.submit(player, [creature]);

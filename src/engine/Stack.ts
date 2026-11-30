@@ -103,7 +103,11 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     queueTrigger(trigger: TriggeredStackAbility) {
-        this.waitingTriggers.push(trigger);
+        // CR 605.4a: Triggered mana abilities resolve immediately, including during a payment.
+        if (trigger.ability.def.isManaAbility)
+            trigger.resolve();
+        else
+            this.waitingTriggers.push(trigger);
     }
 
     putWaitingTriggersOnStack(): boolean {

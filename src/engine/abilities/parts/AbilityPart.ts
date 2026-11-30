@@ -1,4 +1,5 @@
-import type { Ability } from "@engine/abilities";
+import type Player from "@engine/Player";
+import type { Ability,ManaOutput } from "@engine/abilities/Ability";
 import type { CastingCost } from "@engine/CastingCost";
 import type { GameEvent } from "@engine/events/GameEventManager";
 import type { Characteristics,LayerEffect } from "@engine/effects/Layers";
@@ -23,6 +24,7 @@ export abstract class AbilityPart {
     checkState?(actions: GameEvent[]): void;
     meetsCondition?(): boolean;
     canAttachTo?(target: CardObject): boolean;
+    manaOutputs?(player: Player, signal: string): ManaOutput[];
     getCastingCost?(): CastingCost;
     canCast?(): boolean;
 

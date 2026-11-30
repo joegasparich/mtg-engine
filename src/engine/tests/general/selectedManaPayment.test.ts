@@ -45,9 +45,27 @@ test("exclusive tap abilities cannot be double-counted and surplus production ca
     startMainPhase();
     addTestCard({ ...land, subtypes: [], abilities: [manaAbility("{B}{B}"), manaAbility("{G}")] }, player, player.battlefield);
     const selection = new ManaPaymentSelection(player, () => true);
+    expect(selection.upperManaBound()).toEqual({ byType: [0, 0, 2, 0, 1, 0], total: 2 });
     expect(selection.canPay([...twoBlack, 0])).toBe(true);
     expect(selection.canPay([0, 0, 1, 0, 0, 0, 0])).toBe(false);
     expect(selection.canPay([0, 0, 1, 0, 1, 0, 0])).toBe(false);
+});
+
+test("a land can tap for one colour and then pay a separate sacrifice cost for another", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const source = addTestCard({ ...land, abilities: [{ isManaAbility: true, parts: {
+        AbilityPart_Activate_Sacrifice: {},
+        AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: "{B}" },
+    } }] }, player, player.battlefield);
+    const selection = new ManaPaymentSelection(player, () => true);
+    const cost: ManaCost = [0, 0, 1, 0, 1, 0, 0];
+    expect(selection.upperManaBound().total).toBe(2);
+    let plan: SelectedManaPayment;
+    selection.choose(cost, "Test spell", selected => { plan = selected; });
+    expect(plan.activations.map(a => a.ability.tapsSource)).toEqual([true, false]);
+    expect(playerActionManager.paySelectedMana(player, cost, plan, () => true)).toBe(true);
+    expect(player.graveyard.objects[0].card).toBe(source.card);
 });
 
 test("can choose a land even with floating mana and can choose which pool colour pays generic", () => {
@@ -67,4 +85,18 @@ test("can choose a land even with floating mana and can choose which pool colour
     expect(selection.validate(generic, plan)).toBe(true);
     expect(playerActionManager.paySelectedMana(player, generic, plan, () => true)).toBe(true);
     expect(player.manaPool).toEqual([0, 1, 1, 0, 0, 0]);
+});
+
+test("a controlled player spends the land's mana and can float the mana produced by Mana Flare", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    addTestCard(land, player, player.battlefield);
+    addTestCard(cardData.find(card => card.name === "Mana Flare"), player, player.battlefield);
+    const selection = new ManaPaymentSelection(player, source => source.hasType(CardType.Land));
+    const cost: ManaCost = [...oneGreen, 0];
+    let payment: SelectedManaPayment;
+    selection.choose(cost, "Test spell", selected => { payment = selected; });
+    expect(selection.validate(cost, payment)).toBe(true);
+    expect(playerActionManager.paySelectedMana(player, cost, payment, () => true)).toBe(true);
+    expect(player.manaPool).toEqual(oneGreen);
 });

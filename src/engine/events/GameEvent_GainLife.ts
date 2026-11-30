@@ -1,6 +1,6 @@
 import type Player from "@engine/Player";
 import { GameEvent,GameEventType } from "./GameEventManager";
-import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
 export class GameEvent_GainLife extends GameEvent {
     type = GameEventType.GainLife;
@@ -15,10 +15,10 @@ export class GameEvent_GainLife extends GameEvent {
         return Number.isSafeInteger(this.amount) && this.amount > 0;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (!this.canGainLife) return false;
         this.player.life += this.amount;
-        record({ type: RulesEventType.LifeGained, player: this.player, amount: this.amount });
+        record({ type: GameRecordType.LifeGained, player: this.player, amount: this.amount });
         return true;
     }
 }

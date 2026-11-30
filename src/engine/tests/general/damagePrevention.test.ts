@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
@@ -61,7 +61,7 @@ test("a finite shield carries over and observers see only damage that was actual
     expect(gameEventManager.checkEvent(hit(source, 4))).toBe(true);
     expect(gameEventManager.checkEvent(hit(source, 3))).toBe(false);
     const notify = vi.fn();
-    gameEventManager.rules.on(RulesEventType.DamageDealt, notify);
+    gameEventManager.records.on(GameRecordType.DamageDealt, notify);
 
     gameEventManager.addEvent(hit(source, 1));
     expect(protectedPlayer.life).toBe(20);
@@ -198,7 +198,7 @@ test("the affected creature's controller allocates prevention before any hit com
     const creature = addTestCard({ ...redCreature, toughness: 4 }, opponent, opponent.battlefield);
     shield(creature, 2);
     const observed: [CardObject, number, number][] = [];
-    gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
+    gameEventManager.records.on(GameRecordType.DamageDealt, event => {
         observed.push([event.source, creature.damageTaken, protectedPlayer.life]);
     });
 
@@ -297,7 +297,7 @@ test("copies of a shield are consumed one at a time by committed positive damage
     expect(gameEventManager.checkEvent(hit(attacker))).toBe(false);
     gameEventManager.addEvent(hit(attacker, 0));
     const notify = vi.fn();
-    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, notify);
+    const stopListening = gameEventManager.records.on(GameRecordType.DamageDealt, notify);
     gameEventManager.performSimultaneous([hit(attacker), hit(attacker)]);
     expect(game.pendingDamagePreventionChoice).toBeNull();
     expect(protectedPlayer.life).toBe(20);
@@ -546,7 +546,7 @@ test("only the selected event is prevented in a simultaneous batch", () => {
     expect(gameEventManager.checkEvent(protectedHit)).toBe(false);
     expect(gameEventManager.checkEvent(otherHit)).toBe(true);
     const observed = vi.fn();
-    gameEventManager.rules.on(RulesEventType.DamageDealt, observed);
+    gameEventManager.records.on(GameRecordType.DamageDealt, observed);
     gameEventManager.performSimultaneous([otherHit, protectedHit]);
     expect(observed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: otherHit }));
     expect(protectedPlayer.life).toBe(18);

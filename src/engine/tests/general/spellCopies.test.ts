@@ -1,7 +1,7 @@
 import { change,Layer } from "@engine/effects/Layers";
 import { GameEvent_CopySpell } from "@engine/events/GameEvent_CopySpell";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Spell } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
@@ -29,8 +29,8 @@ test("a copy uses the original additional-cost payment, and its controller never
     gameEventManager.addEvent(event);
 
     expect(cast).not.toHaveBeenCalled();
-    expect(gameEventManager.rules.eventsThisTurn(RulesEventType.SpellCopied)).toEqual([
-        { type: RulesEventType.SpellCopied, original, copy: event.copy },
+    expect(gameEventManager.records.thisTurn(GameRecordType.SpellCopied)).toEqual([
+        { type: GameRecordType.SpellCopied, original, copy: event.copy },
     ]);
     expect(event.copy.additionalCostCard).toBe(ogre);
     expect(event.copy.card).not.toBe(original.card);
@@ -78,7 +78,7 @@ test("a spell copy reaches exile and ceases to exist at the state-based check", 
     const event = new GameEvent_CopySpell(original, copier);
     gameEventManager.addEvent(event);
     const exiled = moveTestCard(event.copy, game.exile);
-    expect(gameEventManager.rules.eventsThisTurn(RulesEventType.ZoneChanged).at(-1)).toMatchObject({
+    expect(gameEventManager.records.thisTurn(GameRecordType.ZoneChanged).at(-1)).toMatchObject({
         oldObject: event.copy, newObject: exiled, newZone: game.exile,
     });
     expect(exiled.retired).toBe(true);

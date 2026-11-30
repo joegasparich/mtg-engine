@@ -1,15 +1,15 @@
-import { type EventFilter,selectEventsThisTurn } from "@engine/abilities/EventSelection";
+import { type GameRecordFilter,selectRecordsThisTurn } from "@engine/abilities/GameRecordSelection";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
 @RegisterAbilityPart
 export class AbilityPart_CountEvents extends AbilityPart_Effect {
-    event: EventFilter;
+    event: GameRecordFilter;
     saveAs: string;
     outSignal?: string;
 
     perform() {
-        this.ability.slate[this.saveAs] = [selectEventsThisTurn(this.ability, this.event).length];
+        this.ability.slate[this.saveAs] = [selectRecordsThisTurn(this.ability, this.event).length];
         if (this.outSignal)
             this.ability.fireSignal(this.outSignal);
     }

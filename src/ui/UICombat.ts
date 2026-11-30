@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { PlayerAction_DeclareAttacker,PlayerAction_DeclareBlocker } from "@engine/actions";
@@ -97,8 +97,8 @@ export class UICombat {
         });
         gameEventManager.onPerformed(GameEventType.StepEnd, this.onStepEnd);
         gameEventManager.onPerformed(GameEventType.PriorityChanged, this.sync);
-        gameEventManager.rules.on(RulesEventType.ZoneChanged, this.sync, { acrossGames: true });
-        gameEventManager.rules.on(RulesEventType.BecomesBlockedBy, this.sync, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.ZoneChanged, this.sync, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.BecomesBlockedBy, this.sync, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
         CombatManager.onLabelsChanged(() => this.updateCards());
         gameEventManager.onPerformed(GameEventType.RegeneratePermanent, this.sync);

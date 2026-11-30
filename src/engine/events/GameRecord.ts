@@ -9,11 +9,14 @@ import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamag
 import type { GameEvent } from "./GameEventManager";
 import type { CardState } from "@engine/CardState";
 import type { Ability } from "@engine/abilities/Ability";
+import type { ManaAmount } from "@engine/mana";
+import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 
-export enum RulesEventType {
+export enum GameRecordType {
     AbilityActivated = "AbilityActivated",
     Attacks = "Attacks",
     BecomesBlockedBy = "BecomesBlockedBy",
+    TappedForMana = "TappedForMana",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
     SpellCopied = "SpellCopied",
@@ -25,13 +28,13 @@ export enum RulesEventType {
 }
 
 interface AbilityActivated {
-    readonly type: RulesEventType.AbilityActivated;
+    readonly type: GameRecordType.AbilityActivated;
     readonly player: Player;
     readonly ability: Ability;
 }
 
 export interface DamageDealt {
-    readonly type: RulesEventType.DamageDealt;
+    readonly type: GameRecordType.DamageDealt;
     readonly source: CardObject;
     readonly recipient: DamageRecipient;
     readonly amount: number;
@@ -39,7 +42,7 @@ export interface DamageDealt {
 }
 
 export interface ZoneChanged {
-    readonly type: RulesEventType.ZoneChanged;
+    readonly type: GameRecordType.ZoneChanged;
     readonly before: CardState;
     readonly after: CardState;
     readonly oldObject: CardObject;
@@ -50,37 +53,45 @@ export interface ZoneChanged {
 }
 
 interface SpellCopied {
-    readonly type: RulesEventType.SpellCopied;
+    readonly type: GameRecordType.SpellCopied;
     readonly original: Spell;
     readonly copy: Spell;
 }
 
+interface TappedForMana {
+    readonly type: GameRecordType.TappedForMana;
+    readonly permanent: Permanent;
+    readonly player: Player;
+    readonly mana: Readonly<ManaAmount>;
+    readonly cause: GameEvent_ActivateAbility;
+}
+
 interface BecomesTapped {
-    readonly type: RulesEventType.BecomesTapped;
+    readonly type: GameRecordType.BecomesTapped;
     readonly permanent: Permanent;
 }
 
 interface Attacks {
-    readonly type: RulesEventType.Attacks;
+    readonly type: GameRecordType.Attacks;
     readonly attacker: Permanent;
     readonly defender: Player;
 }
 
 interface BecomesBlockedBy {
-    readonly type: RulesEventType.BecomesBlockedBy;
+    readonly type: GameRecordType.BecomesBlockedBy;
     readonly attacker: Permanent;
     readonly blocker: Permanent;
     readonly combatNumber: number;
 }
 
 interface LifeGained {
-    readonly type: RulesEventType.LifeGained;
+    readonly type: GameRecordType.LifeGained;
     readonly player: Player;
     readonly amount: number;
 }
 
 interface PlayerLost {
-    readonly type: RulesEventType.PlayerLost;
+    readonly type: GameRecordType.PlayerLost;
     readonly player: Player;
     readonly reason: GameLossReason;
 }
@@ -93,31 +104,31 @@ interface CounterChange {
 }
 
 type CountersChanged = CounterChange & (
-    { readonly type: RulesEventType.CountersPut } | { readonly type: RulesEventType.CountersRemoved }
+    { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
-type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
-export type PendingRulesEvent = RulesEvent | (() => RulesEvent);
-export type RecordRulesEvent = (event: PendingRulesEvent) => void;
-export type RulesBatchListener = (events: readonly RulesEvent[]) => void;
-type PrepareListener = (actions: readonly GameEvent[]) => RulesBatchListener | undefined;
+export type GameRecord = AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
+export type PendingGameRecord = GameRecord | (() => GameRecord);
+export type AppendGameRecord = (record: PendingGameRecord) => void;
+export type GameRecordBatchListener = (records: readonly GameRecord[]) => void;
+type PrepareListener = (actions: readonly GameEvent[]) => GameRecordBatchListener | undefined;
 
-function hasType<T extends RulesEventType>(event: RulesEvent, type: T): event is EventOfType<T> {
-    return event.type === type;
+function hasType<T extends GameRecordType>(record: GameRecord, type: T): record is RecordOfType<T> {
+    return record.type === type;
 }
 
-export class RulesEventStream {
-    private readonly listeners = new Set<RulesBatchListener>();
-    private readonly applicationListeners = new Set<RulesBatchListener>();
+export class GameRecordStream {
+    private readonly listeners = new Set<GameRecordBatchListener>();
+    private readonly applicationListeners = new Set<GameRecordBatchListener>();
     private readonly preparations = new Set<PrepareListener>();
 
-    private readonly batches: (readonly RulesEvent[])[] = [];
+    private readonly batches: (readonly GameRecord[])[] = [];
 
-    get batchesThisTurn(): readonly (readonly RulesEvent[])[] { return this.batches; }
+    get batchesThisTurn(): readonly (readonly GameRecord[])[] { return this.batches; }
 
-    eventsThisTurn<T extends RulesEventType>(type: T): EventOfType<T>[] {
-        return this.batches.flatMap(batch => batch.filter(event => hasType(event, type)));
+    thisTurn<T extends GameRecordType>(type: T): RecordOfType<T>[] {
+        return this.batches.flatMap(batch => batch.filter(record => hasType(record, type)));
     }
 
     startTurn() {
@@ -131,19 +142,19 @@ export class RulesEventStream {
     }
 
     // CR 700.1, 603.2c: A trigger can match individual occurrences or the whole simultaneous event.
-    onBatch(listener: RulesBatchListener) {
-        const notify: RulesBatchListener = events => listener(events);
+    onBatch(listener: GameRecordBatchListener) {
+        const notify: GameRecordBatchListener = records => listener(records);
         this.listeners.add(notify);
         return () => { this.listeners.delete(notify); };
     }
 
-    on<T extends RulesEventType>(type: T, listener: (event: EventOfType<T>) => void,
-        options?: { acrossGames?: boolean; matches?: (event: EventOfType<T>) => boolean }) {
+    on<T extends GameRecordType>(type: T, listener: (record: RecordOfType<T>) => void,
+        options?: { acrossGames?: boolean; matches?: (record: RecordOfType<T>) => boolean }) {
         const listeners = options?.acrossGames ? this.applicationListeners : this.listeners;
-        const notify: RulesBatchListener = events => {
-            for (const event of events) {
-                if (hasType(event, type) && options?.matches?.(event) !== false)
-                    listener(event);
+        const notify: GameRecordBatchListener = records => {
+            for (const record of records) {
+                if (hasType(record, type) && options?.matches?.(record) !== false)
+                    listener(record);
             }
         };
         listeners.add(notify);
@@ -159,11 +170,11 @@ export class RulesEventStream {
         return [...this.preparations].map(prepare => prepare(actions)).filter(notify => notify !== undefined);
     }
 
-    publish(events: readonly RulesEvent[], captured: readonly RulesBatchListener[]) {
-        if (!events.length) return;
-        this.batches.push(events);
+    publish(records: readonly GameRecord[], captured: readonly GameRecordBatchListener[]) {
+        if (!records.length) return;
+        this.batches.push(records);
         // CR 603.10: Usually the listeners in effect after the event see it, including newly entered permanents.
         for (const notify of [...captured, ...this.listeners, ...this.applicationListeners])
-            notify(events);
+            notify(records);
     }
 }

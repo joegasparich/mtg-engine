@@ -60,6 +60,17 @@ export function makeAbility(def: AbilityDef, source: CardObject, grantedBy?: Car
     return ability;
 }
 
+// CR 113.7a: An occurrence has its own inputs and retains the source's text at trigger time.
+export function copyAbilityForResolution(ability: Ability, controller: Player, inputs: Ability["slate"]) {
+    const copy = makeAbility(ability.def, ability.source, ability.grantedBy);
+    const words = ability.wordReplacements;
+    copy.wordSource = () => words;
+    for (const [key, value] of Object.entries({ ...ability.slate, ...inputs }))
+        copy.slate[key] = Array.isArray(value) ? [...value] : value;
+    copy.slate.CONTROLLER = [controller];
+    return copy;
+}
+
 enum GrammarProperty {
     Controller = "controller",
     Owner = "owner",

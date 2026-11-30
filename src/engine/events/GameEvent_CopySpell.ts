@@ -5,7 +5,7 @@ import { type CardObject,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { type CardDef,CardType } from "~/defs";
 import { GameEvent,GameEventType } from "./GameEventManager";
-import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
 export class GameEvent_CopySpell extends GameEvent {
     type = GameEventType.CopySpell;
@@ -20,12 +20,12 @@ export class GameEvent_CopySpell extends GameEvent {
         this.label = `Player ${controller.id} copied ${original.logName}`;
     }
 
-    perform(record: RecordRulesEvent) {
+    perform(record: AppendGameRecord) {
         if (this.original.zone !== game.stack || this.copy.zone || this.copy.retired
             || !(this.original.hasType(CardType.Instant) || this.original.hasType(CardType.Sorcery))) return false;
         // 707.10c: Put the copy directly on the stack with its final targets.
         game.stack.onEnter(this.copy);
-        record({ type: RulesEventType.SpellCopied, original: this.original, copy: this.copy });
+        record({ type: GameRecordType.SpellCopied, original: this.original, copy: this.copy });
         return true;
     }
 }

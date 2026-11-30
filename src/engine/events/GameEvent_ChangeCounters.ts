@@ -2,7 +2,7 @@ import { type CounterHolder,type CounterKind,CounterOperation,countersOn,setCoun
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
 import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
-import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
 export class GameEvent_ChangeCounters extends GameEvent {
     type = GameEventType.ChangeCounters;
@@ -14,7 +14,7 @@ export class GameEvent_ChangeCounters extends GameEvent {
         this.label = `${operation} ${amount} ${kind} counter${amount === 1 ? "" : "s"} ${operation === CounterOperation.Put ? "on" : "from"} ${name}`;
     }
 
-    perform(record: RecordRulesEvent): boolean {
+    perform(record: AppendGameRecord): boolean {
         const { holder, kind, amount } = this;
         if (!Number.isSafeInteger(amount) || amount <= 0
             || (holder instanceof Player ? !game.players.includes(holder) : !holder.zone || holder.retired))
@@ -28,7 +28,7 @@ export class GameEvent_ChangeCounters extends GameEvent {
         if (!changed || !Number.isSafeInteger(total)) return false;
 
         setCounterCount(holder, kind, total, putting ? gameEventManager.effects.layers.nextTimestamp() : undefined);
-        record({ type: putting ? RulesEventType.CountersPut : RulesEventType.CountersRemoved,
+        record({ type: putting ? GameRecordType.CountersPut : GameRecordType.CountersRemoved,
             holder, kind, amount: changed, cause: this });
         return true;
     }

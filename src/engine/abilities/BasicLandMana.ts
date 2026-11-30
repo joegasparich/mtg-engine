@@ -9,7 +9,7 @@ const basicLandColours: Record<BasicLandType, CardColour> = {
 };
 
 const basicLandMana = new Map<string, AbilityDef>(Object.entries(basicLandColours).map(([subtype, colour]) => [subtype, {
-    activateString: "Tap for mana",
+    activateString: `{T}: Add {${colour}}`,
     isManaAbility: true,
     parts: {
         AbilityPart_Activate_Tap: {},

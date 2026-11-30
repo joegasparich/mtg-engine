@@ -1,4 +1,4 @@
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { getObjectsFromSlateInZones,selectObjectsFromZone } from "@engine/abilities/ZoneSelection";
 import { PlayerAction_ActivateAbility,TargetType,TargetTypeKeys } from "@engine/actions";
@@ -144,7 +144,7 @@ test("damage can use the size of a slate selection and deals nothing for an empt
     ability.slate.RECIPIENT = [opponent];
     ability.slate.SELECTED = [];
     const onDamage = vi.fn();
-    const stopListening = gameEventManager.rules.on(RulesEventType.DamageDealt, onDamage);
+    const stopListening = gameEventManager.records.on(GameRecordType.DamageDealt, onDamage);
     try {
         ability.fireSignal("default");
         expect(opponent.life).toBe(20);

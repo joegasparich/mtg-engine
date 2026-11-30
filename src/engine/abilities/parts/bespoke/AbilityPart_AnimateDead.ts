@@ -6,7 +6,7 @@ import { statModifier } from "@engine/effects/PowerToughness";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
-import { RulesEventType } from "@engine/events/RulesEvent";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject,Permanent,type Spell } from "@engine/GameObject";
 import { Battlefield,Graveyard,ZoneKind } from "@engine/Zone";
@@ -62,7 +62,7 @@ export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
         const { source } = ability;
         if (!(source instanceof Permanent && source.zone instanceof Battlefield))
             return;
-        this.stopListening ??= gameEventManager.rules.on(RulesEventType.ZoneChanged, event => {
+        this.stopListening ??= gameEventManager.records.on(GameRecordType.ZoneChanged, event => {
             if (event.newObject === source)
                 game.stack.abilityTriggered(source.controller, ability, AnimateDeadSignal.Return, {});
             if (event.oldObject === source.attachedTo)
