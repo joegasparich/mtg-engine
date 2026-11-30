@@ -35,7 +35,7 @@ export function frameLayers(def: Readonly<CardDef>) {
     return { frame: `m15Frame${style}`, stats: `m15PT${style}` };
 }
 
-type FaceState = Pick<Characteristics, "name" | "rulesText" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
+type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "rulesText" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
 
 export function faceValues(def: Readonly<CardDef>, state?: Readonly<FaceState>, damage = 0) {
     const types = state?.types ?? def.types;
@@ -53,9 +53,12 @@ export function faceValues(def: Readonly<CardDef>, state?: Readonly<FaceState>, 
     const power = state?.power ?? def.power ?? 0;
     const toughness = (state?.toughness ?? def.toughness ?? 0) - damage;
     const printedStats = state ? undefined : def.powerToughnessText?.split("/");
+    // CR 612.3. Losing a printed keyword changes its presentation on the live face.
+    const inactiveKeywords = state?.definition.abilities?.flatMap(({ keyword }) =>
+        keyword && !state.abilities.some(ability => ability.def.keyword === keyword) ? [keyword] : []) ?? [];
     const ink = (value: number, base: number) => value > base ? green : value < base ? red : normal;
     return {
-        name: state?.name ?? def.name, types, subtypes, basic, rulesText, manaSymbol,
+        name: state?.name ?? def.name, types, subtypes, basic, rulesText, manaSymbol, inactiveKeywords,
         power: creature ? printedStats?.[0] ?? String(power) : "",
         toughness: creature ? printedStats?.[1] ?? String(toughness) : "",
         powerInk: ink(power, state?.basePower ?? def.power),
@@ -73,7 +76,7 @@ export function sameFace(a: FaceValues | undefined, b: FaceValues) {
     return a && a.name === b.name && a.rulesText === b.rulesText && a.basic === b.basic && a.manaSymbol === b.manaSymbol
         && a.power === b.power && a.toughness === b.toughness
         && a.powerInk === b.powerInk && a.toughnessInk === b.toughnessInk
-        && sameWords(a.types, b.types) && sameWords(a.subtypes, b.subtypes);
+        && sameWords(a.types, b.types) && sameWords(a.subtypes, b.subtypes) && sameWords(a.inactiveKeywords, b.inactiveKeywords);
 }
 
 function drawLine(ctx: CanvasRenderingContext2D, box: Box, parts: { text: string; ink: string }[], centered = false) {
@@ -169,7 +172,7 @@ export class CardFace {
             ctx.drawImage(this.landSymbols.source.resource, cardColours.indexOf(values.manaSymbol) * w, 0, w, h,
                 (WIDTH - w) / 2, rulesBox.y + (rulesBox.height - h) / 2, w, h);
         } else {
-            drawRulesText(ctx, values.rulesText, { ...rulesBox, height: rulesBox.height - (values.power ? 20 : 0) });
+            drawRulesText(ctx, values.rulesText, { ...rulesBox, height: rulesBox.height - (values.power ? 20 : 0) }, values.inactiveKeywords);
         }
 
         if (values.power) {

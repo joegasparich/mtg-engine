@@ -1,4 +1,5 @@
 import { cardData } from "~/index";
+import { Keyword } from "~/defs";
 import { drawRulesText } from "./cardRulesText";
 import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
 
@@ -34,6 +35,21 @@ test("adjacent symbols and their punctuation wrap together", () => {
     } finally {
         vi.unstubAllGlobals();
     }
+});
+
+test.each([",", ";"])("strikethrough covers only the inactive keyword in a %s-separated list", separator => {
+    const ctx = {
+        measureText: (s: string) => ({ width: s.length * 10 }),
+        fillText: vi.fn(), fillRect: vi.fn(),
+    };
+    drawRulesText(ctx as unknown as CanvasRenderingContext2D, `First strike${separator} flying\nThis creature gains first strike.`,
+        { x: 12, y: 0, width: 200, height: 250 }, [Keyword.FirstStrike]);
+    expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+    const [x, y, width, height] = ctx.fillRect.mock.calls[0];
+    const [, textX, baseline] = ctx.fillText.mock.calls.find(([text]) => text === "First strike");
+    expect(x).toBe(textX);
+    expect(width).toBe(ctx.measureText("First strike").width);
+    expect(y + height).toBeLessThan(baseline);
 });
 
 test("only the mana-cost disk casts a shadow", () => {

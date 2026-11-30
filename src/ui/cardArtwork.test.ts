@@ -1,6 +1,8 @@
 import { loadTextures } from "pixi.js";
+import Game,{ game } from "@engine/Game";
+import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { faceValues,frameLayers,sameFace } from "./cardFace";
-import { CardType } from "~/defs";
+import { CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
 test("Pixi recognizes the artwork URL for every card", () => {
@@ -28,7 +30,8 @@ test("card definitions use Oracle costs and rules even when the printing differs
 test("a copied or modified face uses live text, types and remaining toughness", () => {
     const bears = cardData.find(card => card.name === "Grizzly Bears");
     const printed = faceValues(bears);
-    const state = { name: bears.name, types: [CardType.Artifact, CardType.Creature], subtypes: ["Bear"], rulesText: "{T}: Add {G}.",
+    const state = { definition: bears, abilities: [] as const, name: bears.name,
+        types: [CardType.Artifact, CardType.Creature], subtypes: ["Bear"], rulesText: "{T}: Add {G}.",
         power: 3, basePower: 2, toughness: 4, baseToughness: 4 };
     const live = faceValues(bears, state, 2);
     expect(printed.rulesText).toBe("");
@@ -40,10 +43,32 @@ test("a copied or modified face uses live text, types and remaining toughness", 
     expect(faceValues(bears, { ...state, types: [CardType.Artifact] }).power).toBe("");
 });
 
+test("Earthbind crosses out Flying on Dragon Whelp after its trigger resolves and clears it when the Aura leaves", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    game.addPlayer([]);
+    startMainPhase();
+    const whelp = addTestCard(cardData.find(card => card.name === "Dragon Whelp"), player, player.battlefield);
+    const earthbind = addTestCard(cardData.find(card => card.name === "Earthbind"), player, player.hand);
+    const face = () => faceValues(whelp.printedFace, whelp.characteristics, whelp.damageTaken);
+    expect(game.stack.spellCast(player, earthbind, [whelp])).toBe(true);
+    passPriorityRound();
+    expect(face().inactiveKeywords).toEqual([]);
+    passPriorityRound();
+    const grounded = face();
+    expect(grounded.inactiveKeywords).toEqual([Keyword.Flying]);
+    expect(grounded.rulesText).toBe(whelp.def.oracle_text);
+
+    moveTestCard(player.battlefield.objects.find(object => object.card === earthbind.card), player.graveyard);
+    const flying = face();
+    expect(flying.inactiveKeywords).toEqual([]);
+    expect(sameFace(grounded, flying)).toBe(false);
+});
+
 test("the original face of a variable creature retains its stars and a live face shows its evaluated stats", () => {
     const horse = cardData.find(card => card.name === "Nightmare");
     expect(faceValues(horse)).toMatchObject({ power: "*", toughness: "*" });
-    expect(faceValues(horse, { ...horse, subtypes: horse.subtypes, rulesText: horse.oracle_text,
+    expect(faceValues(horse, { ...horse, definition: horse, abilities: [], subtypes: horse.subtypes, rulesText: horse.oracle_text,
         power: 3, toughness: 3, basePower: 3, baseToughness: 3 })).toMatchObject({ power: "3", toughness: "3" });
 });
 
@@ -73,7 +98,7 @@ test("card faces show keyword names, abilities and mana symbols without reminder
 
 test("a basic land's symbol and accessible rules follow its current land type", () => {
     const island = cardData.find(card => card.name === "Island");
-    const forest = faceValues(island, { ...island, subtypes: ["Forest"], rulesText: island.oracle_text,
+    const forest = faceValues(island, { ...island, definition: island, abilities: [], subtypes: ["Forest"], rulesText: island.oracle_text,
         basePower: 0, baseToughness: 0 });
     expect(forest).toMatchObject({ manaSymbol: "G", rulesText: "{T}: Add {G}." });
 });
