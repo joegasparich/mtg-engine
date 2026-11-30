@@ -14,7 +14,7 @@ export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<
     let copy: object;
     const writable = () => copy ??= Array.isArray(config) ? [...config] : { ...config };
     for (const [key, value] of Object.entries(config)) {
-        if (key === "manaValueEquals" && typeof value === "string") {
+        if ((key === "manaValueEquals" || key === "compareTo") && typeof value === "string") {
             // Keep an unresolved reference distinct from an omitted filter.
             defineComputedProperty(writable(), key, () => resolveAbilityGrammar(value, ability) ?? value);
             continue;

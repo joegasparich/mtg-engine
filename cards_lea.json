@@ -2697,6 +2697,22 @@
         ]
     },
     {
+        "name": "Dwarven Warriors",
+        "image_url": "https://cards.scryfall.io/large/front/2/e/2ea2e82e-9860-41b0-a0f3-77b3cd409728.jpg",
+        "oracle_text": "{T}: Target creature with power 2 or less can't be blocked this turn.",
+        "types": ["Creature"],
+        "subtypes": ["Dwarf", "Warrior"],
+        "cost": "{2}{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "activateString": "{T}: Target creature with power 2 or less can't be blocked this turn", "parts": {
+            "AbilityPart_Activate_Tap": {},
+            "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE",
+                "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": 2 } } },
+            "AbilityPart_Effect_CantBeBlockedThisTurn": { "attacker": "CREATURE" }
+        } }]
+    },
+    {
         "name": "Earth Elemental",
         "image_url": "https://cards.scryfall.io/large/front/8/7/873bfa62-b484-4aae-bd89-a712811c9071.jpg",
         "oracle_text": "",
@@ -2850,6 +2866,19 @@
         "cost": "{1}{R}{R}",
         "power": 2,
         "toughness": 3
+    },
+    {
+        "name": "Ironclaw Orcs",
+        "image_url": "https://cards.scryfall.io/large/front/6/e/6e48ff88-c4b5-4cba-b449-59c663b8783f.jpg",
+        "oracle_text": "This creature can't block creatures with power 2 or greater.",
+        "types": ["Creature"],
+        "subtypes": ["Orc"],
+        "cost": "{1}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [{ "parts": {
+            "AbilityPart_CanOnlyBlock": { "attacker": { "power": { "operator": "<", "compareTo": 2 } } }
+        } }]
     },
     {
         "name": "Keldon Warlord",
@@ -3044,6 +3073,26 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Stone Giant",
+        "image_url": "https://cards.scryfall.io/large/front/5/c/5cdad705-c1b6-4e67-9f19-04c07c297524.jpg",
+        "oracle_text": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.",
+        "types": ["Creature"],
+        "subtypes": ["Giant"],
+        "cost": "{2}{R}{R}",
+        "power": 3,
+        "toughness": 4,
+        "abilities": [{ "activateString": "{T}: Give target creature you control flying until end of turn", "parts": {
+            "AbilityPart_Activate_Tap": {},
+            "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "CONTROLLER", "saveAs": "CREATURE",
+                "predicate": { "cardType": "Creature", "toughness": { "operator": "<", "compareTo": "THIS.power" } } },
+            "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "target": "CREATURE", "grant": { "keyword": "flying" } },
+            "AbilityPart_Effect_CreateDelayedAbility": { "passValues": ["CREATURE"], "delayedAbility": { "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "End" },
+                "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "CREATURE" }
+            } } }
+        } }]
     },
     {
         "name": "Stone Rain",

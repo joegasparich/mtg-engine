@@ -1,6 +1,8 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import { CombatManager } from "@engine/CombatManager";
+import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -217,6 +219,142 @@ test("Dwarven Demolition Team taps to destroy a Wall", () => {
     expect(team.tapped).toBe(true);
     passPriorityRound();
     expect(opponent.graveyard.objects.map(object => object.card)).toEqual([wall.card]);
+});
+
+describe("Dwarven Warriors", () => {
+    test.each([false, true])("checks power on resolution and lets the creature grow afterward (pump in response = %s)", inResponse => {
+        const warriors = permanent("Dwarven Warriors");
+        const attacker = permanent("Gray Ogre", opponent);
+        const blocker = permanent("Hill Giant");
+        startMainPhase();
+        playerActionManager.getCardActions(warriors, caster)[0].perform(caster);
+        expect(game.pendingTargeter.validateTargets([blocker])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([permanent("Mountain")])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([attacker])).toBe(true);
+        game.pendingTargeter.onTargeted([attacker]);
+        expect(warriors.tapped).toBe(true);
+        if (inResponse) attacker.power = 3;
+        passPriorityRound();
+        attacker.power = 4;
+        moveTestCard(warriors, caster.graveyard);
+        const block = new GameEvent_DeclareBlocker(blocker, attacker);
+        expect(gameEventManager.checkEvent(block)).toBe(inResponse);
+        gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+        expect(gameEventManager.checkEvent(block)).toBe(true);
+    });
+
+    test("activating after blockers are declared leaves the attacker blocked", () => {
+        const warriors = permanent("Dwarven Warriors");
+        const attacker = permanent("Gray Ogre");
+        const blocker = permanent("Hill Giant", opponent);
+        startMainPhase();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+        new PlayerActions.DeclareBlocker(blocker).perform(opponent, [attacker]);
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        playerActionManager.getCardActions(warriors, caster)[0].perform(caster);
+        game.pendingTargeter.onTargeted([attacker]);
+        passPriorityRound();
+        expect(CombatManager.isBlocking(blocker)).toBe(true);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+        expect(opponent.life).toBe(20);
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(attacker.card);
+    });
+});
+
+test("Ironclaw Orcs can block only attackers whose current power is below two", () => {
+    const attacker = permanent("Gray Ogre");
+    const orcs = permanent("Ironclaw Orcs", opponent);
+    const other = permanent("Gray Ogre", opponent);
+    startMainPhase();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+    expect(CombatManager.canBlockAttacker(orcs, attacker)).toBe(false);
+    expect(CombatManager.canBlockAttacker(other, attacker)).toBe(true);
+    attacker.power = 1;
+    new PlayerActions.DeclareBlocker(orcs).perform(opponent, [attacker]);
+    expect(CombatManager.blockingCreatures.get(orcs)).toEqual(new Set([attacker]));
+    expect(CombatManager.canConfirmBlocks()).toBe(true);
+    attacker.power = 3;
+    expect(CombatManager.canConfirmBlocks()).toBe(false);
+});
+
+describe("Stone Giant", () => {
+    let giant: Permanent;
+    let creature: Permanent;
+
+    beforeEach(() => {
+        giant = permanent("Stone Giant");
+        creature = permanent("Gray Ogre");
+        startMainPhase();
+    });
+
+    function activate() {
+        playerActionManager.getCardActions(giant, caster)[0].perform(caster);
+        game.pendingTargeter.onTargeted([creature]);
+        expect(giant.tapped).toBe(true);
+    }
+
+    test("uses the Giant's current power and the activating player's creatures", () => {
+        const targeter = giant.abilities[0].targeter;
+        expect(targeter.canTarget(permanent("Gray Ogre", opponent))).toBe(false);
+        expect(targeter.canTarget(permanent("Hill Giant"))).toBe(false);
+        expect(targeter.canTarget(giant)).toBe(false);
+        giant.power = 5;
+        expect(targeter.canTarget(giant)).toBe(true);
+        activate();
+        giant.controller = opponent;
+        passPriorityRound();
+        expect(creature.hasKeyword(Keyword.Flying)).toBe(true);
+        creature.toughness = 6;
+        creature.controller = opponent;
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(creature.card);
+    });
+
+    test.each(["power", "toughness", "controller"])("rechecks %s on resolution before granting flying or scheduling destruction", change => {
+        activate();
+        if (change === "power") giant.power = 2;
+        if (change === "toughness") creature.toughness = 3;
+        if (change === "controller") creature.controller = opponent;
+        passPriorityRound();
+        expect(creature.hasKeyword(Keyword.Flying)).toBe(false);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("uses the departed Giant's last known power and leaves a returned target alone", () => {
+        creature.toughness = 3;
+        giant.power = 4;
+        activate();
+        moveTestCard(giant, caster.graveyard);
+        passPriorityRound();
+        expect(creature.hasKeyword(Keyword.Flying)).toBe(true);
+        const returned = moveTestCard(moveTestCard(creature, caster.hand), caster.battlefield);
+        expect(returned.hasKeyword(Keyword.Flying)).toBe(false);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.battlefield.objects).toContain(returned);
+    });
+
+    test("activating during the end step grants flying until cleanup and destroys at the following end step", () => {
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        activate();
+        passPriorityRound();
+        expect(creature.hasKeyword(Keyword.Flying)).toBe(true);
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(creature.hasKeyword(Keyword.Flying)).toBe(false);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(creature.card);
+    });
 });
 
 test("Firebreathing's controller can pump the enchanted creature across the battlefield", () => {

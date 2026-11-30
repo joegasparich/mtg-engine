@@ -1,11 +1,12 @@
 import { makeAbility } from "@engine/abilities";
-import { ComparisonOperator } from "@engine/abilities/parts/AbilityPart_CompareValue";
+import { ComparisonOperator } from "@engine/abilities/NumericComparison";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { cardData } from "~/index";
 
 test.each([
     { operator: ComparisonOperator.LessThan, matches: [-1] },
+    { operator: ComparisonOperator.LessThanOrEqual, matches: [-1, 0] },
     { operator: ComparisonOperator.GreaterThan, matches: [1] },
     { operator: ComparisonOperator.EqualTo, matches: [0] },
 ])("fires only when the numeric input matches $operator zero", ({ operator, matches }) => {

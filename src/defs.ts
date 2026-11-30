@@ -1,5 +1,6 @@
 import { ManaColour,type ManaCost,ManaUtility } from "@engine/mana";
 import type { GrammarKey } from "@engine/abilities";
+import type { NumericComparison } from "@engine/abilities/NumericComparison";
 
 type ClassName = string;
 
@@ -63,6 +64,8 @@ export function isCardColour(value: unknown): value is CardColour {
 export type CardPredicate = {
     cardName?: string;
     manaValueEquals?: number | GrammarKey;
+    power?: NumericComparison;
+    toughness?: NumericComparison;
     cardType?: CardType;
     anyOf?: readonly CardPredicate[];
     noneOf?: readonly CardPredicate[];

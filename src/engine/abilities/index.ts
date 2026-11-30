@@ -76,6 +76,8 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     const [variable, ...properties] = key.split(".");
     // CR 506.2: The defending player is known before attackers are declared.
     let result: unknown = ability.slate[variable]?.[0];
+    // 602.2a: During target selection the activating player will control the stack ability.
+    if (variable === "CONTROLLER" && !result && ability.activatable) result = ability.activator;
     if (variable === "DEFENDING_PLAYER") result = CombatManager.defendingPlayer ?? undefined;
     if (variable === "ACTIVE_PLAYER") result = game.currentTurnPlayer();
     for (const property of properties) {

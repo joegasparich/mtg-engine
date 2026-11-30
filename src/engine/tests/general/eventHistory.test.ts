@@ -1,4 +1,5 @@
 import { makeAbility } from "@engine/abilities";
+import { ComparisonOperator } from "@engine/abilities/NumericComparison";
 import Card from "@engine/Card";
 import { change,Layer } from "@engine/effects/Layers";
 import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
@@ -76,6 +77,25 @@ test("zone queries match the controller, type and token status on the requested 
     ability.fireSignal("default");
     expect(ability.slate.TOKEN_ENTRIES).toEqual([0]);
     expect(ability.slate.ARTIFACTS_LOST).toEqual([0]);
+});
+
+test("a departure predicate compares the permanent's last power and toughness against a slate value", () => {
+    const [player] = game.players;
+    const creature = addTestCard(bear, player, player.battlefield);
+    creature.power = 4;
+    creature.toughness = 1;
+    const card = moveTestCard(creature, player.graveyard);
+    const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
+        event: { type: RulesEventType.ZoneChanged, before: { zone: ZoneKind.Battlefield, predicate: {
+            power: { operator: ComparisonOperator.GreaterThan, compareTo: "LIMIT" },
+            toughness: { operator: ComparisonOperator.LessThan, compareTo: "LIMIT" },
+        } } }, saveAs: "MATCHES",
+    } } }, card);
+    for (const [limit, expected] of [[undefined, 0], [1, 0], [2, 1], [4, 0]]) {
+        ability.slate.LIMIT = [limit];
+        ability.fireSignal("default");
+        expect(ability.slate.MATCHES).toEqual([expected]);
+    }
 });
 
 test("entrants see continuous effects from simultaneous arrivals and departures keep their pre-move types", () => {

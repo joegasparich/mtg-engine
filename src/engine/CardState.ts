@@ -7,10 +7,10 @@ import { Battlefield } from "@engine/Zone";
 
 // Keep contextual checks lazy for live predicates, especially during continuous-effect evaluation.
 export function readCardState(card: CardObject) {
-    const { name, types, subtypes, colours, controller, cost, abilities } = card.characteristics;
+    const { name, types, subtypes, colours, controller, cost, abilities, power, toughness } = card.characteristics;
     const permanent = card instanceof Permanent ? card : undefined;
     return {
-        name, types, subtypes, colours, controller, baseSubtypes: card.baseSubtypes,
+        name, types, subtypes, colours, controller, power, toughness, baseSubtypes: card.baseSubtypes,
         token: card.card.isToken,
         onBattlefield: card.zone instanceof Battlefield,
         get manaValue() { return ManaUtility.getManaValue(cost); },
