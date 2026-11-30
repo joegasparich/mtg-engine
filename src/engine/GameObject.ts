@@ -1,3 +1,4 @@
+import type { PlayInstruction } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
 import type Card from "@engine/Card";
 import { Ability,makeAbility } from "@engine/abilities";
@@ -208,29 +209,31 @@ export class CardObject extends GameObject {
         gameEventManager.effects.layers.forget(this);
     }
 
-    canPlay() {
-        if (this.zone !== this.owner.hand || game.priorityPlayer !== this.owner)
+    canPlay(instruction?: PlayInstruction) {
+        if (this.zone !== this.owner.hand || (instruction
+            ? !instruction.source || instruction.card !== this || instruction.source !== game.stack.resolvingSpell
+            : game.priorityPlayer !== this.owner))
             return false;
 
         // 117.1a and 116.2a: Other spells and land plays use main-phase timing.
-        if (!this.hasType(CardType.Instant) && (this.owner !== game.currentTurnPlayer() || game.stack.objects.length
+        if (!instruction && !this.hasType(CardType.Instant) && (this.owner !== game.currentTurnPlayer() || game.stack.objects.length
             || (game.currentStepIndex !== StepIndex.Main && game.currentStepIndex !== StepIndex.SecondMain)))
             return false;
 
         if (this.hasType(CardType.Land))
-            return !game.landPlayedThisTurn;
+            return this.owner === game.currentTurnPlayer() && !game.landPlayedThisTurn;
 
         return this.abilities.every(ability => ability.parts.every(part => part.canCast?.() ?? true))
             && (this.def.spellModes
-                ? this.def.spellModes.some((_, mode) => this.canChooseSpellMode(mode))
-                : (this.spellTargeter?.hasLegalTargets() ?? true));
+                ? this.def.spellModes.some((_, mode) => this.canChooseSpellMode(mode, instruction))
+                : (this.spellTargeter?.hasLegalTargets(instruction) ?? true));
     }
 
-    canChooseSpellMode(mode: number): boolean {
+    canChooseSpellMode(mode: number, instruction?: PlayInstruction): boolean {
         // 700.2a: A mode may be chosen only if its casting requirements can be met.
         return Number.isInteger(mode) && !!this.def.spellModes?.[mode]
             && this.getSpellModeAbilities(mode).every(ability => ability.parts.every(part => part.canCast?.() ?? true))
-            && (this.getSpellTargeter(mode)?.hasLegalTargets() ?? true);
+            && (this.getSpellTargeter(mode)?.hasLegalTargets(instruction) ?? true);
     }
 
     get spellTargeter(): AbilityPart_Target | undefined {

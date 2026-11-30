@@ -57,6 +57,21 @@ export default class Game {
     private combatDamageChoice: CombatDamageChoice | null = null;
     private readonly specialActions = new Map<Ability, SpecialAction>();
 
+    // CR 724.2–5: Objects and resources retain their controllers throughout player control.
+    private readonly resolutionControllers = new WeakMap<Spell, Map<Player, Player>>();
+
+    controlPlayerDuringResolution(spell: Spell, player: Player, controller: Player) {
+        let controllers = this.resolutionControllers.get(spell);
+        if (!controllers) this.resolutionControllers.set(spell, controllers = new Map());
+        // A controlled player can be instructed to control another player in this same resolution.
+        controllers.set(player, controllers.get(controller) ?? controller);
+    }
+
+    decisionMakerFor(player: Player): Player {
+        const controllers = this.resolutionControllers.get(this.stack.resolvingSpell);
+        return controllers?.get(player) ?? player;
+    }
+
     get pendingResolutionChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.Card ? this.resolutionChoice : null;
     }
@@ -196,14 +211,14 @@ export default class Game {
             throw new Error("A player choice is already pending");
 
         this.resolutionChoice = choice;
-        gameEventManager.addEvent(new GameEvent_RequestResolutionChoice(choice));
+        gameEventManager.addEvent(new GameEvent_RequestResolutionChoice(choice, this.decisionMakerFor(choice.player)));
     }
 
     submitResolutionChoice(choice: ResolutionChoice, player: Player, accept: () => boolean, resume: () => void) {
-        if (game !== this || this.resolutionChoice !== choice || player !== choice.player)
+        if (game !== this || this.resolutionChoice !== choice || player !== this.decisionMakerFor(choice.player))
             return;
 
-        const event = new GameEvent_SubmitResolutionChoice(choice, () => {
+        const event = new GameEvent_SubmitResolutionChoice(choice, player, () => {
             if (this.resolutionChoice !== choice || !accept())
                 return false;
 

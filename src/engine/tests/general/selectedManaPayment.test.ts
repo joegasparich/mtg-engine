@@ -1,0 +1,70 @@
+import Game,{ game } from "@engine/Game";
+import { ManaColour,type ManaAmount,type ManaCost } from "@engine/mana";
+import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import { addTestCard,startMainPhase } from "@engine/tests/testData";
+import { CardType,type AbilityDef } from "~/defs";
+import { cardData } from "~/index";
+
+const zero: ManaAmount = [0, 0, 0, 0, 0, 0];
+const oneGreen: ManaAmount = [0, 0, 0, 0, 1, 0];
+const twoBlack: ManaAmount = [0, 0, 2, 0, 0, 0];
+const spellCost: ManaCost = [...twoBlack, 0];
+const land = cardData.find(card => card.name === "Forest");
+
+function manaAbility(output: string, cost?: string): AbilityDef {
+    return { isManaAbility: true, parts: {
+        AbilityPart_Activate_Tap: {},
+        ...(cost && { AbilityPart_Activate_Mana: { cost } }),
+        AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: output },
+    } };
+}
+
+beforeEach(() => Game.init());
+
+test("a chosen land can fund a second land's activation, which pays the spell", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const forest = addTestCard(land, player, player.battlefield);
+    const filter = addTestCard({ ...land, subtypes: [], abilities: [manaAbility("{B}{B}", "{1}")] }, player, player.battlefield);
+    const selection = new ManaPaymentSelection(player, source => source.hasType(CardType.Land));
+    expect(selection.canPay(spellCost)).toBe(true);
+    let plan: SelectedManaPayment;
+    selection.choose(spellCost, "Test spell", selected => { plan = selected; });
+    expect(plan.activations.map(a => a.permanent)).toEqual([forest, filter]);
+    expect(plan.activations[1].spend).toEqual(oneGreen);
+    expect(forest.tapped || filter.tapped).toBe(false);
+    expect(selection.validate(spellCost, plan)).toBe(true);
+    expect(playerActionManager.paySelectedMana(player, spellCost, plan, () => true)).toBe(true);
+    expect(forest.tapped && filter.tapped).toBe(true);
+    expect(player.manaPool).toEqual(zero);
+});
+
+test("exclusive tap abilities cannot be double-counted and surplus production cannot be floated", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    addTestCard({ ...land, subtypes: [], abilities: [manaAbility("{B}{B}"), manaAbility("{G}")] }, player, player.battlefield);
+    const selection = new ManaPaymentSelection(player, () => true);
+    expect(selection.canPay([...twoBlack, 0])).toBe(true);
+    expect(selection.canPay([0, 0, 1, 0, 0, 0, 0])).toBe(false);
+    expect(selection.canPay([0, 0, 1, 0, 1, 0, 0])).toBe(false);
+});
+
+test("can choose a land even with floating mana and can choose which pool colour pays generic", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const forest = addTestCard(land, player, player.battlefield);
+    player.manaPool[ManaColour.B] = 1;
+    player.manaPool[ManaColour.U] = 1;
+    const selection = new ManaPaymentSelection(player, () => true);
+    const generic: ManaCost = [...zero, 1];
+    let plan: SelectedManaPayment;
+    selection.choose(generic, "Test spell", selected => { plan = selected; });
+    const choice = game.pendingOptionChoice;
+    expect(choice.options).toEqual(["Pay {U}", "Pay {B}", expect.stringContaining(forest.name)]);
+    choice.submit(player, 2);
+    expect(selection.validate(generic, { ...plan, spend: [0, 1, 0, 0, 0, 0] })).toBe(false);
+    expect(selection.validate(generic, plan)).toBe(true);
+    expect(playerActionManager.paySelectedMana(player, generic, plan, () => true)).toBe(true);
+    expect(player.manaPool).toEqual([0, 1, 1, 0, 0, 0]);
+});

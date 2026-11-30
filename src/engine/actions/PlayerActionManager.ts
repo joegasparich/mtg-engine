@@ -1,3 +1,5 @@
+import type { PlayInstruction } from "@engine/CastingCost";
+import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { PlayerActions } from "@engine/actions/index";
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import type { TargetZone } from "@engine/abilities/parts/AbilityPart_Target";
@@ -111,7 +113,7 @@ class PlayerActionManager {
             return [];
 
         if (object.zone === actor.hand && object.owner === actor) {
-            if (object.canPlay() && (object.hasType(CardType.Land) || this.canAutoPay(object, actor)))
+            if (object.canPlay() && (object.hasType(CardType.Land) || this.canPayForSpell(object, actor)))
                 cardActions.push(new PlayerActions.PlayCard(object));
         }
 
@@ -141,7 +143,9 @@ class PlayerActionManager {
         return cardActions;
     }
 
-    public canAutoPay(object: CardObject, actor: Player, x = 0) {
+    public canPayForSpell(object: CardObject, actor: Player, x = 0, instruction?: PlayInstruction, reserved?: CardObject) {
+        if (instruction && !game.infiniteMana)
+            return new ManaPaymentSelection(actor, instruction.allowManaSource, reserved).canPay(GameEvent_CheckManaCost.forSpell(object, x));
         return this.canAutoPayManaCost(GameEvent_CheckManaCost.forSpell(object, x), actor);
     }
 
@@ -154,10 +158,11 @@ class PlayerActionManager {
         return ManaUtility.canPay(cost, availableMana);
     }
 
-    public maxAffordableX(object: CardObject, actor: Player): number {
+    public maxAffordableX(object: CardObject, actor: Player, instruction?: PlayInstruction): number {
         const fixedCost = GameEvent_CheckManaCost.forSpell(object);
-        const available: ManaAmount = [...actor.manaPool];
-        ManaUtility.addMana(available, actor.getPotentialMana());
+        const selection = instruction && !game.infiniteMana && new ManaPaymentSelection(actor, instruction.allowManaSource);
+        const available: ManaAmount = selection ? selection.upperManaBound() : [...actor.manaPool];
+        if (!selection) ManaUtility.addMana(available, actor.getPotentialMana());
         if (!game.infiniteMana && !ManaUtility.canPay(fixedCost, available))
             return -1;
 
@@ -166,7 +171,9 @@ class PlayerActionManager {
         const colour = object.xPaymentColour;
         if (!game.infiniteMana && colour !== ManaColour.Generic)
             budget = Math.min(budget, available[colour] - fixedCost[colour]);
-        return Math.floor(budget / object.variableManaSymbols);
+        let max = Math.floor(budget / object.variableManaSymbols);
+        while (selection && max >= 0 && !selection.canPay(GameEvent_CheckManaCost.forSpell(object, max))) max--;
+        return max;
     }
 
     public payManaCost(cost: Readonly<ManaCost>, actor: Player,
@@ -178,18 +185,31 @@ class PlayerActionManager {
             if (!this.canAutoPayManaCost(cost, actor, reservedManaSource))
                 return false;
 
-            const previousPayer = this.manaPaymentPlayer;
-            this.manaPaymentPlayer = actor;
-            try {
-                this.tapManaSources(cost, actor, reservedManaSource);
-            } finally {
-                this.manaPaymentPlayer = previousPayer;
-            }
+            this.duringManaPayment(actor, () => this.tapManaSources(cost, actor, reservedManaSource));
             if (!ManaUtility.canPay(cost, actor.manaPool))
                 return false;
         }
 
         return (payOtherCosts?.() ?? true) && ManaUtility.pay(cost, actor.manaPool);
+    }
+
+    paySelectedMana(player: Player, cost: ManaCost, payment: SelectedManaPayment, payOtherCosts: () => boolean) {
+        return this.duringManaPayment(player, () => {
+            for (const { permanent, ability, spend } of payment.activations) {
+                const event = new GameEvent_ActivateAbility(player, permanent, ability, [], undefined, spend);
+                if (!gameEventManager.performImmediate(event)) return false;
+            }
+            if (!ManaUtility.isExactPayment(cost, player.manaPool, payment.spend) || !payOtherCosts()) return false;
+            payment.spend.forEach((n, i) => { player.manaPool[i] -= n; });
+            return true;
+        });
+    }
+
+    private duringManaPayment<T>(player: Player, pay: () => T): T {
+        const previous = this.manaPaymentPlayer;
+        this.manaPaymentPlayer = player;
+        try { return pay(); }
+        finally { this.manaPaymentPlayer = previous; }
     }
 
     public isPayingManaCost(actor: Player): boolean {
@@ -305,8 +325,8 @@ class PlayerActionManager {
             zone,
             count,
             validateTargets,
-            onTargeted: (targets, actor = options?.player) => {
-                if (game.pendingTargeter !== targeter || actor !== options?.player || !validateTargets(targets))
+            onTargeted: (targets, actor = game.decisionMakerFor(options?.player)) => {
+                if (game.pendingTargeter !== targeter || actor !== game.decisionMakerFor(options?.player) || !validateTargets(targets))
                     return;
 
                 game.pendingTargeter = null;

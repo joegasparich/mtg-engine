@@ -315,14 +315,12 @@ export default class UICard extends PIXI.Container {
         const sin = Math.sin(this.rotation);
         const cos = Math.cos(this.rotation);
         if (copyPreview) {
-            // Show both faces upright in screen coordinates, including on the opposing battlefield.
+            // Keep both faces on screen.
             const center = this.getGlobalPosition();
             const half = this.art.width / 2;
             center.x = Math.max(PREVIEW_MARGIN + half, Math.min(center.x, pixi.screen.width - PREVIEW_MARGIN - COPY_PREVIEW_GAP - 3 * half));
             center.y = Math.max(PREVIEW_MARGIN + this.art.height / 2, Math.min(center.y, pixi.screen.height - PREVIEW_MARGIN - this.art.height / 2));
             this.toLocal(center, undefined, this.artwork.position);
-            const transform = this.getGlobalTransform();
-            this.artwork.rotation = -Math.atan2(transform.b, transform.a);
         } else if (group?.permanent === this && group.children.length > 1) {
             // Keep the expanded face clear of the Aura title strips, even on a tapped or tilted host.
             const extraWidth = Math.max(0, this.art.width - CARD_WIDTH);
@@ -335,8 +333,12 @@ export default class UICard extends PIXI.Container {
             this.artwork.x += (lift * sin - this.artwork.x) * ease;
             this.artwork.y += (lift * cos - this.artwork.y) * ease;
         }
-        if (!copyPreview)
-            this.artwork.angle += ((lifted ? -this.angle : 0) - this.artwork.angle) * ease;
+        if (preview) {
+            const transform = this.getGlobalTransform();
+            this.artwork.rotation = -Math.atan2(transform.b, transform.a);
+        } else {
+            this.artwork.rotation = 0;
+        }
         if (this.copyIcon) {
             this.copyIcon.scale.set(this.art.width / CARD_WIDTH);
             this.copyIcon.position.set(-this.art.width / 2 + 6 * this.copyIcon.scale.x, -this.art.height / 2 + 7 * this.copyIcon.scale.y);

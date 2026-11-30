@@ -333,7 +333,7 @@ export default class UIRoot extends PIXI.Container {
                 targets => {
                     targeter.remove();
                     this.targetPicker = undefined;
-                    request.onTargeted(targets, request.player);
+                    request.onTargeted(targets, game.decisionMakerFor(request.player));
                     this.syncSpecialActions();
                 },
                 () => {
@@ -350,7 +350,7 @@ export default class UIRoot extends PIXI.Container {
             this.resolutionChoice?.close();
             document.body.classList.add('resolving-choice');
             this.selectionStatus.textContent = '';
-            this.resolutionChoice = new UIResolutionChoice(this, event.choice);
+            this.resolutionChoice = new UIResolutionChoice(this, event.choice, event.chooser);
             this.resolutionChoice.open();
         });
         gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => {
@@ -442,14 +442,6 @@ export default class UIRoot extends PIXI.Container {
         this.announceCardSelection();
     }
 
-    setVisibleHands(only?: Player | null) {
-        for (const { player, hand } of this.players) {
-            for (const view of hand.children)
-                view.clearPreview();
-            hand.visible = only === undefined || only === player;
-        }
-    }
-
     private setupCardSelectionKeyboard() {
         const canvas = pixi.canvas;
         let handledSpace = false;
@@ -528,12 +520,12 @@ export default class UIRoot extends PIXI.Container {
                 continue;
 
             const button = document.createElement('button');
-            button.textContent = player === (request.player ?? request.source.owner) ? 'Yourself' : `Player ${player.id}`;
+            button.textContent = player === game.decisionMakerFor(request.player ?? request.source.owner) ? 'Yourself' : `Player ${player.id}`;
             button.addEventListener('click', () => {
                 if (!request.validateTargets([player]))
                     return;
                 close();
-                request.onTargeted([player], request.player);
+                request.onTargeted([player], game.decisionMakerFor(request.player));
                 this.syncSpecialActions();
             });
             choices.append(button);

@@ -11,6 +11,7 @@ import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
 import type Player from "@engine/Player";
 import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
+import { AbilityPart_Activate_Sacrifice } from "./parts/activate/AbilityPart_Activate_Sacrifice";
 import { AbilityPart_Activate_Tap } from "./parts/activate/AbilityPart_Activate_Tap";
 import { AbilityPart_Effect_AddMana } from "./parts/effect/AbilityPart_Effect_AddMana";
 
@@ -129,11 +130,19 @@ export class Ability {
     get triggered() { return this.parts.some(part => part instanceof AbilityPart_Trigger); }
     get targeter() { return this.parts.find(part => part instanceof AbilityPart_Target); }
 
-    private get reservedManaSource() {
-        return this.activationParts.some(part => part instanceof AbilityPart_Activate_Tap) ? this.source : undefined;
+    get tapsSource() {
+        return this.activationParts.some(part => part instanceof AbilityPart_Activate_Tap);
     }
 
-    private activationManaCost(action: ManaCostAction) {
+    private get reservedManaSource() {
+        return this.tapsSource ? this.source : undefined;
+    }
+
+    get sacrificesSource() {
+        return this.activationParts.some(part => part instanceof AbilityPart_Activate_Sacrifice);
+    }
+
+    activationManaCost(action = ManaCostAction.ActivateAbility) {
         const total: ManaCost = [0, 0, 0, 0, 0, 0, 0];
         for (const part of this.activationParts)
             part.addManaCost?.(total);
@@ -144,15 +153,26 @@ export class Ability {
         return this.parts.every(part => part.meetsCondition?.() ?? true);
     }
 
+    canPayNonmanaActivationCosts(): boolean {
+        return this.activatable && this.meetsConditions() && this.activationParts.every(part => part.canActivate());
+    }
+
     canActivate(action = ManaCostAction.ActivateAbility): boolean {
         // 602.5: Check activation restrictions before paying any costs.
-        return this.activatable && this.meetsConditions() && this.activationParts.every(part => part.canActivate())
+        return this.canPayNonmanaActivationCosts()
             && playerActionManager.canAutoPayManaCost(this.activationManaCost(action),
                 this.controller ?? this.activator, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(action = ManaCostAction.ActivateAbility): boolean {
+    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount): boolean {
+        if (spend) {
+            const pool = (this.controller ?? this.activator).manaPool;
+            if (!ManaUtility.isExactPayment(this.activationManaCost(action), pool, spend) || !this.activationParts.every(part => part.payCost()))
+                return false;
+            spend.forEach((n, i) => { pool[i] -= n; });
+            return true;
+        }
         // 602.2b and 601.2g–h: Produce mana before paying costs and spend it only if the other costs are paid.
         return playerActionManager.payManaCost(this.activationManaCost(action), this.controller ?? this.activator,
             () => this.activationParts.every(part => part.payCost()), this.reservedManaSource);

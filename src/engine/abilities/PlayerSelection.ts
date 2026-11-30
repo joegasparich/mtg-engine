@@ -8,7 +8,7 @@ export interface PlayerSelection {
     saveAs: string;
 }
 
-export function selectPlayers(ability: Ability, { target, opponentsOf }: PlayerSelection): Player[] {
+export function selectPlayers(ability: Ability, { target, opponentsOf }: Omit<PlayerSelection, "saveAs">): Player[] {
     let players = game.players;
     if (target !== undefined) {
         const player = resolveAbilityGrammar(target, ability);

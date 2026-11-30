@@ -1,7 +1,9 @@
+import type { OneShotEffect } from "@engine/effects/EffectSystem";
+import { AbilityActivationTiming,GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { type ManaPaymentChoice,ManaPaymentDecision,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { type ManaPaymentChoice,ManaPaymentDecision,type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { game } from "@engine/Game";
 import { Spell } from "@engine/GameObject";
 import { type ManaCost,ManaUtility } from "@engine/mana";
@@ -15,7 +17,7 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
     onPaySignal?: string;
     onDeclineSignal?: string;
 
-    perform() {
+    perform(effect: OneShotEffect) {
         const { ability } = this;
         const player = this.player === undefined ? ability.controller ?? ability.source.controller
             : resolveAbilityGrammar(this.player, ability);
@@ -33,6 +35,10 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         };
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
+        if (game.decisionMakerFor(player) !== player && !game.infiniteMana) {
+            this.chooseControlledPayment(effect, player, cost, signalResult);
+            return;
+        }
         if (!playerActionManager.canAutoPayManaCost(cost, player)) {
             signalResult(ManaPaymentDecision.Decline);
             return;
@@ -51,5 +57,40 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
             },
         };
         currentGame.openResolutionChoice(choice);
+    }
+
+    private chooseControlledPayment(effect: OneShotEffect, player: Player, cost: Readonly<ManaCost>,
+        finish: (decision: ManaPaymentDecision) => void) {
+        // CR 605.3a, 608.2g: This is a fresh opportunity to activate mana abilities during resolution.
+        const next = () => {
+            const options = [{ label: "Decline payment", select: () => finish(ManaPaymentDecision.Decline) }];
+            for (const spend of ManaUtility.exactPayments(cost, player.manaPool))
+                options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`, select: () => {
+                    spend.forEach((n, i) => { player.manaPool[i] -= n; });
+                    finish(ManaPaymentDecision.Pay);
+                } });
+            for (const permanent of player.battlefield.objects) {
+                for (const ability of permanent.abilities) {
+                    if (!ability.def.isManaAbility || !permanent.canActivate(ability, player, true)) continue;
+                    options.push({
+                        label: `${permanent.logName} · ${ability.activateString ?? "Activate mana ability"}`,
+                        select: () => {
+                            effect.performImmediate(new GameEvent_ActivateAbility(player, permanent, ability, [],
+                                AbilityActivationTiming.InstructedDuringResolution));
+                            effect.continueResolution(next);
+                        },
+                    });
+                }
+            }
+            if (options.length === 1) return options[0].select();
+            const choice: OptionChoice = {
+                kind: ResolutionChoiceKind.Option, player, sourceName: this.ability.source.name,
+                prompt: "Choose a payment or activate a mana ability.", options: options.map(option => option.label),
+                submit: (actor, index) => game.submitResolutionChoice(choice, actor,
+                    () => Number.isInteger(index) && !!options[index], () => options[index].select()),
+            };
+            game.openResolutionChoice(choice);
+        };
+        next();
     }
 }

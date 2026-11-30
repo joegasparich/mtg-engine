@@ -2554,6 +2554,21 @@
         ]
     },
     {
+        "name": "Word of Command",
+        "image_url": "https://cards.scryfall.io/large/front/3/9/399590b5-14be-43b1-b7c0-2bd6243168ff.jpg?1783919512",
+        "oracle_text": "Look at target opponent's hand and choose a card from it. You control that player until Word of Command finishes resolving. The player plays that card if able. While doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card. If the chosen card is cast as a spell, you control the player while that spell is resolving.",
+        "types": ["Instant"],
+        "cost": "{B}{B}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "OPPONENT", "validTargets": ["Player"], "opponentsOf": "THIS.controller" },
+            "AbilityPart_ChooseObjects": {
+                "inSignal": "SPELL_RESOLVE", "selection": { "zone": "hand", "zoneOf": "OPPONENT" },
+                "prompt": "Choose a card from your opponent's hand.", "saveAs": "CARD", "outSignal": "COMMAND"
+            },
+            "AbilityPart_WordOfCommand": { "inSignal": "COMMAND", "player": "OPPONENT", "card": "CARD" }
+        } }]
+    },
+    {
         "name": "Zombie Master",
         "image_url": "https://cards.scryfall.io/large/front/c/2/c2db7731-0314-4a7f-88aa-3f085cfdb4e7.jpg?1664925458",
         "rulesTextTemplate": "Other Zombie creatures have {land:Swamp:walk}.\nOther Zombies have \"{B}: Regenerate this permanent.\"",

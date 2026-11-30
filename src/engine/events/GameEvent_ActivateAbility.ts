@@ -1,3 +1,4 @@
+import type { ManaAmount } from "@engine/mana";
 import { Ability } from "@engine/abilities";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { Permanent } from "@engine/GameObject";
@@ -19,7 +20,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
     readonly targets: readonly ActionTarget[];
 
     constructor(player: Player, permanent: Permanent, ability: Ability, targets: readonly ActionTarget[] = [],
-        private readonly timing = AbilityActivationTiming.Normal) {
+        private readonly timing = AbilityActivationTiming.Normal, private readonly spend?: ManaAmount) {
         super();
 
         this.player = player;
@@ -39,11 +40,14 @@ export class GameEvent_ActivateAbility extends GameEvent {
         if (!this.permanent.canActivate(this.ability, this.player, allowManaWithoutPriority))
             return false;
 
+        if (this.spend && (!this.ability.def.isManaAbility || !playerActionManager.isPayingManaCost(this.player)))
+            return false;
+
         const targeter = this.ability.targeter;
         if (targeter ? !targeter.validateTargets(this.targets) : this.targets.length > 0)
             return false;
 
-        if (!this.ability.payActivationCost())
+        if (!this.ability.payActivationCost(undefined, this.spend))
             return false;
 
         if (game.priorityPlayer === this.player)

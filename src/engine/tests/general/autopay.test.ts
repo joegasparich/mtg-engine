@@ -17,20 +17,20 @@ beforeEach(async () => {
     startMainPhase();
 });
 
-test("canAutoPay should be true", () => {
+test("an available Mountain can pay for a red spell", () => {
     addTestCard(cardData[MOUNTAIN], player, player.battlefield);
 
     const goblins = addTestCard(cardData[MONS_GOBLIN_RAIDERS], player, player.hand);
 
-    const canAutoPay = playerActionManager.canAutoPay(goblins, player);
-    expect(canAutoPay).toBe(true);
+    const affordable = playerActionManager.canPayForSpell(goblins, player);
+    expect(affordable).toBe(true);
 });
 
-test("canAutoPay should be false", () => {
+test("a spell is unaffordable with no mana sources", () => {
     const goblins = addTestCard(cardData[MONS_GOBLIN_RAIDERS], player, player.hand);
 
-    const canAutoPay = playerActionManager.canAutoPay(goblins, player);
-    expect(canAutoPay).toBe(false);
+    const affordable = playerActionManager.canPayForSpell(goblins, player);
+    expect(affordable).toBe(false);
 });
 
 test("autoPay should tap mountain", () => {
@@ -94,8 +94,8 @@ test("autoPay uses existing mana and land", () => {
 
     ManaUtility.addMana(player.manaPool, [0, 0, 0, 0, 0, 1]);
 
-    const canAutoPay = playerActionManager.canAutoPay(grizzlyBears, player);
-    expect(canAutoPay).toBe(true);
+    const affordable = playerActionManager.canPayForSpell(grizzlyBears, player);
+    expect(affordable).toBe(true);
 
     expect(forest.tapped).toBe(false);
     playerActionManager.autoPay(grizzlyBears, player);

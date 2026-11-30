@@ -6,7 +6,7 @@ import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { CounterKind } from "@engine/Counters";
-import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
+import { CardChoicePresentation,CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { CardObject,Spell } from "@engine/GameObject";
@@ -1409,5 +1409,213 @@ describe("Simulacrum", () => {
         expect(gain).not.toHaveBeenCalled();
         expect(damage).not.toHaveBeenCalled();
         expect(caster.life).toBe(17);
+    });
+});
+
+describe("Word of Command", () => {
+    function command(target = opponent, controller = caster) {
+        const word = inHand("Word of Command", controller);
+        controller.manaPool[ManaColour.B] = 2;
+        new PlayerActions.PlayCard(word).perform(controller);
+        expect(game.pendingTargeter.validateTargets([controller])).toBe(false);
+        game.pendingTargeter.onTargeted([target], controller);
+        passPriorityRound();
+    }
+
+    test("the opponent casts Demonic Tutor, gets a response window, and receives the card chosen by Word's caster", () => {
+        startMainPhase();
+        const tutor = inHand("Demonic Tutor", opponent);
+        const prize = addTestCard(def("Counterspell"), opponent, opponent.library);
+        const swamps = [permanent("Swamp", opponent), permanent("Swamp", opponent), permanent("Swamp", opponent)];
+        command();
+        const hand = game.pendingResolutionChoice;
+        expect(hand.visibility).toBe(CardChoiceVisibility.Private);
+        expect(hand.presentation).toBe(CardChoicePresentation.SingleCardOnBoard);
+        expect(hand.options).toEqual(opponent.hand.objects);
+        hand.submit(opponent, [tutor]);
+        expect(game.pendingResolutionChoice).toBe(hand);
+        hand.submit(caster, [tutor]);
+        const chooseLand = (land: typeof swamps[number]) => {
+            const choice = game.pendingOptionChoice;
+            const index = choice.options.findIndex(option => option.includes(`#${land.id} ·`));
+            expect(index).toBeGreaterThanOrEqual(0);
+            choice.submit(caster, index);
+        };
+        chooseLand(swamps[2]);
+        expect(swamps.every(s => !s.tapped)).toBe(true);
+        chooseLand(swamps[0]);
+        expect(swamps.map(s => s.tapped)).toEqual([true, false, true]);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0]).toMatchObject({ name: "Demonic Tutor", caster: opponent, controller: opponent });
+        expect(game.priorityPlayer).toBe(caster);
+        expect(game.decisionMakerFor(opponent)).toBe(opponent);
+        passPriorityRound();
+
+        const search = game.pendingResolutionChoice;
+        expect(search.player).toBe(opponent);
+        expect(search.presentation).toBe(CardChoicePresentation.SingleCardList);
+        expect(search.visibility).toBe(CardChoiceVisibility.Private);
+        expect(game.decisionMakerFor(opponent)).toBe(caster);
+        search.submit(opponent, [prize]);
+        expect(game.pendingResolutionChoice).toBe(search);
+        search.submit(caster, [prize]);
+        expect(opponent.hand.objects.map(o => o.card)).toContain(prize.card);
+        expect(game.decisionMakerFor(opponent)).toBe(opponent);
+    });
+
+    test("the opponent can counter the instructed spell before its resolution", () => {
+        startMainPhase();
+        const tutor = inHand("Demonic Tutor", opponent);
+        const counter = inHand("Counterspell", opponent);
+        opponent.manaPool[ManaColour.B] = 2;
+        command();
+        game.pendingResolutionChoice.submit(caster, [tutor]);
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        opponent.manaPool[ManaColour.U] = 2;
+        new PlayerActions.PlayCard(counter).perform(opponent);
+        game.pendingTargeter.onTargeted([game.stack.objects[0]], opponent);
+        passPriorityRound();
+        expect(game.stack.objects).toHaveLength(0);
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect(game.decisionMakerFor(opponent)).toBe(opponent);
+    });
+
+    test("X and targets are required choices made by the commanding player", () => {
+        startMainPhase();
+        const howl = inHand("Howl from Beyond", opponent);
+        const creature = permanent("Scathe Zombies");
+        opponent.manaPool[ManaColour.B] = 3;
+        command();
+        game.pendingResolutionChoice.submit(caster, [howl]);
+        const x = game.pendingSpellXChoice;
+        expect(x.max).toBe(2);
+        x.submit(opponent, 2);
+        x.submit(caster, null);
+        expect(game.pendingSpellXChoice).toBe(x);
+        x.submit(caster, 2);
+        const targeter = game.pendingTargeter;
+        expect(targeter.onCancelled).toBeUndefined();
+        targeter.onTargeted([creature], opponent);
+        expect(game.pendingTargeter).toBe(targeter);
+        targeter.onTargeted([creature], caster);
+        passPriorityRound();
+        expect(creature.power).toBe(4);
+    });
+
+    test("routes mode and additional-cost choices to the commanding player", () => {
+        startMainPhase();
+        const salve = inHand("Healing Salve", opponent);
+        opponent.manaPool[ManaColour.W] = 1;
+        command();
+        game.pendingResolutionChoice.submit(caster, [salve]);
+        const mode = game.pendingSpellModeChoice;
+        mode.submit(opponent, 0);
+        mode.submit(caster, null);
+        expect(game.pendingSpellModeChoice).toBe(mode);
+        mode.submit(caster, 0);
+        game.pendingTargeter.onTargeted([caster], caster);
+        passPriorityRound();
+        expect(caster.life).toBe(23);
+
+        const sacrifice = inHand("Sacrifice", opponent);
+        const creature = permanent("Scathe Zombies", opponent);
+        opponent.manaPool[ManaColour.B] = 1;
+        command();
+        game.pendingResolutionChoice.submit(caster, [sacrifice]);
+        const additional = game.pendingResolutionChoice;
+        expect(additional.cancel).toBeUndefined();
+        additional.submit(opponent, [creature]);
+        expect(game.pendingResolutionChoice).toBe(additional);
+        additional.submit(caster, [creature]);
+        expect(opponent.graveyard.objects.some(o => o.card === creature.card)).toBe(true);
+        passPriorityRound();
+        expect(opponent.manaPool[ManaColour.B]).toBe(3);
+    });
+
+    test("the commanding player makes as-enters choices before control returns", () => {
+        startMainPhase();
+        const terrain = inHand("Phantasmal Terrain", opponent);
+        const land = permanent("Swamp", caster);
+        opponent.manaPool[ManaColour.U] = 2;
+        command();
+        game.pendingResolutionChoice.submit(caster, [terrain]);
+        game.pendingTargeter.onTargeted([land], caster);
+        passPriorityRound();
+        const choice = game.pendingBasicLandTypeChoice;
+        choice.submit(opponent, BasicLandType.Forest);
+        expect(game.pendingBasicLandTypeChoice).toBe(choice);
+        choice.submit(caster, BasicLandType.Island);
+        expect(land.subtypes).toContain(BasicLandType.Island);
+        expect(opponent.battlefield.objects.some(card => card.card === terrain.card)).toBe(true);
+        expect(game.decisionMakerFor(opponent)).toBe(opponent);
+    });
+
+    test("the mana restriction ends before the commanded Power Sink resolves", () => {
+        startMainPhase();
+        const ritual = inHand("Dark Ritual", opponent);
+        const sink = inHand("Power Sink", opponent);
+        const lotus = permanent("Black Lotus", opponent);
+        opponent.manaPool[ManaColour.B] = 1;
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        new PlayerActions.PlayCard(ritual).perform(opponent);
+        const target = game.stack.objects[0];
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        opponent.manaPool[ManaColour.U] = 2;
+        command();
+        game.pendingResolutionChoice.submit(caster, [sink]);
+        game.pendingSpellXChoice.submit(caster, 1);
+        game.pendingTargeter.onTargeted([target], caster);
+        passPriorityRound();
+        const payment = game.pendingOptionChoice;
+        const activate = payment.options.findIndex(label => label.includes(lotus.logName));
+        expect(activate).toBeGreaterThanOrEqual(0);
+        payment.submit(caster, activate);
+        game.pendingColourChoice.submit(caster, "B");
+        const pay = game.pendingOptionChoice;
+        pay.submit(caster, pay.options.indexOf("Pay {B}"));
+        expect(opponent.manaPool[ManaColour.B]).toBe(2);
+        expect(game.stack.objects).toEqual([target]);
+        expect(game.decisionMakerFor(opponent)).toBe(opponent);
+    });
+
+    test("can decline to activate mana abilities when the pool cannot pay the spell", () => {
+        startMainPhase();
+        const ritual = inHand("Dark Ritual", opponent);
+        const swamp = permanent("Swamp", opponent);
+        command();
+        game.pendingResolutionChoice.submit(caster, [ritual]);
+        const payment = game.pendingOptionChoice;
+        payment.submit(caster, payment.options.indexOf("Decline to activate mana abilities"));
+        expect(opponent.hand.objects).toContain(ritual);
+        expect(swamp.tapped).toBe(false);
+        expect(game.priorityPlayer).toBe(caster);
+    });
+
+    test.each([false, true])("playing a land in upkeep respects the turn's land allowance (used = %s)", used => {
+        startMainPhase();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        game.landPlayedThisTurn = used;
+        const land = inHand("Island", opponent);
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        command();
+        game.pendingResolutionChoice.submit(caster, [land]);
+        expect(opponent.battlefield.objects.some(o => o.card === land.card)).toBe(!used);
+        expect(game.landPlayedThisTurn).toBe(true);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test.each(["Island", "Demonic Tutor", "Siren's Call"])("an unplayable %s can be chosen and stays in hand", name => {
+        startMainPhase();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
+        const selected = inHand(name, opponent);
+        inHand("Black Lotus", opponent);
+        permanent("Black Lotus", opponent);
+        opponent.manaPool[ManaColour.U] = 1;
+        command();
+        game.pendingResolutionChoice.submit(caster, [selected]);
+        expect(opponent.hand.objects).toContain(selected);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(opponent.battlefield.objects).toHaveLength(1);
+        expect(game.priorityPlayer).toBe(caster);
     });
 });

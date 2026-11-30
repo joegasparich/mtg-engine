@@ -1,7 +1,9 @@
+import type { PlayInstruction } from "@engine/CastingCost";
 import playerActionManager,{ type ActionTarget,getTargetTypeKey,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
+import { selectPlayers } from "@engine/abilities/PlayerSelection";
 import { getSelectionZones } from "@engine/abilities/ZoneSelection";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -34,6 +36,7 @@ export class AbilityPart_Target extends AbilityPart {
     zone?: TargetZone;
     zoneOf?: GrammarKey;
     controlledBy?: GrammarKey;
+    opponentsOf?: GrammarKey;
     count: number | GrammarKey = 1;
     predicate?: CardPredicate;
 
@@ -80,7 +83,7 @@ export class AbilityPart_Target extends AbilityPart {
             });
     }
 
-    hasLegalTargets(): boolean {
+    hasLegalTargets(instruction?: PlayInstruction): boolean {
         const required = this.requiredCount;
         if (required === 0)
             return true;
@@ -88,7 +91,7 @@ export class AbilityPart_Target extends AbilityPart {
         if (source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
             && usesCastingX(this.predicate)) {
             // 601.2b–c: All targets must be legal for the same affordable X.
-            const maxX = playerActionManager.maxAffordableX(source, source.owner);
+            const maxX = playerActionManager.maxAffordableX(source, source.owner, instruction);
             const values = new Set<number>();
             for (const target of this.candidates())
                 if (target instanceof CardObject) values.add(ManaUtility.getManaValue(target.cost));
@@ -96,7 +99,7 @@ export class AbilityPart_Target extends AbilityPart {
             let unmatchedX = 0;
             while (values.has(unmatchedX)) unmatchedX++;
             values.add(unmatchedX);
-            return [...values].some(x => x <= maxX && source.withCastingX(x, () => this.hasLegalTargets()));
+            return [...values].some(x => x <= maxX && (!instruction || playerActionManager.canPayForSpell(source, source.owner, x, instruction)) && source.withCastingX(x, () => this.hasLegalTargets()));
         }
         let count = 0;
         for (const candidate of this.candidates()) {
@@ -132,7 +135,7 @@ export class AbilityPart_Target extends AbilityPart {
             if (targetType === TargetTypeKeys.None || !this.validTargets.includes(targetType))
                 return false;
             if (target instanceof Player)
-                return true;
+                return !this.opponentsOf || selectPlayers(this.ability, { opponentsOf: this.opponentsOf }).includes(target);
         }
 
         // 115.5: A spell on the stack can't target itself.

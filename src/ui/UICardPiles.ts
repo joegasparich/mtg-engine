@@ -1,3 +1,4 @@
+import { game } from "@engine/Game";
 import type { Targeter } from "@engine/actions";
 import type { ZoneChanged } from "@engine/events";
 import type { CardObject } from "@engine/GameObject";
@@ -156,7 +157,7 @@ export class UICardPiles {
         const selected = [...this.selected];
         if (targeter.validateTargets(selected)) {
             this.close();
-            targeter.onTargeted(selected, targeter.player);
+            targeter.onTargeted(selected, game.decisionMakerFor(targeter.player));
             this.onTargetingFinished();
         } else {
             if (selected.length === targeter.count)

@@ -13,6 +13,7 @@ export type PublicCardSelection = {
 export enum CardChoicePresentation {
     Board,
     SingleCardList,
+    SingleCardOnBoard,
 }
 
 export enum CardChoiceVisibility {
@@ -28,6 +29,7 @@ type CardChoiceDetails = {
     readonly options: readonly CardObject[];
 } & (
     { readonly count: number; readonly presentation?: CardChoicePresentation.Board }
+    | { readonly count: 1; readonly presentation: CardChoicePresentation.SingleCardOnBoard }
     | { readonly count: 1; readonly presentation: CardChoicePresentation.SingleCardList; optionName?(card: CardObject): string }
 );
 
@@ -133,6 +135,7 @@ export type OptionalResolutionChoice = OptionalChoiceDetails & {
 
 export type SpellXChoice = {
     readonly kind: ResolutionChoiceKind.SpellX;
+    readonly required?: boolean;
     readonly player: Player;
     readonly sourceName: string;
     readonly max: number;
@@ -141,6 +144,7 @@ export type SpellXChoice = {
 
 export type SpellModeChoice = {
     readonly kind: ResolutionChoiceKind.SpellMode;
+    readonly required?: boolean;
     readonly player: Player;
     readonly sourceName: string;
     readonly options: readonly { readonly text: string; readonly enabled: boolean }[];
@@ -171,18 +175,18 @@ export type ResolutionChoice = CardResolutionChoice | BasicLandTypeChoice | Colo
 export class GameEvent_RequestResolutionChoice extends GameEvent {
     type = GameEventType.RequestResolutionChoice;
 
-    constructor(readonly choice: ResolutionChoice) {
+    constructor(readonly choice: ResolutionChoice, readonly chooser: Player) {
         super();
-        this.label = `Player ${choice.player.id} must make a choice for ${choice.sourceName}`;
+        this.label = `Player ${chooser.id} must make a choice for ${choice.sourceName}`;
     }
 }
 
 export class GameEvent_SubmitResolutionChoice extends GameEvent {
     type = GameEventType.SubmitResolutionChoice;
 
-    constructor(readonly choice: ResolutionChoice, private readonly accept: () => boolean) {
+    constructor(readonly choice: ResolutionChoice, readonly chooser: Player, private readonly accept: () => boolean) {
         super();
-        this.label = `Player ${choice.player.id} made a choice for ${choice.sourceName}`;
+        this.label = `Player ${chooser.id} made a choice for ${choice.sourceName}`;
     }
 
     perform(): boolean {

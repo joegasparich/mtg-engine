@@ -114,7 +114,6 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .card-pile-grid button:disabled { opacity: .5; cursor: default; transform: none; }
 .card-pile-grid button:enabled:hover { outline: 2px solid #e3c58a; }
 
-.private-card-handoff::backdrop { background: #081b24; }
 .earlier-public-choices { margin: 0 0 8px; padding-inline-start: 18px; font-size: 12px; }
 .resolving-choice .turn-control,
 .resolving-choice .testing-controls,

@@ -100,6 +100,43 @@ export namespace ManaUtility {
         }
     }
 
+    // Enumerate distinct ways to spend generic mana. 'required' is mana that must all be spent.
+    export function* exactPayments(cost: Readonly<ManaCost>, pool: ManaAmount, required: ManaAmount = [0, 0, 0, 0, 0, 0]): Generator<ManaAmount> {
+        const spend: ManaAmount = [0, 0, 0, 0, 0, 0];
+        let generic = cost[6];
+        for (let i = 0; i < 6; ++i) {
+            spend[i] = Math.max(cost[i], required[i]);
+            generic -= spend[i] - cost[i];
+            if (spend[i] > pool[i] || generic < 0) return;
+        }
+
+        function* distribute(colour: number, remaining: number): Generator<ManaAmount> {
+            if (!remaining) {
+                yield [...spend];
+                return;
+            }
+            if (colour === 6) return;
+            const base = spend[colour];
+            const max = Math.min(remaining, pool[colour] - base);
+            for (let amount = max; amount >= 0; --amount) {
+                spend[colour] = base + amount;
+                yield* distribute(colour + 1, remaining - amount);
+            }
+            spend[colour] = base;
+        }
+        yield* distribute(0, generic);
+    }
+
+    const symbols = ["W", "U", "B", "R", "G", "C"];
+    export function formatAmount(mana: ManaAmount) {
+        return mana.map((amount, colour) => `{${symbols[colour]}}`.repeat(amount)).join("");
+    }
+
+    export function isExactPayment(cost: Readonly<ManaCost>, pool: ManaAmount, spend: ManaAmount) {
+        return spend.length === 6 && spend.every((n, i) => Number.isSafeInteger(n) && n >= cost[i] && n <= pool[i])
+            && ManaUtility.asGeneric(spend) === ManaUtility.getManaValue(cost);
+    }
+
     export function asGeneric(mana: Readonly<ManaAmount>): number {
         return mana.reduce((a, b) => a + b, 0);
     }
