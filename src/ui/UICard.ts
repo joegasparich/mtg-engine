@@ -6,16 +6,14 @@ import type { Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
-import { Battlefield,Hand } from "@engine/Zone";
+import { Hand } from "@engine/Zone";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
-import { UICardPowerToughness } from "@ui/UICardPowerToughness";
-import { UICardTypeLine } from "@ui/UICardTypeLine";
+import { type CardFace,createFaceCanvas,faceValues,loadCardFace,sameFace } from "@ui/cardFace";
 import { pixi,uiRoot,UITargeter } from "@ui/UIRoot";
-import { loadImageFromExternalUrl } from "@utility/imageUtility";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
-import { type CardDef,CardType } from "~/defs";
+import type { CardDef } from "~/defs";
 
 export const CARD_WIDTH = 125;
 export const CARD_HEIGHT = 175;
@@ -36,12 +34,11 @@ export default class UICard extends PIXI.Container {
     private stopWatchingPermanent?: () => void;
     private copyIcon?: PIXI.Graphics;
     private originalFace?: PIXI.Sprite;
-    private powerToughness?: UICardPowerToughness;
-    private rulesBox?: PIXI.Container;
-    private rulesLabel?: PIXI.Text;
+    private printedImage?: CardFace;
+    private displayedValues?: ReturnType<typeof faceValues>;
+    private liveTexture?: PIXI.Texture;
     private counterLabel?: PIXI.Text;
     private displayedCounters?: CardObject["counters"];
-    private typeLine?: UICardTypeLine;
     private focusOutline?: PIXI.Graphics;
     private glowFilter?: GlowFilter;
 
@@ -121,14 +118,16 @@ export default class UICard extends PIXI.Container {
         const face = object instanceof Permanent ? object.printedFace : object.def;
         if (this.face !== face) {
             this.face = face;
-            this.powerToughness?.destroy({ children: true });
-            this.typeLine?.destroy({ children: true });
-            this.powerToughness = undefined;
-            this.typeLine = undefined;
+            this.printedImage = undefined;
+            this.displayedValues = undefined;
             this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
-            loadImageFromExternalUrl(face.image_url).then(texture => {
-                if (texture && !this.destroyed && this.face === face)
-                    this.art.texture = this.halo.texture = texture;
+            this.liveTexture?.destroy(true);
+            this.liveTexture = undefined;
+            loadCardFace(face).then(image => {
+                if (image && !this.destroyed && this.face === face) {
+                    this.printedImage = image;
+                    this.art.texture = this.halo.texture = image.texture;
+                }
             });
         }
 
@@ -151,9 +150,9 @@ export default class UICard extends PIXI.Container {
         original.anchor.set(0.5);
         original.visible = false;
         original.eventMode = "none";
-        loadImageFromExternalUrl(object.card.def.image_url).then(texture => {
-            if (texture && !original.destroyed)
-                original.texture = texture;
+        loadCardFace(object.card.def).then(image => {
+            if (image && !original.destroyed)
+                original.texture = image.texture;
         });
     }
 
@@ -190,34 +189,27 @@ export default class UICard extends PIXI.Container {
             uiRoot.cardOverlay.detach(this.artwork);
     }
 
-    private updatePowerToughness(base: Readonly<Characteristics>) {
-        const { object, art } = this;
-        if (!(object instanceof Permanent) || !(object.zone instanceof Battlefield)
-            || !base.types.includes(CardType.Creature)
-            || art.texture === PIXI.Texture.EMPTY) {
-            if (this.powerToughness)
-                this.powerToughness.visible = false;
+    private updateDisplayedFace(state: Readonly<Characteristics>) {
+        const image = this.printedImage;
+        if (!image) return;
+        // CR 120.6: Marked damage changes the displayed remaining toughness only.
+        const damage = this.object instanceof Permanent ? this.object.damageTaken : 0;
+        const values = faceValues(this.face, state, damage);
+        if (sameFace(this.displayedValues, values)) return;
+        this.displayedValues = values;
+        if (sameFace(image.values, values)) {
+            this.art.texture = image.texture;
+            this.liveTexture?.destroy(true);
+            this.liveTexture = undefined;
             return;
         }
-
-        const { power, toughness } = object.getPowerToughness(base);
-        // 120.6 and 302.7: Marked damage is tracked separately from the creature's actual toughness.
-        const remainingToughness = toughness - object.damageTaken;
-        const damaged = object.damageTaken > 0;
-        const printed = this.face;
-        const printedCapsule = printed.types.includes(CardType.Creature);
-        const show = !printedCapsule || damaged || power !== printed.power || remainingToughness !== printed.toughness;
-        if (this.powerToughness)
-            this.powerToughness.visible = show;
-        if (!show)
-            return;
-
-        this.powerToughness ??= this.artwork.addChildAt(
-            new UICardPowerToughness(printed, CARD_WIDTH, CARD_HEIGHT),
-            2,
-        );
-        this.powerToughness.setStats(power, remainingToughness, base, damaged);
-        this.powerToughness.scale.set(art.width / CARD_WIDTH, art.height / CARD_HEIGHT);
+        if (!this.liveTexture) {
+            this.liveTexture = PIXI.Texture.from(createFaceCanvas(), true);
+            this.liveTexture.source.autoGenerateMipmaps = true;
+        }
+        image.draw(this.liveTexture.source.resource, values);
+        this.liveTexture.source.update();
+        this.art.texture = this.liveTexture;
     }
 
     private updateCounters() {
@@ -237,49 +229,6 @@ export default class UICard extends PIXI.Container {
             this.counterLabel.position.set(-this.art.width * 0.42, -this.art.height * 0.22);
             this.counterLabel.scale.set(this.art.width / CARD_WIDTH);
         }
-    }
-
-    private updateRulesText({ rulesText }: Readonly<Characteristics>) {
-        const show = rulesText !== this.face.oracle_text && this.art.texture !== PIXI.Texture.EMPTY;
-        if (this.rulesBox) this.rulesBox.visible = show;
-        if (!show) return;
-
-        if (!this.rulesBox) {
-            const box = this.rulesBox = this.artwork.addChild(new PIXI.Container());
-            box.eventMode = "none";
-            // Fit inside the rules box of the 30th Anniversary frame, above the P/T capsule.
-            box.addChild(new PIXI.Graphics().roundRect(-54, 20, 108, 48, 1.5).fill(0xf4f1e8));
-            this.rulesLabel = box.addChild(new PIXI.Text({ resolution: 4, style: {
-                fontFamily: "Georgia, serif", fontSize: 6.5, fill: 0x183553, wordWrap: true, wordWrapWidth: 102,
-            } }));
-            this.rulesLabel.position.set(-51, 22);
-        }
-        if (this.rulesLabel.text !== rulesText) {
-            this.rulesLabel.text = rulesText;
-            this.rulesLabel.scale.set(1);
-            this.rulesLabel.scale.set(Math.min(1, 44 / this.rulesLabel.height));
-        }
-        this.rulesBox.scale.set(this.art.width / CARD_WIDTH, this.art.height / CARD_HEIGHT);
-    }
-
-    private updateTypeLine({ types, subtypes }: Readonly<Characteristics>) {
-        const { art } = this;
-        if (art.texture === PIXI.Texture.EMPTY)
-            return;
-
-        const def = this.face;
-        const printedSubtypes = def.subtypes ?? [];
-        const show = types.length !== def.types.length || types.some(type => !def.types.includes(type))
-            || subtypes.length !== printedSubtypes.length
-            || subtypes.some(subtype => !printedSubtypes.includes(subtype));
-        if (this.typeLine)
-            this.typeLine.visible = show;
-        if (!show)
-            return;
-
-        this.typeLine ??= this.artwork.addChildAt(new UICardTypeLine(art.texture, CARD_WIDTH, CARD_HEIGHT), 2);
-        this.typeLine.setTypes(types, subtypes, def);
-        this.typeLine.scale.set(art.width / CARD_WIDTH, art.height / CARD_HEIGHT);
     }
 
     @autobind
@@ -351,9 +300,7 @@ export default class UICard extends PIXI.Container {
         }
         const characteristics = this.object.characteristics;
         this.updateCounters();
-        this.updatePowerToughness(characteristics);
-        this.updateTypeLine(characteristics);
-        this.updateRulesText(characteristics);
+        this.updateDisplayedFace(characteristics);
 
         const selection = uiRoot.cardSelection;
         const state = selection?.stateFor(this.object);

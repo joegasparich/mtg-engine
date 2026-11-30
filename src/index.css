@@ -30,6 +30,12 @@ button {
     font-size: 20px;
 }
 
+.card-symbol {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.12em;
+}
+
 .custom-context-menu {
     position: fixed; /* Position relative to the viewport */
     z-index: 1000;   /* Ensure it's on top of other elements */
@@ -103,9 +109,10 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     list-style: none;
 }
 .card-pile-grid:empty { display: none; }
-.card-pile-grid img {
+.card-pile-grid canvas {
     display: block;
     width: 100%;
+    height: auto;
     aspect-ratio: 5 / 7;
     border-radius: 5%;
     background: #142d36;

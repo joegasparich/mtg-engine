@@ -1,3 +1,4 @@
+import { createFaceCanvas,faceValues,loadCardFace } from "./cardFace";
 import { game } from "@engine/Game";
 import type { Targeter } from "@engine/actions";
 import type { ZoneChanged } from "@engine/events";
@@ -121,9 +122,16 @@ export class UICardPiles {
         // 404.1: The most recently added card is on top of the graveyard.
         this.grid.replaceChildren(...cards.slice().reverse().map(card => {
             const item = document.createElement("li");
-            const image = document.createElement("img");
-            image.src = card.def.image_url;
-            image.alt = card.name;
+            const image = createFaceCanvas();
+            image.setAttribute("role", "img");
+            const state = card.characteristics;
+            const def = state.definition;
+            const values = faceValues(def, state);
+            image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
+            loadCardFace(def).then(face => {
+                if (face && image.isConnected)
+                    face.draw(image, values);
+            });
 
             if (!targeter) {
                 item.append(image);

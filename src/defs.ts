@@ -7,6 +7,9 @@ type ClassName = string;
 export interface CardDef {
     name: string,
     image_url: string,
+    artist: string,
+    flavorText?: string,
+    powerToughnessText?: string,
     oracle_text: string,
     rulesTextTemplate?: string,
     types: readonly CardType[],

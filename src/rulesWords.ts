@@ -40,13 +40,14 @@ export function renderRulesText(template: string, replacements: readonly WordRep
         const name = colourNames[readWord(printed, WordKind.Colour, replacements)];
         return capital ? name : name.toLowerCase();
     });
-    return text.replace(/\{land:(\w+)(?::(plural|walk|article))?\}/g, (_, printed: string, form?: string) => {
+    return text.replace(/\{land:(\w+)(?::(plural|walk(?::capital)?|article))?\}/g, (_, printed: string, form?: string) => {
         if (!isBasicLandType(printed))
             throw new Error(`Unknown basic land type in rules text: ${printed}`);
         const word = readWord(printed, WordKind.BasicLandType, replacements);
         switch (form) {
             case "plural": return word === BasicLandType.Plains ? word : word + "s";
             case "walk": return word.toLowerCase() + "walk";
+            case "walk:capital": return word + "walk";
             case "article": return (word === BasicLandType.Island ? "an " : "a ") + word;
             default: return word;
         }

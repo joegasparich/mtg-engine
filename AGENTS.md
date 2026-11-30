@@ -4,7 +4,9 @@
 - When renaming or replacing an API or card configuration, migrate all callers, definitions, and tests in the same change. Remove obsolete implementations and names. Do not add backward-compatibility code.
 
 # Implementing Cards
-- We are implementing Limited Edition Alpha cards, but use artwork from the 30th anniversary set since the text is accurate https://scryfall.com/sets/30a
+- For cards with special frames, see the [card rendering guide](CARD_RENDERING.md) for source assets and layout instructions.
+- Compose each card face from a modern Card Conjurer frame and the Scryfall art crop for the selected printing. Use Limited Edition Alpha artwork for the Alpha catalogue and basic lands. Use Limited Edition Beta artwork for Circle of Protection: Black.
+- Use current Oracle rules text, types, mana cost, and power/toughness. Keep mana and tap symbols in brace notation. Credit the illustrator of the selected printing. Keep flavour text separate in the catalogue. Omit flavour text and keyword reminder text from every rendered face and preview.
 - Implement the smallest possible feature set for each card, but do so in a way that prepares for future game rules/systems
 - After each new card(s) implementation, recreate the deck for each player to facilitate testing that card(s)
 

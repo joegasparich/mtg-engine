@@ -1,3 +1,4 @@
+import { setCardText } from "./cardSymbols";
 import type Player from "@engine/Player";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
@@ -26,7 +27,7 @@ export class UIResolutionChoice {
 
         if (choice.kind === ResolutionChoiceKind.ManaPayment) {
             const decline = document.createElement("button");
-            this.confirm.textContent = `Pay ${choice.cost}`;
+            setCardText(this.confirm, `Pay ${choice.cost}`);
             decline.textContent = "Decline";
             this.confirm.addEventListener("click", () => choice.submit(this.chooser, ManaPaymentDecision.Pay));
             decline.addEventListener("click", () => choice.submit(this.chooser, ManaPaymentDecision.Decline));
@@ -36,9 +37,9 @@ export class UIResolutionChoice {
         if (choice.kind === ResolutionChoiceKind.Optional) {
             const prompt = document.createElement("p");
             const accept = document.createElement("button");
-            prompt.textContent = choice.prompt;
-            this.confirm.textContent = choice.declineLabel;
-            accept.textContent = choice.acceptLabel;
+            setCardText(prompt, choice.prompt);
+            setCardText(this.confirm, choice.declineLabel);
+            setCardText(accept, choice.acceptLabel);
             this.confirm.addEventListener("click", () => choice.submit(this.chooser, OptionalDecision.Decline));
             accept.addEventListener("click", () => choice.submit(this.chooser, OptionalDecision.Accept));
             this.panel.append(prompt, this.confirm, accept);
@@ -56,7 +57,7 @@ export class UIResolutionChoice {
             choice.options.forEach(({ text, enabled }, mode) => {
                 const item = document.createElement("li");
                 const option = document.createElement("button");
-                option.textContent = text;
+                setCardText(option, text);
                 option.disabled = !enabled;
                 option.addEventListener("click", () => choice.submit(this.chooser, mode));
                 item.append(option);
@@ -81,7 +82,7 @@ export class UIResolutionChoice {
                 [ResolutionChoiceKind.DamagePreventionOrder]: "Choose a damage effect to apply next.",
                 [ResolutionChoiceKind.ManaAbility]: "Choose a mana ability to activate next.",
             };
-            prompt.textContent = "prompt" in choice ? choice.prompt : prompts[choice.kind];
+            setCardText(prompt, "prompt" in choice ? choice.prompt : prompts[choice.kind]);
             const list = this.optionsList = document.createElement("ul");
             list.className = "resolution-card-options";
             let options: { label: string; select: () => void }[];
@@ -98,7 +99,7 @@ export class UIResolutionChoice {
             for (const { label, select } of options) {
                 const item = document.createElement("li");
                 const option = document.createElement("button");
-                option.textContent = label;
+                setCardText(option, label);
                 option.addEventListener("click", select);
                 item.append(option);
                 list.append(item);
@@ -112,7 +113,7 @@ export class UIResolutionChoice {
         }
 
         const prompt = document.createElement("p");
-        prompt.textContent = choice.prompt;
+        setCardText(prompt, choice.prompt);
         this.panel.append(prompt);
 
         if (choice.cancel) {

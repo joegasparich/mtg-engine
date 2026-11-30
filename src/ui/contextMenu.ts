@@ -1,3 +1,5 @@
+import { setCardText } from "./cardSymbols";
+
 // Store the currently active menu and its outside click handler
 let pendingOutsideHandler: ReturnType<typeof setTimeout> | undefined;
 let activeContextMenu: HTMLDivElement = null;
@@ -33,7 +35,7 @@ export function showCustomContextMenu(position: {x: number, y: number}, options:
     options.forEach((optionText, index) => {
         const item = document.createElement('div');
         item.className = 'custom-context-menu-item';
-        item.textContent = optionText;
+        setCardText(item, optionText);
         item.addEventListener('click', (e) => {
             e.stopPropagation(); // Prevent click from bubbling to window listener immediately
             onOptionClickCallback(index, optionText);

@@ -1,3 +1,4 @@
+import { setCardText } from "./cardSymbols";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import * as PIXI from "pixi.js";
 
@@ -559,7 +560,7 @@ export default class UIRoot extends PIXI.Container {
         this.visibleSpecialActions = actions;
         this.specialActionControls.replaceChildren(...actions.map(action => {
             const button = document.createElement('button');
-            button.textContent = action.label;
+            setCardText(button, action.label);
             button.addEventListener('click', () => game.takeSpecialAction(player, action));
             return button;
         }));

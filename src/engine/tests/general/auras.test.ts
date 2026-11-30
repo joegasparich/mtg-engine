@@ -22,6 +22,7 @@ beforeEach(() => {
     aura = addTestCard({
         name: "Test Aura",
         image_url: "",
+        artist: "",
         oracle_text: "Enchant creature",
         types: [CardType.Enchantment],
         subtypes: [AttachmentSubtype.Aura],

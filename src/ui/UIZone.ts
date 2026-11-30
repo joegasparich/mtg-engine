@@ -24,7 +24,10 @@ export class UIZone<T extends PIXI.Container = UICard> extends PIXI.Container<T 
 
     animateExit(uiCard: UICard) {
         const { art } = uiCard;
-        const ghost = new PIXI.Sprite(art.texture);
+        if (art.texture === PIXI.Texture.EMPTY) return;
+        // The live face can change or release its texture while the departing image fades.
+        const texture = pixi.renderer.generateTexture({ target: art, resolution: 2 * art.width / art.texture.width });
+        const ghost = new PIXI.Sprite(texture);
         ghost.anchor.set(0.5);
         ghost.position.copyFrom(art.getGlobalPosition());
         ghost.width = art.width;
@@ -41,7 +44,7 @@ export class UIZone<T extends PIXI.Container = UICard> extends PIXI.Container<T 
             ghost.rotation += ticker.deltaMS * 0.001;
             if (elapsed >= 450) {
                 pixi.ticker.remove(dissolve);
-                ghost.destroy();
+                ghost.destroy({ texture: true, textureSource: true });
             }
         };
         pixi.ticker.add(dissolve);

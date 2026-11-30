@@ -37,6 +37,7 @@ test("a filtered destruction effect checks its whole batch and uses each permane
     const spell = addTestCard({
         name: "Destroy all Walls",
         image_url: "",
+        artist: "",
         oracle_text: "Destroy all Walls.",
         types: [CardType.Sorcery],
         cost: "{1}",
