@@ -4253,7 +4253,7 @@ describe("Mana Short", () => {
         playerActionManager.getCardActions(forest, opponent)[0].perform(opponent);
         expect(opponent.manaPool[ManaColour.G]).toBe(1);
         const activations = vi.fn();
-        gameEventManager.onGamePerformed(GameEventType.ActivateAbility, activations);
+        gameEventManager.rules.on(RulesEventType.AbilityActivated, activations);
         passPriorityRound();
 
         expect([borrowed.tapped, nonManaLand.tapped, forest.tapped]).toEqual([true, true, true]);

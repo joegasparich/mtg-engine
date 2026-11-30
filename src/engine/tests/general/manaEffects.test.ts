@@ -1,3 +1,4 @@
+import { RulesEventType } from "@engine/events/RulesEvent";
 import { GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import type { GameEvent_LoseMana } from "@engine/events/GameEvent_LoseMana";
 import { type GameEvent_RequestResolutionChoice,type ManaAbilityChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
@@ -55,7 +56,7 @@ test("the instructed player chooses a legal mana ability from a selected permane
             choice = event.choice;
     });
     const activations = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.ActivateAbility, activations);
+    gameEventManager.rules.on(RulesEventType.AbilityActivated, activations);
 
     castTestSpell({
         AbilityPart_SelectObjects: {

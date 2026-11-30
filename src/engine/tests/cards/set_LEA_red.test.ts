@@ -1,11 +1,13 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
+import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { GameEvent_Cleanup,GameEvent_DestroyPermanent } from "@engine/events";
+import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
+import { StepIndex } from "@engine/Step";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
@@ -54,6 +56,155 @@ test("Chaoslace changes a permanent spell to red and the permanent keeps that co
     expect(target).toMatchObject({ colours: new Set(["R"]) });
     passPriorityRound();
     expect(opponent.battlefield.objects[0].colours).toEqual(new Set(["R"]));
+});
+
+describe("Disintegrate", () => {
+    beforeEach(() => startMainPhase());
+
+    test("pays {X}{R} and deals the announced X to a player", () => {
+        caster.manaPool[ManaColour.R] = 1;
+        caster.manaPool[ManaColour.G] = 3;
+        new PlayerActions.PlayCard(inHand("Disintegrate")).perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(3);
+        game.pendingSpellXChoice.submit(caster, 3);
+        expect(game.pendingTargeter.validateTargets([permanent("Mountain")])).toBe(false);
+        game.pendingTargeter.onTargeted([opponent]);
+        passPriorityRound();
+        expect(opponent.life).toBe(17);
+        expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
+    });
+
+    test("lethal damage exiles the target through Death Ward without triggering its dies ability", () => {
+        const target = permanent("Gray Ogre", opponent);
+        target.grantAbility({ parts: { AbilityPart_Trigger_Dies: {} } }, target);
+        expect(game.stack.spellCast(caster, inHand("Disintegrate"), [target], 2)).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Death Ward", opponent), [target])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(game.exile.objects.map(card => card.card)).toEqual([target.card]);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("fully prevented damage still stops regeneration from a later shield", () => {
+        const target = permanent("Gray Ogre", opponent);
+        expect(game.stack.spellCast(caster, inHand("Disintegrate"), [target], 2)).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Healing Salve", opponent), [target], undefined, 1)).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(opponent.battlefield.objects).toContain(target);
+        expect(target.damageTaken).toBe(0);
+        expect(game.stack.spellCast(opponent, inHand("Death Ward", opponent), [target])).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(target));
+        expect(game.exile.objects.map(card => card.card)).toEqual([target.card]);
+    });
+
+    test("X of zero still exiles the target if it is sacrificed later that turn", () => {
+        const target = permanent("Gray Ogre", opponent);
+        expect(game.stack.spellCast(caster, inHand("Disintegrate"), [target], 0)).toBe(true);
+        passPriorityRound();
+        expect(opponent.battlefield.objects).toContain(target);
+        gameEventManager.addEvent(new GameEvent_SacrificePermanent(opponent, target));
+        expect(game.exile.objects.map(card => card.card)).toEqual([target.card]);
+    });
+
+    test("after cleanup the creature can regenerate and die normally", () => {
+        const target = permanent("Gray Ogre", opponent);
+        expect(game.stack.spellCast(caster, inHand("Disintegrate"), [target], 1)).toBe(true);
+        passPriorityRound();
+        expect(target.damageTaken).toBe(1);
+        gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+        expect(game.stack.spellCast(opponent, inHand("Death Ward", opponent), [target])).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(target));
+        expect(opponent.battlefield.objects).toContain(target);
+        expect(target.tapped).toBe(true);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(target));
+        expect(opponent.graveyard.objects.map(card => card.card)).toContain(target.card);
+    });
+});
+
+describe("Dragon Whelp", () => {
+    beforeEach(() => startMainPhase());
+
+    function pump(whelp: Permanent) {
+        playerActionManager.getCardActions(whelp, caster)[0].perform(caster);
+    }
+
+    test("three pumps on one Whelp and one on another keep both alive", () => {
+        const first = permanent("Dragon Whelp");
+        const second = permanent("Dragon Whelp");
+        expect(first.hasKeyword(Keyword.Flying)).toBe(true);
+        caster.manaPool[ManaColour.R] = 4;
+        for (const whelp of [first, first, first, second]) {
+            pump(whelp);
+            passPriorityRound();
+        }
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        expect(first).toMatchObject({ power: 5, toughness: 3 });
+        expect(second.power).toBe(3);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+        expect(caster.battlefield.objects).toEqual([first, second]);
+        gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+        expect([first.power, second.power]).toEqual([2, 2]);
+    });
+
+    test("an identical ability granted to the same Whelp has its own activation count", () => {
+        const whelp = permanent("Dragon Whelp");
+        const printed = whelp.abilities.find(ability => ability.activatable);
+        const granted = whelp.grantAbility(printed.def, whelp).ability;
+        caster.manaPool[ManaColour.R] = 4;
+        for (const ability of [printed, printed, printed, granted]) {
+            new PlayerActions.ActivateAbility(whelp, ability).perform(caster);
+            passPriorityRound();
+        }
+        expect(whelp.power).toBe(6);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test.each([false, true])("counts activations at resolution (stack all four = %s)", stacked => {
+        const whelp = permanent("Dragon Whelp");
+        caster.manaPool[ManaColour.R] = 4;
+        for (let i = 0; i < 4; i++) {
+            pump(whelp);
+            if (!stacked) passPriorityRound();
+        }
+        if (stacked) {
+            expect(game.stack.objects).toHaveLength(4);
+            for (let i = 0; i < 4; i++) passPriorityRound();
+        }
+        expect(whelp.power).toBe(6);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(stacked ? 4 : 1);
+        expect(caster.battlefield.objects).toContain(whelp);
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([whelp.card]);
+    });
+
+    test("pumping during the end step waits for the following end step and a new turn starts a fresh count", () => {
+        const first = permanent("Dragon Whelp");
+        const second = permanent("Dragon Whelp");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        caster.manaPool[ManaColour.R] = 7;
+        for (const whelp of [first, first, first, first, second, second, second]) {
+            pump(whelp);
+            passPriorityRound();
+        }
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        caster.manaPool[ManaColour.R] = 1;
+        pump(second);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.battlefield.objects).toEqual([second]);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([first.card]);
+    });
 });
 
 test("Dwarven Demolition Team taps to destroy a Wall", () => {

@@ -8,8 +8,10 @@ import type { GameLossReason } from "./GameEvent_LoseGame";
 import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamage";
 import type { GameEvent } from "./GameEventManager";
 import type { CardState } from "@engine/CardState";
+import type { Ability } from "@engine/abilities/Ability";
 
 export enum RulesEventType {
+    AbilityActivated = "AbilityActivated",
     Attacks = "Attacks",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
@@ -18,6 +20,12 @@ export enum RulesEventType {
     PlayerLost = "PlayerLost",
     CountersPut = "CountersPut",
     CountersRemoved = "CountersRemoved",
+}
+
+interface AbilityActivated {
+    readonly type: RulesEventType.AbilityActivated;
+    readonly player: Player;
+    readonly ability: Ability;
 }
 
 export interface DamageDealt {
@@ -73,7 +81,7 @@ type CountersChanged = CounterChange & (
     { readonly type: RulesEventType.CountersPut } | { readonly type: RulesEventType.CountersRemoved }
 );
 
-export type RulesEvent = CountersChanged | ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
+export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
 export type PendingRulesEvent = RulesEvent | (() => RulesEvent);
 export type RecordRulesEvent = (event: PendingRulesEvent) => void;

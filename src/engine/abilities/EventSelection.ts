@@ -15,9 +15,10 @@ type ZoneChangeFilter = {
 };
 
 export type EventFilter =
+    | { type: RulesEventType.AbilityActivated; ability?: GrammarKey }
     | { type: RulesEventType.ZoneChanged; before?: ZoneChangeFilter; after?: ZoneChangeFilter }
     | { type: RulesEventType.DamageDealt; source?: GrammarKey; recipient?: GrammarKey }
-    | { type: Exclude<RulesEventType, RulesEventType.ZoneChanged | RulesEventType.DamageDealt> };
+    | { type: Exclude<RulesEventType, RulesEventType.AbilityActivated | RulesEventType.ZoneChanged | RulesEventType.DamageDealt> };
 
 function matchesZone(ability: Ability, filter: ZoneChangeFilter | undefined, object: CardObject, zone: Zone | undefined, state: CardState) {
     if (!filter) return true;
@@ -32,6 +33,10 @@ export function selectEventsThisTurn<T extends RulesEventType>(ability: Ability,
 export function selectEventsThisTurn(ability: Ability, filter: EventFilter): RulesEvent[] {
     const { rules } = gameEventManager;
     switch (filter.type) {
+        case RulesEventType.AbilityActivated: {
+            const activated = filter.ability === undefined ? undefined : resolveAbilityGrammar(filter.ability, ability);
+            return rules.eventsThisTurn(filter.type).filter(event => filter.ability === undefined || event.ability === activated);
+        }
         case RulesEventType.ZoneChanged:
             return rules.eventsThisTurn(filter.type).filter(event =>
                 matchesZone(ability, filter.before, event.oldObject, event.oldZone, event.before)

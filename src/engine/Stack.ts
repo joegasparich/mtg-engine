@@ -92,7 +92,7 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[]) {
-        this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, {}, targets));
+        this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, { ACTIVATED_ABILITY: [ability] }, targets));
     }
 
     abilityTriggered(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"] = {}) {

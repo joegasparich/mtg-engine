@@ -2639,6 +2639,44 @@
         ]
     },
     {
+        "name": "Disintegrate",
+        "image_url": "https://cards.scryfall.io/large/front/f/f/ffff0825-9996-4ae5-90c8-cb976ccf4ae0.jpg",
+        "oracle_text": "Disintegrate deals X damage to any target. If it's a creature, it can't be regenerated this turn, and if it would die this turn, exile it instead.",
+        "types": ["Sorcery"],
+        "cost": "{X}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
+            "AbilityPart_Effect_DealDamage": { "inSignal": "SPELL_RESOLVE", "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": "THIS.chosenX" }] },
+            "AbilityPart_Effect_PreventRegenerationThisTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" },
+            "AbilityPart_Effect_ExileIfDiesThisTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" }
+        } }]
+    },
+    {
+        "name": "Dragon Whelp",
+        "image_url": "https://cards.scryfall.io/large/front/2/d/2ddb80b5-19b0-47d3-a1ea-7102fe441f2e.jpg",
+        "oracle_text": "Flying\n{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.",
+        "types": ["Creature"],
+        "subtypes": ["Dragon"],
+        "cost": "{2}{R}{R}",
+        "power": 2,
+        "toughness": 3,
+        "abilities": [
+            { "keyword": "flying" },
+            { "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 },
+                "AbilityPart_CountEvents": {
+                    "event": { "type": "AbilityActivated", "ability": "ACTIVATED_ABILITY" }, "saveAs": "ACTIVATIONS", "outSignal": "COUNTED"
+                },
+                "AbilityPart_CompareValue": { "inSignal": "COUNTED", "value": "ACTIVATIONS", "operator": ">", "compareTo": 3, "outSignal": "DELAY_SACRIFICE" },
+                "AbilityPart_Effect_CreateDelayedAbility": { "inSignal": "DELAY_SACRIFICE", "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "End" },
+                    "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+                } } }
+            } }
+        ]
+    },
+    {
         "name": "Dwarven Demolition Team",
         "image_url": "https://cards.scryfall.io/large/front/b/3/b3e0292d-fef4-4053-9e3c-279b84268e05.jpg",
         "oracle_text": "{T}: Destroy target Wall.",

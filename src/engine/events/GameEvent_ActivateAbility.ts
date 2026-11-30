@@ -5,6 +5,7 @@ import { Permanent } from "@engine/GameObject";
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
+import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
 
 export enum AbilityActivationTiming {
     Normal,
@@ -32,7 +33,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
         this.label = `Player ${player.id} activated ability of ${permanent.logName} (TODO)`;
     }
 
-    perform(): boolean {
+    perform(record: RecordRulesEvent): boolean {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
         const instructed = this.timing === AbilityActivationTiming.InstructedDuringResolution
             && !!this.effect && game.stack.isResolving && !game.hasPendingPlayerInput;
@@ -52,6 +53,9 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
         if (game.priorityPlayer === this.player)
             game.notePriorityAction();
+
+        // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
+        record({ type: RulesEventType.AbilityActivated, ability: this.ability, player: this.player });
 
         // 605.3b
         if (this.ability.def.isManaAbility) {

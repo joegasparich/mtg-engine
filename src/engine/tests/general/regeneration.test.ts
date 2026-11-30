@@ -88,6 +88,35 @@ test("indestructible leaves a regeneration shield available", () => {
     expect(creature.tapped).toBe(true);
 });
 
+test("a turn-long regeneration prohibition applies only to the original permanent", () => {
+    const creature = addTestCard(bears, player, player.battlefield);
+    const other = addTestCard(bears, player, player.battlefield);
+    makeAbility({ parts: { AbilityPart_Effect_PreventRegenerationThisTurn: { recipient: "THIS" } } }, creature)
+        .fireSignal("default");
+    addShield(creature);
+    addShield(other);
+    gameEventManager.performSimultaneous([new GameEvent_DestroyPermanent(creature), new GameEvent_DestroyPermanent(other)]);
+    expect(player.battlefield.objects).toEqual([other]);
+    expect(other.tapped).toBe(true);
+    const returned = moveTestCard(player.graveyard.objects[0], player.battlefield);
+    addShield(returned);
+    gameEventManager.addEvent(new GameEvent_DestroyPermanent(returned));
+    expect(player.battlefield.objects).toContain(returned);
+});
+
+test("exile on death leaves previews untouched and does not follow the card through another zone", () => {
+    const creature = addTestCard(bears, player, player.battlefield);
+    makeAbility({ parts: { AbilityPart_Effect_ExileIfDiesThisTurn: { recipient: "THIS" } } }, creature)
+        .fireSignal("default");
+    const sacrifice = new GameEvent_SacrificePermanent(player, creature);
+    expect(gameEventManager.checkEvent(sacrifice)).toBe(true);
+    expect(sacrifice.newZone).toBe(player.graveyard);
+    const returned = moveTestCard(moveTestCard(creature, player.hand), player.battlefield);
+    gameEventManager.addEvent(new GameEvent_SacrificePermanent(player, returned));
+    expect(player.graveyard.objects.map(card => card.card)).toEqual([returned.card]);
+    expect(game.exile.objects).toHaveLength(0);
+});
+
 test("sacrifice and zero toughness bypass shields, and a returned creature has no shield", () => {
     const sacrificed = addTestCard(bears, player, player.battlefield);
     const zeroToughness = addTestCard(bears, player, player.battlefield);
