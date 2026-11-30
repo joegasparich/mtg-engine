@@ -65,11 +65,11 @@ export type CardPredicate = {
     manaValueEquals?: number | GrammarKey;
     cardType?: CardType;
     anyOf?: readonly CardPredicate[];
+    noneOf?: readonly CardPredicate[];
     onBattlefield?: boolean;
     token?: boolean;
     canBeSacrificed?: boolean;
     cardSubtype?: string;
-    excludedSubtype?: string;
     attackedThisTurn?: boolean;
     controlledSinceTurnStart?: boolean;
     colour?: CardColour;

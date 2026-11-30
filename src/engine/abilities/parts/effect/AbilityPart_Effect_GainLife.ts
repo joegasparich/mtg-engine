@@ -9,6 +9,7 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_GainLife extends AbilityPart_Effect {
     amount: number | GrammarKey;
     target: GrammarKey;
+    outSignal?: string;
 
     perform(effect: OneShotEffect) {
         const player = resolveAbilityGrammar(this.target, this.ability);
@@ -16,5 +17,7 @@ export class AbilityPart_Effect_GainLife extends AbilityPart_Effect {
 
         if (player instanceof Player && typeof amount === "number")
             effect.performImmediate(new GameEvent_GainLife(player, amount));
+        if (this.outSignal)
+            effect.continueResolution(() => this.ability.fireSignal(this.outSignal));
     }
 }

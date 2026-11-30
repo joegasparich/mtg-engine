@@ -257,6 +257,16 @@ test("multiple targets can use different alternatives but must share one afforda
     expect(source.chosenX).toBeUndefined();
 });
 
+test("noneOf can require an affordable X different from every candidate's mana value", () => {
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], cost: "{X}", abilities: [{ parts: {
+        AbilityPart_Target: { zone: "battlefield", predicate: { noneOf: [{ manaValueEquals: "THIS.chosenX" }] } },
+    } }] }, player, player.hand);
+    addTestCard(cardData[FOREST], player, player.battlefield).tapped = true;
+    expect(source.spellTargeter.hasLegalTargets()).toBe(false);
+    player.manaPool[ManaColour.G] = 1;
+    expect(source.spellTargeter.hasLegalTargets()).toBe(true);
+});
+
 test("cancelling targets after announcing X leaves the spell and mana available", () => {
     const other = game.addPlayer([]);
     startMainPhase();

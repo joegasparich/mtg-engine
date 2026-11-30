@@ -1614,7 +1614,7 @@
                     "AbilityPart_Trigger_StepStart": { "step": "End" },
                     "AbilityPart_SelectObjects": {
                         "zone": "battlefield", "controlledBy": "PLAYER",
-                        "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "attackedThisTurn": false, "controlledSinceTurnStart": true },
+                        "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }], "attackedThisTurn": false, "controlledSinceTurnStart": true },
                         "saveAs": "CREATURES", "outSignal": "DESTROY"
                     },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "CREATURES" }
@@ -2238,7 +2238,7 @@
             "AbilityPart_Activate_DuringSteps": { "opponentsTurnOnly": true, "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_Target": {
                 "zone": "battlefield", "controlledBy": "ACTIVE_PLAYER", "saveAs": "CREATURE",
-                "predicate": { "cardType": "Creature", "excludedSubtype": "Wall", "controlledSinceTurnStart": true }
+                "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }], "controlledSinceTurnStart": true }
             },
             "AbilityPart_Effect_RequireAttacksThisTurn": { "subject": "CREATURE" },
             "AbilityPart_Effect_CreateDelayedAbility": {
@@ -2427,6 +2427,19 @@
         ]
     },
     {
+        "name": "Simulacrum",
+        "image_url": "https://cards.scryfall.io/large/front/8/0/803ef2b5-cf79-4101-adbd-6de02dd787ef.jpg?1783919519",
+        "oracle_text": "You gain life equal to the damage dealt to you this turn. Simulacrum deals damage to target creature you control equal to the damage dealt to you this turn.",
+        "types": ["Instant"],
+        "cost": "{1}{B}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Creature" } },
+            "AbilityPart_SimulacrumDamage": { "inSignal": "SPELL_RESOLVE", "saveAs": "DAMAGE", "outSignal": "GAIN" },
+            "AbilityPart_Effect_GainLife": { "inSignal": "GAIN", "target": "THIS.controller", "amount": "DAMAGE", "outSignal": "DEAL" },
+            "AbilityPart_Effect_DealDamage": { "inSignal": "DEAL", "source": "THIS", "assignments": [{ "target": "CREATURE", "amount": "DAMAGE" }] }
+        } }]
+    },
+    {
         "name": "Sinkhole",
         "image_url": "https://cards.scryfall.io/large/front/8/7/875737f1-bc26-42a4-ac8f-a2dc8bd55e43.jpg?1664925393",
         "oracle_text": "Destroy target land.",
@@ -2440,6 +2453,20 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Terror",
+        "image_url": "https://cards.scryfall.io/large/front/a/d/ad460bfb-9bf7-4e3b-92f1-50b817af28a8.jpg?1783919518",
+        "oracle_text": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
+        "rulesTextTemplate": "Destroy target nonartifact, non{color:B} creature. It can't be regenerated.",
+        "types": ["Instant"],
+        "cost": "{1}{B}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield",
+                "predicate": { "cardType": "Creature", "noneOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } },
+            "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE" },
+            "AbilityPart_PreventRegeneration": {}
+        } }]
     },
     {
         "name": "Unholy Strength",

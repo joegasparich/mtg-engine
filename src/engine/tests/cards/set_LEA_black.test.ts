@@ -700,6 +700,37 @@ describe("Sinkhole", () => {
     });
 });
 
+describe("Terror", () => {
+    test("rejects black creatures, artifact creatures and noncreatures, and destroys a colorless creature through Death Ward", () => {
+        startMainPhase();
+        const spell = inHand("Terror");
+        const bears = def("Grizzly Bears");
+        const multicoloured = addTestCard({ ...bears, colours: ["B", "G"] }, opponent, opponent.battlefield);
+        const artifact = addTestCard({ ...bears, types: [CardType.Creature, CardType.Artifact] }, opponent, opponent.battlefield);
+        const colourless = addTestCard({ ...bears, colours: [] }, opponent, opponent.battlefield);
+        for (const target of [multicoloured, artifact, permanent("Forest")])
+            expect(game.stack.spellCast(caster, spell, [target])).toBe(false);
+
+        expect(game.stack.spellCast(caster, spell, [colourless])).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Death Ward", opponent), [colourless])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(object => object.card)).toContain(colourless.card);
+    });
+
+    test("leaves its target on the battlefield if Deathlace turns it black before resolution", () => {
+        startMainPhase();
+        const bears = permanent("Grizzly Bears", opponent);
+        const spell = inHand("Terror");
+        expect(game.stack.spellCast(caster, spell, [bears])).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Deathlace", opponent), [bears])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(opponent.battlefield.objects).toContain(bears);
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(spell.card);
+    });
+});
+
 describe.each([
     { name: "Unholy Strength", power: 4, toughness: 3 },
     { name: "Weakness", power: 0, toughness: 1 },
@@ -1313,5 +1344,70 @@ describe("Sengir Vampire", () => {
         passPriorityRound();
         passPriorityRound();
         expect(returned.counters.size).toBe(0);
+    });
+});
+
+describe("Simulacrum", () => {
+    test("totals damage dealt to its controller through resolution, gains life first, then deals fresh damage", () => {
+        startMainPhase();
+        const attacker = permanent("Scathe Zombies", opponent);
+        const wall = permanent("Wall of Air");
+        gameEventManager.addEvent(new GameEvent_DealDamage(attacker, caster, 2));
+        expect(game.stack.spellCast(caster, inHand("Healing Salve"), [caster], undefined, 1)).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DealDamage(attacker, caster, 4)); // One gets through.
+        gameEventManager.addEvent(new GameEvent_DealDamage(wall, opponent, 2));
+        caster.life -= 3;
+        expect(caster.life).toBe(14);
+
+        expect(game.stack.spellCast(caster, inHand("Simulacrum"), [wall])).toBe(true);
+        const spell = game.stack.objects.at(-1);
+        gameEventManager.addEvent(new GameEvent_DealDamage(wall, caster, 1));
+        const outcomes: RulesEventType[] = [];
+        gameEventManager.rules.on(RulesEventType.LifeGained, gain => {
+            expect([gain.player, gain.amount]).toEqual([caster, 4]);
+            outcomes.push(gain.type);
+        });
+        gameEventManager.rules.on(RulesEventType.DamageDealt, hit => {
+            expect(hit.source).toBe(spell);
+            expect([hit.recipient, hit.amount]).toEqual([wall, 4]);
+            outcomes.push(hit.type);
+        });
+        passPriorityRound();
+        expect(outcomes).toEqual([RulesEventType.LifeGained, RulesEventType.DamageDealt]);
+        expect(caster.life).toBe(17);
+        expect(wall.damageTaken).toBe(4);
+    });
+
+    test("requires a creature you control and does nothing if control of the target changes", () => {
+        startMainPhase();
+        const vampire = permanent("Sengir Vampire");
+        const enemy = permanent("Scathe Zombies", opponent);
+        const swamp = permanent("Swamp");
+        const spell = inHand("Simulacrum");
+        gameEventManager.addEvent(new GameEvent_DealDamage(enemy, caster, 2));
+        expect(game.stack.spellCast(caster, spell, [enemy])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [swamp])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [vampire])).toBe(true);
+        vampire.controller = opponent;
+        passPriorityRound();
+        expect(caster.life).toBe(18);
+        expect(vampire.damageTaken).toBe(0);
+    });
+
+    test("can resolve for zero after the turn the damage was dealt", () => {
+        startMainPhase();
+        const vampire = permanent("Sengir Vampire");
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, caster, 3));
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        const gain = vi.fn(), damage = vi.fn();
+        gameEventManager.rules.on(RulesEventType.LifeGained, gain);
+        gameEventManager.rules.on(RulesEventType.DamageDealt, damage);
+        expect(game.stack.spellCast(caster, inHand("Simulacrum"), [vampire])).toBe(true);
+        passPriorityRound();
+        expect(gain).not.toHaveBeenCalled();
+        expect(damage).not.toHaveBeenCalled();
+        expect(caster.life).toBe(17);
     });
 });

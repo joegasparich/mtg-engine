@@ -28,6 +28,7 @@ function matchesZone(ability: Ability, filter: ZoneChangeFilter | undefined, obj
             && state.controller === resolveAbilityGrammar(filter.controlledBy, ability)));
 }
 
+export function selectEventsThisTurn<T extends RulesEventType>(ability: Ability, filter: EventFilter & { type: T }): Extract<RulesEvent, { type: T }>[];
 export function selectEventsThisTurn(ability: Ability, filter: EventFilter): RulesEvent[] {
     const { rules } = gameEventManager;
     switch (filter.type) {

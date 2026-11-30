@@ -23,7 +23,8 @@ const getTargetTypesByZone: Record<TargetZone, () => readonly TargetTypeKeys[]> 
 };
 
 function usesCastingX(predicate?: CardPredicate): boolean {
-    return predicate?.manaValueEquals === "THIS.chosenX" || !!predicate?.anyOf?.some(usesCastingX);
+    return predicate?.manaValueEquals === "THIS.chosenX"
+        || !!predicate?.anyOf?.some(usesCastingX) || !!predicate?.noneOf?.some(usesCastingX);
 }
 
 @RegisterAbilityPart
@@ -87,11 +88,14 @@ export class AbilityPart_Target extends AbilityPart {
         if (source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
             && usesCastingX(this.predicate)) {
             // 601.2b–c: All targets must be legal for the same affordable X.
-            // Zero covers alternatives that do not depend on mana value.
             const maxX = playerActionManager.maxAffordableX(source, source.owner);
-            const values = new Set([0]);
+            const values = new Set<number>();
             for (const target of this.candidates())
                 if (target instanceof CardObject) values.add(ManaUtility.getManaValue(target.cost));
+            // Every X outside the candidate mana values gives the same equality results, including inside noneOf.
+            let unmatchedX = 0;
+            while (values.has(unmatchedX)) unmatchedX++;
+            values.add(unmatchedX);
             return [...values].some(x => x <= maxX && source.withCastingX(x, () => this.hasLegalTargets()));
         }
         let count = 0;
