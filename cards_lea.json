@@ -2965,6 +2965,23 @@
         "toughness": 4
     },
     {
+        "name": "Fireball",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/7/b7623c00-144b-4a8f-9c6c-f5e9e4f65ece.jpg",
+        "artist": "Mark Tedin",
+        "oracle_text": "This spell costs {1} more to cast for each target beyond the first.\nFireball deals X damage divided evenly, rounded down, among any number of targets.",
+        "types": ["Sorcery"],
+        "cost": "{X}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "saveAs": "TARGETS", "count": "Any", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
+            "AbilityPart_Cast_CostPerAdditionalTarget": { "generic": 1 },
+            "AbilityPart_Divide": { "inSignal": "SPELL_RESOLVE", "value": "THIS.chosenX", "divisor": { "countFrom": "TARGETS" },
+                "rounding": "Down", "saveAs": "DAMAGE_PER_TARGET", "outSignal": "DEAL_DAMAGE" },
+            "AbilityPart_Effect_DealDamage": { "inSignal": "DEAL_DAMAGE", "source": "THIS", "assignments": [
+                { "target": "TARGETS", "amount": "DAMAGE_PER_TARGET" }
+            ] }
+        } }]
+    },
+    {
         "name": "Firebreathing",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/e/3eb27381-505d-4e47-bf66-9e7ba91a5075.jpg",
         "artist": "Dan Frazier",

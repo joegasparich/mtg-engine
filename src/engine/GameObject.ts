@@ -504,10 +504,10 @@ export class StackAbility extends GameObject {
             ready();
             return;
         }
-        targeter.chooseTriggerTargets(this.controller, targets => {
+        targeter.chooseTargets(this.controller, targets => {
             this.chosenTargets = targets;
             ready();
-        });
+        }, { required: true });
     }
 
     resolve() {

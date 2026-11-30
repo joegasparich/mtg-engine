@@ -7,8 +7,8 @@ import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEven
 import gameEventManager from "@engine/events/GameEventManager";
 import { RulesEventType } from "@engine/events/RulesEvent";
 import Game,{ game } from "@engine/Game";
-import type { Permanent } from "@engine/GameObject";
-import { ManaColour } from "@engine/mana";
+import type { Permanent,Spell } from "@engine/GameObject";
+import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
@@ -351,6 +351,83 @@ describe("Earthquake", () => {
         expect(game.stack.spellCast(caster, inHand("Earthquake"), [], 0)).toBe(true);
         passPriorityRound();
         expect([caster.life, opponent.life, giant.damageTaken]).toEqual([20, 20, 0]);
+    });
+});
+
+describe("Fireball", () => {
+    beforeEach(() => startMainPhase());
+
+    test("pays {7}{R} for X of five and three targets, then deals one to each simultaneously", () => {
+        const giant = permanent("Hill Giant");
+        const ogre = permanent("Gray Ogre", opponent);
+        const mountain = permanent("Mountain");
+        caster.manaPool[ManaColour.G] = 7;
+        new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
+        game.pendingSpellXChoice.submit(caster, 5);
+        const counts = game.pendingTargetCountChoice;
+        expect(counts.max).toBe(3);
+        counts.submit(caster, 4);
+        expect(game.pendingTargetCountChoice).toBe(counts);
+        counts.submit(caster, 3);
+        const targets = game.pendingTargeter;
+        for (const invalid of [[giant, giant, opponent], [mountain, giant, opponent], [giant, opponent]]) {
+            targets.onTargeted(invalid);
+            expect(game.pendingTargeter).toBe(targets);
+        }
+        targets.onTargeted([giant, ogre, opponent]);
+        expect(mountain.tapped).toBe(true);
+        expect(caster.manaPool[ManaColour.G]).toBe(0);
+        expect(ManaUtility.getManaValue((game.stack.objects[0] as Spell).cost)).toBe(6);
+        passPriorityRound();
+        expect([giant.damageTaken, ogre.damageTaken, opponent.life]).toEqual([1, 1, 19]);
+        const batches = gameEventManager.rules.batchesThisTurn.filter(batch => batch.some(e => e.type === RulesEventType.DamageDealt));
+        expect(batches.map(batch => batch.length)).toEqual([3]);
+    });
+
+    test("divides damage among the targets still legal after Unsummon", () => {
+        const ogre = permanent("Gray Ogre", opponent);
+        expect(game.stack.spellCast(caster, inHand("Fireball"), [ogre, opponent], 5)).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Unsummon", opponent), [ogre])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect(opponent.life).toBe(15);
+        expect(opponent.hand.objects.map(object => object.card)).toContain(ogre.card);
+    });
+
+    test("a nonzero X can be paid with zero targets", () => {
+        caster.manaPool[ManaColour.R] = 4;
+        const fireball = inHand("Fireball");
+        new PlayerActions.PlayCard(fireball).perform(caster);
+        game.pendingSpellXChoice.submit(caster, 3);
+        game.pendingTargetCountChoice.submit(caster, 0);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        expect(game.stack.objects[0]).toMatchObject({ chosenX: 3, targets: [] });
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(fireball.card);
+        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.DamageDealt)).toEqual([]);
+    });
+
+    test.each([0, 1])("two targets with X of %i take no damage", x => {
+        caster.manaPool[ManaColour.R] = x + 2;
+        new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
+        game.pendingSpellXChoice.submit(caster, x);
+        game.pendingTargetCountChoice.submit(caster, 2);
+        game.pendingTargeter.onTargeted([caster, opponent]);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        passPriorityRound();
+        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.DamageDealt)).toEqual([]);
+    });
+
+    test("one target takes all of X at the base cost", () => {
+        caster.manaPool[ManaColour.R] = 4;
+        new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
+        game.pendingSpellXChoice.submit(caster, 3);
+        expect(game.pendingTargetCountChoice.max).toBe(1);
+        game.pendingTargetCountChoice.submit(caster, 1);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        passPriorityRound();
+        expect(opponent.life).toBe(17);
     });
 });
 

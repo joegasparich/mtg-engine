@@ -511,6 +511,7 @@ export default class UICard extends PIXI.Container {
             const targetType = action.targets.reduce((type, target) => type | TargetTypesMap[getTargetTypeKey(target)], TargetType.None);
 
             const targeter = new UITargeter(
+                uiRoot,
                 this,
                 targetType,
                 1,

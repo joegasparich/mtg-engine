@@ -1493,6 +1493,25 @@ describe("Word of Command", () => {
         expect(creature.power).toBe(4);
     });
 
+    test("the commanding player chooses Fireball's target count and pays for the extra target", () => {
+        startMainPhase();
+        const fireball = inHand("Fireball", opponent);
+        opponent.manaPool[ManaColour.R] = 4;
+        command();
+        game.pendingResolutionChoice.submit(caster, [fireball]);
+        game.pendingSpellXChoice.submit(caster, 2);
+        const count = game.pendingTargetCountChoice;
+        count.submit(opponent, 1);
+        count.submit(caster, null);
+        expect(game.pendingTargetCountChoice).toBe(count);
+        count.submit(caster, 2);
+        game.pendingTargeter.onTargeted([caster, opponent], caster);
+        expect(game.stack.objects[0]).toMatchObject({ caster: opponent, chosenX: 2, targets: [caster, opponent] });
+        expect(opponent.manaPool[ManaColour.R]).toBe(0);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([19, 19]);
+    });
+
     test("routes mode and additional-cost choices to the commanding player", () => {
         startMainPhase();
         const salve = inHand("Healing Salve", opponent);

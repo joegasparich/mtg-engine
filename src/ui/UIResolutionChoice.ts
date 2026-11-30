@@ -1,7 +1,7 @@
 import { setCardText } from "./cardSymbols";
 import type Player from "@engine/Player";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
-import { CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { type AnnouncedNumberChoice,CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { UICardSelection } from "@ui/UICardSelection";
 import type UIRoot from "@ui/UIRoot";
@@ -45,8 +45,8 @@ export class UIResolutionChoice {
             this.panel.append(prompt, this.confirm, accept);
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.SpellX || choice.kind === ResolutionChoiceKind.ManaAmountPayment) {
-            this.addManaAmountForm(choice);
+        if (choice.kind === ResolutionChoiceKind.SpellX || choice.kind === ResolutionChoiceKind.TargetCount || choice.kind === ResolutionChoiceKind.ManaAmountPayment) {
+            this.addNumberForm(choice);
             return;
         }
         if (choice.kind === ResolutionChoiceKind.SpellMode) {
@@ -173,13 +173,17 @@ export class UIResolutionChoice {
         this.update();
     }
 
-    private addManaAmountForm(choice: SpellXChoice | ManaAmountPaymentChoice) {
+    private addNumberForm(choice: AnnouncedNumberChoice | ManaAmountPaymentChoice) {
         const form = document.createElement("form");
         form.className = "numeric-choice-form";
-        const choosingX = choice.kind === ResolutionChoiceKind.SpellX;
-        const input = this.addNumberInput(form, choosingX ? "Value of X" : "Mana to pay", choice.max);
-        this.confirm.textContent = choosingX ? "Continue" : "Confirm payment";
-        if (choosingX && !choice.required) {
+        const labels = {
+            [ResolutionChoiceKind.SpellX]: "Value of X",
+            [ResolutionChoiceKind.TargetCount]: `Number of targets (0–${choice.max})`,
+            [ResolutionChoiceKind.ManaAmountPayment]: "Mana to pay",
+        };
+        const input = this.addNumberInput(form, labels[choice.kind], choice.max);
+        this.confirm.textContent = choice.kind === ResolutionChoiceKind.ManaAmountPayment ? "Confirm payment" : "Continue";
+        if (choice.kind !== ResolutionChoiceKind.ManaAmountPayment && !choice.required) {
             const cancel = document.createElement("button");
             cancel.type = "button";
             cancel.textContent = "Cancel";

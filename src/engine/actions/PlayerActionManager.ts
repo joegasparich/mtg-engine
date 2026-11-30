@@ -143,10 +143,11 @@ class PlayerActionManager {
         return cardActions;
     }
 
-    public canPayForSpell(object: CardObject, actor: Player, x = 0, instruction?: PlayInstruction, reserved?: CardObject) {
+    public canPayForSpell(object: CardObject, actor: Player, x = 0, instruction?: PlayInstruction, targetCount = 0, reserved?: CardObject) {
+        const cost = GameEvent_CheckManaCost.forSpell(object, x, targetCount);
         if (instruction && !game.infiniteMana)
-            return new ManaPaymentSelection(actor, instruction.allowManaSource, reserved).canPay(GameEvent_CheckManaCost.forSpell(object, x));
-        return this.canAutoPayManaCost(GameEvent_CheckManaCost.forSpell(object, x), actor);
+            return new ManaPaymentSelection(actor, instruction.allowManaSource, reserved).canPay(cost);
+        return this.canAutoPayManaCost(cost, actor);
     }
 
     public canAutoPayManaCost(cost: Readonly<ManaCost>, actor: Player, reservedManaSource?: CardObject) {

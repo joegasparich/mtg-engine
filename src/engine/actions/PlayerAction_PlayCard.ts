@@ -3,7 +3,7 @@ import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedM
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import playerActionManager,{ ActionTarget } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CastSpell,GameEvent_PlayLand } from "@engine/events";
-import { CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice,type SpellXChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { type AnnouncedNumberChoice,CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
@@ -79,7 +79,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
         // 601.2b–c: Announce X before choosing targets.
         const currentGame = game;
-        const choice: SpellXChoice = {
+        const choice: AnnouncedNumberChoice = {
             kind: ResolutionChoiceKind.SpellX, required: !!this.instruction,
             player,
             sourceName: this.object.name,
@@ -98,23 +98,17 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
     private chooseTargets(player: Player, x: number, mode?: number) {
         const target = this.object.getSpellTargeter(mode);
-        const count = this.object.withCastingX(x, () => target?.requiredCount ?? 0);
-        if (count) {
-            if (!playerActionManager.canPayForSpell(this.object, player, x, this.instruction))
-                return;
-
-            // 601.2c, 601.2h
-            playerActionManager.startTargeting(this.object, target.targetTypes, count,
-                targets => this.object.withCastingX(x, () => target.validateTargets(targets)), targets => {
-                    if (this.canPlay(player, mode))
-                        this.castSpell(player, x, targets, mode);
-                }, target.zone, {
-                    player, required: !!this.instruction, canSelectTarget: candidate => this.object.withCastingX(x, () => target.canTarget(candidate)),
-                });
+        if (!target) {
+            this.castSpell(player, x, [], mode);
             return;
         }
-
-        this.castSpell(player, x, [], mode);
+        target.chooseTargets(player, targets => {
+            if (this.canPlay(player, mode))
+                this.castSpell(player, x, targets, mode);
+        }, {
+            x, required: !!this.instruction,
+            canPayForCount: count => playerActionManager.canPayForSpell(this.object, player, x, this.instruction, count),
+        });
     }
 
     private canPlay(player: Player, mode?: number): boolean {
@@ -123,9 +117,9 @@ export class PlayerAction_PlayCard extends PlayerAction {
     }
 
     private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number) {
-        if (!playerActionManager.canPayForSpell(this.object, player, x, this.instruction))
+        if (!playerActionManager.canPayForSpell(this.object, player, x, this.instruction, targets.length))
             return;
-        const mana = GameEvent_CheckManaCost.forSpell(this.object, x);
+        const mana = GameEvent_CheckManaCost.forSpell(this.object, x, targets.length);
         const cast = (card?: CardObject) => {
             const commit = (selectedMana?: SelectedManaPayment) => gameEventManager.addEvent(
                 new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, mana, selectedMana }, this.instruction));
@@ -139,7 +133,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
             return;
         }
 
-        const options = cost.options().filter(card => playerActionManager.canPayForSpell(this.object, player, x, this.instruction, card));
+        const options = cost.options().filter(card => playerActionManager.canPayForSpell(this.object, player, x, this.instruction, targets.length, card));
         if (!options.length) return;
         game.requestResolutionChoice({
             sourceName: this.object.name, player, prompt: cost.prompt, options, count: 1,

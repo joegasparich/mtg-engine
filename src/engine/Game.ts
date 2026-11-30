@@ -96,6 +96,9 @@ export default class Game {
     get pendingSpellXChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.SpellX ? this.resolutionChoice : null;
     }
+    get pendingTargetCountChoice() {
+        return this.resolutionChoice?.kind === ResolutionChoiceKind.TargetCount ? this.resolutionChoice : null;
+    }
     get pendingSpellModeChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.SpellMode ? this.resolutionChoice : null;
     }

@@ -6,6 +6,7 @@ import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { selectPlayers } from "@engine/abilities/PlayerSelection";
 import { getSelectionZones } from "@engine/abilities/ZoneSelection";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
+import { type AnnouncedNumberChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { CardObject,Spell } from "@engine/GameObject";
@@ -17,6 +18,16 @@ import { AbilityPart } from "./AbilityPart";
 
 // 400.2: Hand and library are hidden zones.
 export type TargetZone = ZoneKind.Battlefield | ZoneKind.Stack | ZoneKind.Graveyard;
+
+export enum TargetCount {
+    Any = "Any",
+}
+
+type TargetChoiceOptions = {
+    required?: boolean;
+    x?: number;
+    canPayForCount?: (count: number) => boolean;
+};
 
 const getTargetTypesByZone: Record<TargetZone, () => readonly TargetTypeKeys[]> = {
     [ZoneKind.Battlefield]: () => [TargetTypeKeys.Permanent],
@@ -41,6 +52,7 @@ export class AbilityPart_Target extends AbilityPart {
     predicate?: CardPredicate;
 
     get requiredCount(): number {
+        if (this.count === TargetCount.Any) return 0;
         const count = typeof this.count === "number" ? this.count : resolveAbilityGrammar(this.count, this.ability);
         // 107.3g: Before a spell's X is announced, its value outside the stack is zero.
         return typeof count === "number" ? count : 0;
@@ -68,19 +80,42 @@ export class AbilityPart_Target extends AbilityPart {
         }
     }
 
-    chooseTriggerTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void) {
-        if (!this.requiredCount) {
-            finish([]);
+    chooseTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void,
+        { required = false, x = this.ability.source.chosenX, canPayForCount = () => true }: TargetChoiceOptions = {}) {
+        const source = this.ability.source;
+        const canSelectTarget = (target: ActionTarget) => source.withCastingX(x, () => this.canTarget(target));
+        const choose = (count: number) => {
+            if (!canPayForCount(count)) return;
+            if (count === 0) {
+                finish([]);
+                return;
+            }
+            playerActionManager.startTargeting(source, this.targetTypes, count,
+                targets => targets.length === count && source.withCastingX(x, () => this.validateTargets(targets)) && canPayForCount(count),
+                finish, this.zone, { player, required, canSelectTarget });
+        };
+        if (this.count !== TargetCount.Any) {
+            // 603.3d: A trigger with insufficient legal targets is removed before priority.
+            if (source.withCastingX(x, () => this.hasLegalTargets()))
+                choose(source.withCastingX(x, () => this.requiredCount));
             return;
         }
-        // 603.3d: A trigger with insufficient legal targets is removed before priority.
-        if (!this.hasLegalTargets())
-            return;
 
-        playerActionManager.startTargeting(this.ability.source, this.targetTypes, this.requiredCount,
-            targets => this.validateTargets(targets), finish, this.zone, {
-                player, required: true, canSelectTarget: target => this.canTarget(target),
-            });
+        // 601.2c: Announce a variable target count before choosing the individual targets.
+        let max = [...this.candidates()].filter(canSelectTarget).length;
+        while (max > 0 && !canPayForCount(max)) max--;
+        if (max === 0) {
+            choose(0);
+            return;
+        }
+        const currentGame = game;
+        const choice: AnnouncedNumberChoice = {
+            kind: ResolutionChoiceKind.TargetCount, player, sourceName: source.name, required, max,
+            submit: (actor, count) => currentGame.submitResolutionChoice(choice, actor,
+                () => count === null ? !required : Number.isSafeInteger(count) && count >= 0 && count <= max && canPayForCount(count),
+                () => { if (count !== null) choose(count); }),
+        };
+        currentGame.openResolutionChoice(choice);
     }
 
     hasLegalTargets(instruction?: PlayInstruction): boolean {
@@ -110,7 +145,8 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     validateTargets(targets: readonly ActionTarget[]): boolean {
-        return targets.length === this.requiredCount && new Set(targets).size === targets.length && targets.every(target => this.canTarget(target));
+        return (this.count === TargetCount.Any || targets.length === this.requiredCount)
+            && new Set(targets).size === targets.length && targets.every(target => this.canTarget(target));
     }
 
     applyLegalTargets(targets: readonly ActionTarget[]): boolean {

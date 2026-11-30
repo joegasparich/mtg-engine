@@ -21,6 +21,7 @@ import { bindPartConfig } from "./bindPartConfig";
 import.meta.glob("./parts/**/*.ts", { eager: true });
 
 export type GrammarKey = string;
+export type AbilityAmount = number | GrammarKey | { countFrom: GrammarKey };
 export const HardcodedSignals = {
     SpellResolve: "SPELL_RESOLVE",
 };
@@ -123,6 +124,13 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     }
 
     return result;
+}
+
+export function resolveAbilityAmount(amount: AbilityAmount, ability: Ability): number | undefined {
+    if (typeof amount === "number") return amount;
+    if (typeof amount === "object") return ability.slate[amount.countFrom]?.length ?? 0;
+    const value = resolveAbilityGrammar(amount, ability);
+    return typeof value === "number" ? value : undefined;
 }
 
 export function resolveAbilityGrant(ability: Ability, grant: GrammarKey | AbilityDef, passValues?: readonly string[]): AbilityDef | undefined {

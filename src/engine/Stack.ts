@@ -62,7 +62,7 @@ export class Stack extends Zone<Spell | StackAbility> {
         const cost = handObject.getCastingCost(chosenMode);
         if (cost ? !cost.options().includes(payment.card) : payment.card !== undefined)
             return false;
-        const manaCost = instruction ? GameEvent_CheckManaCost.forSpell(handObject, chosenX) : undefined;
+        const manaCost = instruction ? GameEvent_CheckManaCost.forSpell(handObject, chosenX, targets.length) : undefined;
         if (instruction && (instruction.source !== this.resolvingSpell || instruction.card !== handObject)) return false;
         if (instruction && !game.infiniteMana && (!payment.selectedMana
             || !new ManaPaymentSelection(caster, instruction.allowManaSource, payment.card).validate(manaCost, payment.selectedMana))) return false;

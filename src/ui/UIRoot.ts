@@ -59,18 +59,17 @@ export class UITargeter {
     targetType: TargetType;
     count: number;
 
-    target: UITarget;
-    private readonly selected: ActionTarget[] = [];
+    private readonly selectedArrows = new Map<ActionTarget, PIXI.Graphics>();
     readonly cardSelection?: UICardSelection;
 
-    arrow: PIXI.Graphics;
+    private readonly cursorArrow: PIXI.Graphics;
     playerAreas: PIXI.Graphics[] = [];
 
     validateTargets: (targets: ActionTarget[]) => boolean;
     onTargeted: (targets: ActionTarget[]) => void;
     onCancelled: () => void;
 
-    constructor(source: UICard, targetType: TargetType, count: number, validateTargets: (target: ActionTarget[]) => boolean, onTargeted: (targets: ActionTarget[]) => void, onCancelled: (() => void) | null,
+    constructor(private readonly root: UIRoot, source: UICard, targetType: TargetType, count: number, validateTargets: (target: ActionTarget[]) => boolean, onTargeted: (targets: ActionTarget[]) => void, onCancelled: (() => void) | null,
         private readonly canSelectTarget?: Targeter["canSelectTarget"], private readonly required = false) {
         this.source = source;
         this.sourceObject = source?.object;
@@ -80,22 +79,7 @@ export class UITargeter {
         this.onTargeted = onTargeted;
         this.onCancelled = onCancelled;
 
-        this.arrow = new PIXI.Graphics();
-        this.arrow.eventMode = "none";
-        pixi.stage.addChild(this.arrow);
-
-        this.arrow.onRender = () => {
-            const p1 = this.source?.getGlobalPosition() ?? new PIXI.Point(pixi.screen.width / 2, pixi.screen.height / 2);
-            const p2 = this.target ? this.target.getGlobalPosition() : uiRoot.mousePos;
-
-            drawArrow(this.arrow, p1, p2, {
-                color: 0xff0000,
-                lineWidth: 5,
-                arrowheadLength: 25,
-                arrowheadAngle: Math.PI / 6,
-                alpha: 0.8
-            });
-        };
+        this.cursorArrow = this.createArrow();
 
         if ((targetType & (TargetType.Permanent | TargetType.Spell)) !== 0) {
             uiEventManager.on(UIEventType.CardClicked, this.onCardTargetClicked);
@@ -113,13 +97,33 @@ export class UITargeter {
                 area.eventMode = "static";
                 area.on('pointerup', this.onPlayerAreaClicked);
                 this.playerAreas.push(area);
-                uiRoot.playerToUIPlayer.get(player).addChild(area);
+                this.root.playerToUIPlayer.get(player).addChild(area);
             }
         }
 
         pixi.stage.on('pointerup', this.onStagePointerUp);
         gameEventManager.onPerformed(GameEventType.StepEnd, this.remove);
         this.stopWatchingSource = gameEventManager.rules.on(RulesEventType.ZoneChanged, this.onSourceMoved);
+    }
+
+    private createArrow(target?: UITarget) {
+        const arrow = pixi.stage.addChild(new PIXI.Graphics());
+        arrow.eventMode = "none";
+        arrow.onRender = () => {
+            const start = this.source?.getGlobalPosition() ?? new PIXI.Point(pixi.screen.width / 2, pixi.screen.height / 2);
+            const tip = target?.getGlobalPosition() ?? this.root.mousePos;
+            drawArrow(arrow, start, tip, {
+                color: 0xff0000, lineWidth: 5, arrowheadLength: 25, arrowheadAngle: Math.PI / 6,
+                alpha: !target && this.selectedArrows.size > 0 ? 0.4 : 0.8,
+            });
+        };
+        return arrow;
+    }
+
+    private clearSelectedArrows() {
+        for (const arrow of this.selectedArrows.values())
+            arrow.destroy();
+        this.selectedArrows.clear();
     }
 
     @autobind
@@ -144,7 +148,7 @@ export class UITargeter {
         if ((this.targetType & clickedType) === 0)
             return;
 
-        const uiCard = uiRoot.getCardView(event.object);
+        const uiCard = this.root.getCardView(event.object);
 
         if (uiCard)
             this.select(event.object, uiCard);
@@ -166,13 +170,12 @@ export class UITargeter {
         const cards = [...game.players.flatMap(player => player.battlefield.objects),
             ...game.stack.objects.filter(object => object instanceof CardObject)];
         this.cardSelection.setCards(cards.filter(card => this.canSelectTarget(card)),
-            this.selected.filter(target => target instanceof CardObject));
+            [...this.selectedArrows.keys()].filter(target => target instanceof CardObject));
     }
 
     private select(target: ActionTarget, view: UITarget) {
         if (this.count === 1) {
             if (this.validateTargets([target])) {
-                this.target = view;
                 this.onTargeted([target]);
             } else {
                 this.updateCardSelection();
@@ -184,20 +187,20 @@ export class UITargeter {
             return;
         }
 
-        const index = this.selected.indexOf(target);
-        if (index >= 0) {
-            this.selected.splice(index, 1);
-            this.target = undefined;
+        const arrow = this.selectedArrows.get(target);
+        if (arrow) {
+            arrow.destroy();
+            this.selectedArrows.delete(target);
         } else {
-            this.selected.push(target);
-            this.target = view;
+            this.selectedArrows.set(target, this.createArrow(view));
         }
-        if (this.selected.length === this.count) {
-            if (this.validateTargets(this.selected)) {
-                this.onTargeted([...this.selected]);
+        if (this.selectedArrows.size === this.count) {
+            const targets = [...this.selectedArrows.keys()];
+            if (this.validateTargets(targets)) {
+                this.onTargeted(targets);
                 return;
             }
-            this.selected.length = 0;
+            this.clearSelectedArrows();
         }
         this.updateCardSelection();
     }
@@ -207,7 +210,8 @@ export class UITargeter {
         gameEventManager.offPerformed(GameEventType.StepEnd, this.remove);
         this.stopWatchingSource();
         pixi.stage.off('pointerup', this.onStagePointerUp);
-        pixi.stage.removeChild(this.arrow);
+        this.cursorArrow.destroy();
+        this.clearSelectedArrows();
 
         if ((this.targetType & TargetType.Player) != 0) {
             for (const area of this.playerAreas) {
@@ -330,6 +334,7 @@ export default class UIRoot extends PIXI.Container {
             }
 
             const targeter = this.targetPicker = new UITargeter(
+                this,
                 this.getCardView(request.source),
                 request.targetType,
                 request.count,

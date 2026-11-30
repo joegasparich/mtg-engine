@@ -1,6 +1,7 @@
 import { RulesEventType } from "@engine/events/RulesEvent";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { makeAbility } from "@engine/abilities";
+import { TargetCount } from "@engine/abilities/parts/AbilityPart_Target";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetType,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CastSpell,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_PlayLand,GameEvent_SacrificePermanent } from "@engine/events";
@@ -26,6 +27,40 @@ function addForestToHand(owner: Player) {
     const forest = addTestCard(cardData[FOREST], owner, owner.hand);
     return forest;
 }
+
+test("a variable target count can be cancelled and locks the number of distinct targets for this cast", () => {
+    const other = game.addPlayer([]);
+    startMainPhase();
+    const spell = addTestCard({
+        ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{G}",
+        abilities: [{ parts: { AbilityPart_Target: { count: TargetCount.Any, validTargets: [TargetTypeKeys.Player], saveAs: "PLAYERS" } } }],
+    }, player, player.hand);
+    const forest = addTestCard(cardData[FOREST], player, player.battlefield);
+    const action = new PlayerActions.PlayCard(spell);
+    action.perform(player);
+    const first = game.pendingTargetCountChoice;
+    expect(first.max).toBe(2);
+    first.submit(other, 1);
+    for (const invalid of [-1, 0.5, 3, NaN]) first.submit(player, invalid);
+    expect(game.pendingTargetCountChoice).toBe(first);
+    first.submit(player, null);
+    expect(game.hasPendingPlayerInput).toBe(false);
+    expect(forest.tapped).toBe(false);
+    expect(spell.zone).toBe(player.hand);
+
+    action.perform(player);
+    first.submit(player, 0);
+    game.pendingTargetCountChoice.submit(player, 2);
+    const targets = game.pendingTargeter;
+    expect(targets.count).toBe(2);
+    targets.onTargeted([player]);
+    targets.onTargeted([player, player]);
+    expect(game.pendingTargeter).toBe(targets);
+    expect(forest.tapped).toBe(false);
+    targets.onTargeted([player, other]);
+    expect(forest.tapped).toBe(true);
+    expect(game.stack.objects[0].targets).toEqual([player, other]);
+});
 
 test("shows each mode, rejects unavailable choices, and can cancel before choosing targets", () => {
     const other = game.addPlayer([]);
