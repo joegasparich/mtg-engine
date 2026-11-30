@@ -263,6 +263,89 @@ describe("Dwarven Warriors", () => {
     });
 });
 
+describe("Earthbind", () => {
+    beforeEach(() => startMainPhase());
+
+    test("its trigger deals 2 and removes flying until a newer grant or the Aura leaves", () => {
+        const flyer = permanent("Air Elemental", opponent);
+        const aura = enchant("Earthbind", flyer);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(flyer.damageTaken).toBe(0);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(true);
+        passPriorityRound();
+        expect(flyer.damageTaken).toBe(2);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(false);
+
+        const flight = enchant("Flight", flyer);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(true);
+        moveTestCard(flight, caster.graveyard);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(false);
+        moveTestCard(aura, caster.graveyard);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(true);
+    });
+
+    test("enchanting a creature without flying creates no trigger", () => {
+        const giant = permanent("Hill Giant");
+        expect(enchant("Earthbind", giant).attachedTo).toBe(giant);
+        expect(game.stack.objects).toHaveLength(0);
+        enchant("Flight", giant);
+        expect(giant.hasKeyword(Keyword.Flying)).toBe(true);
+        expect(giant.damageTaken).toBe(0);
+    });
+
+    test("losing flying in response to the trigger prevents both effects", () => {
+        const giant = permanent("Hill Giant");
+        const flight = enchant("Flight", giant);
+        const aura = enchant("Earthbind", giant);
+        const originalAbilities = [...aura.abilities];
+        expect(game.stack.objects).toHaveLength(1);
+        moveTestCard(flight, caster.graveyard);
+        passPriorityRound();
+        expect(giant.damageTaken).toBe(0);
+        expect(aura.abilities).toEqual(originalAbilities);
+    });
+
+    test("removing the Aura in response still deals damage to its last enchanted creature", () => {
+        const flyer = permanent("Dragon Whelp");
+        const aura = enchant("Earthbind", flyer);
+        moveTestCard(aura, caster.graveyard);
+        passPriorityRound();
+        expect(flyer.damageTaken).toBe(2);
+        expect(flyer.hasKeyword(Keyword.Flying)).toBe(true);
+    });
+});
+
+describe("Earthquake", () => {
+    beforeEach(() => startMainPhase());
+
+    test("pays the announced X and damages each player and each creature without flying on resolution", () => {
+        const giant = permanent("Hill Giant");
+        const ogre = permanent("Gray Ogre", opponent);
+        const whelp = permanent("Dragon Whelp", opponent);
+        const jumping = permanent("Earth Elemental");
+        caster.manaPool[ManaColour.R] = 1;
+        caster.manaPool[ManaColour.G] = 2;
+        new PlayerActions.PlayCard(inHand("Earthquake")).perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(2);
+        game.pendingSpellXChoice.submit(caster, 2);
+        expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
+        expect(game.stack.spellCast(opponent, inHand("Jump", opponent), [jumping])).toBe(true);
+        passPriorityRound();
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([18, 18]);
+        expect(giant.damageTaken).toBe(2);
+        expect(opponent.graveyard.objects.map(object => object.card)).toContain(ogre.card);
+        expect([whelp.damageTaken, jumping.damageTaken]).toEqual([0, 0]);
+    });
+
+    test("X of zero deals no damage", () => {
+        const giant = permanent("Hill Giant");
+        expect(game.stack.spellCast(caster, inHand("Earthquake"), [], 0)).toBe(true);
+        passPriorityRound();
+        expect([caster.life, opponent.life, giant.damageTaken]).toEqual([20, 20, 0]);
+    });
+});
+
 test("Ironclaw Orcs can block only attackers whose current power is below two", () => {
     const attacker = permanent("Gray Ogre");
     const orcs = permanent("Ironclaw Orcs", opponent);

@@ -67,6 +67,7 @@ export type CardPredicate = {
     power?: NumericComparison;
     toughness?: NumericComparison;
     cardType?: CardType;
+    keyword?: Keyword;
     anyOf?: readonly CardPredicate[];
     noneOf?: readonly CardPredicate[];
     onBattlefield?: boolean;

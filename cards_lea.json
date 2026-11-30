@@ -2723,6 +2723,41 @@
         "toughness": 5
     },
     {
+        "name": "Earthbind",
+        "image_url": "https://cards.scryfall.io/large/front/a/6/a6d492b7-b0b3-420e-8d00-6dacb11de77e.jpg",
+        "oracle_text": "Enchant creature\nWhen this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature and this Aura gains \"Enchanted creature loses flying.\"",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{R}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "parts": {
+                "AbilityPart_Trigger_Enters": { "subject": "THIS" },
+                "AbilityPart_Condition": { "target": "THIS.attachedTo", "predicate": { "onBattlefield": true, "keyword": "flying" } },
+                "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "THIS.attachedTo", "amount": 2 }] },
+                "AbilityPart_GrantAbility": { "on": "THIS", "grant": { "rulesText": "Enchanted creature loses flying.", "parts": {
+                    "AbilityPart_RemoveKeywordContinuously": { "permanentsFrom": "THIS.attachedTo", "keyword": "flying" }
+                } } }
+            } }
+        ]
+    },
+    {
+        "name": "Earthquake",
+        "image_url": "https://cards.scryfall.io/large/front/c/0/c004131e-ed0e-4515-bada-54c53c0ebe4d.jpg",
+        "oracle_text": "Earthquake deals X damage to each creature without flying and each player.",
+        "types": ["Sorcery"],
+        "cost": "{X}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_SelectObjects": { "inSignal": "SPELL_RESOLVE", "zone": "battlefield",
+                "predicate": { "cardType": "Creature", "noneOf": [{ "keyword": "flying" }] }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
+            "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+            "AbilityPart_Effect_DealDamage": { "inSignal": "DAMAGE", "source": "THIS", "assignments": [
+                { "target": "CREATURES", "amount": "THIS.chosenX" },
+                { "target": "PLAYERS", "amount": "THIS.chosenX" }
+            ] }
+        } }]
+    },
+    {
         "name": "Fire Elemental",
         "image_url": "https://cards.scryfall.io/large/front/4/1/41576f05-881a-49ab-ab59-a1a911f7ad04.jpg",
         "oracle_text": "",

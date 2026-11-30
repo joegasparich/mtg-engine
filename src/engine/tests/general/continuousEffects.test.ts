@@ -1,6 +1,7 @@
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import { makeAbility } from "@engine/abilities";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
+import { snapshotCardState } from "@engine/CardState";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { modifyPowerToughness } from "@engine/effects/PowerToughness";
 import { GameEvent_DeclareAttacker } from "@engine/events";
@@ -12,6 +13,30 @@ import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/t
 import { ZoneKind } from "@engine/Zone";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
+
+test("continuous keyword removal follows its selection and preserves unrelated abilities", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const angel = cardData.find(card => card.name === "Serra Angel");
+    const first = addTestCard(angel, player, player.battlefield);
+    const second = addTestCard(angel, player, player.battlefield);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, predicate: { tapped: true }, saveAs: "TAPPED" },
+        AbilityPart_RemoveKeywordContinuously: { permanentsFrom: "TAPPED", keyword: Keyword.Vigilance },
+    } }] }, player, player.battlefield);
+    const beforeRemoval = snapshotCardState(first);
+    first.tapped = true;
+    second.tapped = true;
+    const vigilant = { keyword: Keyword.Vigilance };
+    expect(matchesCardPredicate(beforeRemoval, vigilant)).toBe(true);
+    expect(matchesCardPredicate(first, vigilant)).toBe(false);
+    expect(second.hasKeyword(Keyword.Vigilance)).toBe(false);
+    expect(first.hasKeyword(Keyword.Flying)).toBe(true);
+    first.tapped = false;
+    expect(first.hasKeyword(Keyword.Vigilance)).toBe(true);
+    moveTestCard(source, player.graveyard);
+    expect(second.hasKeyword(Keyword.Vigilance)).toBe(true);
+});
 
 test("control and permission to attack with defender follow a live selection of multiple permanents", () => {
     Game.init();

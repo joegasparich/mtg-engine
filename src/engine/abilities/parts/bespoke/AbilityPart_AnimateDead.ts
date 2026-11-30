@@ -11,7 +11,7 @@ import { game } from "@engine/Game";
 import { CardObject,Permanent,type Spell } from "@engine/GameObject";
 import { Battlefield,Graveyard,ZoneKind } from "@engine/Zone";
 import { type AbilityDef,CardType } from "~/defs";
-import { AbilityPart_AuraTarget } from "./AbilityPart_AuraTarget";
+import { AbilityPart_AuraTarget } from "../AbilityPart_AuraTarget";
 
 enum AnimateDeadSignal {
     Return = "RETURN",

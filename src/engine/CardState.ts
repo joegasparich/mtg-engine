@@ -15,6 +15,7 @@ export function readCardState(card: CardObject) {
         onBattlefield: card.zone instanceof Battlefield,
         get manaValue() { return ManaUtility.getManaValue(cost); },
         get hasManaAbility() { return abilities.some(ability => ability.def.isManaAbility); },
+        get keywords() { return abilities.flatMap(ability => ability.def.keyword ? [ability.def.keyword] : []); },
         get attackedThisTurn() { return permanent?.attackedThisTurn; },
         get controlledSinceTurnStart() { return permanent?.controlledSinceTurnStart; },
         get tapped() { return permanent?.tapped; },

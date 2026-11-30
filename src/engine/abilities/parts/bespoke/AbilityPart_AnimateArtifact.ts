@@ -3,7 +3,7 @@ import { change,Layer } from "@engine/effects/Layers";
 import { Permanent } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import { CardType } from "~/defs";
-import { AbilityPart } from "./AbilityPart";
+import { AbilityPart } from "../AbilityPart";
 
 @RegisterAbilityPart
 export class AbilityPart_AnimateArtifact extends AbilityPart {
