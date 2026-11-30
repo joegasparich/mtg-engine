@@ -1254,3 +1254,64 @@ describe("Scavenging Ghoul", () => {
         expect(returned.counters.size).toBe(0);
     });
 });
+
+describe("Sengir Vampire", () => {
+    test("flies and gains one counter per qualifying death, even when another source finishes the creature", () => {
+        startMainPhase();
+        const vampire = permanent("Sengir Vampire");
+        const otherVampire = permanent("Sengir Vampire", opponent);
+        const wall = permanent("Wall of Air", opponent);
+        expect(vampire.hasKeyword(Keyword.Flying)).toBe(true);
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, wall, 1));
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, wall, 1));
+        gameEventManager.addEvent(new GameEvent_DealDamage(permanent("Scathe Zombies"), wall, 3));
+        expect(game.stack.objects).toHaveLength(1);
+        expect(vampire.power).toBe(4);
+        passPriorityRound();
+        expect(vampire.counters.get(CounterKind.PlusOnePlusOne)).toBe(1);
+        expect([vampire.power, vampire.toughness]).toEqual([5, 5]);
+        expect(otherVampire.counters.size).toBe(0);
+    });
+
+    test("ignores prevented damage, damage from a previous turn, and damage to a creature that left and returned", () => {
+        startMainPhase();
+        const vampire = permanent("Sengir Vampire");
+        const bear = permanent("Grizzly Bears", opponent);
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, bear, 1));
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(bear));
+        expect(game.stack.objects).toHaveLength(0);
+
+        const knight = permanent("White Knight", opponent);
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, knight, 1));
+        expect(knight.damageTaken).toBe(0);
+        gameEventManager.addEvent(new GameEvent_SacrificePermanent(opponent, knight));
+        expect(game.stack.objects).toHaveLength(0);
+
+        const zombie = permanent("Scathe Zombies");
+        gameEventManager.addEvent(new GameEvent_DealDamage(vampire, zombie, 1));
+        const returned = moveTestCard(moveTestCard(zombie, caster.hand), caster.battlefield);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(returned));
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("simultaneous deaths trigger for each damaged creature, and a returning Vampire gets no counters from those triggers", () => {
+        startMainPhase();
+        const vampire = permanent("Sengir Vampire");
+        const first = permanent("Grizzly Bears");
+        const second = permanent("Grizzly Bears", opponent);
+        gameEventManager.performSimultaneous([
+            new GameEvent_DealDamage(vampire, first, 1),
+            new GameEvent_DealDamage(vampire, second, 1),
+        ]);
+        gameEventManager.performSimultaneous([first, second, vampire].map(card => new GameEvent_DestroyPermanent(card)));
+        chooseEarliestTimestamps(caster, first);
+        keepGraveyardOrder(caster);
+        game.checkState();
+        expect(game.stack.objects).toHaveLength(2);
+        const returned = moveTestCard(caster.graveyard.objects.find(card => card.name === "Sengir Vampire"), caster.battlefield);
+        passPriorityRound();
+        passPriorityRound();
+        expect(returned.counters.size).toBe(0);
+    });
+});

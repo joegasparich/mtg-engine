@@ -1,7 +1,7 @@
 import { makeAbility } from "@engine/abilities";
 import Card from "@engine/Card";
 import { change,Layer } from "@engine/effects/Layers";
-import { GameEvent_ChangeCardZone,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
+import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
@@ -116,4 +116,25 @@ test("a departure predicate reads tap status and sacrifice restrictions before t
     moveTestCard(addTestCard(bear, player, player.battlefield), player.graveyard);
     ability.fireSignal("default");
     expect(ability.slate.MATCHES).toEqual([1]);
+});
+
+test("damage queries distinguish the source, the recipient, and the number of damage events", () => {
+    const [player, opponent] = game.players;
+    const source = addTestCard(bear, player, player.battlefield);
+    const other = addTestCard(bear, opponent, opponent.battlefield);
+    const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
+        event: { type: RulesEventType.DamageDealt, source: "THIS", recipient: "RECIPIENT" }, saveAs: "HITS",
+    } } }, source);
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, opponent, 3));
+    gameEventManager.addEvent(new GameEvent_DealDamage(other, opponent, 1));
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, other, 1));
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, opponent, 2));
+    for (const [recipient, count] of [[opponent, 2], [other, 1], [player, 0]] as const) {
+        ability.slate.RECIPIENT = [recipient];
+        ability.fireSignal("default");
+        expect(ability.slate.HITS).toEqual([count]);
+    }
+    delete ability.slate.RECIPIENT;
+    ability.fireSignal("default");
+    expect(ability.slate.HITS).toEqual([0]);
 });

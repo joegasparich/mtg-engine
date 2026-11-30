@@ -2409,6 +2409,24 @@
         ]
     },
     {
+        "name": "Sengir Vampire",
+        "image_url": "https://cards.scryfall.io/large/front/1/2/12c3e451-ed04-4ae5-8d6e-5bdde69d960d.jpg?1783919519",
+        "oracle_text": "Flying\nWhenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Vampire"],
+        "cost": "{3}{B}{B}",
+        "power": 4,
+        "toughness": 4,
+        "abilities": [
+            { "keyword": "flying" },
+            { "parts": {
+                "AbilityPart_Trigger_Dies": { "subject": { "cardType": "Creature" }, "storeAs": "DYING" },
+                "AbilityPart_EventCondition": { "event": { "type": "DamageDealt", "source": "THIS", "recipient": "DYING" } },
+                "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+1" }
+            } }
+        ]
+    },
+    {
         "name": "Sinkhole",
         "image_url": "https://cards.scryfall.io/large/front/8/7/875737f1-bc26-42a4-ac8f-a2dc8bd55e43.jpg?1664925393",
         "oracle_text": "Destroy target land.",

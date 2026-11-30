@@ -14,11 +14,11 @@ declare global {
 
 const playtestDeck = Object.entries({
     Swamp: 24,
-    "Scavenging Ghoul": 8,
-    "Nether Shadow": 8,
-    Sacrifice: 6,
-    Pestilence: 4,
-    "Dark Ritual": 6,
+    "Sengir Vampire": 8,
+    "Hypnotic Specter": 8,
+    "Scavenging Ghoul": 4,
+    Sacrifice: 4,
+    "Dark Ritual": 8,
     "Raise Dead": 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
