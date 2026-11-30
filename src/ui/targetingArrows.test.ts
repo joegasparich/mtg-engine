@@ -7,7 +7,8 @@ import * as drawing from "./drawUtility";
 import type UICard from "./UICard";
 import { UIPlayer } from "./UIPlayer";
 import type UIRoot from "./UIRoot";
-import { pixi,UITargeter } from "./UIRoot";
+import { pixi } from "./UIRoot";
+import { UITargeter } from "./UITargeter";
 
 test("targeting keeps an arrow on every selected card and player while the cursor moves", () => {
     Game.init();
@@ -15,17 +16,21 @@ test("targeting keeps an arrow on every selected card and player while the curso
     const opponent = game.addPlayer([]);
     const creature = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
     const cardView = new Container() as UICard;
-    const source = new Container() as UICard;
+    const layer = new Container();
+    const source = layer.addChild(new Container()) as UICard;
+    layer.addChild(cardView);
     const players = new Map([
         [caster, new UIPlayer(caster, new Point(200, 400), 0)],
         [opponent, new UIPlayer(opponent, new Point(200, 0), 180)],
     ]);
     const mousePos = new Point(100, 100);
-    const root = { getCardView: () => cardView, playerToUIPlayer: players, mousePos } as UIRoot;
+    const root = { getCardView: (card: typeof creature) => card === creature ? cardView : source, playerToUIPlayer: players, mousePos } as UIRoot;
     const submit = vi.fn();
     const draw = vi.spyOn(drawing, "drawArrow");
-    const picker = new UITargeter(root, source, TargetType.Permanent | TargetType.Player, 3,
-        targets => targets.length === 3, targets => { submit(targets); picker.remove(); }, null, () => true);
+    const picker = new UITargeter(root, {
+        source: addTestCard(cardData[GRIZZLY_BEARS], caster, caster.hand), targetType: TargetType.Permanent | TargetType.Player, count: 3,
+        validateTargets: targets => targets.length === 3, canSelectTarget: () => true, onTargeted: submit, player: caster,
+    }, () => {});
     const clickPlayer = (area: Graphics) => {
         const event = new FederatedPointerEvent(null);
         event.button = 0;
@@ -52,7 +57,7 @@ test("targeting keeps an arrow on every selected card and player while the curso
         expect(endpoints()).toEqual([[240, 180], [200, 0]]);
         picker.cardSelection.toggle(creature);
         clickPlayer(picker.playerAreas[0]);
-        expect(submit).toHaveBeenCalledWith([opponent, creature, caster]);
+        expect(submit).toHaveBeenCalledWith([opponent, creature, caster], caster);
         expect(endpoints()).toEqual([]);
     } finally {
         if (!submit.mock.calls.length) picker.remove();

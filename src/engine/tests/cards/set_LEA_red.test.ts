@@ -874,3 +874,152 @@ test("Tunnel destroys a Wall through its regeneration shield", () => {
     passPriorityRound();
     expect(caster.graveyard.objects.map(object => object.card)).toContain(wall.card);
 });
+
+describe("Fork", () => {
+    beforeEach(() => startMainPhase());
+
+    test("casts for {R}{R}, copies the opponent's selected mode, and lets the copy be countered independently", () => {
+        const fork = inHand("Fork");
+        expect(fork.canPlay()).toBe(false);
+        expect(game.stack.spellCast(opponent, inHand("Healing Salve", opponent), [opponent], 0, 0)).toBe(true);
+        const [salve] = game.stack.objects as Spell[];
+        caster.manaPool[ManaColour.R] = 2;
+        new PlayerActions.PlayCard(fork).perform(caster);
+        game.pendingTargeter.onTargeted([salve]);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        passPriorityRound();
+
+        const choice = game.pendingTargeter;
+        expect(choice.originalTargets).toEqual([opponent]);
+        expect([caster, opponent].every(choice.canSelectTarget)).toBe(true);
+        choice.onTargeted([caster], opponent);
+        expect(game.pendingTargeter).toBe(choice);
+        choice.onTargeted([caster], caster);
+        const copy = game.stack.objects.at(-1) as Spell;
+        expect(copy.owner).toBe(caster);
+        expect(copy.controller).toBe(caster);
+        expect(copy.colours).toEqual(new Set(["R"]));
+        expect(copy.cost).toEqual(salve.cost);
+        expect(copy.chosenMode).toBe(0);
+        expect(copy.targets).toEqual([caster]);
+        expect(salve.targets).toEqual([opponent]);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([fork.card]);
+
+        expect(game.stack.spellCast(opponent, inHand("Blue Elemental Blast", opponent), [copy], 0, 0)).toBe(true);
+        passPriorityRound();
+        expect(game.stack.objects).toEqual([salve]);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([fork.card]);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([20, 23]);
+    });
+
+    test("a copied Fireball keeps X and its target count, and may keep an illegal target while changing another", () => {
+        const ogre = permanent("Gray Ogre");
+        expect(game.stack.spellCast(opponent, inHand("Fireball", opponent), [ogre, caster], 5)).toBe(true);
+        const [fireball] = game.stack.objects as Spell[];
+        expect(game.stack.spellCast(caster, inHand("Fork"), [fireball])).toBe(true);
+        moveTestCard(ogre, caster.graveyard);
+        passPriorityRound();
+
+        const choice = game.pendingTargeter;
+        expect(choice.originalTargets).toEqual([ogre, caster]);
+        expect(choice.canSelectTarget(ogre)).toBe(false);
+        for (const invalid of [[opponent], [opponent, opponent], [opponent, ogre]]) {
+            choice.onTargeted(invalid, caster);
+            expect(game.pendingTargeter).toBe(choice);
+        }
+        choice.onTargeted([ogre, opponent], caster);
+        const copy = game.stack.objects.at(-1) as Spell;
+        expect(copy.chosenX).toBe(5);
+        expect(copy.cost).toEqual(fireball.cost);
+        expect(fireball.targets).toEqual([ogre, caster]);
+        passPriorityRound();
+        expect(opponent.life).toBe(15);
+        passPriorityRound();
+        expect(caster.life).toBe(15);
+    });
+
+    test("a copied Counterspell can target the original Counterspell or the resolving Fork", () => {
+        expect(game.stack.spellCast(caster, inHand("Lightning Bolt"), [opponent])).toBe(true);
+        const [bolt] = game.stack.objects;
+        expect(game.stack.spellCast(opponent, inHand("Counterspell", opponent), [bolt])).toBe(true);
+        const counter = game.stack.objects.at(-1);
+        expect(game.stack.spellCast(caster, inHand("Fork"), [counter])).toBe(true);
+        const fork = game.stack.objects.at(-1);
+        passPriorityRound();
+        expect([bolt, counter, fork].every(game.pendingTargeter.canSelectTarget)).toBe(true);
+        game.pendingTargeter.onTargeted([counter], caster);
+        passPriorityRound();
+        expect(game.stack.objects).toEqual([bolt]);
+        passPriorityRound();
+        expect(opponent.life).toBe(17);
+    });
+
+    test("uses the copy's colour when checking protection, including a colour word changed on Fork", () => {
+        const ogre = permanent("Gray Ogre");
+        const giant = permanent("Hill Giant");
+        const alternative = permanent("Ironclaw Orcs");
+        enchant("Red Ward", ogre);
+        expect(game.stack.spellCast(opponent, inHand("Death Ward", opponent), [giant])).toBe(true);
+        const [ward] = game.stack.objects;
+        expect(game.stack.spellCast(caster, inHand("Fork"), [ward])).toBe(true);
+        const firstFork = game.stack.objects.at(-1);
+        expect(game.stack.spellCast(caster, inHand("Fork"), [ward])).toBe(true);
+        passPriorityRound();
+        expect([giant, alternative].every(game.pendingTargeter.canSelectTarget)).toBe(true);
+        expect(game.pendingTargeter.canSelectTarget(ogre)).toBe(false);
+        game.pendingTargeter.onTargeted([giant], caster);
+        passPriorityRound();
+
+        expect(game.stack.spellCast(opponent, inHand("Sleight of Mind", opponent), [firstFork])).toBe(true);
+        passPriorityRound();
+        game.pendingColourChoice.submit(opponent, "R");
+        game.pendingColourChoice.submit(opponent, "G");
+        passPriorityRound();
+        expect(game.pendingTargeter.canSelectTarget(ogre)).toBe(true);
+        game.pendingTargeter.onTargeted([ogre], caster);
+        expect((game.stack.objects.at(-1) as Spell).colours).toEqual(new Set(["G"]));
+    });
+
+    test("a copied Raise Dead uses its controller's graveyard for replacement targets", () => {
+        const oldTarget = addTestCard(def("Gray Ogre"), opponent, opponent.graveyard);
+        const other = addTestCard(def("Hill Giant"), opponent, opponent.graveyard);
+        const replacement = addTestCard(def("Ironclaw Orcs"), caster, caster.graveyard);
+        expect(game.stack.spellCast(opponent, inHand("Raise Dead", opponent), [oldTarget])).toBe(true);
+        expect(game.stack.spellCast(caster, inHand("Fork"), [game.stack.objects[0]])).toBe(true);
+        passPriorityRound();
+        const picker = game.pendingTargeter;
+        expect(picker.validateTargets([oldTarget])).toBe(true);
+        expect(picker.validateTargets([other])).toBe(false);
+        picker.onTargeted([replacement], caster);
+        passPriorityRound();
+        expect(caster.hand.objects.map(card => card.card)).toContain(replacement.card);
+        expect(opponent.graveyard.objects).toContain(oldTarget);
+    });
+
+    test("a zero-target Fireball is copied without opening a targeting choice", () => {
+        expect(game.stack.spellCast(caster, inHand("Fireball"), [], 3)).toBe(true);
+        const [fireball] = game.stack.objects;
+        expect(game.stack.spellCast(caster, inHand("Fork"), [fireball])).toBe(true);
+        passPriorityRound();
+        expect(game.hasPendingPlayerInput).toBe(false);
+        const copy = game.stack.objects.at(-1) as Spell;
+        expect(copy.targets).toEqual([]);
+        expect(copy.chosenX).toBe(3);
+        expect(game.stack.objects).toHaveLength(2);
+    });
+
+    test("rejects permanent spells and produces no copy if its target leaves the stack", () => {
+        expect(game.stack.spellCast(opponent, inHand("Gray Ogre", opponent))).toBe(true);
+        const [creature] = game.stack.objects;
+        const fork = inHand("Fork");
+        expect(game.stack.spellCast(caster, fork, [creature])).toBe(false);
+        expect(game.stack.spellCast(opponent, inHand("Counterspell", opponent), [creature])).toBe(true);
+        const counter = game.stack.objects.at(-1) as Spell;
+        expect(game.stack.spellCast(caster, fork, [counter])).toBe(true);
+        moveTestCard(counter, opponent.graveyard);
+        passPriorityRound();
+        expect(game.stack.objects).toEqual([creature]);
+        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.SpellCopied)).toHaveLength(0);
+    });
+});

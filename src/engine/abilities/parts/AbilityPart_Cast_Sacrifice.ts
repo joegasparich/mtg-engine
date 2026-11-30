@@ -11,7 +11,6 @@ import { AbilityPart } from "./AbilityPart";
 export class AbilityPart_Cast_Sacrifice extends AbilityPart implements CastingCost {
     predicate?: CardPredicate;
     prompt: string;
-    saveAs: string;
 
     getCastingCost() { return this; }
 
@@ -25,12 +24,7 @@ export class AbilityPart_Cast_Sacrifice extends AbilityPart implements CastingCo
 
     pay(card: CardObject) {
         const player = this.ability.source.controller;
-        if (!(card instanceof Permanent) || !this.options().includes(card)
-            || !gameEventManager.performImmediate(new GameEvent_SacrificePermanent(player, card)))
-            return false;
-
-        // 608.2h: The retired permanent retains its last battlefield characteristics.
-        this.ability.slate[this.saveAs] = [card];
-        return true;
+        return card instanceof Permanent && this.options().includes(card)
+            && gameEventManager.performImmediate(new GameEvent_SacrificePermanent(player, card));
     }
 }

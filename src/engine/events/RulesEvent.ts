@@ -1,4 +1,4 @@
-import type { CardObject,Permanent } from "@engine/GameObject";
+import type { CardObject,Permanent,Spell } from "@engine/GameObject";
 import type { CounterHolder,CounterKind } from "@engine/Counters";
 import type { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import type Player from "@engine/Player";
@@ -16,6 +16,7 @@ export enum RulesEventType {
     BecomesBlockedBy = "BecomesBlockedBy",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
+    SpellCopied = "SpellCopied",
     DamageDealt = "DamageDealt",
     LifeGained = "LifeGained",
     PlayerLost = "PlayerLost",
@@ -46,6 +47,12 @@ export interface ZoneChanged {
     readonly newObject: CardObject;
     readonly newZone: Zone;
     readonly cause: GameEvent_ChangeCardZone;
+}
+
+interface SpellCopied {
+    readonly type: RulesEventType.SpellCopied;
+    readonly original: Spell;
+    readonly copy: Spell;
 }
 
 interface BecomesTapped {
@@ -89,7 +96,7 @@ type CountersChanged = CounterChange & (
     { readonly type: RulesEventType.CountersPut } | { readonly type: RulesEventType.CountersRemoved }
 );
 
-export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
 export type PendingRulesEvent = RulesEvent | (() => RulesEvent);
 export type RecordRulesEvent = (event: PendingRulesEvent) => void;

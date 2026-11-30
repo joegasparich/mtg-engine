@@ -25,6 +25,8 @@ export enum GameEventType {
     Advance,
     PriorityChanged,
     CastSpell,
+    CopySpell,
+    CeaseToExist,
     StackAbilityChanged,
     ChangeCardZone,
     ActivateAbility,

@@ -1,6 +1,7 @@
-import { createFaceCanvas,faceValues,loadCardFace } from "./cardFace";
-import { game } from "@engine/Game";
-import type { Targeter } from "@engine/actions";
+import { createFaceCanvas,faceValues,frameLayers,loadCardFace } from "./cardFace";
+import { Point } from "pixi.js";
+import type { UITargeter } from "./UITargeter";
+import { pixi,uiRoot } from "./UIRoot";
 import type { ZoneChanged } from "@engine/events";
 import type { CardObject } from "@engine/GameObject";
 import { Exile,type Zone } from "@engine/Zone";
@@ -17,11 +18,10 @@ export class UICardPiles {
     private readonly grid = document.createElement("ul");
     private readonly closeButton = document.createElement("button");
     private pile?: CardPile;
-    private targeter?: Targeter;
+    private targeter?: UITargeter;
     private targetPiles: readonly CardPile[] = [];
-    private readonly selected = new Set<CardObject>();
 
-    constructor(private readonly onTargetingFinished: () => void) {
+    constructor() {
         this.dialog.className = "spell-target-dialog card-pile-dialog";
         this.heading.id = "card-pile-heading";
         this.dialog.setAttribute("aria-labelledby", this.heading.id);
@@ -33,6 +33,13 @@ export class UICardPiles {
         this.dialog.addEventListener("cancel", event => {
             event.preventDefault();
             this.dismiss();
+        });
+
+        this.dialog.addEventListener("pointermove", event => {
+            if (this.targeter) pixi.renderer.events.mapPositionToPoint(uiRoot.mousePos, event.clientX, event.clientY);
+        });
+        this.dialog.addEventListener("keydown", event => {
+            if (this.targeter && event.key === "Escape") this.dismiss();
         });
 
         const header = document.createElement("header");
@@ -54,26 +61,36 @@ export class UICardPiles {
     }
 
     onCardChangedZone(event: ZoneChanged) {
-        for (const pile of this.piles) {
-            if (event.oldZone === pile.zone || event.newZone === pile.zone)
-                this.updateButton(pile);
-        }
+        this.refreshZones(event.oldZone, event.newZone);
+    }
 
-        if (this.targeter?.onCancelled && this.targeter.source === event.oldObject)
-            this.dismiss();
-        else if (this.pile && (event.oldZone === this.pile.zone || event.newZone === this.pile.zone))
+    refreshZones(...zones: Zone[]) {
+        for (const pile of this.piles)
+            if (zones.includes(pile.zone)) this.updateButton(pile);
+        if (this.pile && zones.includes(this.pile.zone))
             this.renderPile();
     }
 
-    openForTargeting(targeter: Targeter): boolean {
-        const piles = this.piles.filter(pile => pile.zone.objects.some(card => this.canSelect(targeter, card)));
-        if (!piles.length)
-            return false;
-
+    openForTargeting(targeter: UITargeter) {
+        this.close();
         this.targeter = targeter;
-        this.targetPiles = piles;
-        this.open(piles[0]);
-        return true;
+        targeter.onSelectionChanged = () => { if (this.pile) this.renderPile(); };
+        this.targetPiles = this.piles.filter(pile => pile.zone.objects.some(card => targeter.canSelect(card)));
+        if (this.targetPiles.length) this.open(this.targetPiles[0]);
+        else if (targeter.request.onCancelled) targeter.cancel();
+    }
+
+    closeTargeting() {
+        if (this.targeter) this.close();
+    }
+
+    cardPosition(card: CardObject) {
+        const button = this.grid.querySelector<HTMLButtonElement>(`[data-target-id="${card.id}"]`);
+        if (!button || !this.dialog.open) return;
+        const bounds = button.getBoundingClientRect();
+        const point = new Point();
+        pixi.renderer.events.mapPositionToPoint(point, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        return point;
     }
 
     private updateButton({ button, zone, label }: CardPile) {
@@ -83,11 +100,15 @@ export class UICardPiles {
     }
 
     private open(pile: CardPile) {
+        if (this.targeter && !this.targetPiles.includes(pile)) return;
         this.showPile(pile);
-        this.closeButton.hidden = !!this.targeter && !this.targeter.onCancelled;
+        this.closeButton.hidden = !!this.targeter && !this.targeter.request.onCancelled;
         this.closeButton.textContent = this.targeter ? "Cancel" : "Close";
-        if (!this.dialog.open)
-            this.dialog.showModal();
+        if (!this.dialog.open) {
+            this.dialog.classList.toggle("targeting-cards", !!this.targeter);
+            if (this.targeter) this.dialog.show();
+            else this.dialog.showModal();
+        }
         (this.grid.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? this.closeButton).focus();
     }
 
@@ -97,7 +118,7 @@ export class UICardPiles {
         this.empty.textContent = pile.zone instanceof Exile ? "No cards in exile." : "This graveyard is empty.";
         this.prompt.hidden = !this.targeter;
         if (this.targeter)
-            this.prompt.textContent = `Choose a target for ${this.targeter.source.name}.`;
+            this.prompt.textContent = `Choose a target for ${this.targeter.request.source.name}.`;
         this.pileChoices.replaceChildren();
         if (this.targetPiles.length > 1) {
             for (const choice of this.targetPiles) {
@@ -128,7 +149,7 @@ export class UICardPiles {
             const def = state.definition;
             const values = faceValues(def, state);
             image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
-            loadCardFace(def).then(face => {
+            loadCardFace(def, frameLayers(def, state.colours)).then(face => {
                 if (face && image.isConnected)
                     face.draw(image, values);
             });
@@ -141,55 +162,26 @@ export class UICardPiles {
             }
 
             const button = document.createElement("button");
-            button.disabled = !this.canSelect(targeter, card);
-            button.setAttribute("aria-pressed", String(this.selected.has(card)));
-            button.addEventListener("click", () => {
-                this.select(targeter, card);
-            });
+            button.dataset.targetId = String(card.id);
+            button.disabled = !targeter.canSelect(card);
+            button.setAttribute("aria-pressed", String(targeter.isSelected(card)));
+            button.addEventListener("click", () => targeter.select(card));
             button.append(image);
             item.append(button);
             return item;
         }));
     }
 
-    private canSelect(targeter: Targeter, card: CardObject) {
-        return targeter.count === 1 ? targeter.validateTargets([card]) : !!targeter.canSelectTarget?.(card);
-    }
-
-    private select(targeter: Targeter, card: CardObject) {
-        if (!this.canSelect(targeter, card))
-            return;
-
-        if (!this.selected.delete(card))
-            this.selected.add(card);
-        const selected = [...this.selected];
-        if (targeter.validateTargets(selected)) {
-            this.close();
-            targeter.onTargeted(selected, game.decisionMakerFor(targeter.player));
-            this.onTargetingFinished();
-        } else {
-            if (selected.length === targeter.count)
-                this.selected.clear();
-            this.renderPile();
-        }
-    }
-
     private dismiss() {
-        const targeter = this.targeter;
-        if (targeter && !targeter.onCancelled)
-            return;
-        this.close();
-        if (targeter?.onCancelled) {
-            targeter.onCancelled();
-            this.onTargetingFinished();
-        }
+        if (this.targeter) this.targeter.cancel();
+        else this.close();
     }
 
     private close() {
         this.pile = undefined;
+        if (this.targeter) this.targeter.onSelectionChanged = undefined;
         this.targeter = undefined;
         this.targetPiles = [];
-        this.selected.clear();
         this.dialog.close();
     }
 }

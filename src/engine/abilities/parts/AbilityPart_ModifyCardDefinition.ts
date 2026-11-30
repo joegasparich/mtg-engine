@@ -1,7 +1,7 @@
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { CardDefinitionDraft } from "@engine/CardDefinitionDraft";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { type CardDef,type CardType,isCardColour } from "~/defs";
+import { type CardColour,type CardDef,type CardType,isCardColour } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 @RegisterAbilityPart
@@ -9,6 +9,7 @@ export class AbilityPart_ModifyCardDefinition extends AbilityPart {
     inSignal: string;
     on: GrammarKey;
     addTypes: readonly CardType[] = [];
+    colour?: CardColour;
     coloursFrom?: GrammarKey;
     powerToughness?: Pick<CardDef, "power" | "toughness">;
 
@@ -21,7 +22,9 @@ export class AbilityPart_ModifyCardDefinition extends AbilityPart {
         const { definition } = draft;
         if (this.addTypes.length)
             definition.types = [...new Set([...definition.types, ...this.addTypes])];
-        if (this.coloursFrom) {
+        if (this.colour) {
+            definition.colours = [this.colour];
+        } else if (this.coloursFrom) {
             const colours = resolveAbilityGrammar(this.coloursFrom, this.ability);
             if (Array.isArray(colours) && colours.every(isCardColour))
                 definition.colours = [...colours];

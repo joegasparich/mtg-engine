@@ -36,6 +36,7 @@ type ZoneChangeOptions = {
     targets?: readonly ActionTarget[];
     chosenX?: number;
     chosenMode?: number;
+    additionalCostCard?: CardObject;
 };
 
 export class GameEvent_ChangeCardZone extends GameEvent {
@@ -128,7 +129,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         // 400.7: Each zone change creates a new rules object for the same physical card.
         const controller = options?.controller ?? oldObject.controller ?? oldObject.owner;
         if (newZone instanceof Stack) {
-            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode);
+            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode, options.additionalCostCard);
         } else if (newZone instanceof Battlefield) {
             const permanent = this.entering;
             if (!permanent)

@@ -88,6 +88,15 @@ test("frames follow the card's colour, including the white frame for both Circle
     expect(byName("Black Lotus").frame).toBe("m15FrameA");
 });
 
+test("live colours select the matching frame and stat plate for lands, multicolour and colourless cards", () => {
+    const island = cardData.find(card => card.name === "Island");
+    expect(frameLayers(island, new Set(["R"]))).toEqual({ frame: "lr", stats: "m15PTR" });
+    expect(frameLayers(island, new Set())).toEqual({ frame: "lu", stats: "m15PTU" });
+    const bears = cardData.find(card => card.name === "Grizzly Bears");
+    expect(frameLayers(bears, new Set(["U", "R"]))).toEqual({ frame: "m15FrameM", stats: "m15PTM" });
+    expect(frameLayers(bears, new Set())).toEqual({ frame: "m15FrameA", stats: "m15PTA" });
+});
+
 test("card faces show keyword names, abilities and mana symbols without reminder or flavour text", () => {
     const face = (name: string) => faceValues(cardData.find(card => card.name === name));
     expect(face("White Knight").rulesText).toBe("First strike\nProtection from black");

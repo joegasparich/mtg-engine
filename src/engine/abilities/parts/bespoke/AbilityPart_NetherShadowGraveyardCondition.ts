@@ -1,3 +1,4 @@
+import { CardKind } from "@engine/Card";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { CardType } from "~/defs";
 import { AbilityPart } from "../AbilityPart";
@@ -10,6 +11,6 @@ export class AbilityPart_NetherShadowGraveyardCondition extends AbilityPart {
         const position = cards.indexOf(source);
         // CR 404.2: The top of the graveyard is the end of the array.
         return position >= 0 && cards.slice(position + 1)
-            .filter(card => !card.card.isToken && card.hasType(CardType.Creature)).length >= 3;
+            .filter(card => card.card.kind === CardKind.Card && card.hasType(CardType.Creature)).length >= 3;
     }
 }

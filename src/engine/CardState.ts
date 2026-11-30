@@ -1,3 +1,4 @@
+import { CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -11,7 +12,7 @@ export function readCardState(card: CardObject) {
     const permanent = card instanceof Permanent ? card : undefined;
     return {
         name, types, subtypes, colours, controller, power, toughness, baseSubtypes: card.baseSubtypes,
-        token: card.card.isToken,
+        token: card.card.kind === CardKind.Token,
         onBattlefield: card.zone instanceof Battlefield,
         get manaValue() { return ManaUtility.getManaValue(cost); },
         get hasManaAbility() { return abilities.some(ability => ability.def.isManaAbility); },

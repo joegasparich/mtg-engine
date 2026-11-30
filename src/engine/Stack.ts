@@ -69,7 +69,7 @@ export class Stack extends Zone<Spell | StackAbility> {
         if (!instruction && payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster))
             return false;
 
-        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, targets, chosenX, chosenMode });
+        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, targets, chosenX, chosenMode, additionalCostCard: payment.card });
         // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
         let cast = false;
         move.then(() => {

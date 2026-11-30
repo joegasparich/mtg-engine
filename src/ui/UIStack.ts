@@ -1,5 +1,6 @@
 import * as PIXI from "pixi.js";
 
+import { CardKind } from "@engine/Card";
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
@@ -100,7 +101,8 @@ export class UIStack extends UIZone<PIXI.Container> {
 
         const views = this.stack.objects.map(object => object instanceof Spell
             ? this.root.getCardView(object) : this.abilities.get(object)).filter(view => view?.parent === this);
-        this.visible = views.length > 0 && !game.hasPendingResolutionChoice;
+        this.visible = views.length > 0 && !game.hasPendingResolutionChoice
+            && !(this.stack.isResolving && this.root.targetingBoardOnly);
         const gaps = Math.max(1, views.length - 1);
         const dx = Math.min(CARD_OFFSET_X, (width / scale * 0.68 - CARD_WIDTH) / gaps);
         const dy = Math.min(CARD_OFFSET_Y, (height / scale * 0.62 - CARD_HEIGHT) / gaps);
@@ -122,7 +124,8 @@ export class UIStack extends UIZone<PIXI.Container> {
 
     private update() {
         this.layout();
-        const names = this.stack.objects.map(object => object instanceof Spell ? object.name : `${object.source.name}'s ability`);
+        const names = this.stack.objects.map(object => object instanceof Spell
+            ? (object.card.kind === CardKind.SpellCopy ? `Copy of ${object.name}` : object.name) : `${object.source.name}'s ability`);
         this.status.textContent = names.length ? `Stack, top first. ${names.reverse().join(", ")}.` : "";
     }
 }

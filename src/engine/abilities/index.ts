@@ -1,4 +1,4 @@
-import { CardObject,Permanent } from "@engine/GameObject";
+import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
@@ -69,6 +69,7 @@ enum GrammarProperty {
     Power = "power",
     Toughness = "toughness",
     ChosenX = "chosenX",
+    AdditionalCostCard = "additionalCostCard",
     Colours = "colours",
     BaseColours = "baseColours",
 }
@@ -113,6 +114,9 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
                 break;
             case GrammarProperty.BaseColours:
                 result = [...result.characteristics.baseColours];
+                break;
+            case GrammarProperty.AdditionalCostCard:
+                result = result instanceof Spell ? result.additionalCostCard : undefined;
                 break;
             case GrammarProperty.ChosenX:
                 // 107.3a: Use the X announced for this particular spell.

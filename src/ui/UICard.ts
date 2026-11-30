@@ -1,16 +1,17 @@
 import * as PIXI from "pixi.js";
 
 import { PlayerAction_DeclareAttacker,PlayerAction_DeclareBlocker } from "@engine/actions";
-import playerActionManager,{ getTargetTypeKey,TargetType,TargetTypesMap } from "@engine/actions/PlayerActionManager";
+import playerActionManager,{ getTargetTypeKey } from "@engine/actions/PlayerActionManager";
 import type { Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
+import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { Hand } from "@engine/Zone";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
-import { type CardFace,createFaceCanvas,faceValues,loadCardFace,sameFace } from "@ui/cardFace";
-import { pixi,uiRoot,UITargeter } from "@ui/UIRoot";
+import { type CardFace,createFaceCanvas,faceValues,frameLayers,loadCardFace,sameFace } from "@ui/cardFace";
+import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
 import type { CardDef } from "~/defs";
@@ -31,6 +32,7 @@ export default class UICard extends PIXI.Container {
     private readonly artwork = new PIXI.Container();
     private readonly halo = new PIXI.Sprite();
     private face?: Readonly<CardDef>;
+    private frame?: string;
     private stopWatchingPermanent?: () => void;
     private copyIcon?: PIXI.Graphics;
     private originalFace?: PIXI.Sprite;
@@ -80,8 +82,6 @@ export default class UICard extends PIXI.Container {
     constructor(public object: CardObject) {
         super();
 
-        uiRoot.registerCard(this);
-
         this.art.anchor.set(0.5);
         this.art.width = CARD_WIDTH;
         this.art.height = CARD_HEIGHT;
@@ -111,41 +111,46 @@ export default class UICard extends PIXI.Container {
         this.object = object;
         if (object instanceof Permanent)
             this.stopWatchingPermanent = object.onControlOrAttachmentChanged(() => this.syncBattlefieldGroup(object));
-        this.updateFace(object);
+        this.updateFace(object, object.characteristics);
     }
 
-    private updateFace(object: CardObject) {
-        const face = object instanceof Permanent ? object.printedFace : object.def;
-        if (this.face !== face) {
+    private updateFace(object: CardObject, state: Readonly<Characteristics>) {
+        const face = object instanceof Permanent ? object.printedFace : state.definition;
+        const layers = frameLayers(face, state.colours);
+        if (this.face !== face || this.frame !== layers.frame) {
+            if (this.face !== face) {
+                this.printedImage = undefined;
+                this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
+                this.liveTexture?.destroy(true);
+                this.liveTexture = undefined;
+            }
             this.face = face;
-            this.printedImage = undefined;
-            this.displayedValues = undefined;
-            this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
-            this.liveTexture?.destroy(true);
-            this.liveTexture = undefined;
-            loadCardFace(face).then(image => {
-                if (image && !this.destroyed && this.face === face) {
+            this.frame = layers.frame;
+            loadCardFace(face, layers).then(image => {
+                if (image && !this.destroyed && this.face === face && this.frame === layers.frame) {
                     this.printedImage = image;
-                    this.art.texture = this.halo.texture = image.texture;
+                    this.displayedValues = undefined;
+                    this.halo.texture = image.texture;
+                    this.updateDisplayedFace(this.object.characteristics);
                 }
             });
         }
 
-        if (!(object instanceof Permanent && object.isCopy)) {
+        const isCopy = (object instanceof Permanent && object.isCopy) || object.card.kind === CardKind.SpellCopy;
+        if (isCopy === !!this.copyIcon) return;
+        if (!isCopy) {
             this.copyIcon?.destroy();
             this.originalFace?.destroy();
             this.copyIcon = undefined;
             this.originalFace = undefined;
             return;
         }
-        if (this.copyIcon)
-            return;
-
         // Two overlapping card outlines remain legible at the battlefield's resting scale.
         this.copyIcon = this.artwork.addChild(new PIXI.Graphics()
             .circle(0, 0, 11).fill(0x17384a).stroke({ color: 0x9de5e5, width: 1 })
             .roundRect(-5, -6, 7, 9, 1).stroke({ color: 0x9de5e5, width: 1.4 })
             .roundRect(-2, -3, 7, 9, 1).fill(0x17384a).stroke({ color: 0xffffff, width: 1.4 }));
+        if (!(object instanceof Permanent)) return;
         const original = this.originalFace = this.artwork.addChild(new PIXI.Sprite());
         original.anchor.set(0.5);
         original.visible = false;
@@ -233,8 +238,8 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private render() {
-        if (this.object instanceof Permanent && (this.face !== this.object.printedFace || this.object.isCopy !== !!this.copyIcon))
-            this.updateFace(this.object);
+        const characteristics = this.object.characteristics;
+        this.updateFace(this.object, characteristics);
         const ease = 0.18;
         const group = this.battlefieldGroup;
         const dragging = group?.dragging ?? this.press?.dragging;
@@ -291,14 +296,13 @@ export default class UICard extends PIXI.Container {
         if (this.copyIcon) {
             this.copyIcon.scale.set(this.art.width / CARD_WIDTH);
             this.copyIcon.position.set(-this.art.width / 2 + 6 * this.copyIcon.scale.x, -this.art.height / 2 + 7 * this.copyIcon.scale.y);
-            this.originalFace.visible = copyPreview;
+            if (this.originalFace) this.originalFace.visible = copyPreview;
             if (copyPreview) {
                 this.originalFace.width = this.art.width;
                 this.originalFace.height = this.art.height;
                 this.originalFace.x = this.art.width + COPY_PREVIEW_GAP;
             }
         }
-        const characteristics = this.object.characteristics;
         this.updateCounters();
         this.updateDisplayedFace(characteristics);
 
@@ -508,20 +512,9 @@ export default class UICard extends PIXI.Container {
                 return;
             }
 
-            const targetType = action.targets.reduce((type, target) => type | TargetTypesMap[getTargetTypeKey(target)], TargetType.None);
-
-            const targeter = new UITargeter(
-                uiRoot,
-                this,
-                targetType,
-                1,
-                targets => isCurrentStep() && action.targets.includes(targets[0]),
-                targets => {
-                    targeter.remove();
-                    action.perform(player, targets);
-                },
-                null
-            );
+            playerActionManager.startTargeting(source, action.targets.map(getTargetTypeKey), 1,
+                targets => targets.length === 1 && action.targets.includes(targets[0]),
+                targets => { if (isCurrentStep()) action.perform(player, targets); }, undefined, { player });
         }, event);
     }
 }

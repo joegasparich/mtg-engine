@@ -264,7 +264,7 @@ export class CardObject extends GameObject {
         }
     }
 
-    private getSpellModeAbilities(mode: number): readonly Ability[] {
+    getSpellModeAbilities(mode: number): readonly Ability[] {
         const modeDef = this.def.spellModes?.[mode];
         if (!modeDef)
             return [];
@@ -459,17 +459,30 @@ export class Permanent extends CardObject {
 }
 
 export class Spell extends CardObject {
-    readonly targets: readonly ActionTarget[];
+    private chosenTargets: readonly ActionTarget[];
+    get targets() { return this.chosenTargets; }
     resolvedPermanent?: Permanent;
     override get resolvedDamageSource() { return this.resolvedPermanent; }
 
     constructor(card: Card, readonly caster: Player, targets: readonly ActionTarget[],
-        chosenX = 0, readonly chosenMode?: number) {
+        chosenX = 0, readonly chosenMode?: number, readonly additionalCostCard?: CardObject) {
         super(card, chosenMode, chosenX);
-        this.targets = [...targets];
+        this.chosenTargets = [...targets];
         // 107.3a: X in the cost of a spell on the stack equals its announced value.
         if (this.variableManaSymbols)
             this.cost = ManaUtility.withX(this.cost, this.variableManaSymbols, chosenX);
+    }
+
+    chooseNewTargets(finish: () => void) {
+        const targeter = this.spellTargeter;
+        if (!targeter || !this.targets.length) {
+            finish();
+            return;
+        }
+        targeter.chooseTargets(this.controller, targets => {
+            this.chosenTargets = [...targets];
+            finish();
+        }, { required: true, originalTargets: this.targets });
     }
 
     protected override get initialController() { return this.caster; }

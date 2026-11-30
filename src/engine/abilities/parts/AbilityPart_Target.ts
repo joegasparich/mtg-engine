@@ -25,6 +25,7 @@ export enum TargetCount {
 
 type TargetChoiceOptions = {
     required?: boolean;
+    originalTargets?: readonly ActionTarget[];
     x?: number;
     canPayForCount?: (count: number) => boolean;
 };
@@ -81,7 +82,7 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     chooseTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void,
-        { required = false, x = this.ability.source.chosenX, canPayForCount = () => true }: TargetChoiceOptions = {}) {
+        { required = false, originalTargets, x = this.ability.source.chosenX, canPayForCount = () => true }: TargetChoiceOptions = {}) {
         const source = this.ability.source;
         const canSelectTarget = (target: ActionTarget) => source.withCastingX(x, () => this.canTarget(target));
         const choose = (count: number) => {
@@ -91,9 +92,17 @@ export class AbilityPart_Target extends AbilityPart {
                 return;
             }
             playerActionManager.startTargeting(source, this.targetTypes, count,
-                targets => targets.length === count && source.withCastingX(x, () => this.validateTargets(targets)) && canPayForCount(count),
-                finish, this.zone, { player, required, canSelectTarget });
+                targets => targets.length === count && source.withCastingX(x, () => this.validateTargets(targets, originalTargets)) && canPayForCount(count),
+                finish, this.zone, { player, required, canSelectTarget, originalTargets });
         };
+        if (originalTargets) {
+            // 707.10c: A copy inherits the announced count and goes on the stack after target selection.
+            if ([...this.candidates()].some(target => canSelectTarget(target) && originalTargets.some(original => original !== target)))
+                choose(originalTargets.length);
+            else
+                finish(originalTargets);
+            return;
+        }
         if (this.count !== TargetCount.Any) {
             // 603.3d: A trigger with insufficient legal targets is removed before priority.
             if (source.withCastingX(x, () => this.hasLegalTargets()))
@@ -144,9 +153,12 @@ export class AbilityPart_Target extends AbilityPart {
         return false;
     }
 
-    validateTargets(targets: readonly ActionTarget[]): boolean {
-        return (this.count === TargetCount.Any || targets.length === this.requiredCount)
-            && new Set(targets).size === targets.length && targets.every(target => this.canTarget(target));
+    validateTargets(targets: readonly ActionTarget[], originalTargets?: readonly ActionTarget[]): boolean {
+        // 115.7d–e: An unchanged target can be illegal. Validate changes together in their final slots.
+        const validCount = originalTargets ? targets.length === originalTargets.length
+            : this.count === TargetCount.Any || targets.length === this.requiredCount;
+        return validCount && new Set(targets).size === targets.length
+            && targets.every((target, i) => (originalTargets && target === originalTargets[i]) || this.canTarget(target));
     }
 
     applyLegalTargets(targets: readonly ActionTarget[]): boolean {

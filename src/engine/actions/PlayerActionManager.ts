@@ -41,6 +41,7 @@ export type Targeter = {
     targetType: TargetType;
     zone?: TargetZone;
     count: number;
+    originalTargets?: readonly ActionTarget[];
     validateTargets: (targets: ActionTarget[]) => boolean;
     onTargeted: (targets: ActionTarget[], actor?: Player) => void;
     onCancelled?: () => void;
@@ -313,7 +314,7 @@ class PlayerActionManager {
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,
                    validateTargets: (targets: ActionTarget[]) => boolean,
                    onTargeted: (targets: ActionTarget[]) => void, zone?: TargetZone,
-                   options?: Pick<Targeter, "player" | "required" | "canSelectTarget">) {
+                   options?: Pick<Targeter, "player" | "required" | "canSelectTarget" | "originalTargets">) {
         if (game.hasPendingPlayerInput)
             return;
 

@@ -24,13 +24,13 @@ const landColours: Record<BasicLandType, CardColour> = {
     [BasicLandType.Mountain]: "R", [BasicLandType.Forest]: "G",
 };
 
-export function frameLayers(def: Readonly<CardDef>) {
-    if (def.types.includes(CardType.Land)) {
+export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet<CardColour>) {
+    const colours = currentColours ? [...currentColours] : definitionColours(def);
+    if (def.types.includes(CardType.Land) && colours.length <= 1) {
         const lands = def.subtypes?.filter(isBasicLandType) ?? [];
-        const colour = lands.length === 1 ? landColours[lands[0]] : undefined;
+        const colour = colours[0] ?? (lands.length === 1 ? landColours[lands[0]] : undefined);
         return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}` };
     }
-    const colours = definitionColours(def);
     const style = colours.length > 1 ? "M" : colours[0] ?? "A";
     return { frame: `m15Frame${style}`, stats: `m15PT${style}` };
 }
@@ -190,11 +190,15 @@ export class CardFace {
     }
 }
 
-const faces = new WeakMap<Readonly<CardDef>, Promise<CardFace | undefined>>();
-export function loadCardFace(def: Readonly<CardDef>) {
-    let pending = faces.get(def);
+const faces = new WeakMap<Readonly<CardDef>, Map<string, Promise<CardFace | undefined>>>();
+export function loadCardFace(def: Readonly<CardDef>, { frame, stats } = frameLayers(def)) {
+    let variants = faces.get(def);
+    if (!variants) {
+        variants = new Map();
+        faces.set(def, variants);
+    }
+    let pending = variants.get(frame);
     if (!pending) {
-        const { frame, stats } = frameLayers(def);
         const base = `${import.meta.env.BASE_URL}frames/m15/`;
         const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
         pending = Promise.all([
@@ -205,9 +209,9 @@ export function loadCardFace(def: Readonly<CardDef>) {
             loadCardFonts(),
         ]).then(([art, background, plate, landSymbols]) => {
             if (art && background && plate) return new CardFace(def, art, background, plate, landSymbols);
-            faces.delete(def);
+            variants.delete(frame);
         });
-        faces.set(def, pending);
+        variants.set(frame, pending);
     }
     return pending;
 }

@@ -1,7 +1,7 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import Card from "@engine/Card";
+import Card,{ CardKind } from "@engine/Card";
 import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
@@ -799,7 +799,7 @@ describe("Lich", () => {
         const lich = permanent("Lich");
         const first = permanent("Swamp");
         const second = permanent("Swamp");
-        const token = moveTestCard(new CardObject(new Card(def("Grizzly Bears"), caster, true)), caster.battlefield);
+        const token = moveTestCard(new CardObject(new Card(def("Grizzly Bears"), caster, CardKind.Token)), caster.battlefield);
         const attacker = permanent("Black Knight", opponent);
         gameEventManager.performSimultaneous([
             new GameEvent_DealDamage(attacker, caster, 1),
@@ -1214,7 +1214,7 @@ describe("Sacrifice", () => {
 
     test("a zero-mana-value token pays the cost and produces zero mana", () => {
         caster.manaPool[ManaColour.B] = 1;
-        const token = moveTestCard(new CardObject(new Card({ ...def("Scathe Zombies"), cost: "" }, caster, true)), caster.battlefield);
+        const token = moveTestCard(new CardObject(new Card({ ...def("Scathe Zombies"), cost: "" }, caster, CardKind.Token)), caster.battlefield);
         const { choice } = chooseCreature();
         choice.submit(caster, [token]);
         expect(token.retired).toBe(true);
@@ -1227,7 +1227,7 @@ describe("Sacrifice", () => {
 describe("Scavenging Ghoul", () => {
     test("counts both players' deaths, including tokens, before entry and while the trigger is on the stack", () => {
         startMainPhase();
-        const token = moveTestCard(new CardObject(new Card(def("Scathe Zombies"), caster, true)), caster.battlefield);
+        const token = moveTestCard(new CardObject(new Card(def("Scathe Zombies"), caster, CardKind.Token)), caster.battlefield);
         gameEventManager.addEvent(new GameEvent_SacrificePermanent(caster, token));
         const ghoul = permanent("Scavenging Ghoul");
         moveTestCard(inHand("Scathe Zombies"), caster.graveyard);

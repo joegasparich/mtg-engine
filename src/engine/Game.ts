@@ -1,5 +1,7 @@
 import type { Ability } from "@engine/abilities";
 import playerActionManager,{ Targeter } from "@engine/actions/PlayerActionManager";
+import { CardKind } from "@engine/Card";
+import { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CopySpell";
 import { CombatManager } from "@engine/CombatManager";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
@@ -10,6 +12,7 @@ import {
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_LoseGame,GameLossReason } from "@engine/events/GameEvent_LoseGame";
+import { RulesEventType } from "@engine/events/RulesEvent";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
@@ -35,6 +38,7 @@ export default class Game {
 
     players: Player[] = [];
     stack = new Stack();
+    private readonly offStackSpellCopies = new Set<CardObject>();
     // 400.1: All players share one exile zone.
     readonly exile = new Exile();
 
@@ -152,6 +156,11 @@ export default class Game {
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => next(card), card => !card.retired),
             (owner, cards, resume) => game.orderGraveyard(owner, cards, resume));
+        gameEventManager.rules.on(RulesEventType.ZoneChanged, ({ oldObject, newObject, newZone }) => {
+            if (newObject.card.kind !== CardKind.SpellCopy) return;
+            game.offStackSpellCopies.delete(oldObject);
+            if (newZone !== game.stack) game.offStackSpellCopies.add(newObject);
+        });
     }
 
     private orderGraveyard(player: Player, cards: CardObject[], resume: () => void) {
@@ -603,6 +612,12 @@ export default class Game {
                 actions.push(new GameEvent_LoseGame(player, GameLossReason.LifeTotal));
             for (const permanent of player.battlefield.objects)
                 permanent.checkState(actions);
+        }
+
+        // 704.5e: A copy reaches its destination, then ceases to exist at the next state-based check.
+        for (const copy of this.offStackSpellCopies) {
+            if (copy.retired) this.offStackSpellCopies.delete(copy);
+            else actions.push(new GameEvent_CeaseToExist(copy));
         }
 
         // 117.5 and 704.3: Repeat the checks before putting waiting triggers on the stack.

@@ -2,10 +2,11 @@ import { setCardText } from "./cardSymbols";
 import { RulesEventType,type ZoneChanged } from "@engine/events/RulesEvent";
 import * as PIXI from "pixi.js";
 
-import { ActionTarget,getTargetTypeKey,Targeter,TargetType,TargetTypesMap } from "@engine/actions";
+import { TargetType } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_Advance,type GameEvent_TurnStart } from "@engine/events";
+import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CopySpell";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
@@ -17,11 +18,10 @@ import { removeCustomContextMenu } from "@ui/contextMenu";
 import DOMButton from "@ui/dom/DOMButton";
 import DOMLabel from "@ui/dom/DOMLabel";
 import { formatManaPool } from "@ui/manaPool";
-import { drawArrow } from "@ui/drawUtility";
+import { UITargeter } from "@ui/UITargeter";
 import UICard from "@ui/UICard";
-import uiEventManager,{ UIEvent_CardClicked,UIEventType } from "@ui/UIEventManager";
+import uiEventManager,{ UIEvent_CardClicked } from "@ui/UIEventManager";
 import { UICombat } from "@ui/UICombat";
-import { UICardSelection } from "@ui/UICardSelection";
 import { UICardPiles } from "@ui/UICardPiles";
 import { UIPlayer } from "@ui/UIPlayer";
 import { UIResolutionChoice } from "@ui/UIResolutionChoice";
@@ -50,182 +50,6 @@ const playerRotations = [
     180
 ];
 
-type UITarget = UICard | UIPlayer;
-
-export class UITargeter {
-    source: UICard;
-    private readonly stopWatchingSource: () => void;
-    private readonly sourceObject?: CardObject;
-    targetType: TargetType;
-    count: number;
-
-    private readonly selectedArrows = new Map<ActionTarget, PIXI.Graphics>();
-    readonly cardSelection?: UICardSelection;
-
-    private readonly cursorArrow: PIXI.Graphics;
-    playerAreas: PIXI.Graphics[] = [];
-
-    validateTargets: (targets: ActionTarget[]) => boolean;
-    onTargeted: (targets: ActionTarget[]) => void;
-    onCancelled: () => void;
-
-    constructor(private readonly root: UIRoot, source: UICard, targetType: TargetType, count: number, validateTargets: (target: ActionTarget[]) => boolean, onTargeted: (targets: ActionTarget[]) => void, onCancelled: (() => void) | null,
-        private readonly canSelectTarget?: Targeter["canSelectTarget"], private readonly required = false) {
-        this.source = source;
-        this.sourceObject = source?.object;
-        this.targetType = targetType;
-        this.count = count;
-        this.validateTargets = validateTargets;
-        this.onTargeted = onTargeted;
-        this.onCancelled = onCancelled;
-
-        this.cursorArrow = this.createArrow();
-
-        if ((targetType & (TargetType.Permanent | TargetType.Spell)) !== 0) {
-            uiEventManager.on(UIEventType.CardClicked, this.onCardTargetClicked);
-            if (this.canSelectTarget) {
-                this.cardSelection = new UICardSelection(card => this.onCardTargetClicked(new UIEvent_CardClicked(card)), count);
-                this.updateCardSelection();
-            }
-        }
-
-        if ((targetType & TargetType.Player) != 0) {
-            for (const player of game.players) {
-                const area = new PIXI.Graphics();
-                area.rect(-50, -50, 100, 100);
-                area.fill(0xde3249);
-                area.eventMode = "static";
-                area.on('pointerup', this.onPlayerAreaClicked);
-                this.playerAreas.push(area);
-                this.root.playerToUIPlayer.get(player).addChild(area);
-            }
-        }
-
-        pixi.stage.on('pointerup', this.onStagePointerUp);
-        gameEventManager.onPerformed(GameEventType.StepEnd, this.remove);
-        this.stopWatchingSource = gameEventManager.rules.on(RulesEventType.ZoneChanged, this.onSourceMoved);
-    }
-
-    private createArrow(target?: UITarget) {
-        const arrow = pixi.stage.addChild(new PIXI.Graphics());
-        arrow.eventMode = "none";
-        arrow.onRender = () => {
-            const start = this.source?.getGlobalPosition() ?? new PIXI.Point(pixi.screen.width / 2, pixi.screen.height / 2);
-            const tip = target?.getGlobalPosition() ?? this.root.mousePos;
-            drawArrow(arrow, start, tip, {
-                color: 0xff0000, lineWidth: 5, arrowheadLength: 25, arrowheadAngle: Math.PI / 6,
-                alpha: !target && this.selectedArrows.size > 0 ? 0.4 : 0.8,
-            });
-        };
-        return arrow;
-    }
-
-    private clearSelectedArrows() {
-        for (const arrow of this.selectedArrows.values())
-            arrow.destroy();
-        this.selectedArrows.clear();
-    }
-
-    @autobind
-    private onStagePointerUp(event: PIXI.FederatedPointerEvent) {
-        if (event.button === 2 && !this.required) {
-            this.remove();
-            this.onCancelled?.();
-        }
-    }
-
-    @autobind
-    private onSourceMoved(event: ZoneChanged) {
-        if (event.oldObject === this.sourceObject && !this.required) {
-            this.remove();
-            this.onCancelled?.();
-        }
-    }
-
-    @autobind
-    private onCardTargetClicked(event: UIEvent_CardClicked) {
-        const clickedType = TargetTypesMap[getTargetTypeKey(event.object)];
-        if ((this.targetType & clickedType) === 0)
-            return;
-
-        const uiCard = this.root.getCardView(event.object);
-
-        if (uiCard)
-            this.select(event.object, uiCard);
-    }
-
-    @autobind
-    onPlayerAreaClicked(event: PIXI.FederatedPointerEvent) {
-        if (event.button !== 0)
-            return;
-
-        const uiPlayer = event.target.parent as UIPlayer;
-        this.select(uiPlayer.player, uiPlayer);
-    }
-
-    private updateCardSelection() {
-        if (!this.cardSelection)
-            return;
-
-        const cards = [...game.players.flatMap(player => player.battlefield.objects),
-            ...game.stack.objects.filter(object => object instanceof CardObject)];
-        this.cardSelection.setCards(cards.filter(card => this.canSelectTarget(card)),
-            [...this.selectedArrows.keys()].filter(target => target instanceof CardObject));
-    }
-
-    private select(target: ActionTarget, view: UITarget) {
-        if (this.count === 1) {
-            if (this.validateTargets([target])) {
-                this.onTargeted([target]);
-            } else {
-                this.updateCardSelection();
-            }
-            return;
-        }
-        if (!this.canSelectTarget?.(target)) {
-            this.updateCardSelection();
-            return;
-        }
-
-        const arrow = this.selectedArrows.get(target);
-        if (arrow) {
-            arrow.destroy();
-            this.selectedArrows.delete(target);
-        } else {
-            this.selectedArrows.set(target, this.createArrow(view));
-        }
-        if (this.selectedArrows.size === this.count) {
-            const targets = [...this.selectedArrows.keys()];
-            if (this.validateTargets(targets)) {
-                this.onTargeted(targets);
-                return;
-            }
-            this.clearSelectedArrows();
-        }
-        this.updateCardSelection();
-    }
-
-    @autobind
-    remove() {
-        gameEventManager.offPerformed(GameEventType.StepEnd, this.remove);
-        this.stopWatchingSource();
-        pixi.stage.off('pointerup', this.onStagePointerUp);
-        this.cursorArrow.destroy();
-        this.clearSelectedArrows();
-
-        if ((this.targetType & TargetType.Player) != 0) {
-            for (const area of this.playerAreas) {
-                area.parent.removeChild(area);
-            }
-
-            this.playerAreas.length = 0;
-        }
-
-        if ((this.targetType & (TargetType.Permanent | TargetType.Spell)) !== 0)
-            uiEventManager.off(UIEventType.CardClicked, this.onCardTargetClicked);
-    }
-}
-
 export default class UIRoot extends PIXI.Container {
     players: UIPlayer[] = [];
     playerToUIPlayer = new Map<Player, UIPlayer>();
@@ -242,12 +66,12 @@ export default class UIRoot extends PIXI.Container {
     private readonly lifeTotalsPanel = document.createElement('aside');
     private readonly lifeTotals = new Map<Player, HTMLElement>();
     private readonly manaPool = document.createElement('div');
-    private readonly cardPiles = new UICardPiles(() => this.syncSpecialActions());
+    private readonly cardPiles = new UICardPiles();
     private readonly specialActionControls = document.createElement('div');
     private visibleSpecialActions: readonly SpecialAction[] = [];
 
     get cardSelection() {
-        return this.resolutionChoice ? this.resolutionChoice.cardSelection : this.targetPicker?.cardSelection ?? this.combat.cardSelection;
+        return this.resolutionChoice ? this.resolutionChoice.cardSelection : this.targetPicker ? this.targetPicker.cardSelection : this.combat.cardSelection;
     }
 
     mousePos = new PIXI.Point();
@@ -266,6 +90,16 @@ export default class UIRoot extends PIXI.Container {
         this.combat = new UICombat(this);
         this.stack = new UIStack(game.stack, this);
         this.zones.set(game.stack, this.stack);
+        gameEventManager.rules.on(RulesEventType.SpellCopied, ({ copy }) => this.stack.addCard(this.createCardView(copy)), { acrossGames: true });
+        gameEventManager.onPerformed(GameEventType.CeaseToExist, ({ object, zone }: GameEvent_CeaseToExist) => {
+            const view = this.getCardView(object);
+            if (view) {
+                this.zones.get(zone)?.removeCard(view);
+                this.cardToUICard.delete(object.card.id);
+                view.destroy({ children: true });
+            }
+            this.cardPiles.refreshZones(zone);
+        });
         pixi.stage.addChild(this.stack);
         this.setupCardSelectionKeyboard();
 
@@ -320,37 +154,17 @@ export default class UIRoot extends PIXI.Container {
                 return;
 
             removeCustomContextMenu();
+            const picker = this.targetPicker = new UITargeter(this, request, () => {
+                this.targetPicker = undefined;
+                this.cardPiles.closeTargeting();
+                this.stack.layout();
+                this.syncSpecialActions();
+            });
+            this.stack.layout();
             if (request.zone === ZoneKind.Graveyard) {
-                if (!this.cardPiles.openForTargeting(request)) {
-                    request.onCancelled?.();
-                    this.syncSpecialActions();
-                }
+                this.cardPiles.openForTargeting(picker);
                 return;
             }
-
-            if (request.targetType === TargetType.Player && request.count === 1) {
-                this.showPlayerTargetDialog(request);
-                return;
-            }
-
-            const targeter = this.targetPicker = new UITargeter(
-                this,
-                this.getCardView(request.source),
-                request.targetType,
-                request.count,
-                request.validateTargets,
-                targets => {
-                    targeter.remove();
-                    this.targetPicker = undefined;
-                    request.onTargeted(targets, game.decisionMakerFor(request.player));
-                    this.syncSpecialActions();
-                },
-                () => {
-                    this.targetPicker = undefined;
-                    request.onCancelled?.();
-                    this.syncSpecialActions();
-                }, request.canSelectTarget, request.required
-            );
             this.focusCardSelection();
         });
 
@@ -441,13 +255,13 @@ export default class UIRoot extends PIXI.Container {
             this.announceCardSelection();
             return;
         }
-        if (!this.resolutionChoice && !this.combat.handleBlockerClick(object))
+        if (!this.resolutionChoice && (this.targetPicker || !this.combat.handleBlockerClick(object)))
             uiEventManager.fire(new UIEvent_CardClicked(object));
     }
 
     focusCardSelection() {
-        if (this.cardSelection?.focusedCard)
-            pixi.canvas.focus();
+        if (this.cardSelection?.focusedCard) pixi.canvas.focus();
+        else this.targetPicker?.focusControls();
         this.announceCardSelection();
     }
 
@@ -496,66 +310,6 @@ export default class UIRoot extends PIXI.Container {
         this.selectionStatus.textContent = card
             ? `${card.name}${card instanceof Permanent && card.tapped ? ', tapped' : ''}${selection.stateFor(card) === 'selected' ? ', selected' : ''}`
             : '';
-    }
-
-    private showPlayerTargetDialog(request: Targeter) {
-        const dialog = document.createElement('dialog');
-        dialog.className = 'spell-target-dialog';
-        const heading = document.createElement('h2');
-        heading.id = 'spell-target-heading';
-        heading.textContent = `Choose a player for ${request.source.name}`;
-        dialog.setAttribute('aria-labelledby', heading.id);
-        dialog.append(heading);
-
-        const close = () => {
-            stopWatchingSource();
-            dialog.close();
-            dialog.remove();
-        };
-        const cancel = () => {
-            close();
-            request.onCancelled?.();
-            this.syncSpecialActions();
-        };
-        const onSourceMoved = (event: ZoneChanged) => {
-            if (event.oldObject === request.source && request.onCancelled)
-                cancel();
-        };
-
-        const choices = document.createElement('div');
-        choices.className = 'spell-target-choices';
-        for (const player of game.players) {
-            if (!request.validateTargets([player]))
-                continue;
-
-            const button = document.createElement('button');
-            button.textContent = player === game.decisionMakerFor(request.player ?? request.source.owner) ? 'Yourself' : `Player ${player.id}`;
-            button.addEventListener('click', () => {
-                if (!request.validateTargets([player]))
-                    return;
-                close();
-                request.onTargeted([player], game.decisionMakerFor(request.player));
-                this.syncSpecialActions();
-            });
-            choices.append(button);
-        }
-
-        if (request.onCancelled) {
-            const cancelButton = document.createElement('button');
-            cancelButton.textContent = 'Cancel';
-            cancelButton.addEventListener('click', cancel);
-            choices.append(cancelButton);
-        }
-        dialog.addEventListener('cancel', event => {
-            event.preventDefault();
-            if (request.onCancelled)
-                cancel();
-        });
-
-        dialog.append(choices);
-        document.body.append(dialog);
-        const stopWatchingSource = gameEventManager.rules.on(RulesEventType.ZoneChanged, onSourceMoved);
-        dialog.showModal();
     }
 
     private syncSpecialActions() {
@@ -623,6 +377,7 @@ export default class UIRoot extends PIXI.Container {
             player.hand.updatePositions();
         });
         this.stack.layout();
+        this.targetPicker?.layoutPreview();
     }
 
     @autobind
@@ -643,7 +398,7 @@ export default class UIRoot extends PIXI.Container {
             view.setObject(newObject);
             destination?.addCard(view, origin);
         } else if (destination) {
-            view = new UICard(newObject);
+            view = this.createCardView(newObject);
             destination.addCard(view);
         }
 
@@ -659,8 +414,16 @@ export default class UIRoot extends PIXI.Container {
         return view?.object === object ? view : undefined;
     }
 
-    registerCard(view: UICard) {
+    get targetingBoardOnly() {
+        return !!this.targetPicker && !(this.targetPicker.request.targetType & TargetType.Spell);
+    }
+
+    getPileCardPosition(card: CardObject) { return this.cardPiles.cardPosition(card); }
+
+    private createCardView(object: CardObject) {
+        const view = new UICard(object);
         this.cardToUICard.set(view.card.id, view);
+        return view;
     }
 }
 

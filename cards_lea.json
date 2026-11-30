@@ -2522,8 +2522,8 @@
         "types": ["Instant"],
         "cost": "{B}",
         "abilities": [{ "parts": {
-            "AbilityPart_Cast_Sacrifice": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice.", "saveAs": "SACRIFICED" },
-            "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}", "amount": "SACRIFICED.manaValue" }
+            "AbilityPart_Cast_Sacrifice": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice." },
+            "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}", "amount": "THIS.additionalCostCard.manaValue" }
         } }]
     },
     {
@@ -3022,6 +3022,22 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Fork",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/6/e6b43916-fe2d-417a-a550-d7c795023297.jpg",
+        "artist": "Amy Weber",
+        "rulesTextTemplate": "Copy target instant or sorcery spell, except that the copy is {color:R}. You may choose new targets for the copy.",
+        "types": ["Instant"],
+        "cost": "{R}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Target": { "zone": "stack", "predicate": { "anyOf": [{ "cardType": "Instant" }, { "cardType": "Sorcery" }] }, "saveAs": "SPELL" },
+            "AbilityPart_Effect_CopySpell": {
+                "inSignal": "SPELL_RESOLVE", "target": "SPELL", "chooseNewTargets": true,
+                "modify": { "signal": "MODIFY_COPY", "saveAs": "COPY" }
+            },
+            "AbilityPart_ModifyCardDefinition": { "inSignal": "MODIFY_COPY", "on": "COPY", "colour": "R" }
+        } }]
     },
     {
         "name": "Goblin Balloon Brigade",

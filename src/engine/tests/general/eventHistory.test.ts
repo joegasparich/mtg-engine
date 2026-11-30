@@ -1,6 +1,6 @@
 import { makeAbility } from "@engine/abilities";
 import { ComparisonOperator } from "@engine/abilities/NumericComparison";
-import Card from "@engine/Card";
+import Card,{ CardKind } from "@engine/Card";
 import { change,Layer } from "@engine/effects/Layers";
 import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
@@ -48,7 +48,7 @@ test("a listener can query the full committed batch, and an extra turn and a new
 
 test("zone queries match the controller, type and token status on the requested side of a move", () => {
     const [owner, opponent] = game.players;
-    const token = moveTestCard(new CardObject(new Card(bear, owner, true)), owner.battlefield);
+    const token = moveTestCard(new CardObject(new Card(bear, owner, CardKind.Token)), owner.battlefield);
     token.controller = opponent;
     token.types = [CardType.Artifact];
     token.subtypes = ["Zombie"];

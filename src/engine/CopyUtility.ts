@@ -2,7 +2,7 @@ import { CardDefinitionDraft } from "@engine/CardDefinitionDraft";
 import { type Ability,type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import type { Characteristics } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
-import { Permanent } from "@engine/GameObject";
+import { Permanent,Spell } from "@engine/GameObject";
 import { Battlefield } from "@engine/Zone";
 import { type CardDef,definitionColours } from "~/defs";
 
@@ -10,6 +10,8 @@ export interface CopyOptions {
     copyFrom: GrammarKey;
     modify?: { signal: string; saveAs: GrammarKey };
 }
+
+type CopyModification = NonNullable<CopyOptions["modify"]> & { ability: Ability };
 
 function definitionFromSnapshot(values: Readonly<Characteristics>): Readonly<CardDef> {
     const { definition, name, rulesText, types, subtypes, power, toughness, abilities, colours } = values;
@@ -26,24 +28,44 @@ function definitionFromSnapshot(values: Readonly<Characteristics>): Readonly<Car
     return snapshot;
 }
 
+function prepareCopyDefinition(values: Readonly<Characteristics>, modify?: CopyModification): Readonly<CardDef> {
+    const definition = definitionFromSnapshot(values);
+    if (!modify) return definition;
+
+    // 707.9a–b: Changes made to the draft become part of the copy's copiable values.
+    const draft = new CardDefinitionDraft(definition);
+    const { ability, signal, saveAs } = modify;
+    const previous = ability.slate[saveAs];
+    ability.slate[saveAs] = [draft];
+    try {
+        ability.fireSignal(signal);
+        return draft.definition;
+    } finally {
+        if (previous === undefined)
+            delete ability.slate[saveAs];
+        else
+            ability.slate[saveAs] = previous;
+    }
+}
+
 export class CopyUtility {
-    static getCopiableDefinition(original: Permanent): Readonly<CardDef> {
-        return definitionFromSnapshot(gameEventManager.effects.layers.copiable(original));
+    static getCopiableDefinition(original: Permanent | Spell, modify?: CopyModification): Readonly<CardDef> {
+        let values = gameEventManager.effects.layers.copiable(original);
+        if (original instanceof Spell && original.chosenMode !== undefined) {
+            // 707.10: The copy binds the chosen mode separately from the card's other abilities.
+            const mode = original.getSpellModeAbilities(original.chosenMode);
+            values = { ...values, abilities: values.abilities.filter(ability => !mode.includes(ability)) };
+        }
+        return prepareCopyDefinition(values, modify);
     }
 
-    static becomeCopyOf(recipient: Permanent, original: Permanent, modify?: (draft: CardDefinitionDraft) => void) {
+    static becomeCopyOf(recipient: Permanent, original: Permanent, modify?: CopyModification) {
         if (recipient.retired)
             return;
 
         // 613.2a, 707.2–3: Snapshot layer one and bind fresh abilities to the recipient.
         const values = gameEventManager.effects.layers.copiable(original);
-        let definition = definitionFromSnapshot(values);
-        if (modify) {
-            // 707.9a–b: Abilities and characteristics added to this draft become copiable.
-            const draft = new CardDefinitionDraft(definition);
-            modify(draft);
-            definition = draft.definition;
-        }
+        const definition = prepareCopyDefinition(values, modify);
         const copy = recipient.bindDefinition(definition);
         if (definition.cost === values.definition.cost)
             copy.cost = values.cost;
@@ -59,18 +81,6 @@ export class CopyUtility {
         const original = resolveAbilityGrammar(copyFrom, ability);
         if (!(original instanceof Permanent && original.zone instanceof Battlefield))
             return;
-        CopyUtility.becomeCopyOf(recipient, original, modify && (draft => {
-            const { signal, saveAs } = modify;
-            const previous = ability.slate[saveAs];
-            ability.slate[saveAs] = [draft];
-            try {
-                ability.fireSignal(signal);
-            } finally {
-                if (previous === undefined)
-                    delete ability.slate[saveAs];
-                else
-                    ability.slate[saveAs] = previous;
-            }
-        }));
+        CopyUtility.becomeCopyOf(recipient, original, modify && { ...modify, ability });
     }
 }
