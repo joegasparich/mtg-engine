@@ -10,7 +10,8 @@ export enum ZoneKind {
     Stack = "stack",
 }
 
-export class Zone<T extends GameObject = GameObject> {
+export abstract class Zone<T extends GameObject = GameObject> {
+    abstract readonly kind: ZoneKind;
     name: string;
     readonly objects: T[] = [];
 
@@ -32,6 +33,7 @@ export class Zone<T extends GameObject = GameObject> {
 }
 
 export class Library extends Zone<CardObject> {
+    readonly kind = ZoneKind.Library;
     name = "Library";
 
     shuffle() {
@@ -48,17 +50,21 @@ export class Library extends Zone<CardObject> {
 }
 
 export class Battlefield extends Zone<Permanent> {
+    readonly kind = ZoneKind.Battlefield;
     name = "Battlefield";
 }
 
 export class Hand extends Zone<CardObject> {
+    readonly kind = ZoneKind.Hand;
     name = "Hand";
 }
 
 export class Graveyard extends Zone<CardObject> {
+    readonly kind = ZoneKind.Graveyard;
     name = "Graveyard";
 }
 
 export class Exile extends Zone<CardObject> {
+    readonly kind = ZoneKind.Exile;
     name = "Exile";
 }

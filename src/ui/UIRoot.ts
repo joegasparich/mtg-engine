@@ -273,10 +273,15 @@ export default class UIRoot extends PIXI.Container {
         document.body.append(this.lifeTotalsPanel);
         gameEventManager.rules.on(RulesEventType.DamageDealt, event => {
             if (event.recipient instanceof Player)
-                this.updateLifeTotal(event.recipient);
+                this.updatePlayerStatus(event.recipient);
         }, { acrossGames: true });
 
-        gameEventManager.rules.on(RulesEventType.LifeGained, event => this.updateLifeTotal(event.player), { acrossGames: true });
+        gameEventManager.rules.on(RulesEventType.LifeGained, event => this.updatePlayerStatus(event.player), { acrossGames: true });
+
+        for (const type of [RulesEventType.CountersPut, RulesEventType.CountersRemoved] as const)
+            gameEventManager.rules.on(type, ({ holder }) => {
+                if (holder instanceof Player) this.updatePlayerStatus(holder);
+            }, { acrossGames: true });
 
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
@@ -395,14 +400,14 @@ export default class UIRoot extends PIXI.Container {
         };
         gameEventManager.rules.on(RulesEventType.PlayerLost, event => {
             removeCustomContextMenu();
-            this.updateLifeTotal(event.player);
+            this.updatePlayerStatus(event.player);
             syncTurnControls();
         }, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.TurnStart, (event: GameEvent_TurnStart) => turnLabel.text = `Player ${event.player.id}'s turn`);
         gameEventManager.onPerformed(GameEventType.PriorityChanged, () => {
             removeCustomContextMenu();
             for (const player of this.lifeTotals.keys())
-                this.updateLifeTotal(player);
+                this.updatePlayerStatus(player);
             syncTurnControls();
         });
         gameEventManager.onPerformed(GameEventType.RequestCombatDamageChoice, () => {
@@ -584,7 +589,7 @@ export default class UIRoot extends PIXI.Container {
         const lifeTotal = document.createElement('span');
         lifeTotal.setAttribute('aria-live', 'polite');
         this.lifeTotals.set(player, lifeTotal);
-        this.updateLifeTotal(player);
+        this.updatePlayerStatus(player);
         const status = document.createElement('div');
         status.className = 'player-status';
         status.append(lifeTotal, this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
@@ -592,9 +597,10 @@ export default class UIRoot extends PIXI.Container {
         this.layoutBoard();
     }
 
-    private updateLifeTotal(player: Player) {
+    private updatePlayerStatus(player: Player) {
         const label = this.lifeTotals.get(player);
-        const text = `Player ${player.id} · ${player.life} life`;
+        const counters = Array.from(player.counters, ([kind, count]) => `${count} × ${kind}`);
+        const text = [`Player ${player.id} · ${player.life} life`, ...counters].join(" · ");
         if (label && label.textContent !== text)
             label.textContent = text;
     }

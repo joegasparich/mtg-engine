@@ -9,10 +9,11 @@ import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
-import { Zone } from "@engine/Zone";
+import { Zone,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
 
 export class Stack extends Zone<Spell | StackAbility> {
+    readonly kind = ZoneKind.Stack;
     name = "Stack";
     private resolutionScheduled = false;
     private completeResolution?: () => void;

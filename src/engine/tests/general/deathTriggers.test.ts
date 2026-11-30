@@ -135,6 +135,9 @@ test("three simultaneous deaths resolve independently using one pre-move slate p
         expect(object).toBeInstanceOf(StackAbility);
         return (object as StackAbility).ability.slate;
     });
+    const deaths = gameEventManager.rules.eventsThisTurn(RulesEventType.ZoneChanged).filter(move =>
+        move.oldZone?.kind === ZoneKind.Battlefield && move.newZone.kind === ZoneKind.Graveyard && move.before.types.includes(CardType.Creature));
+    expect(deaths.map(move => move.oldObject)).toEqual([watcher, second, third]);
     expect(slates.map(slate => slate.DYING[0])).toEqual([watcher, second, third]);
     expect(slates.map(slate => slate.AMOUNT[0])).toEqual([1, 3, 5]);
     expect(slates.map(slate => slate.PLAYER[0])).toEqual([player, opponent, player]);

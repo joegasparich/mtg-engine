@@ -1,0 +1,35 @@
+import { type CounterHolder,type CounterKind,CounterOperation,countersOn,setCounterCount } from "@engine/Counters";
+import { game } from "@engine/Game";
+import Player from "@engine/Player";
+import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
+import { type RecordRulesEvent,RulesEventType } from "./RulesEvent";
+
+export class GameEvent_ChangeCounters extends GameEvent {
+    type = GameEventType.ChangeCounters;
+
+    constructor(readonly holder: CounterHolder, readonly kind: CounterKind, readonly operation: CounterOperation,
+        readonly amount: number) {
+        super();
+        const name = holder instanceof Player ? `Player ${holder.id}` : holder.logName;
+        this.label = `${operation} ${amount} ${kind} counter${amount === 1 ? "" : "s"} ${operation === CounterOperation.Put ? "on" : "from"} ${name}`;
+    }
+
+    perform(record: RecordRulesEvent): boolean {
+        const { holder, kind, amount } = this;
+        if (!Number.isSafeInteger(amount) || amount <= 0
+            || (holder instanceof Player ? !game.players.includes(holder) : !holder.zone || holder.retired))
+            return false;
+
+        const putting = this.operation === CounterOperation.Put;
+        const previous = countersOn(holder).get(kind) ?? 0;
+        // 609.3: An instruction to remove counters removes as many as possible.
+        const changed = putting ? amount : Math.min(amount, previous);
+        const total = putting ? previous + changed : previous - changed;
+        if (!changed || !Number.isSafeInteger(total)) return false;
+
+        setCounterCount(holder, kind, total, putting ? gameEventManager.effects.layers.nextTimestamp() : undefined);
+        record({ type: putting ? RulesEventType.CountersPut : RulesEventType.CountersRemoved,
+            holder, kind, amount: changed, cause: this });
+        return true;
+    }
+}

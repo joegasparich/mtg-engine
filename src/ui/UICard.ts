@@ -39,6 +39,8 @@ export default class UICard extends PIXI.Container {
     private powerToughness?: UICardPowerToughness;
     private rulesBox?: PIXI.Container;
     private rulesLabel?: PIXI.Text;
+    private counterLabel?: PIXI.Text;
+    private displayedCounters?: CardObject["counters"];
     private typeLine?: UICardTypeLine;
     private focusOutline?: PIXI.Graphics;
     private glowFilter?: GlowFilter;
@@ -218,6 +220,25 @@ export default class UICard extends PIXI.Container {
         this.powerToughness.scale.set(art.width / CARD_WIDTH, art.height / CARD_HEIGHT);
     }
 
+    private updateCounters() {
+        const counters = this.object.counters;
+        if (this.displayedCounters !== counters) {
+            this.displayedCounters = counters;
+            if (counters.size) {
+                this.counterLabel ??= this.artwork.addChild(new PIXI.Text({ resolution: 3, style: {
+                    fontFamily: "Arial, sans-serif", fontSize: 12, fontWeight: "bold", fill: 0xffffff,
+                    stroke: { color: 0x19171c, width: 3 },
+                } }));
+                this.counterLabel.text = Array.from(counters, ([kind, count]) => `${count} × ${kind}`).join("\n");
+            }
+            if (this.counterLabel) this.counterLabel.visible = counters.size > 0;
+        }
+        if (this.counterLabel?.visible) {
+            this.counterLabel.position.set(-this.art.width * 0.42, -this.art.height * 0.22);
+            this.counterLabel.scale.set(this.art.width / CARD_WIDTH);
+        }
+    }
+
     private updateRulesText({ rulesText }: Readonly<Characteristics>) {
         const show = rulesText !== this.face.oracle_text && this.art.texture !== PIXI.Texture.EMPTY;
         if (this.rulesBox) this.rulesBox.visible = show;
@@ -327,6 +348,7 @@ export default class UICard extends PIXI.Container {
             }
         }
         const characteristics = this.object.characteristics;
+        this.updateCounters();
         this.updatePowerToughness(characteristics);
         this.updateTypeLine(characteristics);
         this.updateRulesText(characteristics);

@@ -3,6 +3,7 @@ import type Card from "@engine/Card";
 import { Ability,makeAbility } from "@engine/abilities";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import type { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
+import { countersOn,counterStatEffect } from "@engine/Counters";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
@@ -50,7 +51,11 @@ export class CardObject extends GameObject {
 
     timestamp = 0;
     private readonly localEffects = new Set<TimedEffect & { followsResolution?: boolean }>();
-    get objectEffects(): Iterable<TimedEffect> { return this.localEffects; }
+    get counters() { return countersOn(this); }
+    get objectEffects(): Iterable<TimedEffect> {
+        const counters = counterStatEffect(this);
+        return counters ? [...this.localEffects, counters] : this.localEffects;
+    }
     private readonly printed: Characteristics;
     protected copiedValues?: Characteristics;
     private get baseValues() { return this.copiedValues ?? this.printed; }
@@ -134,7 +139,7 @@ export class CardObject extends GameObject {
     hasType(type: CardType) { return this.types.includes(type); }
     get subtypes() { return this.characteristics.subtypes; }
     set subtypes(subtypes: readonly string[]) { this.baseValues.subtypes = [...subtypes]; this.changed(); }
-    hasBaseSubtype(subtype: string) { return this.baseValues.subtypes.includes(subtype); }
+    get baseSubtypes() { return this.baseValues.subtypes; }
 
     getPowerToughness({ power, toughness } = this.characteristics) { return { power, toughness }; }
     get power() { return this.characteristics.power; }

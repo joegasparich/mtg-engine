@@ -1,0 +1,36 @@
+import { CombatManager } from "@engine/CombatManager";
+import { GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import gameEventManager from "@engine/events/GameEventManager";
+import { type CardObject,Permanent } from "@engine/GameObject";
+import { ManaUtility } from "@engine/mana";
+import { Battlefield } from "@engine/Zone";
+
+// Keep contextual checks lazy for live predicates, especially during continuous-effect evaluation.
+export function readCardState(card: CardObject) {
+    const { name, types, subtypes, colours, controller, cost, abilities } = card.characteristics;
+    const permanent = card instanceof Permanent ? card : undefined;
+    return {
+        name, types, subtypes, colours, controller, baseSubtypes: card.baseSubtypes,
+        token: card.card.isToken,
+        onBattlefield: card.zone instanceof Battlefield,
+        get manaValue() { return ManaUtility.getManaValue(cost); },
+        get hasManaAbility() { return abilities.some(ability => ability.def.isManaAbility); },
+        get attackedThisTurn() { return permanent?.attackedThisTurn; },
+        get controlledSinceTurnStart() { return permanent?.controlledSinceTurnStart; },
+        get tapped() { return permanent?.tapped; },
+        get blocking() { return permanent && CombatManager.isBlocking(permanent); },
+        get unblocked() { return permanent && CombatManager.isUnblocked(permanent); },
+        get canBeSacrificed() {
+            return !!permanent && this.onBattlefield
+                && gameEventManager.checkEvent(new GameEvent_SacrificePermanent(controller, permanent));
+        },
+    };
+}
+
+export type CardState = Readonly<ReturnType<typeof readCardState>>;
+
+export function snapshotCardState(card: CardObject): CardState {
+    const state = readCardState(card);
+    return { ...state, types: [...state.types], subtypes: [...state.subtypes],
+        baseSubtypes: [...state.baseSubtypes], colours: new Set(state.colours) };
+}

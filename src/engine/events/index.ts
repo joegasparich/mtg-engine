@@ -3,6 +3,7 @@ export * from "./GameEvent_AttackersDeclared";
 export * from "./GameEvent_CardInteractionChecks";
 export * from "./GameEvent_CastSpell";
 export * from "./GameEvent_ChangeCardZone";
+export * from "./GameEvent_ChangeCounters";
 export * from "./GameEvent_DealDamage";
 export * from "./GameEvent_DrawCard";
 export * from "./GameEvent_GainLife";

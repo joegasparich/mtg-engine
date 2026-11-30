@@ -1,4 +1,5 @@
 import type { AbilityPart } from "@engine/abilities/parts/AbilityPart";
+import { type CardState,snapshotCardState } from "@engine/CardState";
 import type { ActionTarget } from "@engine/actions";
 import { CombatManager } from "@engine/CombatManager";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
@@ -48,6 +49,12 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         super();
         this.oldZone = oldObject.zone;
         this.label = `Card ${oldObject.logName} changed zones from ${this.oldZone?.name} to ${newZone.name}`;
+    }
+
+    private beforeMove?: CardState;
+
+    captureBeforeBatch() {
+        this.beforeMove = this.canMove ? snapshotCardState(this.oldObject) : undefined;
     }
 
     private entering?: Permanent;
@@ -143,6 +150,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
             this.newObject = new CardObject(oldObject.card);
         }
 
+        const before = this.beforeMove ?? snapshotCardState(oldObject);
         if (oldObject instanceof Permanent)
             CombatManager.removeFromCombat(oldObject);
         if (origin)
@@ -156,7 +164,10 @@ export class GameEvent_ChangeCardZone extends GameEvent {
 
         if (this.timestamp !== undefined) this.newObject.timestamp = this.timestamp;
         this.newZone.onEnter(this.newObject);
-        record({ type: RulesEventType.ZoneChanged, oldObject, oldZone: origin, newObject: this.newObject, newZone: this.newZone, cause: this });
+        const newObject = this.newObject;
+        const destination = this.newZone;
+        record(() => ({ type: RulesEventType.ZoneChanged, oldObject, oldZone: origin, before,
+            newObject, newZone: destination, after: snapshotCardState(newObject), cause: this }));
         this.label = `Card ${oldObject.logName} changed zones from ${oldZone?.name} to ${this.newZone.name}`;
         return true;
     }

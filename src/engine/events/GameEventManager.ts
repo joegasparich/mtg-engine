@@ -3,7 +3,7 @@ import type Player from "@engine/Player";
 import type { Ability } from "@engine/abilities";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
-import { type RecordRulesEvent,type RulesBatchListener,type RulesEvent,RulesEventStream,RulesEventType } from "./RulesEvent";
+import { type PendingRulesEvent,type RecordRulesEvent,type RulesBatchListener,type RulesEvent,RulesEventStream,RulesEventType } from "./RulesEvent";
 import type { GameEvent_DealDamage } from "./GameEvent_DealDamage";
 
 export type { CheckSource,EventCheck } from "@engine/effects/EffectSystem";
@@ -59,6 +59,7 @@ export enum GameEventType {
     LoseMana,
     GainLife,
     LoseGame,
+    ChangeCounters,
 }
 
 export interface TimestampAssignment {
@@ -78,6 +79,8 @@ export abstract class GameEvent {
 
     get timestampAssignment(): TimestampAssignment | undefined { return undefined; }
     get entryPreparation(): { player: Player; prepare(resume: () => void): void } | undefined { return undefined; }
+
+    captureBeforeBatch?(): void;
 
     perform(_record: RecordRulesEvent): boolean {
         return true;
@@ -113,7 +116,7 @@ interface GameSubscriptionOptions<T extends GameEvent> {
 
 class GameEventManager {
     readonly rules = new RulesEventStream();
-    private simultaneousRules?: { events: RulesEvent[]; captured: RulesBatchListener[] };
+    private simultaneousRules?: { events: PendingRulesEvent[]; captured: RulesBatchListener[] };
     readonly effects = new EffectSystem(this);
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
     private readonly gameListenersByType = new Map<GameEventType, Set<GameSubscription>>();
@@ -433,6 +436,8 @@ class GameEventManager {
             // Nested immediate actions contribute outcomes to the enclosing simultaneous event (CR 700.1).
             if (pending.length > 1) this.simultaneousRules = batch;
             try {
+                // CR 603.10a: Departures share the battlefield and combat state before any action in the batch.
+                for (const event of pending) event.captureBeforeBatch?.();
                 for (const event of pending) {
                     if (event.perform(outcome => batch.events.push(outcome))) {
                         performed.push(event);
@@ -448,15 +453,17 @@ class GameEventManager {
                 if (!enclosingSimultaneous)
                     updates?.forEach(update => update());
             }
+            // CR 603.6a: All simultaneous entrants and their continuous effects are now in place.
+            const outcomes = enclosingRules ? [] : batch.events.map(event => typeof event === "function" ? event() : event);
             const finish = () => {
-                if (!enclosingRules) this.rules.publish(batch.events, batch.captured);
+                if (!enclosingRules) this.rules.publish(outcomes, batch.captured);
                 // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
                 for (const followUp of afterDamage)
                     followUp();
                 notify(performed, checkedPerformed, captured);
             };
-            if (!enclosingRules && batch.events.length > 1)
-                this.orderGraveyardEntries(batch.events, finish);
+            if (outcomes.length > 1)
+                this.orderGraveyardEntries(outcomes, finish);
             else finish();
         };
 

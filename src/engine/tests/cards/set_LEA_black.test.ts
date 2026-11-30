@@ -5,6 +5,7 @@ import Card from "@engine/Card";
 import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
+import { CounterKind } from "@engine/Counters";
 import { CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,RulesEventType } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -1196,5 +1197,60 @@ describe("Sacrifice", () => {
         expect(game.stack.objects).toHaveLength(1);
         passPriorityRound();
         expect(caster.manaPool[ManaColour.B]).toBe(0);
+    });
+});
+
+describe("Scavenging Ghoul", () => {
+    test("counts both players' deaths, including tokens, before entry and while the trigger is on the stack", () => {
+        startMainPhase();
+        const token = moveTestCard(new CardObject(new Card(def("Scathe Zombies"), caster, true)), caster.battlefield);
+        gameEventManager.addEvent(new GameEvent_SacrificePermanent(caster, token));
+        const ghoul = permanent("Scavenging Ghoul");
+        moveTestCard(inHand("Scathe Zombies"), caster.graveyard);
+        moveTestCard(permanent("Swamp"), caster.graveyard);
+        moveTestCard(permanent("Scathe Zombies"), game.exile);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.stack.objects).toHaveLength(1);
+        const victim = permanent("Scathe Zombies", opponent);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(victim));
+        expect(ghoul.counters.size).toBe(0);
+        passPriorityRound();
+        expect(ghoul.counters.get(CounterKind.Corpse)).toBe(2);
+
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        expect(game.currentTurnPlayer()).toBe(opponent);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(ghoul.counters.get(CounterKind.Corpse)).toBe(2);
+    });
+
+    test("spends a corpse counter on activation and regenerates only after the ability resolves", () => {
+        startMainPhase();
+        const ghoul = permanent("Scavenging Ghoul");
+        expect(playerActionManager.getCardActions(ghoul, caster)).toEqual([]);
+        moveTestCard(permanent("Scathe Zombies"), caster.graveyard);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        passPriorityRound();
+        playerActionManager.getCardActions(ghoul, caster)[0].perform(caster);
+        expect(ghoul.counters.size).toBe(0);
+        expect(playerActionManager.getCardActions(ghoul, caster)).toEqual([]);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(ghoul));
+        expect(ghoul.zone).toBe(caster.battlefield);
+        expect(ghoul.tapped).toBe(true);
+        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.ZoneChanged).some(move => move.oldObject === ghoul)).toBe(false);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(ghoul));
+        expect(ghoul.retired).toBe(true);
+    });
+
+    test("a Ghoul that leaves and returns before its end-step trigger resolves gets no counters", () => {
+        startMainPhase();
+        const ghoul = permanent("Scavenging Ghoul");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        const returned = moveTestCard(moveTestCard(ghoul, caster.graveyard), caster.battlefield);
+        passPriorityRound();
+        expect(returned.counters.size).toBe(0);
     });
 });

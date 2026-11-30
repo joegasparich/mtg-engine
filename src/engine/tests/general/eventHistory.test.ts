@@ -1,0 +1,119 @@
+import { makeAbility } from "@engine/abilities";
+import Card from "@engine/Card";
+import { change,Layer } from "@engine/effects/Layers";
+import { GameEvent_ChangeCardZone,GameEvent_GoToNextTurn,GameEvent_SacrificePermanent,GameEvent_TapCard,RulesEventType } from "@engine/events";
+import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
+import Game,{ game } from "@engine/Game";
+import { CardObject } from "@engine/GameObject";
+import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { ZoneKind } from "@engine/Zone";
+import { CardType } from "~/defs";
+import { cardData } from "~/index";
+
+const { rules } = gameEventManager;
+const bear = cardData[GRIZZLY_BEARS];
+
+beforeEach(() => {
+    Game.init();
+    game.addPlayer([]);
+    game.addPlayer([]);
+});
+
+test("a listener can query the full committed batch, and an extra turn and a new game clear history", () => {
+    startMainPhase();
+    const player = game.currentTurnPlayer();
+    const first = addTestCard(bear, player, player.battlefield);
+    const second = addTestCard(bear, player, player.battlefield);
+    const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
+        event: { type: RulesEventType.BecomesTapped }, saveAs: "TAPS",
+    } } }, first);
+    const observe = vi.fn(events => {
+        expect(rules.batchesThisTurn.at(-1)).toBe(events);
+        ability.fireSignal("default");
+        expect(ability.slate.TAPS).toEqual([2]);
+    });
+    const stop = rules.onBatch(observe);
+    gameEventManager.performSimultaneous([new GameEvent_TapCard(first), new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
+    stop();
+    expect(observe).toHaveBeenCalledTimes(1);
+    game.addExtraTurn(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentTurnPlayer()).toBe(player);
+    expect(rules.eventsThisTurn(RulesEventType.BecomesTapped)).toEqual([]);
+    addTestCard(bear, player, player.hand);
+    Game.init();
+    expect(rules.batchesThisTurn).toEqual([]);
+});
+
+test("zone queries match the controller, type and token status on the requested side of a move", () => {
+    const [owner, opponent] = game.players;
+    const token = moveTestCard(new CardObject(new Card(bear, owner, true)), owner.battlefield);
+    token.controller = opponent;
+    token.types = [CardType.Artifact];
+    token.subtypes = ["Zombie"];
+    token.tapped = true;
+    const source = addTestCard(bear, owner, owner.battlefield);
+    moveTestCard(token, owner.graveyard);
+    const ability = makeAbility({ parts: { AbilityPart_CountEvents: [
+        { event: { type: RulesEventType.ZoneChanged,
+            after: { zone: ZoneKind.Battlefield, controlledBy: "THIS.controller", object: "TOKEN",
+                predicate: { cardType: CardType.Creature, token: true, tapped: false, anyOf: [{ colour: "U" }, { cardSubtype: "Bear" }] } },
+        }, saveAs: "TOKEN_ENTRIES" },
+        { event: { type: RulesEventType.ZoneChanged,
+            before: { zone: ZoneKind.Battlefield, controlledBy: "OPPONENT", predicate: { cardType: CardType.Artifact, token: true, tapped: true, cardSubtype: "Zombie", manaValueEquals: "VALUE" } },
+            after: { zone: ZoneKind.Graveyard },
+        }, saveAs: "ARTIFACTS_LOST" },
+    ] } }, source);
+    ability.slate.VALUE = [2];
+    ability.slate.OPPONENT = [opponent];
+    ability.slate.TOKEN = [token];
+    ability.fireSignal("default");
+    expect(ability.slate.TOKEN_ENTRIES).toEqual([1]);
+    expect(ability.slate.ARTIFACTS_LOST).toEqual([1]);
+
+    ability.slate.OPPONENT = [owner];
+    ability.slate.TOKEN = [source];
+    ability.fireSignal("default");
+    expect(ability.slate.TOKEN_ENTRIES).toEqual([0]);
+    expect(ability.slate.ARTIFACTS_LOST).toEqual([0]);
+});
+
+test("entrants see continuous effects from simultaneous arrivals and departures keep their pre-move types", () => {
+    const [player, opponent] = game.players;
+    const first = addTestCard(bear, player, player.hand);
+    const second = addTestCard(bear, opponent, opponent.hand);
+    gameEventManager.effects.layers.register({
+        select: () => opponent.battlefield.objects.length ? player.battlefield.objects : [],
+        changes: [change(Layer.Type, () => [] as const, state => { state.types = [...state.types, CardType.Artifact]; })],
+    });
+    const enter = new GameEvent_ChangeCardZone(first, player.battlefield);
+    gameEventManager.performSimultaneous([enter, new GameEvent_ChangeCardZone(second, opponent.battlefield)]);
+    const leave = new GameEvent_ChangeCardZone(enter.newObject, player.graveyard);
+    gameEventManager.performSimultaneous([new GameEvent_ChangeCardZone(opponent.battlefield.objects[0], opponent.graveyard), leave]);
+    const moves = rules.eventsThisTurn(RulesEventType.ZoneChanged);
+    expect(moves.find(move => move.cause === enter).after.types).toContain(CardType.Artifact);
+    expect(moves.find(move => move.cause === leave).before.types).toContain(CardType.Artifact);
+    expect(moves.find(move => move.cause === leave).after.types).toEqual([CardType.Creature]);
+});
+
+test("a departure predicate reads tap status and sacrifice restrictions before the simultaneous event", () => {
+    const [player] = game.players;
+    const creature = addTestCard(bear, player, player.battlefield);
+    const source = addTestCard(bear, player, player.hand);
+    const ability = makeAbility({ parts: { AbilityPart_CountEvents: {
+        event: { type: RulesEventType.ZoneChanged, before: { predicate: {
+            onBattlefield: true, tapped: false, canBeSacrificed: false, baseSubtype: "Bear",
+        } }, after: { zone: ZoneKind.Graveyard } }, saveAs: "MATCHES",
+    } } }, source);
+    const forbidSacrifice = (check: EventCheck) => check.removeWhere(event =>
+        event instanceof GameEvent_SacrificePermanent && event.permanent === creature);
+    gameEventManager.onCheck(forbidSacrifice);
+    try {
+        gameEventManager.performSimultaneous([new GameEvent_TapCard(creature), new GameEvent_ChangeCardZone(creature, player.graveyard)]);
+    } finally {
+        gameEventManager.offCheck(forbidSacrifice);
+    }
+    moveTestCard(addTestCard(bear, player, player.battlefield), player.graveyard);
+    ability.fireSignal("default");
+    expect(ability.slate.MATCHES).toEqual([1]);
+});

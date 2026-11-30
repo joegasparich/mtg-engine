@@ -2385,6 +2385,30 @@
         "abilities": []
     },
     {
+        "name": "Scavenging Ghoul",
+        "image_url": "https://cards.scryfall.io/large/front/4/8/48cdc6d6-66b6-47e5-98e3-831f56c3cb21.jpg",
+        "oracle_text": "At the beginning of each end step, put a corpse counter on this creature for each creature that died this turn.\nRemove a corpse counter from this creature: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Zombie"],
+        "cost": "{3}{B}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            { "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "End" },
+                "AbilityPart_CountEvents": {
+                    "event": { "type": "ZoneChanged", "before": { "zone": "battlefield", "predicate": { "cardType": "Creature" } }, "after": { "zone": "graveyard" } },
+                    "saveAs": "DEATHS", "outSignal": "COUNTED"
+                },
+                "AbilityPart_Effect_ChangeCounters": { "inSignal": "COUNTED", "recipient": "THIS", "kind": "corpse", "amount": "DEATHS" }
+            } },
+            { "activateString": "Remove a corpse counter: Regenerate Scavenging Ghoul", "parts": {
+                "AbilityPart_Activate_RemoveCounters": { "kind": "corpse" },
+                "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
+            } }
+        ]
+    },
+    {
         "name": "Sinkhole",
         "image_url": "https://cards.scryfall.io/large/front/8/7/875737f1-bc26-42a4-ac8f-a2dc8bd55e43.jpg?1664925393",
         "oracle_text": "Destroy target land.",

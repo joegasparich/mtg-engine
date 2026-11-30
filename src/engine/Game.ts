@@ -483,6 +483,7 @@ export default class Game {
     }
 
     private startTurn() {
+        gameEventManager.rules.startTurn();
         const player = this.currentTurnPlayer();
         player.lastTurnStartedAt = this.turnNumber;
         gameEventManager.addEvent(new GameEvent_TurnStart(player));

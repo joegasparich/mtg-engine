@@ -1,18 +1,23 @@
 import type { CardObject,Permanent } from "@engine/GameObject";
+import type { CounterHolder,CounterKind } from "@engine/Counters";
+import type { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import type Player from "@engine/Player";
 import type { Zone } from "@engine/Zone";
 import type { GameEvent_ChangeCardZone } from "./GameEvent_ChangeCardZone";
 import type { GameLossReason } from "./GameEvent_LoseGame";
 import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamage";
 import type { GameEvent } from "./GameEventManager";
+import type { CardState } from "@engine/CardState";
 
 export enum RulesEventType {
-    Attacks,
-    BecomesTapped,
-    ZoneChanged,
-    DamageDealt,
-    LifeGained,
-    PlayerLost,
+    Attacks = "Attacks",
+    BecomesTapped = "BecomesTapped",
+    ZoneChanged = "ZoneChanged",
+    DamageDealt = "DamageDealt",
+    LifeGained = "LifeGained",
+    PlayerLost = "PlayerLost",
+    CountersPut = "CountersPut",
+    CountersRemoved = "CountersRemoved",
 }
 
 export interface DamageDealt {
@@ -25,6 +30,8 @@ export interface DamageDealt {
 
 export interface ZoneChanged {
     readonly type: RulesEventType.ZoneChanged;
+    readonly before: CardState;
+    readonly after: CardState;
     readonly oldObject: CardObject;
     readonly oldZone?: Zone;
     readonly newObject: CardObject;
@@ -55,9 +62,21 @@ interface PlayerLost {
     readonly reason: GameLossReason;
 }
 
-export type RulesEvent = ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
+interface CounterChange {
+    readonly holder: CounterHolder;
+    readonly kind: CounterKind;
+    readonly amount: number;
+    readonly cause: GameEvent_ChangeCounters;
+}
+
+type CountersChanged = CounterChange & (
+    { readonly type: RulesEventType.CountersPut } | { readonly type: RulesEventType.CountersRemoved }
+);
+
+export type RulesEvent = CountersChanged | ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
-export type RecordRulesEvent = (event: RulesEvent) => void;
+export type PendingRulesEvent = RulesEvent | (() => RulesEvent);
+export type RecordRulesEvent = (event: PendingRulesEvent) => void;
 export type RulesBatchListener = (events: readonly RulesEvent[]) => void;
 type PrepareListener = (actions: readonly GameEvent[]) => RulesBatchListener | undefined;
 
@@ -70,7 +89,20 @@ export class RulesEventStream {
     private readonly applicationListeners = new Set<RulesBatchListener>();
     private readonly preparations = new Set<PrepareListener>();
 
+    private readonly batches: (readonly RulesEvent[])[] = [];
+
+    get batchesThisTurn(): readonly (readonly RulesEvent[])[] { return this.batches; }
+
+    eventsThisTurn<T extends RulesEventType>(type: T): EventOfType<T>[] {
+        return this.batches.flatMap(batch => batch.filter(event => hasType(event, type)));
+    }
+
+    startTurn() {
+        this.batches.length = 0;
+    }
+
     reset() {
+        this.startTurn();
         this.listeners.clear();
         this.preparations.clear();
     }
@@ -106,6 +138,7 @@ export class RulesEventStream {
 
     publish(events: readonly RulesEvent[], captured: readonly RulesBatchListener[]) {
         if (!events.length) return;
+        this.batches.push(events);
         // CR 603.10: Usually the listeners in effect after the event see it, including newly entered permanents.
         for (const notify of [...captured, ...this.listeners, ...this.applicationListeners])
             notify(events);
