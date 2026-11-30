@@ -130,3 +130,16 @@ test("a colour-setting spell resolves using its edited colour word", () => {
     game.stack.resolveAll();
     expect(creature.colours).toEqual(new Set(["R"]));
 });
+
+test("a land word replacement changes a conditional stat bonus and its rules text together", () => {
+    const troll = addTestCard(cardData.find(def => def.name === "Sedge Troll"), player, player.battlefield);
+    addTestCard(cardData.find(def => def.name === Island), player, player.battlefield);
+    expect(troll.power).toBe(2);
+    const stop = layers.registerResolved({ select: () => [troll], changes: [
+        replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: Island }),
+    ] });
+    expect(troll.characteristics.rulesText).toContain("control an Island");
+    expect(troll).toMatchObject({ power: 3, toughness: 3 });
+    stop();
+    expect(troll.power).toBe(2);
+});

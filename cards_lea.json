@@ -2604,6 +2604,262 @@
         ]
     },
     {
+        "name": "Burrowing",
+        "image_url": "https://cards.scryfall.io/large/front/3/e/3e6c09b6-4479-4c84-93e0-499225aa48c0.jpg",
+        "rulesTextTemplate": "Enchant creature\nEnchanted creature has {land:Mountain:walk}. (It can't be blocked as long as defending player controls {land:Mountain:article}.)",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{R}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "ENCHANTED_CREATURE",
+                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Chaoslace",
+        "image_url": "https://cards.scryfall.io/large/front/2/7/277f8400-c257-4794-9384-4bf5b01da7e3.jpg",
+        "rulesTextTemplate": "Target spell or permanent becomes {color:R}.",
+        "types": ["Instant"],
+        "cost": "{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "R" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Dwarven Demolition Team",
+        "image_url": "https://cards.scryfall.io/large/front/b/3/b3e0292d-fef4-4053-9e3c-279b84268e05.jpg",
+        "oracle_text": "{T}: Destroy target Wall.",
+        "types": ["Creature"],
+        "subtypes": ["Dwarf"],
+        "cost": "{2}{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "activateString": "{T}: Destroy target Wall",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardSubtype": "Wall" }, "saveAs": "TARGET" },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Earth Elemental",
+        "image_url": "https://cards.scryfall.io/large/front/8/7/873bfa62-b484-4aae-bd89-a712811c9071.jpg",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Elemental"],
+        "cost": "{3}{R}{R}",
+        "power": 4,
+        "toughness": 5
+    },
+    {
+        "name": "Fire Elemental",
+        "image_url": "https://cards.scryfall.io/large/front/4/1/41576f05-881a-49ab-ab59-a1a911f7ad04.jpg",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Elemental"],
+        "cost": "{3}{R}{R}",
+        "power": 5,
+        "toughness": 4
+    },
+    {
+        "name": "Firebreathing",
+        "image_url": "https://cards.scryfall.io/large/front/8/7/87f73f89-16ce-41dc-b405-24e16366e213.jpg",
+        "oracle_text": "Enchant creature\n{R}: Enchanted creature gets +1/+0 until end of turn.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{R}",
+        "abilities": [
+            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            {
+                "activateString": "{R}: Enchanted creature gets +1/+0 until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS.attachedTo", "power": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Flashfires",
+        "image_url": "https://cards.scryfall.io/large/front/2/0/20d9add2-117a-4e29-993e-1bfe9b5c7b84.jpg",
+        "rulesTextTemplate": "Destroy all {land:Plains:plural}.",
+        "types": ["Sorcery"],
+        "cost": "{3}{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardSubtype": "Plains" },
+                        "saveAs": "PLAINS",
+                        "outSignal": "DESTROY"
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "PLAINS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Goblin Balloon Brigade",
+        "image_url": "https://cards.scryfall.io/large/front/2/e/2eb10d82-267a-4d9a-9c70-e966b0d4b671.jpg",
+        "oracle_text": "{R}: This creature gains flying until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Goblin", "Warrior"],
+        "cost": "{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "activateString": "{R}: Gain flying until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "target": "THIS", "grant": { "keyword": "flying" } }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Goblin King",
+        "image_url": "https://cards.scryfall.io/large/front/a/4/a41183c8-1598-4e1c-932f-156fde599097.jpg",
+        "rulesTextTemplate": "Other Goblins get +1/+1 and have {land:Mountain:walk}.",
+        "types": ["Creature"],
+        "subtypes": ["Goblin"],
+        "cost": "{1}{R}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": {
+                        "saveAs": "OTHER_GOBLINS",
+                        "zone": "battlefield",
+                        "excludeSource": true,
+                        "predicate": { "cardSubtype": "Goblin" }
+                    },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_GOBLINS", "power": 1, "toughness": 1 },
+                    "AbilityPart_GrantAbilityContinuously": {
+                        "permanentsFrom": "OTHER_GOBLINS",
+                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Granite Gargoyle",
+        "image_url": "https://cards.scryfall.io/large/front/4/b/4b7a9124-6522-4525-9f4a-0aca166f7d79.jpg",
+        "oracle_text": "Flying\n{R}: This creature gets +0/+1 until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Gargoyle"],
+        "cost": "{2}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "activateString": "{R}: This creature gets +0/+1 until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "toughness": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Gray Ogre",
+        "image_url": "https://cards.scryfall.io/large/front/4/d/4d195ba7-ce24-405a-b201-de85f5cb843f.jpg",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Ogre"],
+        "cost": "{2}{R}",
+        "power": 2,
+        "toughness": 2
+    },
+    {
+        "name": "Hill Giant",
+        "image_url": "https://cards.scryfall.io/large/front/1/4/14e3b4bd-f3db-49a9-8a67-6ea6a3cd320d.jpg",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Giant"],
+        "cost": "{3}{R}",
+        "power": 3,
+        "toughness": 3
+    },
+    {
+        "name": "Hurloon Minotaur",
+        "image_url": "https://cards.scryfall.io/large/front/f/a/fafb852b-f7fe-443c-87bd-f6e6ffeb7b0e.jpg",
+        "oracle_text": "",
+        "types": ["Creature"],
+        "subtypes": ["Minotaur"],
+        "cost": "{1}{R}{R}",
+        "power": 2,
+        "toughness": 3
+    },
+    {
+        "name": "Keldon Warlord",
+        "image_url": "https://cards.scryfall.io/large/front/1/f/1f3ffeba-7c53-4c3c-ba22-f8a6b6d75a2c.jpg",
+        "oracle_text": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Barbarian"],
+        "cost": "{2}{R}{R}",
+        "power": 0,
+        "toughness": 0,
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": {
+                        "zone": "battlefield",
+                        "controlledBy": "THIS.controller",
+                        "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }] },
+                        "saveAs": "NON_WALL_CREATURES"
+                    },
+                    "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "NON_WALL_CREATURES" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Lightning Bolt",
+        "image_url": "https://cards.scryfall.io/large/front/5/4/54be73dd-cb3b-411b-8f48-d12ca5183dee.jpg",
+        "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+        "types": ["Instant"],
+        "cost": "{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": {
+                        "saveAs": "RECIPIENT",
+                        "validTargets": ["Player", "Permanent"],
+                        "predicate": { "cardType": "Creature" }
+                    },
+                    "AbilityPart_Effect_DealDamage": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "source": "THIS",
+                        "assignments": [{ "target": "RECIPIENT", "amount": 3 }]
+                    }
+                }
+            }
+        ]
+    },
+    {
         "name": "Mons's Goblin Raiders",
         "image_url": "https://cards.scryfall.io/large/front/3/4/34ac4e28-1677-4f88-9b1a-7a32635f0ab2.jpg?1664925688",
         "oracle_text": "",
@@ -2612,6 +2868,225 @@
         "cost": "{R}",
         "power": 1,
         "toughness": 1
+    },
+    {
+        "name": "Orcish Artillery",
+        "image_url": "https://cards.scryfall.io/large/front/5/2/52e091fa-cd63-4d9f-8028-ad75d45399f6.jpg",
+        "oracle_text": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
+        "types": ["Creature"],
+        "subtypes": ["Orc", "Warrior"],
+        "cost": "{1}{R}{R}",
+        "power": 1,
+        "toughness": 3,
+        "abilities": [
+            {
+                "activateString": "{T}: Deal 2 damage to any target and 3 damage to you",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "RECIPIENT",
+                        "validTargets": ["Player", "Permanent"],
+                        "predicate": { "cardType": "Creature" }
+                    },
+                    "AbilityPart_Effect_DealDamage": {
+                        "source": "THIS",
+                        "assignments": [{ "target": "RECIPIENT", "amount": 2 }, { "target": "CONTROLLER", "amount": 3 }]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Red Elemental Blast",
+        "image_url": "https://cards.scryfall.io/large/front/e/9/e9719ba8-6bd9-4410-a4ed-1ce9836015e5.jpg",
+        "rulesTextTemplate": "Choose one —\n• Counter target {color:U} spell.\n• Destroy target {color:U} permanent.",
+        "types": ["Instant"],
+        "cost": "{R}",
+        "abilities": [],
+        "spellModes": [
+            {
+                "text": "Counter target blue spell.",
+                "abilities": [
+                    {
+                        "parts": {
+                            "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "colour": "U" } },
+                            "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard" }
+                        }
+                    }
+                ]
+            },
+            {
+                "text": "Destroy target blue permanent.",
+                "abilities": [
+                    {
+                        "parts": {
+                            "AbilityPart_Target": { "saveAs": "PERMANENT", "validTargets": ["Permanent"], "predicate": { "colour": "U" } },
+                            "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "PERMANENT" }
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "name": "Roc of Kher Ridges",
+        "image_url": "https://cards.scryfall.io/large/front/9/d/9d1a1bef-0911-448e-b666-cbe3dffa4ad4.jpg",
+        "oracle_text": "Flying",
+        "types": ["Creature"],
+        "subtypes": ["Bird"],
+        "cost": "{3}{R}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Sedge Troll",
+        "image_url": "https://cards.scryfall.io/large/front/2/9/296b17ee-2799-42d8-9cfb-5929b9d3dfef.jpg",
+        "rulesTextTemplate": "This creature gets +1/+1 as long as you control {land:Swamp:article}.\n{B}: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Troll"],
+        "cost": "{2}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": [
+                        {
+                            "zone": "battlefield",
+                            "controlledBy": "THIS.controller",
+                            "predicate": { "cardSubtype": "Swamp" },
+                            "saveAs": "SWAMPS"
+                        },
+                        { "target": "THIS", "controlledBy": "SWAMPS.controller", "saveAs": "TROLL_WITH_SWAMP" }
+                    ],
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "TROLL_WITH_SWAMP", "power": 1, "toughness": 1 }
+                }
+            },
+            {
+                "activateString": "{B}: Regenerate this creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{B}" },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Shatter",
+        "image_url": "https://cards.scryfall.io/large/front/a/e/ae6f221a-7887-4718-a455-3a2267dad350.jpg",
+        "oracle_text": "Destroy target artifact.",
+        "types": ["Instant"],
+        "cost": "{1}{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardType": "Artifact" }, "saveAs": "TARGET" },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Shivan Dragon",
+        "image_url": "https://cards.scryfall.io/large/front/9/a/9a5ddd65-b731-4805-827c-a25350531d74.jpg",
+        "oracle_text": "Flying\n{R}: This creature gets +1/+0 until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Dragon"],
+        "cost": "{4}{R}{R}",
+        "power": 5,
+        "toughness": 5,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "activateString": "{R}: This creature gets +1/+0 until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Stone Rain",
+        "image_url": "https://cards.scryfall.io/large/front/8/7/87f7ca71-a3bc-415e-86ce-e75c3a850072.jpg",
+        "oracle_text": "Destroy target land.",
+        "types": ["Sorcery"],
+        "cost": "{2}{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Tunnel",
+        "image_url": "https://cards.scryfall.io/large/front/9/8/98028646-a9b3-4ba9-8a93-74414b9cfba1.jpg",
+        "oracle_text": "Destroy target Wall. It can't be regenerated.",
+        "types": ["Instant"],
+        "cost": "{R}",
+        "abilities": [
+            {
+                "parts": {
+                    "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardSubtype": "Wall" }, "saveAs": "TARGET" },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" },
+                    "AbilityPart_PreventRegeneration": {}
+                }
+            }
+        ]
+    },
+    {
+        "name": "Uthden Troll",
+        "image_url": "https://cards.scryfall.io/large/front/9/f/9f5d3f3c-fbfe-4f01-8e84-94890e51d58c.jpg",
+        "oracle_text": "{R}: Regenerate this creature.",
+        "types": ["Creature"],
+        "subtypes": ["Troll"],
+        "cost": "{2}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "activateString": "{R}: Regenerate this creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wall of Fire",
+        "image_url": "https://cards.scryfall.io/large/front/7/6/764b7e91-1201-4c81-9365-fb3238dbabdf.jpg",
+        "oracle_text": "Defender (This creature can't attack.)\n{R}: This creature gets +1/+0 until end of turn.",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{1}{R}{R}",
+        "power": 0,
+        "toughness": 5,
+        "abilities": [
+            { "keyword": "defender" },
+            {
+                "activateString": "{R}: This creature gets +1/+0 until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wall of Stone",
+        "image_url": "https://cards.scryfall.io/large/front/5/c/5c304c9e-6f02-4c73-be05-e0a655eab0f4.jpg",
+        "oracle_text": "Defender (This creature can't attack.)",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{1}{R}{R}",
+        "power": 0,
+        "toughness": 8,
+        "abilities": [{ "keyword": "defender" }]
     },
     {
         "name": "Grizzly Bears",
