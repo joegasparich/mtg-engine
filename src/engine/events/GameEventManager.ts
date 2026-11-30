@@ -1,5 +1,6 @@
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
+import { ZoneKind } from "@engine/Zone";
 import type { Ability } from "@engine/abilities";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
@@ -39,6 +40,7 @@ export enum GameEventType {
     CheckRequiredAttack,
     CheckSummoningSickness,
     AttackersDeclared,
+    BecomeBlocked,
     StartTargeting,
     PlayLand,
     SacrificePermanent,
@@ -65,6 +67,7 @@ export enum GameEventType {
 export interface TimestampAssignment {
     card: CardObject;
     player: Player;
+    destination?: ZoneKind;
     assign(timestamp: number): void;
 }
 type ChooseTimestamp = (player: Player, cards: CardObject[], next: (card: CardObject) => void) => void;
@@ -116,6 +119,7 @@ interface GameSubscriptionOptions<T extends GameEvent> {
 
 class GameEventManager {
     readonly rules = new RulesEventStream();
+    manualGraveyardOrdering = false;
     private simultaneousRules?: { events: PendingRulesEvent[]; captured: RulesBatchListener[] };
     readonly effects = new EffectSystem(this);
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
@@ -149,6 +153,7 @@ class GameEventManager {
             listeners.clear();
         this.gameListenersByType.clear();
         this.rules.reset();
+        this.manualGraveyardOrdering = false;
         this.effects.layers.reset();
         this.effects.endContinuousEffects();
         this.activeEvents.length = 0;
@@ -462,7 +467,7 @@ class GameEventManager {
                     followUp();
                 notify(performed, checkedPerformed, captured);
             };
-            if (outcomes.length > 1)
+            if (this.manualGraveyardOrdering && outcomes.length > 1)
                 this.orderGraveyardEntries(outcomes, finish);
             else finish();
         };
@@ -530,25 +535,29 @@ class GameEventManager {
         if (byCard.size < 2) return resume();
         const assignments = [...byCard.values()].map(([first]) => first);
         // CR 613.7m: Each player orders their objects, in active-player-first turn order.
-        const ordered = this.choices.turnOrder().flatMap(player => assignments.filter(item => item.player === player));
+        const groups = this.choices.turnOrder().map(player => assignments.filter(item => item.player === player));
+        const entersGraveyard = (item: TimestampAssignment) =>
+            byCard.get(item.card).every(assignment => assignment.destination === ZoneKind.Graveyard);
+        const assign = (item: TimestampAssignment) => {
+            const timestamp = this.effects.layers.nextTimestamp();
+            for (const assignment of byCard.get(item.card)) assignment.assign(timestamp);
+        };
         const next = () => {
-            const first = ordered[0];
-            if (!first) {
-                this.commitPending = false;
-                return resume();
+            while (groups.length) {
+                const group = groups[0];
+                if (group.length > 1 && (this.manualGraveyardOrdering || !group.every(entersGraveyard))) {
+                    this.commitPending = true;
+                    return this.chooseTimestamp(group[0].player, group.map(item => item.card), card => {
+                        const index = group.findIndex(item => item.card === card);
+                        assign(group.splice(index, 1)[0]);
+                        next();
+                    });
+                }
+                group.forEach(assign);
+                groups.shift();
             }
-            const group = ordered.filter(item => item.player === first.player);
-            const assign = (item: TimestampAssignment) => {
-                const timestamp = this.effects.layers.nextTimestamp();
-                for (const assignment of byCard.get(item.card)) assignment.assign(timestamp);
-                ordered.splice(ordered.indexOf(item), 1);
-                next();
-            };
-            if (group.length > 1) {
-                this.commitPending = true;
-                this.chooseTimestamp(first.player, group.map(item => item.card),
-                    card => assign(group.find(item => item.card === card)));
-            } else assign(first);
+            this.commitPending = false;
+            resume();
         };
         next();
     }

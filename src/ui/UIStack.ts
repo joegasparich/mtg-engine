@@ -2,6 +2,7 @@ import * as PIXI from "pixi.js";
 
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { game } from "@engine/Game";
 import { Spell,type StackAbility } from "@engine/GameObject";
 import type { Stack } from "@engine/Stack";
 import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
@@ -61,6 +62,8 @@ export class UIStack extends UIZone<PIXI.Container> {
         this.status.className = "visually-hidden";
         this.status.setAttribute("role", "status");
         document.body.append(this.status);
+        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, () => this.layout());
+        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => this.layout());
         gameEventManager.onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => {
             if (event.onStack) {
                 const view = new UIStackAbility(event.ability);
@@ -97,7 +100,7 @@ export class UIStack extends UIZone<PIXI.Container> {
 
         const views = this.stack.objects.map(object => object instanceof Spell
             ? this.root.getCardView(object) : this.abilities.get(object)).filter(view => view?.parent === this);
-        this.visible = views.length > 0;
+        this.visible = views.length > 0 && !game.hasPendingResolutionChoice;
         const gaps = Math.max(1, views.length - 1);
         const dx = Math.min(CARD_OFFSET_X, (width / scale * 0.68 - CARD_WIDTH) / gaps);
         const dy = Math.min(CARD_OFFSET_Y, (height / scale * 0.62 - CARD_HEIGHT) / gaps);

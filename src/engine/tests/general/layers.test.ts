@@ -282,7 +282,19 @@ test("simultaneous entry assigns timestamps in APNAP and each controller's chose
     expect(observed).toHaveBeenCalledTimes(4);
 });
 
-test("the owner chooses simultaneous graveyard order independently of timestamps", () => {
+test("simultaneous deaths use batch order by default and keep older graveyard cards in place", () => {
+    const older = addTestCard(bears, player, player.graveyard);
+    const first = addTestCard(bears, player, player.battlefield);
+    const second = addTestCard(bears, player, player.battlefield);
+    const moves = [second, first].map(card => new GameEvent_DestroyPermanent(card));
+    gameEventManager.performSimultaneous(moves);
+    expect(game.hasPendingResolutionChoice).toBe(false);
+    expect(player.graveyard.objects).toEqual([older, moves[0].newObject, moves[1].newObject]);
+    expect(moves[0].newObject.timestamp).toBeLessThan(moves[1].newObject.timestamp);
+});
+
+test("with manual ordering enabled, the owner chooses simultaneous graveyard order independently of timestamps", () => {
+    gameEventManager.manualGraveyardOrdering = true;
     const older = addTestCard(bears, player, player.graveyard);
     const first = addTestCard(bears, player, player.battlefield);
     const second = addTestCard(bears, player, player.battlefield);

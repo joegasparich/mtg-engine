@@ -157,10 +157,11 @@ export class UIResolutionChoice {
         if (choice.visibility === CardChoiceVisibility.Public && choice.earlierChoices.length) {
             const list = document.createElement("ul");
             list.className = "earlier-public-choices";
-            for (const { player, cards } of choice.earlierChoices) {
+            for (const { player, cards, label } of choice.earlierChoices) {
                 const item = document.createElement("li");
                 const names = cards.map(card => card instanceof Permanent && card.tapped ? `${card.name} (tapped)` : card.name);
-                item.textContent = `Player ${player.id} keeps ${names.join(", ") || "none"}`;
+                const heading = label ? `Player ${player.id} · ${label} ·` : `Player ${player.id} keeps`;
+                item.textContent = `${heading} ${names.join(", ") || "none"}`;
                 list.append(item);
             }
             this.panel.append(list);
@@ -259,7 +260,8 @@ export class UIResolutionChoice {
     private update() {
         if (this.choice.kind === ResolutionChoiceKind.Card) {
             this.status.textContent = `${this.cardSelection.count} of ${this.choice.count} selected`;
-            this.confirm.disabled = this.cardSelection.count !== this.choice.count;
+            this.confirm.disabled = this.cardSelection.count < (this.choice.minCount ?? this.choice.count);
+            this.choice.preview?.(this.cardSelection.selection);
         }
     }
 }

@@ -8,6 +8,7 @@ import { GameEvent,GameEventType } from "./GameEventManager";
 export type PublicCardSelection = {
     readonly player: Player;
     readonly cards: readonly CardObject[];
+    readonly label?: string;
 };
 
 export enum CardChoicePresentation {
@@ -27,10 +28,11 @@ type CardChoiceDetails = {
     readonly sourceName: string;
     readonly prompt: string;
     readonly options: readonly CardObject[];
+    preview?(selection: readonly CardObject[]): void;
 } & (
-    { readonly count: number; readonly presentation?: CardChoicePresentation.Board }
-    | { readonly count: 1; readonly presentation: CardChoicePresentation.SingleCardOnBoard }
-    | { readonly count: 1; readonly presentation: CardChoicePresentation.SingleCardList; optionName?(card: CardObject): string }
+    { readonly count: number; readonly minCount?: number; readonly presentation?: CardChoicePresentation.Board }
+    | { readonly count: 1; readonly minCount?: never; readonly presentation: CardChoicePresentation.SingleCardOnBoard }
+    | { readonly count: 1; readonly minCount?: never; readonly presentation: CardChoicePresentation.SingleCardList; optionName?(card: CardObject): string }
 );
 
 export type CardChoice = CardChoiceDetails & (

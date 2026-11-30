@@ -12,7 +12,7 @@ import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -36,6 +36,26 @@ function hand(player: Player, count: number) {
 
 beforeEach(() => Game.init());
 
+test("a board choice accepts distinct eligible cards within the requested range", () => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const cards = lands(player, 3);
+    const accept = vi.fn();
+    game.requestResolutionChoice({
+        player, sourceName: "Test ability", prompt: "Choose one or two lands.", options: cards,
+        minCount: 1, count: 2, visibility: CardChoiceVisibility.Public, earlierChoices: [],
+    }, accept);
+    const choice = game.pendingResolutionChoice;
+    choice.submit(player, []);
+    choice.submit(player, cards);
+    choice.submit(player, [cards[0], cards[0]]);
+    choice.submit(opponent, [cards[1]]);
+    expect(accept).not.toHaveBeenCalled();
+    choice.submit(player, [cards[1]]);
+    expect(accept).toHaveBeenCalledExactlyOnceWith([cards[1]]);
+});
+
 test("random discards choose distinct cards and move them together without reordering the remaining hand", () => {
     const player = game.addPlayer([]);
     const source = addTestCard({ ...bears, abilities: [{ parts: {
@@ -52,8 +72,6 @@ test("random discards choose distinct cards and move them together without reord
     } finally {
         random.mockRestore();
     }
-    chooseEarliestTimestamps(player, second);
-    keepGraveyardOrder(player);
     expect(batches).toEqual([2]);
     expect(player.graveyard.objects.map(object => object.card)).toEqual([second.card, third.card]);
     expect(player.hand.objects).toEqual([first, fourth]);
@@ -213,8 +231,6 @@ test("collects multiplayer choices in turn order and commits each batch simultan
         expect(game.pendingResolutionChoice).toBe(second);
         expect(onSacrifice).not.toHaveBeenCalled();
         second.submit(next, nextLands.slice(0, 2));
-        chooseEarliestTimestamps(active, activeLands[3]);
-        keepGraveyardOrder(active);
         expect(onSacrifice).toHaveBeenCalledTimes(3);
 
         const privateFirst = game.pendingResolutionChoice;

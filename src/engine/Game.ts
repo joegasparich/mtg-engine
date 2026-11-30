@@ -180,12 +180,16 @@ export default class Game {
         const choice: CardResolutionChoice = {
             ...details,
             kind: ResolutionChoiceKind.Card,
+            preview: details.preview && (cards => {
+                if (this.resolutionChoice === choice) details.preview(cards);
+            }),
             cancel: details.cancellable
                 ? actor => this.submitResolutionChoice(choice, actor, () => true, () => {})
                 : undefined,
             submit: (player, cards) => {
                 const selected = [...cards];
-                this.submitResolutionChoice(choice, player, () => selected.length === choice.count
+                this.submitResolutionChoice(choice, player, () => selected.length >= (choice.minCount ?? choice.count)
+                    && selected.length <= choice.count
                     && new Set(selected).size === selected.length
                     && selected.every(card => optionZones.has(card) && (isStillEligible
                         ? isStillEligible(card)

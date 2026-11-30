@@ -315,6 +315,7 @@ describe("Nether Shadow", () => {
     });
 
     test("can return after its owner puts it below three creatures destroyed at the same time", () => {
+        gameEventManager.manualGraveyardOrdering = true;
         game.startGame();
         const creatures = ["Black Knight", "Drudge Skeletons", "Scathe Zombies", "Nether Shadow"].map(name => permanent(name));
         const shadow = creatures[3];
@@ -388,12 +389,6 @@ describe("Mind Twist", () => {
         expect(opponent.hand.objects).toHaveLength(3);
         passPriorityRound();
         const count = Math.min(x, 3);
-        if (count > 1) {
-            const selected = game.pendingResolutionChoice.options;
-            expect(selected).toHaveLength(count);
-            chooseEarliestTimestamps(opponent, ...selected.slice(0, -1));
-            keepGraveyardOrder(opponent);
-        }
         expect(opponent.hand.objects).toHaveLength(3 - count);
         expect(opponent.graveyard.objects).toHaveLength(count);
         expect(caster.hand.objects).toEqual([ownCard]);
@@ -826,8 +821,6 @@ describe("Lich", () => {
             if (sacrifices.length) batches.push(sacrifices.length);
         });
         choice.submit(caster, [first, second]);
-        chooseEarliestTimestamps(caster, first);
-        keepGraveyardOrder(caster);
         expect(batches).toEqual([2]);
         expect(caster.battlefield.objects).toEqual([lich, token]);
         expect(game.isOver).toBe(false);
@@ -1336,8 +1329,6 @@ describe("Sengir Vampire", () => {
             new GameEvent_DealDamage(vampire, second, 1),
         ]);
         gameEventManager.performSimultaneous([first, second, vampire].map(card => new GameEvent_DestroyPermanent(card)));
-        chooseEarliestTimestamps(caster, first);
-        keepGraveyardOrder(caster);
         game.checkState();
         expect(game.stack.objects).toHaveLength(2);
         const returned = moveTestCard(caster.graveyard.objects.find(card => card.name === "Sengir Vampire"), caster.battlefield);

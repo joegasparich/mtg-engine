@@ -13,6 +13,7 @@ import type { Ability } from "@engine/abilities/Ability";
 export enum RulesEventType {
     AbilityActivated = "AbilityActivated",
     Attacks = "Attacks",
+    BecomesBlockedBy = "BecomesBlockedBy",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
     DamageDealt = "DamageDealt",
@@ -58,6 +59,13 @@ interface Attacks {
     readonly defender: Player;
 }
 
+interface BecomesBlockedBy {
+    readonly type: RulesEventType.BecomesBlockedBy;
+    readonly attacker: Permanent;
+    readonly blocker: Permanent;
+    readonly combatNumber: number;
+}
+
 interface LifeGained {
     readonly type: RulesEventType.LifeGained;
     readonly player: Player;
@@ -81,7 +89,7 @@ type CountersChanged = CounterChange & (
     { readonly type: RulesEventType.CountersPut } | { readonly type: RulesEventType.CountersRemoved }
 );
 
-export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | BecomesTapped | Attacks | DamageDealt | LifeGained | PlayerLost;
+export type RulesEvent = AbilityActivated | CountersChanged | ZoneChanged | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type EventOfType<T extends RulesEventType> = Extract<RulesEvent, { type: T }>;
 export type PendingRulesEvent = RulesEvent | (() => RulesEvent);
 export type RecordRulesEvent = (event: PendingRulesEvent) => void;

@@ -2940,6 +2940,19 @@
         } }]
     },
     {
+        "name": "False Orders",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/e/7eb71ac4-796d-4011-9002-1129bc09c284.jpg",
+        "artist": "Anson Maddocks",
+        "oracle_text": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.",
+        "types": ["Instant"],
+        "cost": "{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_CastDuringSteps": { "steps": ["DeclareBlockers"] },
+            "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER", "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER" },
+            "AbilityPart_FalseOrders": { "inSignal": "SPELL_RESOLVE", "blocker": "BLOCKER" }
+        } }]
+    },
+    {
         "name": "Fire Elemental",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da237992-2919-4e37-8f56-2164095f59b5.jpg",
         "artist": "Melissa A. Benson",
@@ -3205,6 +3218,18 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Raging River",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61e4f56d-1f4f-49f2-8534-0d09196a3327.jpg",
+        "artist": "Sandra Everingham",
+        "oracle_text": "Whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a \"left\" pile and a \"right\" pile. Then, for each attacking creature you control, choose \"left\" or \"right.\" That creature can't be blocked this combat except by creatures with flying and creatures in a pile with the chosen label.",
+        "types": ["Enchantment"],
+        "cost": "{R}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Trigger_OneOrMoreAttack": { "controlledBy": "THIS.controller" },
+            "AbilityPart_RagingRiver": {}
+        } }]
     },
     {
         "name": "Red Elemental Blast",

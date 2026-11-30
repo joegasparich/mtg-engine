@@ -5,6 +5,7 @@ import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
+import { RulesEventType } from "@engine/events/RulesEvent";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
@@ -30,6 +31,13 @@ function permanent(name: string, owner = caster) {
 
 function inHand(name: string, owner = caster) {
     return addTestCard(def(name), owner, owner.hand);
+}
+
+function declareAttackers(...attackers: Permanent[]) {
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of attackers)
+        new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
+    gameEventManager.addEvent(new GameEvent_Advance(caster));
 }
 
 function enchant(name: string, target: Permanent) {
@@ -437,6 +445,165 @@ describe("Stone Giant", () => {
         expect(game.stack.objects).toHaveLength(1);
         passPriorityRound();
         expect(caster.graveyard.objects.map(object => object.card)).toContain(creature.card);
+    });
+});
+
+describe("False Orders", () => {
+    test("removes a sole blocker and lets the caster move it to a flyer even while tapped", () => {
+        const ogre = permanent("Gray Ogre");
+        const flyer = permanent("Dragon Whelp");
+        const blocker = permanent("Hill Giant", opponent);
+        const land = permanent("Mountain", opponent);
+        const spell = inHand("False Orders");
+        startMainPhase();
+        game.infiniteMana = true;
+        declareAttackers(ogre, flyer);
+        expect(playerActionManager.getCardActions(spell, caster)).toEqual([]);
+        passPriorityRound();
+        new PlayerActions.DeclareBlocker(blocker).perform(opponent, [ogre]);
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        blocker.tapped = true;
+        caster.manaPool[ManaColour.R] = 1;
+        game.infiniteMana = false;
+        new PlayerActions.PlayCard(spell).perform(caster);
+        expect(game.pendingTargeter.validateTargets([ogre])).toBe(false);
+        expect(game.pendingTargeter.validateTargets([land])).toBe(false);
+        game.pendingTargeter.onTargeted([blocker]);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        passPriorityRound();
+        const choice = game.pendingResolutionChoice;
+        expect(choice.options).toEqual([ogre, flyer]);
+        expect(CombatManager.isUnblocked(ogre)).toBe(true);
+        expect(CombatManager.isBlocking(blocker)).toBe(false);
+        choice.submit(caster, [flyer]);
+        expect([...CombatManager.blockRelationships()]).toEqual([[blocker, flyer]]);
+        expect(gameEventManager.rules.eventsThisTurn(RulesEventType.BecomesBlockedBy).map(event => event.attacker)).toEqual([ogre, flyer]);
+        passPriorityRound();
+        expect(opponent.life).toBe(18);
+        expect(flyer.retired).toBe(true);
+        expect(blocker.damageTaken).toBe(2);
+    });
+
+    test("removing the last of two blockers leaves the attacker blocked even if the first blocker left", () => {
+        const attacker = permanent("Hill Giant");
+        const first = permanent("Gray Ogre", opponent);
+        const second = permanent("Gray Ogre", opponent);
+        startMainPhase();
+        declareAttackers(attacker);
+        passPriorityRound();
+        for (const creature of [first, second])
+            new PlayerActions.DeclareBlocker(creature).perform(opponent, [attacker]);
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        moveTestCard(first, opponent.hand);
+        expect(game.stack.spellCast(opponent, inHand("False Orders", opponent), [second])).toBe(true);
+        passPriorityRound();
+        expect(game.pendingResolutionChoice.player).toBe(opponent);
+        game.pendingResolutionChoice.submit(opponent, []);
+        expect(CombatManager.isBlocked(attacker)).toBe(true);
+        expect([...CombatManager.blockRelationships()]).toEqual([]);
+        passPriorityRound();
+        expect(opponent.life).toBe(20);
+    });
+
+    test("can choose a creature that never blocked, and rechecks its controller at resolution", () => {
+        const attacker = permanent("Gray Ogre");
+        const bystander = permanent("Gray Ogre", opponent);
+        startMainPhase();
+        declareAttackers(attacker);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        expect(game.stack.spellCast(caster, inHand("False Orders"), [bystander])).toBe(true);
+        bystander.controller = caster;
+        passPriorityRound();
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect(CombatManager.isUnblocked(attacker)).toBe(true);
+    });
+});
+
+describe("Raging River", () => {
+    test("triggers once per attack and lets the attacker choose after seeing the defender’s piles", () => {
+        const river = permanent("Raging River");
+        permanent("Raging River", opponent);
+        const one = permanent("Gray Ogre");
+        const two = permanent("Hill Giant");
+        const left = permanent("Mons's Goblin Raiders", opponent);
+        const right = permanent("Goblin Balloon Brigade", opponent);
+        const flying = permanent("Dragon Whelp", opponent);
+        permanent("Mountain", opponent);
+        startMainPhase();
+        declareAttackers(one, two);
+        expect(game.stack.objects).toHaveLength(1);
+        moveTestCard(river, caster.graveyard);
+        const tapped = permanent("Gray Ogre", opponent);
+        tapped.tapped = true;
+        passPriorityRound();
+        const piles = game.pendingResolutionChoice;
+        expect(piles.player).toBe(opponent);
+        expect(piles.options).toEqual([left, right, tapped]);
+        piles.preview([right]);
+        expect([...CombatManager.labels]).toEqual([new Map([[left, "Right"], [right, "Left"], [tapped, "Right"]])]);
+        piles.submit(opponent, [left]);
+        const routes = game.pendingResolutionChoice;
+        expect(routes.player).toBe(caster);
+        expect(routes.options).toEqual([one, two]);
+        expect(routes).toMatchObject({ earlierChoices: [
+            { label: "Left", cards: [left] }, { label: "Right", cards: [right, tapped] },
+        ] });
+        routes.submit(caster, [one]);
+        routes.preview([]);
+        piles.preview([]);
+        expect([...CombatManager.labels]).toEqual([
+            new Map([[left, "Left"], [right, "Right"], [tapped, "Right"]]),
+            new Map([[one, "Left"], [two, "Right"]]),
+        ]);
+        passPriorityRound();
+        expect(CombatManager.potentialBlockTargetsFor(left)).toEqual([one]);
+        expect(CombatManager.potentialBlockTargetsFor(right)).toEqual([two]);
+        expect(CombatManager.potentialBlockTargetsFor(flying)).toEqual([one, two]);
+        expect(CombatManager.potentialBlockTargetsFor(permanent("Gray Ogre", opponent))).toEqual([]);
+        const flight = right.grantAbility({ keyword: Keyword.Flying, parts: {} }, right);
+        expect(CombatManager.potentialBlockTargetsFor(right)).toEqual([one, two]);
+        flight.revoke();
+        expect(CombatManager.potentialBlockTargetsFor(right)).toEqual([two]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
+        expect([...CombatManager.labels]).toEqual([]);
+        expect(gameEventManager.checkEvent(new GameEvent_DeclareBlocker(right, one))).toBe(true);
+    });
+
+    test("each copy resolves separately and both restrictions apply, even with empty piles", () => {
+        permanent("Raging River");
+        permanent("Raging River");
+        const attacker = permanent("Gray Ogre");
+        const blocker = permanent("Hill Giant", opponent);
+        startMainPhase();
+        declareAttackers(attacker);
+        expect(game.stack.objects).toHaveLength(2);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(opponent, []);
+        game.pendingResolutionChoice.submit(caster, [attacker]);
+        expect(CombatManager.canBlockAttacker(blocker, attacker)).toBe(false);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(opponent, []);
+        game.pendingResolutionChoice.submit(caster, []);
+        expect(CombatManager.canBlockAttacker(blocker, attacker)).toBe(false);
+    });
+
+    test("applies only to creatures attacking as the trigger resolves", () => {
+        permanent("Raging River");
+        const declared = permanent("Gray Ogre");
+        const beforeResolution = permanent("Hill Giant");
+        const afterResolution = permanent("Mons's Goblin Raiders");
+        const blocker = permanent("Gray Ogre", opponent);
+        startMainPhase();
+        declareAttackers(declared);
+        moveTestCard(declared, caster.hand);
+        CombatManager.attackingCreatures.set(beforeResolution, opponent);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(opponent, [blocker]);
+        expect(game.pendingResolutionChoice.options).toEqual([beforeResolution]);
+        game.pendingResolutionChoice.submit(caster, []);
+        CombatManager.attackingCreatures.set(afterResolution, opponent);
+        expect(CombatManager.potentialBlockTargetsFor(blocker)).toEqual([afterResolution]);
     });
 });
 

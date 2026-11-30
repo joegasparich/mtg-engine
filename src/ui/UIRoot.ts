@@ -305,6 +305,9 @@ export default class UIRoot extends PIXI.Container {
             game.autoPassPriority = enabled;
             game.checkState();
         });
+        addDevCheckbox('Manual graveyard ordering', gameEventManager.manualGraveyardOrdering, enabled => {
+            gameEventManager.manualGraveyardOrdering = enabled;
+        });
         document.body.append(devControls);
 
         gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => {

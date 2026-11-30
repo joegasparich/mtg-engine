@@ -22,6 +22,7 @@ const ATTACK_COLOUR = 0xf6b96c;
 const BLOCK_COLOUR = 0x83e6de;
 const TARGET_COLOUR = 0xffe6a6;
 const ELIGIBLE_BLOCK_COLOUR = 0x6ba9ae;
+const LABEL_COLOUR = 0xe7edf0;
 
 export class UICombat {
     private readonly overlay = new PIXI.Container();
@@ -97,6 +98,9 @@ export class UICombat {
         gameEventManager.onPerformed(GameEventType.StepEnd, this.onStepEnd);
         gameEventManager.onPerformed(GameEventType.PriorityChanged, this.sync);
         gameEventManager.rules.on(RulesEventType.ZoneChanged, this.sync, { acrossGames: true });
+        gameEventManager.rules.on(RulesEventType.BecomesBlockedBy, this.sync, { acrossGames: true });
+        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
+        CombatManager.onLabelsChanged(() => this.updateCards());
         gameEventManager.onPerformed(GameEventType.RegeneratePermanent, this.sync);
         gameEventManager.onPerformed(GameEventType.TapCard, this.sync);
         gameEventManager.onPerformed(GameEventType.UntapCard, this.sync);
@@ -412,22 +416,34 @@ export class UICombat {
         for (const link of this.links.removeChildren())
             link.destroy();
 
+        const captions = new Map<Permanent, { lines: string[]; colour: number }>();
         for (const attacker of attackers.keys()) {
             const number = this.attackNumbers.get(attacker);
             const band = bandNumbers.get(attacker);
             const legal = this.legalTargets.has(attacker);
             const label = `${legal ? 'Block attack' : 'Attack'} ${number}${band ? ` - Band ${band}` : ''}`;
-            this.addBadge(attacker, label, legal ? TARGET_COLOUR : ATTACK_COLOUR);
+            captions.set(attacker, { lines: [label], colour: legal ? TARGET_COLOUR : ATTACK_COLOUR });
         }
         for (const [blocker, targets] of blockedAttackers) {
             const number = this.blockNumbers.get(blocker);
             const attacks = targets.map(attacker => this.attackNumbers.get(attacker)).join(', ');
             const label = this.selectedBlocker === blocker ? `Editing blocker ${number}` : `Blocker ${number} · ${attacks}`;
-            this.addBadge(blocker, label, BLOCK_COLOUR);
+            captions.set(blocker, { lines: [label], colour: BLOCK_COLOUR });
         }
         this.blockLinks.forEach(() => this.links.addChild(new PIXI.Graphics()));
         if (this.selectedBlocker && !blockedAttackers.has(this.selectedBlocker))
-            this.addBadge(this.selectedBlocker, 'Choose target', BLOCK_COLOUR);
+            captions.set(this.selectedBlocker, { lines: ['Choose target'], colour: BLOCK_COLOUR });
+
+        for (const group of CombatManager.labels) {
+            for (const [permanent, label] of group) {
+                if (permanent.retired) continue;
+                const caption = captions.get(permanent);
+                if (caption) caption.lines.push(label);
+                else captions.set(permanent, { lines: [label], colour: LABEL_COLOUR });
+            }
+        }
+        for (const [permanent, { lines, colour }] of captions)
+            this.addBadge(permanent, lines.join('\n'), colour);
     }
 
     private addBadge(permanent: Permanent, label: string, colour: number) {
@@ -435,11 +451,12 @@ export class UICombat {
         const text = new PIXI.Text({
             text: label,
             resolution: pixi.renderer.resolution,
-            style: { fill: colour, fontFamily: 'system-ui', fontSize: 12, fontWeight: '700' },
+            style: { fill: colour, fontFamily: 'system-ui', fontSize: 12, fontWeight: '700', align: 'center' },
         });
         text.anchor.set(0.5);
         const width = Math.ceil(text.width) + 18;
-        const background = new PIXI.Graphics().roundRect(-width / 2, -11, width, 22, 8)
+        const height = Math.max(22, Math.ceil(text.height) + 6);
+        const background = new PIXI.Graphics().roundRect(-width / 2, -height / 2, width, height, 8)
             .fill(0x081b24).stroke({ color: colour, width: 1 });
         badge.addChild(background, text);
         this.overlay.addChild(badge);
@@ -456,7 +473,8 @@ export class UICombat {
 
             const bounds = view.art.getBounds();
             const bottomPlayer = this.root.players[0].player === permanent.controller;
-            badge.position.set(bounds.x + bounds.width / 2, bottomPlayer ? bounds.y - 10 : bounds.y + bounds.height + 10);
+            const offset = badge.height / 2;
+            badge.position.set(bounds.x + bounds.width / 2, bottomPlayer ? bounds.y - offset : bounds.y + bounds.height + offset);
         }
 
         let index = 0;
@@ -473,7 +491,9 @@ export class UICombat {
             }
 
             const direction = Math.sign(to.y - from.y);
-            drawArrow(link, { x: from.x, y: from.y + 12 * direction }, { x: to.x, y: to.y - 12 * direction }, {
+            const start = { x: from.x, y: from.y + (from.height / 2 + 1) * direction };
+            const tip = { x: to.x, y: to.y - (to.height / 2 + 1) * direction };
+            drawArrow(link, start, tip, {
                 color: BLOCK_COLOUR, lineWidth: 2.5, arrowheadLength: 12, alpha: 0.85,
             });
         }

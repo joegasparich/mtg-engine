@@ -65,7 +65,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         if (!this.canMove) return undefined;
         const card = this.oldObject;
         const player = this.entering?.controller ?? (this.newZone instanceof Stack ? this.options?.controller : undefined) ?? card.owner;
-        return { card, player, assign: (timestamp: number) => { this.timestamp = timestamp; } };
+        return { card, player, destination: this.newZone.kind, assign: (timestamp: number) => { this.timestamp = timestamp; } };
     }
 
     protected get canMove() {

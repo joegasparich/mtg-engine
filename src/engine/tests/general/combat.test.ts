@@ -2,6 +2,7 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { CombatManager } from "@engine/CombatManager";
+import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DeclareAttacker,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapAttacker,GameEvent_TapCard } from "@engine/events";
 import { type DamageDealt,RulesEventType } from "@engine/events/RulesEvent";
 import { GameEvent_CheckRequiredAttack,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
@@ -10,7 +11,7 @@ import Game,{ game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import type { CardObject,Permanent } from "@engine/GameObject";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,AIR_ELEMENTAL,BASIC_DECK,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound } from "@engine/tests/testData";
+import { addTestCard,AIR_ELEMENTAL,BASIC_DECK,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -629,7 +630,13 @@ test("a legal ground block also blocks a flyer in the band, even if the declared
     expect(CombatManager.blockingCreatures.has(blocker)).toBe(false);
     block.perform(playerB, [bander]);
     expect([...CombatManager.blockRelationships()]).toEqual([[blocker, bander], [blocker, flyer]]);
+    const blockedBy = () => gameEventManager.rules.eventsThisTurn(RulesEventType.BecomesBlockedBy)
+        .map(event => [event.blocker, event.attacker]);
+    expect(blockedBy()).toEqual([]);
     CombatManager.confirmBlocks();
+    expect(blockedBy()).toEqual([[blocker, bander], [blocker, flyer]]);
+    gameEventManager.performImmediate(new GameEvent_BecomeBlocked(flyer, blocker));
+    expect(blockedBy()).toHaveLength(2);
     gameEventManager.addEvent(new GameEvent_ChangeCardZone(bander, playerA.graveyard));
     expect(CombatManager.attackingBands).toEqual([new Set([flyer])]);
     expect([...CombatManager.blockRelationships()]).toEqual([[blocker, flyer]]);
@@ -639,6 +646,7 @@ test("a legal ground block also blocks a flyer in the band, even if the declared
     expect(blocker.retired).toBe(true);
     expect([...CombatManager.blockRelationships()]).toEqual([]);
     expect(CombatManager.isBlocked(flyer)).toBe(true);
+    expect(blockedBy()).toEqual([[blocker, bander], [blocker, flyer]]);
 });
 
 test("a declared band persists after losing banding and an effect can block the whole band", () => {
@@ -660,7 +668,7 @@ test("a declared band persists after losing banding and an effect can block the 
     bander.abilities = [];
     abilities.forEach(ability => ability.cleanup());
 
-    CombatManager.markBlocked(attacker);
+    gameEventManager.performImmediate(new GameEvent_BecomeBlocked(attacker));
     expect(CombatManager.isBlocked(bander)).toBe(true);
     expect(CombatManager.isBlocked(attacker)).toBe(true);
     expect([...CombatManager.blockRelationships()]).toEqual([]);
@@ -750,10 +758,7 @@ test("collects and validates normal damage splits before dealing all assigned da
     expect(game.pendingCombatDamageChoice).toBe(next);
 
     next.submit(playerA, [0, 2]);
-    chooseEarliestTimestamps(playerA, second);
-    chooseEarliestTimestamps(playerB, blockers[3]);
-    keepGraveyardOrder(playerA);
-    keepGraveyardOrder(playerB);
+    expect(game.hasPendingResolutionChoice).toBe(false);
     expect(game.pendingCombatDamageChoice).toBeNull();
     expect(game.currentStepIndex).toBe(StepIndex.EndOfCombat);
     expect(blockers.map(blocker => blocker.damageTaken)).toEqual([2, 1, 0, 2]);

@@ -1,6 +1,8 @@
 import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding";
 import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
+import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
+import { type RecordRulesEvent,RulesEventType } from "@engine/events/RulesEvent";
 import { GameEvent_TapAttacker } from "@engine/events/GameEvent_TapCard";
 import { type CombatDamageAssignment,GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
 import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
@@ -12,6 +14,23 @@ import gameEventManager from "@engine/events/GameEventManager";
 import { CardType,Keyword } from "~/defs";
 
 export class CombatManager {
+    private static readonly labelGroups = new Map<object, ReadonlyMap<Permanent, string>>();
+    private static readonly labelListeners = new Set<() => void>();
+
+    static get labels() { return this.labelGroups.values(); }
+
+    static setLabels(source: object, labels: ReadonlyMap<Permanent, string>) {
+        if (labels.size) this.labelGroups.set(source, labels);
+        else this.labelGroups.delete(source);
+        for (const refresh of this.labelListeners) refresh();
+    }
+
+    static onLabelsChanged(refresh: () => void) {
+        this.labelListeners.add(refresh);
+        return () => this.labelListeners.delete(refresh);
+    }
+
+    static combatNumber = 0;
     static attackingPlayer: Player;
     static readonly attackingCreatures = new Map<Permanent, Player>();
     static readonly blockingCreatures = new Map<Permanent, Set<Permanent>>();
@@ -29,6 +48,8 @@ export class CombatManager {
     }
 
     static reset() {
+        this.labelGroups.clear();
+        CombatManager.combatNumber++;
         CombatManager.attackingPlayer = null;
         CombatManager.attackingCreatures.clear();
         CombatManager.blockingCreatures.clear();
@@ -180,11 +201,11 @@ export class CombatManager {
         if (CombatManager.blocksConfirmed)
             return;
 
-        for (const [blocker, attackers] of CombatManager.blockingCreatures) {
-            for (const attacker of attackers)
-                CombatManager.markBlocked(attacker, blocker);
-        }
         CombatManager.blocksConfirmed = true;
+        const blocks = [...CombatManager.blockingCreatures].flatMap(([blocker, attackers]) =>
+            Array.from(attackers, attacker => new GameEvent_BecomeBlocked(attacker, blocker)));
+        if (blocks.length)
+            gameEventManager.performSimultaneous(blocks);
     }
 
     private static bandMembers(attacker: Permanent): Iterable<Permanent> {
@@ -192,9 +213,10 @@ export class CombatManager {
     }
 
     // 702.22h–i: A declared blocker or an effect that makes a creature blocked applies to its whole band.
-    static markBlocked(attacker: Permanent, blocker?: Permanent) {
-        if (!CombatManager.attackingCreatures.has(attacker))
-            return;
+    static markBlocked(attacker: Permanent, blocker: Permanent | undefined, record: RecordRulesEvent): boolean {
+        if (!CombatManager.attackingCreatures.has(attacker)
+            || (blocker && (!(blocker.zone instanceof Battlefield) || !blocker.hasType(CardType.Creature))))
+            return false;
 
         const members = CombatManager.bandMembers(attacker);
         for (const member of members)
@@ -202,10 +224,20 @@ export class CombatManager {
 
         if (blocker) {
             const blocked = CombatManager.effectiveBlocks.get(blocker) ?? new Set<Permanent>();
-            for (const member of members)
+            for (const member of members) {
+                if (blocked.has(member)) continue;
                 blocked.add(member);
+                // 509.3d: Each new attacker/blocker pair counts, including blocks created by effects.
+                record({ type: RulesEventType.BecomesBlockedBy, attacker: member, blocker, combatNumber: CombatManager.combatNumber });
+            }
             CombatManager.effectiveBlocks.set(blocker, blocked);
         }
+        return true;
+    }
+
+    static markUnblocked(attacker: Permanent) {
+        // 509.1h: Only an explicit effect makes a blocked attacker unblocked during combat.
+        CombatManager.blockedAttackers.delete(attacker);
     }
 
     static isBlocked(attacker: Permanent) {

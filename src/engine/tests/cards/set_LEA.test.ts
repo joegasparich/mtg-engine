@@ -1281,8 +1281,6 @@ describe("Armageddon", () => {
             action.perform(caster);
             passPriorityRound();
 
-            chooseEarliestTimestamps(caster, ...casterLands.slice(1));
-            keepGraveyardOrder(caster);
             expect(onDestroy).toHaveBeenCalledTimes(casterLands.length + 1);
             expect(game.pendingTargeter).toBeNull();
             expect(game.stack.objects).toHaveLength(0);
@@ -1334,6 +1332,7 @@ describe("Balance", () => {
     });
 
     test("pays {1}{W}, then chooses lands, discards cards, and chooses creatures", () => {
+        gameEventManager.manualGraveyardOrdering = true;
         const plains = addCard("Plains", caster, caster.battlefield);
         const forest = addCard("Forest", caster, caster.battlefield);
         const mountain = addCard("Mountain", opponent, opponent.battlefield);
@@ -1499,8 +1498,6 @@ describe("Blaze of Glory", () => {
         passPriorityRound();
         expect(game.pendingCombatDamageChoice).toMatchObject({ player: defender, source: blocker, recipients: [first, second], total: 2 });
         game.pendingCombatDamageChoice.submit(defender, [1, 1]);
-        chooseEarliestTimestamps(attacker, second);
-        keepGraveyardOrder(attacker);
         expect(blocker.damageTaken).toBe(2);
         expect(attacker.graveyard.objects.map(object => object.card)).toEqual([first.card, second.card]);
 
@@ -3754,8 +3751,6 @@ describe("Creature Bond", () => {
             new GameEvent_DestroyPermanent(opponent.battlefield.objects.find(object => object.card === armor.card)),
             new GameEvent_DestroyPermanent(creature),
         ]);
-        chooseEarliestTimestamps(caster, creature);
-        keepGraveyardOrder(caster);
         game.checkState();
         expect(game.stack.objects).toHaveLength(1);
         expect(game.stack.objects[0]).toMatchObject({ controller: caster, source: aura });
@@ -5535,6 +5530,7 @@ describe("Volcanic Eruption", () => {
     });
 
     test("requires X distinct Mountains and deals damage after their destruction finishes", () => {
+        gameEventManager.manualGraveyardOrdering = true;
         const card = addTestCard(eruption, caster, caster.hand);
         const first = addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield);
         const second = addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield);

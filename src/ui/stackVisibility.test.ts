@@ -1,0 +1,50 @@
+import { CanvasTextMetrics } from "pixi.js";
+import { PlayerActions } from "@engine/actions";
+import { GameEvent_Advance, GameEvent_GoToStep } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
+import Game, { game } from "@engine/Game";
+import { StepIndex } from "@engine/Step";
+import { addTestCard, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
+import type UIRoot from "@ui/UIRoot";
+import { cardData } from "~/index";
+import { UIStack } from "./UIStack";
+
+vi.mock("@ui/UIRoot", () => ({ pixi: { screen: { width: 900, height: 700 } } }));
+
+test("the stack stays hidden through both river choices and returns only if another object remains", () => {
+    vi.stubGlobal("document", {
+        createElement: () => ({ setAttribute: vi.fn(), getContext: (): null => null }), body: { append: vi.fn() },
+    });
+    vi.spyOn(CanvasTextMetrics, "measureText").mockReturnValue({ width: 60, height: 14 } as CanvasTextMetrics);
+    try {
+        Game.init();
+        const attacker = game.addPlayer([]);
+        const defender = game.addPlayer([]);
+        const river = cardData.find(card => card.name === "Raging River");
+        addTestCard(river, attacker, attacker.battlefield);
+        addTestCard(river, attacker, attacker.battlefield);
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], attacker, attacker.battlefield);
+        const blocker = addTestCard(cardData[GRIZZLY_BEARS], defender, defender.battlefield);
+        startMainPhase();
+        const stack = new UIStack(game.stack, { getCardView: vi.fn() } as unknown as UIRoot);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        new PlayerActions.DeclareAttacker(bears).perform(attacker);
+        gameEventManager.addEvent(new GameEvent_Advance(attacker));
+        expect(stack.visible).toBe(true);
+
+        for (const remaining of [1, 0]) {
+            passPriorityRound();
+            expect(stack.visible).toBe(false);
+            stack.layout();
+            expect(stack.visible).toBe(false);
+            game.pendingResolutionChoice.submit(defender, [blocker]);
+            expect(stack.visible).toBe(false);
+            game.pendingResolutionChoice.submit(attacker, [bears]);
+            expect(game.stack.objects).toHaveLength(remaining);
+            expect(stack.visible).toBe(remaining > 0);
+        }
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
