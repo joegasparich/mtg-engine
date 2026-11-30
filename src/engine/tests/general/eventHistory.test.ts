@@ -6,7 +6,8 @@ import { GameEvent_ChangeCardZone,GameEvent_DealDamage,GameEvent_GoToNextTurn,Ga
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { StepIndex } from "@engine/Step";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
@@ -44,6 +45,29 @@ test("a listener can query the full committed batch, and an extra turn and a new
     addTestCard(bear, player, player.hand);
     Game.init();
     expect(records.batchesThisTurn).toEqual([]);
+});
+
+test("turn starts snapshot the active player's permanents, including on an extra turn with no untap step", () => {
+    const [player, opponent] = game.players;
+    const land = addTestCard(cardData[FOREST], opponent, opponent.battlefield);
+    land.controller = player;
+    land.tapped = true;
+    addTestCard(bear, opponent, opponent.battlefield);
+    game.startGame();
+    const [first] = records.thisTurn(GameRecordType.TurnStarted);
+    expect(first.player).toBe(player);
+    expect(first.controlledPermanents).toMatchObject([{ name: "Forest", types: [CardType.Land], tapped: true }]);
+    expect(land.tapped).toBe(false);
+
+    land.types = [CardType.Artifact];
+    land.grantAbility({ parts: { AbilityPart_SkipStep: { step: "Untap" } } }, land);
+    game.addExtraTurn(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
+    expect(records.thisTurn(GameRecordType.TurnStarted)).toMatchObject([
+        { player, controlledPermanents: [{ name: "Forest", types: [CardType.Artifact], tapped: false }] },
+    ]);
+    expect(first.controlledPermanents[0].types).toEqual([CardType.Land]);
 });
 
 test("zone queries match the controller, type and token status on the requested side of a move", () => {

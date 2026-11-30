@@ -84,6 +84,7 @@ export type CardPredicate = {
     baseSubtype?: string;
     tapped?: boolean;
     hasManaAbility?: boolean;
+    attacking?: boolean;
     blocking?: boolean;
     unblocked?: boolean;
 };

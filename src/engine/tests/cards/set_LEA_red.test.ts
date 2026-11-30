@@ -2,8 +2,10 @@ import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwa
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
+import { CounterKind } from "@engine/Counters";
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard } from "@engine/events";
+import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard } from "@engine/events";
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
@@ -794,6 +796,110 @@ test("Orcish Artillery deals its backlash to the activating player even if it ch
     expect([opponent.life, caster.life]).toEqual([18, 17]);
 });
 
+describe("Orcish Oriflamme", () => {
+    test("costs {3}{R} and boosts only its controller's attackers through combat damage", () => {
+        const blocked = permanent("Gray Ogre");
+        const unblocked = permanent("Mons's Goblin Raiders");
+        const idle = permanent("Gray Ogre");
+        const blocker = permanent("Wall of Stone", opponent);
+        permanent("Orcish Oriflamme", opponent);
+        startMainPhase();
+        const oriflamme = inHand("Orcish Oriflamme");
+        caster.manaPool[ManaColour.Colourless] = 4;
+        expect(playerActionManager.getCardActions(oriflamme, caster)).toHaveLength(0);
+        caster.manaPool[ManaColour.Colourless] = 3;
+        caster.manaPool[ManaColour.R] = 1;
+        new PlayerActions.PlayCard(oriflamme).perform(caster);
+        passPriorityRound();
+        expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
+        expect(blocked.power).toBe(2);
+
+        declareAttackers(blocked, unblocked);
+        expect(game.stack.objects).toHaveLength(0);
+        expect([blocked.power, unblocked.power, idle.power]).toEqual([3, 2, 2]);
+        passPriorityRound();
+        new PlayerActions.DeclareBlocker(blocker).perform(opponent, [blocked]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+        expect(blocker.damageTaken).toBe(3);
+        expect(opponent.life).toBe(18);
+        expect(blocked).toMatchObject({ power: 3, toughness: 2, damageTaken: 0 });
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
+        expect([blocked.power, unblocked.power]).toEqual([2, 1]);
+    });
+
+    test("copies stack and update immediately when one changes control or leaves play", () => {
+        const first = permanent("Orcish Oriflamme");
+        const second = permanent("Orcish Oriflamme", opponent);
+        const attacker = permanent("Gray Ogre");
+        startMainPhase();
+        declareAttackers(attacker);
+        expect(attacker.power).toBe(3);
+        second.controller = caster;
+        expect(attacker.power).toBe(4);
+        moveTestCard(first, caster.graveyard);
+        expect(attacker.power).toBe(3);
+        second.controller = opponent;
+        expect(attacker.power).toBe(2);
+    });
+});
+
+describe("Power Surge", () => {
+    test("casts for {R}{R} and damages the upkeep player using the count before untapping", () => {
+        startMainPhase();
+        const surge = inHand("Power Surge");
+        caster.manaPool[ManaColour.R] = 1;
+        caster.manaPool[ManaColour.Colourless] = 1;
+        expect(playerActionManager.getCardActions(surge, caster)).toHaveLength(0);
+        caster.manaPool[ManaColour.Colourless] = 0;
+        caster.manaPool[ManaColour.R] = 2;
+        new PlayerActions.PlayCard(surge).perform(caster);
+        passPriorityRound();
+        const [source] = caster.battlefield.objects;
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        const forest = permanent("Forest", opponent);
+        const mountain = permanent("Mountain", opponent);
+        const island = permanent("Island", opponent);
+        island.tapped = true;
+        permanent("Swamp");
+        permanent("Gray Ogre", opponent);
+
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(island.tapped).toBe(false);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        expect(opponent.life).toBe(20);
+        gameEventManager.addEvent(new GameEvent_TapCard(forest));
+        moveTestCard(mountain, opponent.hand);
+        moveTestCard(source, caster.graveyard);
+        passPriorityRound();
+        expect([opponent.life, caster.life]).toEqual([18, 20]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toMatchObject([
+            { source, recipient: opponent, amount: 2 },
+        ]);
+    });
+
+    test("can damage its own controller even when it entered after the turn started", () => {
+        const land = permanent("Mountain");
+        game.startGame();
+        moveTestCard(land, caster.hand);
+        permanent("Power Surge");
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([19, 20]);
+    });
+
+    test("triggers for zero untapped lands and deals no damage", () => {
+        permanent("Mountain").tapped = true;
+        permanent("Power Surge");
+        game.startGame();
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.life).toBe(20);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toEqual([]);
+    });
+});
+
 test.each([0, 1])("Red Elemental Blast mode %i accepts only blue targets of the chosen kind", mode => {
     startMainPhase();
     const blue = permanent("Air Elemental", opponent);
@@ -813,6 +919,125 @@ test.each([0, 1])("Red Elemental Blast mode %i accepts only blue targets of the 
     passPriorityRound();
     expect(opponent.graveyard.objects.map(object => object.card)).toEqual([mode === 0 ? blueCard.card : blue.card]);
     expect(caster.manaPool[ManaColour.R]).toBe(0);
+});
+
+describe("Rock Hydra", () => {
+    beforeEach(() => startMainPhase());
+
+    function castHydra(x: number) {
+        const card = inHand("Rock Hydra");
+        caster.manaPool[ManaColour.R] = 2;
+        caster.manaPool[ManaColour.Colourless] = x;
+        new PlayerActions.PlayCard(card).perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(x);
+        game.pendingSpellXChoice.submit(caster, x);
+        passPriorityRound();
+        expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
+        return caster.battlefield.objects.find(object => object.card === card.card);
+    }
+
+    test("enters with the announced X counters and returns from the graveyard with none", () => {
+        const hydra = castHydra(3);
+        expect(hydra).toMatchObject({ power: 3, toughness: 3 });
+        expect(hydra.counters.get(CounterKind.PlusOnePlusOne)).toBe(3);
+        const entry = gameEventManager.records.thisTurn(GameRecordType.ZoneChanged).find(move => move.newObject === hydra);
+        expect(entry.after).toMatchObject({ power: 3, toughness: 3 });
+        expect(game.stack.objects).toHaveLength(0);
+        const buried = moveTestCard(hydra, caster.graveyard);
+        moveTestCard(buried, caster.battlefield);
+        expect(caster.battlefield.objects).toHaveLength(0);
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(hydra.card);
+        expect(castHydra(0)).toBeUndefined();
+    });
+
+    test("each head absorbs one damage; excess damage is dealt and the last head can be lethal", () => {
+        const hydra = castHydra(3);
+        const source = permanent("Gray Ogre", opponent);
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 1));
+        expect(hydra).toMatchObject({ power: 2, toughness: 2, damageTaken: 0 });
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 3));
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toMatchObject([{ recipient: hydra, amount: 1 }]);
+        expect(caster.graveyard.objects.map(object => object.card)).toContain(hydra.card);
+    });
+
+    test("the controller can use the {R} shield before losing a head", () => {
+        const hydra = castHydra(3);
+        const bolt = inHand("Lightning Bolt", opponent);
+        expect(game.stack.spellCast(opponent, bolt, [hydra])).toBe(true);
+        caster.manaPool[ManaColour.R] = 1;
+        playerActionManager.getCardActions(hydra, caster)[0].perform(caster);
+        passPriorityRound();
+        passPriorityRound();
+        const choice = game.pendingDamagePreventionChoice;
+        if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+        expect(choice.player).toBe(caster);
+        choice.submit(caster, choice.options.findIndex(label => label.includes("1-point shield")));
+        expect(hydra).toMatchObject({ power: 1, toughness: 1, damageTaken: 0 });
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toHaveLength(0);
+    });
+
+    test("can grow a head for {R}{R}{R} only during its controller's upkeep", () => {
+        const hydra = castHydra(1);
+        const actions = () => playerActionManager.getCardActions(hydra, caster);
+        caster.manaPool[ManaColour.R] = 3;
+        expect(actions()).toHaveLength(1);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        gameEventManager.addEvent(new GameEvent_Advance(opponent));
+        caster.manaPool[ManaColour.R] = 3;
+        expect(actions()).toHaveLength(1);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        caster.manaPool[ManaColour.R] = 2;
+        expect(actions()).toHaveLength(1);
+        caster.manaPool[ManaColour.R] = 3;
+        const grow = actions().find(action => action.label().startsWith("{R}{R}{R}"));
+        grow.perform(caster);
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+        expect(hydra.power).toBe(1);
+        passPriorityRound();
+        expect(hydra).toMatchObject({ power: 2, toughness: 2 });
+    });
+
+    test("can lose one head and use Healing Salve for the remaining damage", () => {
+        const hydra = castHydra(3);
+        expect(game.stack.spellCast(caster, inHand("Healing Salve"), [hydra], 0, 1)).toBe(true);
+        passPriorityRound();
+        const source = permanent("Gray Ogre", opponent);
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 3));
+        const choose = (label: string) => {
+            const choice = game.pendingDamagePreventionChoice;
+            if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+            choice.submit(caster, choice.options.findIndex(option => option.includes(label)));
+        };
+        choose("Remove a +1/+1 counter");
+        choose("Healing Salve");
+        expect(hydra).toMatchObject({ power: 2, damageTaken: 0 });
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 1));
+        choose("Healing Salve");
+        expect(hydra).toMatchObject({ power: 2, damageTaken: 0 });
+    });
+
+    test("unpreventable damage still removes heads and leaves its paid shield available", () => {
+        const hydra = castHydra(5);
+        caster.manaPool[ManaColour.R] = 1;
+        playerActionManager.getCardActions(hydra, caster)[0].perform(caster);
+        passPriorityRound();
+        const source = permanent("Gray Ogre", opponent);
+        const hit = new GameEvent_DealDamage(source, hydra, 2);
+        const unpreventable = (event: unknown) => event === hit;
+        gameEventManager.onCheckRemovalOverride(unpreventable);
+        try {
+            expect(gameEventManager.checkEvent(hit)).toBe(true);
+            expect(hydra.power).toBe(5);
+            gameEventManager.addEvent(hit);
+        } finally { gameEventManager.offCheckRemovalOverride(unpreventable); }
+        expect(hydra).toMatchObject({ power: 3, toughness: 3, damageTaken: 2 });
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 1));
+        const choice = game.pendingDamagePreventionChoice;
+        if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+        choice.submit(caster, choice.options.findIndex(label => label.includes("1-point shield")));
+        expect(hydra).toMatchObject({ power: 3, damageTaken: 2 });
+    });
 });
 
 test("Sedge Troll gets a single +1/+1 bonus while its controller has any Swamps", () => {

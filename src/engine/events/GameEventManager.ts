@@ -84,7 +84,7 @@ export abstract class GameEvent {
     callback: () => void;
 
     get timestampAssignment(): TimestampAssignment | undefined { return undefined; }
-    get entryPreparation(): { player: Player; prepare(resume: () => void): void } | undefined { return undefined; }
+    get entryPreparation(): { player: Player; prepare(resume: (events: GameEvent[]) => void): void } | undefined { return undefined; }
 
     captureBeforeBatch?(): void;
 
@@ -518,7 +518,15 @@ class GameEventManager {
         this.commitPending = true;
         const next = (index: number) => {
             if (index < entries.length) {
-                entries[index].prepare(() => next(index + 1));
+                entries[index].prepare(entryEvents => {
+                    // 122.6, 614.1c: Entry instructions such as counter placement commit in the zone-change batch.
+                    if (entryEvents.length) {
+                        this.checkForEffects(entryEvents);
+                        this.effects.checkEvents(entryEvents, undefined, EventCheckPhase.Commit);
+                        events.push(...entryEvents);
+                    }
+                    next(index + 1);
+                });
                 return;
             }
             this.commitPending = false;

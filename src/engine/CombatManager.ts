@@ -244,6 +244,11 @@ export class CombatManager {
         return CombatManager.blockedAttackers.has(attacker);
     }
 
+    static isAttacking(creature: Permanent): boolean {
+        // 508.1k: Chosen creatures become attackers when the declaration is complete.
+        return CombatManager.attackersConfirmed && CombatManager.attackingCreatures.has(creature);
+    }
+
     static isUnblocked(creature: Permanent): boolean {
         // 509.1h: An attacker becomes unblocked only after blockers have been declared.
         return CombatManager.blocksConfirmed && CombatManager.attackingCreatures.has(creature)

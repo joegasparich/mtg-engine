@@ -20,6 +20,7 @@ export function readCardState(card: CardObject) {
         get attackedThisTurn() { return permanent?.attackedThisTurn; },
         get controlledSinceTurnStart() { return permanent?.controlledSinceTurnStart; },
         get tapped() { return permanent?.tapped; },
+        get attacking() { return permanent && CombatManager.isAttacking(permanent); },
         get blocking() { return permanent && CombatManager.isBlocking(permanent); },
         get unblocked() { return permanent && CombatManager.isUnblocked(permanent); },
         get canBeSacrificed() {

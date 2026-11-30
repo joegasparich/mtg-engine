@@ -1,6 +1,8 @@
 import { GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
+import { CounterKind,CounterOperation } from "@engine/Counters";
+import { GameEvent_ChangeCounters } from "@engine/events/GameEvent_ChangeCounters";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,ResolutionChoiceKind } from "@engine/events";
@@ -190,6 +192,32 @@ test("different next-hit shield keys preserve the choice of which shield to spen
     expect(protectedPlayer.life).toBe(20);
     gameEventManager.addEvent(hit(attacker));
     expect(protectedPlayer.life).toBe(18);
+});
+
+test("counter-based prevention shares counters across simultaneous sources and uses newly placed counters on later hits", () => {
+    const creature = addTestCard({ ...redCreature, toughness: 5, abilities: [{ parts: {
+        AbilityPart_PreventDamageWithCounters: { kind: CounterKind.Corpse },
+    } }] }, opponent, opponent.battlefield);
+    const red = addTestCard(redCreature, protectedPlayer, protectedPlayer.battlefield);
+    const green = addTestCard(cardData[GRIZZLY_BEARS], protectedPlayer, protectedPlayer.battlefield);
+    const put = (amount: number) => gameEventManager.addEvent(new GameEvent_ChangeCounters(
+        creature, CounterKind.Corpse, CounterOperation.Put, amount));
+    put(2);
+    const redHit = new GameEvent_DealDamage(red, creature, 2);
+    expect(gameEventManager.checkEvent(redHit)).toBe(false);
+    gameEventManager.performSimultaneous([redHit, new GameEvent_DealDamage(green, creature, 2)]);
+    const choice = game.pendingDamagePreventionChoice;
+    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionAllocation) throw new Error("Expected prevention allocation");
+    expect(choice.player).toBe(opponent);
+    expect(creature.counters.get(CounterKind.Corpse)).toBe(2);
+    choice.submit(opponent, [0, 2]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toMatchObject([{ source: red, amount: 2 }]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CountersRemoved)).toMatchObject([{ holder: creature, amount: 2 }]);
+    expect(creature.counters.size).toBe(0);
+    put(1);
+    gameEventManager.addEvent(new GameEvent_DealDamage(green, creature, 1));
+    expect(creature.counters.size).toBe(0);
+    expect(creature.damageTaken).toBe(2);
 });
 
 test("the affected creature's controller allocates prevention before any hit commits", () => {

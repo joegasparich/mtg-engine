@@ -11,6 +11,8 @@ export enum EntryReplacementOrder {
     Other,
 }
 
+export type FinishEntryReplacement = (instruction?: GameEvent | (() => void)) => void;
+
 export abstract class AbilityPart {
     ability: Ability;
 
@@ -20,7 +22,7 @@ export abstract class AbilityPart {
 
     resolvePermanentSpell?(spell: Spell): GameEvent;
     readonly entryReplacementOrder: EntryReplacementOrder = EntryReplacementOrder.Other;
-    replaceEntry?(permanent: Permanent, resume: (onEntry?: () => void) => void): void;
+    replaceEntry?(permanent: Permanent, resume: FinishEntryReplacement, resolvingSpell?: Spell): void;
     checkState?(actions: GameEvent[]): void;
     meetsCondition?(): boolean;
     canAttachTo?(target: CardObject): boolean;

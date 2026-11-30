@@ -5,8 +5,8 @@ import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/Effe
 import { GameEvent_DeclareAttacker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
 import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
-import type { GameEvent_TurnStart } from "@engine/events/GameEvent_Step";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -62,10 +62,10 @@ export class AbilityPart_IslandSanctuary extends AbilityPart_ContinuousEffect {
                 && event.defender === player && !event.attacker.hasKeyword(Keyword.Flying)
                 && !AbilityPart_Landwalk.hasLandwalk(event.attacker, landType)),
         });
-        gameEventManager.onGamePerformed<GameEvent_TurnStart>(GameEventType.TurnStart, end, {
-            once: true,
-            matches: event => event.player === player,
-        });
+        const stop = gameEventManager.records.on(GameRecordType.TurnStarted, () => {
+            stop();
+            end();
+        }, { matches: record => record.player === player });
     }
 }
 

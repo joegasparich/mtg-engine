@@ -14,6 +14,27 @@ beforeEach(() => {
     game.addPlayer([]);
 });
 
+test("entry counters are put in the same batch as the zone change and obey placement restrictions", () => {
+    const [player] = game.players;
+    const def = { ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_EntersWithCounters: { kind: CounterKind.PlusOnePlusOne, amount: 2 },
+    } }] };
+    const first = addTestCard(def, player, player.battlefield);
+    expect(gameEventManager.records.batchesThisTurn.at(-1)).toMatchObject([
+        { type: GameRecordType.ZoneChanged, newObject: first, after: { power: 4, toughness: 4 } },
+        { type: GameRecordType.CountersPut, holder: first, kind: CounterKind.PlusOnePlusOne, amount: 2 },
+    ]);
+    const stopPlacement = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_ChangeCounters);
+    gameEventManager.onCheck(stopPlacement);
+    try {
+        const second = addTestCard(def, player, player.battlefield);
+        expect(second.counters.size).toBe(0);
+        expect(gameEventManager.records.batchesThisTurn.at(-1)).toMatchObject([
+            { type: GameRecordType.ZoneChanged, newObject: second, after: { power: 2, toughness: 2 } },
+        ]);
+    } finally { gameEventManager.offCheck(stopPlacement); }
+});
+
 test("counter kinds stack independently, and removal reports only counters actually removed", () => {
     const [player] = game.players;
     const card = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);

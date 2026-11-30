@@ -1,3 +1,4 @@
+import { TurnRestriction } from "@engine/abilities/StepTiming";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType } from "@engine/events";
@@ -316,7 +317,7 @@ test("a step-restricted activation uses the activator's opponent and the configu
     const source = addTestCard({
         ...cardData[GRIZZLY_BEARS],
         abilities: [{ activator: AbilityActivator.Owner, parts: {
-            AbilityPart_Activate_DuringSteps: { opponentsTurnOnly: true, steps: ["Upkeep"] },
+            AbilityPart_Activate_DuringSteps: { turn: TurnRestriction.Opponents, steps: ["Upkeep"] },
         } }],
     }, player, player.battlefield);
     game.startGame();

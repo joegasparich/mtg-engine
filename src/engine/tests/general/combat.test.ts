@@ -1,5 +1,7 @@
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import { snapshotCardState } from "@engine/CardState";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
@@ -40,6 +42,21 @@ test("should trade", () => {
 
     expect(playerA.graveyard.objects).toContainEqual(expect.objectContaining({ card: bearsA.card }));
     expect(playerB.graveyard.objects).toContainEqual(expect.objectContaining({ card: bearsB.card }));
+});
+
+test("the attacking predicate matches from confirmed declaration until removal from combat", () => {
+    const creature = addTestCard(cardData[GRIZZLY_BEARS], playerA, playerA.battlefield);
+    game.startGame();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    new PlayerActions.DeclareAttacker(creature).perform(playerA, [playerB]);
+    expect(matchesCardPredicate(creature, { attacking: false })).toBe(true);
+    gameEventManager.addEvent(new GameEvent_Advance(playerA));
+    expect(matchesCardPredicate(creature, { attacking: true })).toBe(true);
+    const whileAttacking = snapshotCardState(creature);
+
+    creature.controller = playerB;
+    expect(matchesCardPredicate(creature, { attacking: false, attackedThisTurn: true })).toBe(true);
+    expect(matchesCardPredicate(whileAttacking, { attacking: true })).toBe(true);
 });
 
 test("unblocked status requires confirmed blocks and ends when an attacker leaves combat", () => {

@@ -6,7 +6,7 @@ import { matchesComparison } from "./NumericComparison";
 // Fields are conjunctive. Groups match when at least one (anyOf) or no (noneOf) alternative matches.
 export function matchesCardPredicate(card: CardObject | CardState, predicate: CardPredicate = {}): boolean {
     const state = card instanceof CardObject ? readCardState(card) : card;
-    const { attackedThisTurn, baseSubtype, blocking, cardName, cardType, anyOf, noneOf, cardSubtype, colour, controlledSinceTurnStart,
+    const { attackedThisTurn, attacking, baseSubtype, blocking, cardName, cardType, anyOf, noneOf, cardSubtype, colour, controlledSinceTurnStart,
         hasManaAbility, manaValueEquals, onBattlefield, tapped, unblocked, token, canBeSacrificed } = predicate;
     return (!onBattlefield || state.onBattlefield)
         && (token === undefined || state.token === token)
@@ -26,6 +26,7 @@ export function matchesCardPredicate(card: CardObject | CardState, predicate: Ca
         && (!cardSubtype || state.subtypes.includes(cardSubtype))
         && (hasManaAbility === undefined || state.hasManaAbility === hasManaAbility)
         && (tapped === undefined || state.tapped === tapped)
+        && (attacking === undefined || state.attacking === attacking)
         && (blocking === undefined || state.blocking === blocking)
         && (unblocked === undefined || state.unblocked === unblocked)
         && (canBeSacrificed === undefined || state.canBeSacrificed === canBeSacrificed);

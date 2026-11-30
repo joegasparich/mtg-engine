@@ -1,4 +1,6 @@
+import { snapshotCardState } from "@engine/CardState";
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
 import { Step,StepIndex } from "@engine/Step";
@@ -103,6 +105,13 @@ export class GameEvent_TurnStart extends GameEvent {
 
     constructor(readonly player: Player) {
         super();
+    }
+
+    perform(record: AppendGameRecord): boolean {
+        // 500.1, 502.3: Capture the active player's permanents before the untap step's actions.
+        record({ type: GameRecordType.TurnStarted, player: this.player,
+            controlledPermanents: this.player.battlefield.objects.map(snapshotCardState) });
+        return true;
     }
 }
 

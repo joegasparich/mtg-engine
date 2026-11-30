@@ -5,7 +5,7 @@ import * as PIXI from "pixi.js";
 import { TargetType } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent } from "@engine/GameObject";
-import { GameEvent_Advance,type GameEvent_TurnStart } from "@engine/events";
+import { GameEvent_Advance } from "@engine/events";
 import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CopySpell";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
@@ -226,7 +226,9 @@ export default class UIRoot extends PIXI.Container {
             this.updatePlayerStatus(event.player);
             syncTurnControls();
         }, { acrossGames: true });
-        gameEventManager.onPerformed(GameEventType.TurnStart, (event: GameEvent_TurnStart) => turnLabel.text = `Player ${event.player.id}'s turn`);
+        gameEventManager.records.on(GameRecordType.TurnStarted, ({ player }) => {
+            turnLabel.text = `Player ${player.id}'s turn`;
+        }, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.PriorityChanged, () => {
             removeCustomContextMenu();
             for (const player of this.lifeTotals.keys())

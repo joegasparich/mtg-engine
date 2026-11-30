@@ -1701,7 +1701,7 @@
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [{ "parts": {
-            "AbilityPart_CastDuringSteps": { "opponentsTurnOnly": true, "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
+            "AbilityPart_CastDuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_ReadValue": { "inSignal": "SPELL_RESOLVE", "value": "ACTIVE_PLAYER", "saveAs": "PLAYER", "outSignal": "CALL" },
             "AbilityPart_Effect_RequireAttacksThisTurn": { "inSignal": "CALL", "subject": "PLAYER" },
             "AbilityPart_Effect_CreateDelayedAbility": {
@@ -2376,7 +2376,7 @@
         "toughness": 1,
         "abilities": [{ "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
             "AbilityPart_Activate_Tap": {},
-            "AbilityPart_Activate_DuringSteps": { "opponentsTurnOnly": true, "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
+            "AbilityPart_Activate_DuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_Target": {
                 "zone": "battlefield", "controlledBy": "ACTIVE_PLAYER", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }], "controlledSinceTurnStart": true }
@@ -3278,6 +3278,38 @@
         ]
     },
     {
+        "name": "Orcish Oriflamme",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/1/911538ea-322c-4c40-a9c3-35e47fe60fce.jpg",
+        "artist": "Dan Frazier",
+        "oracle_text": "Attacking creatures you control get +1/+0.",
+        "types": ["Enchantment"],
+        "cost": "{3}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_SelectObjectsContinuously": {
+                "zone": "battlefield", "controlledBy": "THIS.controller",
+                "predicate": { "cardType": "Creature", "attacking": true }, "saveAs": "ATTACKERS"
+            },
+            "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ATTACKERS", "power": 1 }
+        } }]
+    },
+    {
+        "name": "Power Surge",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/2/62858604-ca5a-4f69-a045-a7515ebfabf2.jpg",
+        "artist": "Douglas Shuler",
+        "oracle_text": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.",
+        "types": ["Enchantment"],
+        "cost": "{R}{R}",
+        "abilities": [{ "parts": {
+            "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER" },
+            "AbilityPart_CountPermanentsAtTurnStart": {
+                "predicate": { "cardType": "Land", "tapped": false }, "saveAs": "LAND_COUNT", "outSignal": "COUNTED"
+            },
+            "AbilityPart_Effect_DealDamage": {
+                "inSignal": "COUNTED", "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": "LAND_COUNT" }]
+            }
+        } }]
+    },
+    {
         "name": "Raging River",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61e4f56d-1f4f-49f2-8534-0d09196a3327.jpg",
         "artist": "Sandra Everingham",
@@ -3334,6 +3366,30 @@
         "power": 3,
         "toughness": 3,
         "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Rock Hydra",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/1/410ac9e6-fbc1-4cc8-84db-84e2eb1bab97.jpg",
+        "artist": "Jeff A. Menges",
+        "oracle_text": "This creature enters with X +1/+1 counters on it.\nFor each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.\n{R}: Prevent the next 1 damage that would be dealt to this creature this turn.\n{R}{R}{R}: Put a +1/+1 counter on this creature. Activate only during your upkeep.",
+        "types": ["Creature"],
+        "subtypes": ["Hydra"],
+        "cost": "{X}{R}{R}",
+        "power": 0,
+        "toughness": 0,
+        "abilities": [
+            { "parts": { "AbilityPart_EntersWithCounters": { "kind": "+1/+1", "amount": "X" } } },
+            { "parts": { "AbilityPart_PreventDamageWithCounters": { "kind": "+1/+1" } } },
+            { "activateString": "{R}: Prevent the next 1 damage to Rock Hydra this turn", "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                "AbilityPart_Effect_PreventDamage": { "target": "THIS", "amount": 1 }
+            } },
+            { "activateString": "{R}{R}{R}: Put a +1/+1 counter on Rock Hydra", "parts": {
+                "AbilityPart_Activate_DuringSteps": { "steps": ["Upkeep"], "turn": "Yours" },
+                "AbilityPart_Activate_Mana": { "cost": "{R}{R}{R}" },
+                "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+1" }
+            } }
+        ]
     },
     {
         "name": "Sedge Troll",

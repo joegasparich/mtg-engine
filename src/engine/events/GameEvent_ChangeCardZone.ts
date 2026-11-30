@@ -89,16 +89,16 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         if (!(newZone instanceof Battlefield) || !this.canMove)
             return undefined;
         const player = this.options?.controller ?? oldObject.controller ?? oldObject.owner;
-        return { player, prepare: (resume: () => void) => this.prepareEntry(player, resume) };
+        return { player, prepare: (resume: (events: GameEvent[]) => void) => this.prepareEntry(player, resume) };
     }
 
-    private prepareEntry(controller: Player, resume: () => void) {
+    private prepareEntry(controller: Player, resume: (events: GameEvent[]) => void) {
         const { oldObject } = this;
+        const spell = this.resolvesPermanentSpell && oldObject instanceof Spell ? oldObject : undefined;
         // 110.2b: A spell's caster remains the default controller if control of the spell changed.
-        const baseController = this.resolvesPermanentSpell && oldObject instanceof Spell ? oldObject.caster : controller;
-        const entering = new Permanent(oldObject.card, baseController);
-        if (this.resolvesPermanentSpell && oldObject instanceof Spell)
-            oldObject.carryResolutionEffectsTo(entering);
+        const entering = new Permanent(oldObject.card, spell?.caster ?? controller);
+        spell?.carryResolutionEffectsTo(entering);
+        const entryEvents: GameEvent[] = [];
 
         // 614.5, 616.1c,f: Each replacement gets one opportunity. Copying can supply new ones.
         const applied = new Set<AbilityPart>();
@@ -108,14 +108,15 @@ export class GameEvent_ChangeCardZone extends GameEvent {
                 .sort((a, b) => a.entryReplacementOrder - b.entryReplacementOrder);
             if (!part) {
                 this.entering = entering;
-                resume();
+                resume(entryEvents);
                 return;
             }
             applied.add(part);
-            part.replaceEntry(entering, onEntry => {
-                if (onEntry) this.entryInstructions.push(onEntry);
+            part.replaceEntry(entering, instruction => {
+                if (typeof instruction === "function") this.entryInstructions.push(instruction);
+                else if (instruction) entryEvents.push(instruction);
                 next();
-            });
+            }, spell);
         };
         next();
     }
