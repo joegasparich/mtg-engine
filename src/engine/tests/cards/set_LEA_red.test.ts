@@ -921,6 +921,89 @@ test.each([0, 1])("Red Elemental Blast mode %i accepts only blue targets of the 
     expect(caster.manaPool[ManaColour.R]).toBe(0);
 });
 
+describe("Smoke", () => {
+    test("casts for {R}{R} and lets each active player choose their one creature to untap", () => {
+        startMainPhase();
+        const smoke = inHand("Smoke");
+        caster.manaPool[ManaColour.R] = 1;
+        caster.manaPool[ManaColour.Colourless] = 1;
+        expect(playerActionManager.getCardActions(smoke, caster)).toHaveLength(0);
+        caster.manaPool[ManaColour.R] = 2;
+        new PlayerActions.PlayCard(smoke).perform(caster);
+        passPriorityRound();
+        expect(caster.manaPool[ManaColour.R]).toBe(0);
+
+        const mine = [permanent("Gray Ogre"), permanent("Dwarven Warriors")];
+        const theirs = [permanent("Ironclaw Orcs", opponent), permanent("Gray Ogre", opponent)];
+        const land = permanent("Mountain", opponent);
+        for (const card of [...mine, ...theirs, land]) card.tapped = true;
+        permanent("Shivan Dragon", opponent);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        const choice = game.pendingResolutionChoice;
+        expect(choice.player).toBe(opponent);
+        expect(choice.options).toEqual(theirs);
+        expect(game.currentStepIndex).toBe(StepIndex.Untap);
+        expect(game.priorityPlayer).toBeNull();
+        expect(game.advance(null)).toBe(false);
+        choice.submit(caster, [theirs[1]]);
+        choice.submit(opponent, []);
+        choice.submit(opponent, [land]);
+        expect(game.pendingResolutionChoice).toBe(choice);
+        expect(land.tapped).toBe(true);
+        choice.submit(opponent, [theirs[1]]);
+        expect([land, ...theirs, ...mine].map(card => card.tapped)).toEqual([false, true, false, true, true]);
+
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.pendingResolutionChoice.options).toEqual(mine);
+        game.pendingResolutionChoice.submit(caster, [mine[0]]);
+        expect(mine.map(card => card.tapped)).toEqual([false, true]);
+    });
+
+    test("two copies give one choice, including animated artifacts, and Twiddle can untap the other creature", () => {
+        startMainPhase();
+        permanent("Smoke");
+        permanent("Smoke", opponent);
+        const prism = permanent("Celestial Prism", opponent);
+        enchant("Animate Artifact", prism);
+        const ogre = permanent("Gray Ogre", opponent);
+        prism.tapped = ogre.tapped = true;
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.pendingResolutionChoice.options).toEqual([prism, ogre]);
+        game.pendingResolutionChoice.submit(opponent, [prism]);
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect([prism.tapped, ogre.tapped]).toEqual([false, true]);
+
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.spellCast(caster, inHand("Twiddle"), [ogre])).toBe(true);
+        passPriorityRound();
+        const choice = game.pendingOptionChoice;
+        choice.submit(caster, choice.options.indexOf("Untap"));
+        expect(ogre.tapped).toBe(false);
+    });
+
+    test("Paralyze leaves only one eligible creature and removing Smoke restores the normal untap", () => {
+        startMainPhase();
+        const smoke = permanent("Smoke");
+        const locked = permanent("Gray Ogre", opponent);
+        const free = permanent("Ironclaw Orcs", opponent);
+        const paralyze = enchant("Paralyze", locked);
+        passPriorityRound();
+        free.tapped = true;
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect([locked.tapped, free.tapped]).toEqual([true, false]);
+
+        moveTestCard(smoke, caster.graveyard);
+        const first = permanent("Gray Ogre");
+        const second = permanent("Dwarven Warriors");
+        first.tapped = second.tapped = true;
+        moveTestCard(paralyze, caster.graveyard);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.pendingResolutionChoice).toBeNull();
+        expect([first.tapped, second.tapped]).toEqual([false, false]);
+    });
+});
+
 describe("Rock Hydra", () => {
     beforeEach(() => startMainPhase());
 

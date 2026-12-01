@@ -3394,6 +3394,16 @@
         ]
     },
     {
+        "name": "Smoke",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/c/7c67788e-d713-47c3-ab9f-b8a6212ae24f.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Enchantment"],
+        "cost": "{R}{R}",
+        "abilities": [{ "rulesText": "Players can't untap more than one creature during their untap steps.", "parts": {
+            "AbilityPart_LimitUntapStepToOne": { "predicate": { "cardType": "Creature" } }
+        } }]
+    },
+    {
         "name": "Stone Giant",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/f/7ffaedb9-25f8-4304-9085-e12505b93312.jpg",
         "artist": "Dameon Willich",

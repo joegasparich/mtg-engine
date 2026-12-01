@@ -1,6 +1,6 @@
 import { CombatManager } from "@engine/CombatManager";
 import Player from "@engine/Player";
-import { GameEvent_Cleanup,GameEvent_DrawCard,GameEvent_UntapCard } from "@engine/events";
+import { GameEvent_Cleanup,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 
 interface Step {
@@ -13,11 +13,7 @@ interface Step {
 
 export class UntapStep implements Step {
     onStart(player: Player): void {
-        // 502.3
-        for (const permanent of player.battlefield.objects) {
-            if (permanent.tapped)
-                gameEventManager.addEvent(new GameEvent_UntapCard(permanent));
-        }
+        gameEventManager.addEvent(new GameEvent_UntapForTurn(player));
     }
 }
 

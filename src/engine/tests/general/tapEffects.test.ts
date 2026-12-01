@@ -1,11 +1,13 @@
 import { makeAbility } from "@engine/abilities";
 import { GameEvent_UntapCard } from "@engine/events/GameEvent_UntapCard";
+import { GameEvent_UntapForTurn } from "@engine/events/GameEvent_UntapForTurn";
 import { GameEvent_TapCard } from "@engine/events/GameEvent_TapCard";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { type Permanent,StackAbility } from "@engine/GameObject";
 import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
+import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
 test("each tap trigger stores its own permanent when two permanents tap simultaneously", () => {
@@ -87,4 +89,68 @@ test("an untap-step restriction follows its selected permanents and ends with it
     slate.SELECTED = [first];
     moveTestCard(source, opponent.graveyard);
     expect(canUntap(first)).toBe(true);
+});
+
+test("the turn-based untap commits all permanents before observers see the first untap", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const creatures = Array.from({ length: 2 }, () => addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield));
+    creatures.forEach(card => { card.tapped = true; });
+    const observe = vi.fn(() => expect(creatures.every(card => !card.tapped)).toBe(true));
+    gameEventManager.onGamePerformed(GameEventType.UntapCard, observe);
+
+    game.startGame();
+
+    expect(observe).toHaveBeenCalledTimes(2);
+});
+
+test.each([true, false])("overlapping untap limits count a land creature toward both limits when chosen: %s", chooseBothTypes => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const add = (...types: CardType[]) => addTestCard({ ...cardData[GRIZZLY_BEARS], types }, player, player.battlefield);
+    const land = add(CardType.Land);
+    const creature = add(CardType.Creature);
+    const landCreature = add(CardType.Land, CardType.Creature);
+    const cards = [land, creature, landCreature];
+    for (const card of cards) card.tapped = true;
+    const source = add(CardType.Enchantment);
+    for (const cardType of [CardType.Land, CardType.Creature])
+        source.grantAbility({ parts: { AbilityPart_LimitUntapStepToOne: { predicate: { cardType } } } }, source);
+
+    game.startGame();
+    expect(new Set(game.pendingResolutionChoice.options)).toEqual(new Set(cards));
+    game.pendingResolutionChoice.submit(player, [chooseBothTypes ? landCreature : creature]);
+
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(cards.map(card => card.tapped)).toEqual([chooseBothTypes, chooseBothTypes, !chooseBothTypes]);
+});
+
+test("independent untap choices finish before the original turn-based untap is performed once", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const add = (type: CardType) => addTestCard({ ...cardData[GRIZZLY_BEARS], types: [type] }, player, player.battlefield);
+    const lands = [add(CardType.Land), add(CardType.Land)];
+    const creatures = [add(CardType.Creature), add(CardType.Creature)];
+    const cards = [...lands, ...creatures];
+    for (const card of cards) card.tapped = true;
+    const source = add(CardType.Enchantment);
+    for (const cardType of [CardType.Land, CardType.Creature])
+        source.grantAbility({ parts: { AbilityPart_LimitUntapStepToOne: { predicate: { cardType } } } }, source);
+
+    const untap = new GameEvent_UntapForTurn(player);
+    const performed = vi.fn();
+    gameEventManager.onGamePerformed(GameEventType.UntapForTurn, performed);
+    expect(gameEventManager.checkEvent(untap)).toBe(true);
+    expect(game.pendingResolutionChoice).toBeNull();
+
+    gameEventManager.addEvent(untap);
+    game.pendingResolutionChoice.submit(player, [creatures[0]]);
+    expect(game.pendingResolutionChoice.options).toEqual(lands);
+    expect(performed).not.toHaveBeenCalled();
+    expect(cards.every(card => card.tapped)).toBe(true);
+
+    game.pendingResolutionChoice.submit(player, [lands[1]]);
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(performed).toHaveBeenCalledExactlyOnceWith(untap);
+    expect(cards.map(card => card.tapped)).toEqual([true, false, false, true]);
 });

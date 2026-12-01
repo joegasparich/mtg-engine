@@ -32,6 +32,7 @@ export enum GameEventType {
     ActivateAbility,
     TapCard,
     UntapCard,
+    UntapForTurn,
     DrawCard,
     DestroyPermanent,
     DeclareAttacker,
