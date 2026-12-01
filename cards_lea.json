@@ -3721,6 +3721,21 @@
         "abilities": [{ "keyword": "first strike" }]
     },
     {
+        "name": "Fog",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cfba606d-bb55-43ba-aa0c-299649958788.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "Prevent all combat damage that would be dealt this turn.",
+                "parts": {
+                    "AbilityPart_PreventAllDamage": { "inSignal": "SPELL_RESOLVE", "damageKind": "Combat", "duration": "UntilEndOfTurn" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Force of Nature",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21551cb6-3a53-42dd-9bbd-4bc56304d6d3.jpg",
         "artist": "Douglas Shuler",

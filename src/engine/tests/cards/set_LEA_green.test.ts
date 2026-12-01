@@ -3,7 +3,7 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep } from "@engine/events";
+import { DamageKind,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameRecordType } from "@engine/events";
 import { ManaPaymentDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -416,6 +416,35 @@ function declareAttackers(...attackers: Permanent[]) {
         new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
     gameEventManager.addEvent(new GameEvent_Advance(caster));
 }
+
+test("Fog prevents first strike, trample, and blocker damage until cleanup", () => {
+    const archers = permanent("Elvish Archers");
+    const mammoth = permanent("War Mammoth");
+    const blocker = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    declareAttackers(archers, mammoth);
+    passPriorityRound();
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [mammoth]);
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    expect(game.stack.spellCast(caster, inHand("Fog"))).toBe(true);
+    passPriorityRound();
+
+    passPriorityRound();
+    expect(game.currentStepIndex).toBe(StepIndex.FirstStrikeDamage);
+    expect(opponent.life).toBe(20);
+    passPriorityRound();
+    expect(game.currentStepIndex).toBe(StepIndex.CombatDamage);
+    game.pendingCombatDamageChoice.submit(caster, [2, 1]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toHaveLength(0);
+    expect([blocker.damageTaken, mammoth.damageTaken, opponent.life]).toEqual([0, 0, 20]);
+
+    expect(game.stack.spellCast(caster, inHand("Lightning Bolt"), [opponent])).toBe(true);
+    passPriorityRound();
+    expect(opponent.life).toBe(17);
+    gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+    gameEventManager.addEvent(new GameEvent_DealDamage(mammoth, opponent, 3, DamageKind.Combat));
+    expect(opponent.life).toBe(14);
+});
 
 test.each(["Cockatrice", "Thicket Basilisk"])("%s destroys the attacker it blocked even after dying in combat", name => {
     const source = permanent(name, opponent);

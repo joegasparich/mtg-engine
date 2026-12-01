@@ -8,6 +8,12 @@ import { CardType } from "~/defs";
 
 export type DamageRecipient = Permanent | Player;
 
+// CR 120.2a–b: Only damage assigned and dealt by combat is combat damage.
+export enum DamageKind {
+    Combat = "Combat",
+    Noncombat = "Noncombat",
+}
+
 export function canReceiveDamage(recipient: unknown): recipient is DamageRecipient {
     return recipient instanceof Player ? game.players.includes(recipient)
         : recipient instanceof Permanent && recipient.zone instanceof Battlefield && recipient.hasType(CardType.Creature);
@@ -16,7 +22,8 @@ export function canReceiveDamage(recipient: unknown): recipient is DamageRecipie
 export class GameEvent_DealDamage extends GameEvent {
     type = GameEventType.DealDamage;
 
-    constructor(readonly source: CardObject, readonly recipient: DamageRecipient, readonly amount: number) {
+    constructor(readonly source: CardObject, readonly recipient: DamageRecipient, readonly amount: number,
+        readonly damageKind = DamageKind.Noncombat) {
         super();
         const recipientLogName = recipient instanceof Player ? this.recipientName : recipient.logName;
         this.label = `${source.logName} dealt ${amount} damage to ${recipientLogName}`;
@@ -46,7 +53,7 @@ export class GameEvent_DealDamage extends GameEvent {
         if (recipient === this.recipient && amount === this.amount)
             return this;
 
-        const event = new GameEvent_DealDamage(this.source, recipient, amount);
+        const event = new GameEvent_DealDamage(this.source, recipient, amount, this.damageKind);
         event.isAction = this.isAction;
         event.effect = this.effect;
         event.callback = this.callback;

@@ -15,7 +15,7 @@ export enum DamageRedirectionKind {
     EveryHit = "RedirectEveryHit",
 }
 
-type DamageMatch = (hit: Pick<GameEvent_DealDamage, "source" | "recipient">) => boolean;
+type DamageMatch = (hit: Pick<GameEvent_DealDamage, "source" | "recipient" | "damageKind">) => boolean;
 
 export type DamageRedirection =
     | { kind: DamageRedirectionKind.Points; recipient: DamageRecipient; destination: DamageRecipient; amount: number }

@@ -3,7 +3,7 @@ import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { DamageAllocationAction,DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
-import { GameEvent_DealDamage,ResolutionChoiceKind } from "@engine/events";
+import { DamageKind,GameEvent_DealDamage,ResolutionChoiceKind } from "@engine/events";
 import type { DamageRecipient } from "@engine/events/GameEvent_DealDamage";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -151,6 +151,15 @@ test("prevention on a destination creature applies in previews and when damage i
     expect(gameEventManager.performImmediate(hit)).toBe(false);
     expect(owner.life).toBe(20);
     expect(creature.damageTaken).toBe(0);
+});
+
+test("both portions of partially redirected combat damage retain their damage kind", () => {
+    redirect(owner, creature, 1);
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, owner, 3, DamageKind.Combat));
+    const portions = gameEventManager.records.thisTurn(GameRecordType.DamageDealt);
+    expect(portions.map(({ recipient, amount, cause }) => [recipient, amount, cause.damageKind])).toEqual([
+        [owner, 2, DamageKind.Combat], [creature, 1, DamageKind.Combat],
+    ]);
 });
 
 test("redirection leaves damage on the original recipient if the destination creature leaves", () => {

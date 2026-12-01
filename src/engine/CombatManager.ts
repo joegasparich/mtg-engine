@@ -5,7 +5,7 @@ import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked"
 import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
 import { GameEvent_TapAttacker } from "@engine/events/GameEvent_TapCard";
 import { type CombatDamageAssignment,GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
-import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
+import { DamageKind,type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { Permanent } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
@@ -449,7 +449,7 @@ function assignDamageForSide(assignments: readonly CombatDamageAssignment[], fin
             const minimums = blockers.map(blocker => remainingToughness(blocker) - assignments.slice(index)
                 .reduce((sum, other) => sum + (other.recipients.includes(blocker) ? other.total : 0), 0));
             if (recipients.length === 1 || (blockers.length === 1 && minimums[0] >= total)) {
-                damage.push(new GameEvent_DealDamage(source, recipients[0], total));
+                damage.push(new GameEvent_DealDamage(source, recipients[0], total, DamageKind.Combat));
                 continue;
             }
 
@@ -460,7 +460,7 @@ function assignDamageForSide(assignments: readonly CombatDamageAssignment[], fin
                     blockers.forEach(blocker => needsLethal.add(blocker));
                 recipients.forEach((recipient, i) => {
                     if (amounts[i] > 0)
-                        damage.push(new GameEvent_DealDamage(source, recipient, amounts[i]));
+                        damage.push(new GameEvent_DealDamage(source, recipient, amounts[i], DamageKind.Combat));
                 });
                 assignNext();
             });
