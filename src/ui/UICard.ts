@@ -8,6 +8,7 @@ import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { Hand } from "@engine/Zone";
+import { UIKeywordReminders } from "./UIKeywordReminders";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
 import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCardFace,sameFace } from "@ui/cardFace";
@@ -30,6 +31,7 @@ export default class UICard extends PIXI.Container {
     public battlefieldGroup?: BattlefieldCardGroup;
 
     private readonly artwork = new PIXI.Container();
+    private readonly reminders = new UIKeywordReminders();
     private readonly halo = new PIXI.Sprite();
     private face?: Readonly<CardDef>;
     private frame?: string;
@@ -99,6 +101,8 @@ export default class UICard extends PIXI.Container {
         this.cursor = 'pointer';
         this.on('pointerover', () => this.setHovered(true));
         this.on('pointerout', () => this.setHovered(false));
+        this.on("removed", () => this.clearPreview());
+        this.on("destroyed", () => this.reminders.hide());
         this.on('pointerdown', this.onMouseDown);
         this.on('pointerup', this.onMouseUp);
         this.on('pointerupoutside', this.onMouseUpOutside);
@@ -180,6 +184,7 @@ export default class UICard extends PIXI.Container {
             return;
 
         this.hovered = hovered;
+        if (!hovered) this.reminders.hide();
         if (this.press?.dragging)
             return;
 
@@ -191,6 +196,7 @@ export default class UICard extends PIXI.Container {
 
     public clearPreview() {
         this.hovered = false;
+        this.reminders.hide();
         if (this.artwork.parentRenderLayer)
             uiRoot.cardOverlay.detach(this.artwork);
     }
@@ -256,11 +262,14 @@ export default class UICard extends PIXI.Container {
 
         const preview = this.hovered && !dragging && this.object.zone !== game.stack;
         const lifted = preview && this.object.zone instanceof Hand;
+        if (this.hovered && !dragging) this.reminders.update(characteristics);
+        else this.reminders.hide();
 
         this.motion += (1 - this.motion) * ease;
         const copyPreview = preview && !!this.originalFace;
-        const previewScale = copyPreview
-            ? Math.min(1.5, (pixi.screen.width - 2 * PREVIEW_MARGIN - COPY_PREVIEW_GAP) / (2 * CARD_WIDTH),
+        const previewScale = copyPreview || (preview && this.reminders.reservedWidth)
+            ? Math.min(1.5, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
+                    / ((copyPreview ? 2 : 1) * CARD_WIDTH),
                 (pixi.screen.height - 2 * PREVIEW_MARGIN) / CARD_HEIGHT)
             : 1.5;
         const size = (preview ? previewScale : 1) * this.motion;
@@ -293,6 +302,16 @@ export default class UICard extends PIXI.Container {
             this.artwork.rotation = -Math.atan2(transform.b, transform.a);
         } else {
             this.artwork.rotation = 0;
+        }
+        if (this.reminders.reservedWidth) {
+            const bounds = this.art.getBounds();
+            const width = copyPreview ? bounds.width * 2 + COPY_PREVIEW_GAP : bounds.width;
+            const shift = this.reminders.place(bounds.left, bounds.top, width);
+            if (shift) {
+                const center = this.artwork.getGlobalPosition();
+                center.x += shift;
+                this.toLocal(center, undefined, this.artwork.position);
+            }
         }
         if (this.copyIcon) {
             this.copyIcon.scale.set(this.art.width / CARD_WIDTH);

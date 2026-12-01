@@ -23,13 +23,13 @@ beforeEach(() => {
         name: "Test Aura",
         image_url: "",
         artist: "",
-        oracle_text: "Enchant creature",
         types: [CardType.Enchantment],
         subtypes: [AttachmentSubtype.Aura],
         cost: "{W}",
         power: undefined,
         toughness: undefined,
         abilities: [{
+            rulesText: "Enchant creature",
             parts: {
                 AbilityPart_AuraTarget: { saveAs: "ENCHANTED", predicate: { cardType: CardType.Creature } },
                 AbilityPart_Aura: { attachmentFrom: "ATTACHMENT" },

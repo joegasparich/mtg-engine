@@ -76,13 +76,13 @@ test("a static text effect reaches later permanents and can be removed independe
     const stop = layers.register({ select, changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: Forest, to: Island })] });
     layers.registerResolved({ select: () => [obj], changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: Island, to: Plains })] });
     const other = addTestCard(def, player, player.battlefield);
-    expect(other.characteristics.rulesText).toContain("an Island");
-    expect(obj.characteristics.rulesText).toContain("a Plains");
+    expect(other.abilities[0].getRulesText()).toContain("an Island");
+    expect(obj.abilities[0].getRulesText()).toContain("a Plains");
     expect(obj.abilities[0]).toBe(ability);
     expect(CopyUtility.getCopiableDefinition(obj)).toBe(def);
     stop();
-    expect(obj.characteristics.rulesText).toBe(def.oracle_text);
-    expect(other.characteristics.rulesText).toBe(def.oracle_text);
+    expect(obj.abilities[0].getRulesText()).toBe("Whenever a Forest an opponent controls becomes tapped, you gain 1 life.");
+    expect(other.abilities[0].getRulesText()).toBe("Whenever a Forest an opponent controls becomes tapped, you gain 1 life.");
     expect(obj.abilities[0]).toBe(ability);
 });
 
@@ -126,7 +126,7 @@ test("a colour-setting spell resolves using its edited colour word", () => {
     expect(game.stack.spellCast(player, card, [creature])).toBe(true);
     const spell = game.stack.objects[0] as Spell;
     layers.registerResolved({ select: () => [spell], changes: [replaceRulesWord({ kind: WordKind.Colour, from: "U", to: "R" })] });
-    expect(spell.characteristics.rulesText).toContain("becomes red");
+    expect(spell.abilities[0].getRulesText()).toContain("becomes red");
     game.stack.resolveAll();
     expect(creature.colours).toEqual(new Set(["R"]));
 });
@@ -138,7 +138,7 @@ test("a land word replacement changes a conditional stat bonus and its rules tex
     const stop = layers.registerResolved({ select: () => [troll], changes: [
         replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: Island }),
     ] });
-    expect(troll.characteristics.rulesText).toContain("control an Island");
+    expect(troll.abilities[0].getRulesText()).toContain("control an Island");
     expect(troll).toMatchObject({ power: 3, toughness: 3 });
     stop();
     expect(troll.power).toBe(2);

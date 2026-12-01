@@ -23,6 +23,10 @@ Title-bar mana pips have a crisp shadow below them. Inline mana and tap symbols 
 
 Dual lands blend the two M15 land frames in subtype order. Their type line and inline mana symbols follow their current land types.
 
+Put Oracle wording in the corresponding ability’s `rulesText`, including abilities a card grants and the abilities in each spell mode. Omit reminder text from these definitions. The face draws the abilities in order. Keyword abilities inherit their shared wording. Mark replaceable colour and basic land type words with the templates in [rulesWords.ts](src/rulesWords.ts) so the face follows text-changing effects.
+
+Add keyword explanations to the [hover reminder dictionary](src/ui/keywordReminders.ts). The hover view shows one box per current keyword in ability order.
+
 ## Adding a special frame
 
 1. **Choose the illustration.** Set the card definition’s `image_url` to the selected printing’s Scryfall `image_uris.art_crop` and record its `artist`. The Alpha catalogue and basic lands use Limited Edition Alpha. Circle of Protection: Black and Volcanic Island use Limited Edition Beta.

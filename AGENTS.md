@@ -11,7 +11,7 @@
 - After each new card(s) implementation, recreate the deck for each player to facilitate testing that card(s)
 
 ## Follow existing patterns
-Request permission when modifying the engines or doing something that does not follow one of these rules.
+When implementing cards request permission when modifying the engines or doing something that does not follow one of these rules.
 - Implement card mechanics using abilities rather than modifying the engine. Add hooks as needed.
 - Prefer implement behaviour by interacting with the gameEventManager
 - The interactions between abilities and the rest of the codebase should be one way. Engine code should never reference ability parts or keywords

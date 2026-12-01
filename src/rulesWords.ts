@@ -1,4 +1,5 @@
-import { BasicLandType,type CardColour,colourNames,isCardColour } from "~/defs";
+import { type AbilityDef,BasicLandType,type CardColour,colourNames,isCardColour,type SpellModeDef } from "~/defs";
+import { keywordData } from "~/index";
 
 export enum WordKind {
     BasicLandType = "land",
@@ -52,4 +53,13 @@ export function renderRulesText(template: string, replacements: readonly WordRep
             default: return word;
         }
     });
+}
+
+export function abilityRulesText(def: AbilityDef, words: readonly WordReplacement[] = []) {
+    const text = def.rulesText ?? (def.keyword && keywordData[def.keyword].rulesText);
+    return text ? renderRulesText(text, words) : "";
+}
+
+export function spellModeText(mode: SpellModeDef, words: readonly WordReplacement[] = []) {
+    return mode.abilities.map(def => abilityRulesText(def, words)).filter(Boolean).join("\n");
 }

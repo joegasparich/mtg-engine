@@ -1,62 +1,73 @@
 {
     "banding": {
         "keyword": "banding",
+        "rulesText": "Banding",
         "parts": {
             "AbilityPart_Banding": {}
         }
     },
     "defender": {
         "keyword": "defender",
+        "rulesText": "Defender",
         "parts": {
             "AbilityPart_Defender": {}
         }
     },
     "double strike": {
         "keyword": "double strike",
+        "rulesText": "Double strike",
         "parts": {}
     },
     "fear": {
         "keyword": "fear",
+        "rulesText": "Fear",
         "parts": {
             "AbilityPart_CanOnlyBeBlockedBy": { "blocker": { "anyOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } }
         }
     },
     "first strike": {
         "keyword": "first strike",
+        "rulesText": "First strike",
         "parts": {}
     },
     "flying": {
         "keyword": "flying",
+        "rulesText": "Flying",
         "parts": {
             "AbilityPart_Flying": {}
         }
     },
     "haste": {
         "keyword": "haste",
+        "rulesText": "Haste",
         "parts": {
             "AbilityPart_Haste": {}
         }
     },
     "indestructible": {
         "keyword": "indestructible",
+        "rulesText": "Indestructible",
         "parts": {
             "AbilityPart_Indestructible": {}
         }
     },
     "reach": {
         "keyword": "reach",
+        "rulesText": "Reach",
         "parts": {
             "AbilityPart_Reach": {}
         }
     },
     "trample": {
         "keyword": "trample",
+        "rulesText": "Trample",
         "parts": {
             "AbilityPart_Trample": {}
         }
     },
     "vigilance": {
         "keyword": "vigilance",
+        "rulesText": "Vigilance",
         "parts": {
             "AbilityPart_Vigilance": {}
         }

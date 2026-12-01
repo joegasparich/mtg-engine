@@ -14,15 +14,15 @@ export interface CopyOptions {
 type CopyModification = NonNullable<CopyOptions["modify"]> & { ability: Ability };
 
 function definitionFromSnapshot(values: Readonly<Characteristics>): Readonly<CardDef> {
-    const { definition, name, rulesText, types, subtypes, power, toughness, abilities, colours } = values;
+    const { definition, name, types, subtypes, power, toughness, abilities, colours } = values;
     const definitions = abilities.map(ability => ability.originalDefinition);
     const same = <T>(a: readonly T[], b: readonly T[] = []) => a.length === b.length && a.every((value, i) => value === b[i]);
     const baseColours = definitionColours(definition);
     const sameColours = baseColours.length === colours.size && baseColours.every(colour => colours.has(colour));
-    if (sameColours && name === definition.name && rulesText === definition.oracle_text && power === definition.power && toughness === definition.toughness
+    if (sameColours && name === definition.name && power === definition.power && toughness === definition.toughness
         && same(types, definition.types) && same(subtypes, definition.subtypes) && same(definitions, definition.abilities))
         return definition;
-    const snapshot = { ...definition, name, oracle_text: rulesText, types, subtypes: [...subtypes], power, toughness, abilities: definitions };
+    const snapshot = { ...definition, name, types, subtypes: [...subtypes], power, toughness, abilities: definitions };
     if (!sameColours)
         snapshot.colours = [...colours];
     return snapshot;

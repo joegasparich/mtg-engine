@@ -4108,7 +4108,7 @@ describe("Magical Hack", () => {
         expect(game.pendingBasicLandTypeChoice).toBe(second);
         second.submit(caster, Island);
         expect(game.stack.objects).toHaveLength(0);
-        expect(bears.characteristics.rulesText).toBe(bears.def.oracle_text);
+        expect(bears.abilities).toHaveLength(0);
         expect(bears.subtypes).toEqual(["Bear"]);
     });
 
@@ -4132,7 +4132,7 @@ describe("Magical Hack", () => {
         hack(game.stack.objects[0] as Spell, Forest, Island);
         passPriorityRound();
         const lifetap = caster.battlefield.objects.find(p => p.card === incoming.card);
-        expect(lifetap.characteristics.rulesText).toContain("an Island");
+        expect(lifetap.abilities[0].getRulesText()).toContain("an Island");
         const forest = addTestCard(card(Forest), opponent, opponent.battlefield);
         const island = addTestCard(card(Island), opponent, opponent.battlefield);
         gameEventManager.addEvent(new GameEvent_TapCard(forest));
@@ -4142,7 +4142,7 @@ describe("Magical Hack", () => {
         passPriorityRound();
         expect(caster.life).toBe(21);
         const returned = moveTestCard(moveTestCard(lifetap, caster.graveyard), caster.battlefield);
-        expect(returned.characteristics.rulesText).toContain("a Forest");
+        expect(returned.abilities[0].getRulesText()).toContain("a Forest");
     });
 
     test("changes both operands of Conversion before its type-changing effect", () => {
@@ -4151,7 +4151,7 @@ describe("Magical Hack", () => {
         const mountain = addTestCard(card(Mountain), opponent, opponent.battlefield);
         hack(conversion, Mountain, Forest);
         hack(conversion, Plains, Island);
-        expect(conversion.characteristics.rulesText).toContain("All Forests are Islands.");
+        expect(conversion.abilities[1].getRulesText()).toContain("All Forests are Islands.");
         expect(forest.subtypes).toEqual([Island]);
         expect(mountain.subtypes).toEqual([Mountain]);
         expect(forest.abilities[0].getPotentialMana()[ManaColour.U]).toBe(1);
@@ -4161,7 +4161,7 @@ describe("Magical Hack", () => {
         const lord = addTestCard(card("Lord of Atlantis"), caster, caster.battlefield);
         const merfolk = addTestCard({ ...card("Grizzly Bears"), subtypes: ["Merfolk"] }, opponent, opponent.battlefield);
         hack(lord, Island, Forest);
-        expect(lord.characteristics.rulesText).toContain("forestwalk");
+        expect(lord.abilities[0].getRulesText()).toContain("forestwalk");
         expect(AbilityPart_Landwalk.hasLandwalk(merfolk, Forest)).toBe(true);
         hack(merfolk, Forest, Swamp);
         expect(AbilityPart_Landwalk.hasLandwalk(merfolk, Forest)).toBe(true);
@@ -4926,7 +4926,8 @@ describe("Sleight of Mind", () => {
         expect(game.stack.spellCast(opponent, blast, [goblins], 0, 1)).toBe(true);
         const spell = game.stack.objects[0] as Spell;
         replaceColour(spell, "R", "G");
-        expect(spell.characteristics.rulesText).toBe("Choose one —\n• Counter target green spell.\n• Destroy target green permanent.");
+        expect(spell.def.spellModes.map((_, i) => spell.getSpellModeAbilities(i)[0].getRulesText()))
+            .toEqual(["Counter target green spell.", "Destroy target green permanent."]);
         expect(spell.spellTargeter.validateTargets([bears])).toBe(true);
         expect(spell.spellTargeter.validateTargets([goblins])).toBe(false);
         passPriorityRound();
@@ -4942,7 +4943,7 @@ describe("Sleight of Mind", () => {
         replaceColour(game.stack.objects[0] as Spell, "W", "G");
         passPriorityRound();
         const enchantment = opponent.battlefield.objects.find(obj => obj.card === crusade.card);
-        expect(enchantment.characteristics.rulesText).toBe("Green creatures get +1/+1.");
+        expect(enchantment.abilities[0].getRulesText()).toBe("Green creatures get +1/+1.");
         expect(enchantment.colours).toEqual(new Set(["W"]));
         expect([knight.power, bears.power]).toEqual([2, 3]);
         moveTestCard(moveTestCard(enchantment, opponent.hand), opponent.battlefield);
@@ -4991,7 +4992,7 @@ describe("Sleight of Mind", () => {
         passPriorityRound();
         expect(game.pendingColourChoice).toBeNull();
         expect(game.stack.objects).toHaveLength(0);
-        expect(returned.characteristics.rulesText).toBe(knight.def.oracle_text);
+        expect(returned.abilities[1].getRulesText()).toMatch(/^Protection from black/);
     });
 });
 
@@ -5405,7 +5406,7 @@ describe("Vesuvan Doppelganger", () => {
         expect(copy.cost).toEqual(protectedCreature.cost);
         expect(copy.colours).toEqual(new Set(["U"]));
         expect(copy.subtypes).toEqual(bears.subtypes);
-        expect(copy.characteristics.rulesText).toContain("At the beginning of your upkeep");
+        expect(copy.abilities[1].getRulesText()).toContain("At the beginning of your upkeep");
         upkeep(opponent);
         expect(game.hasPendingPlayerInput).toBe(false);
         upkeep(player);

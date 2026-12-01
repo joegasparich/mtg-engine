@@ -250,7 +250,7 @@ test("a standalone copy grant becomes copiable and binds to each new recipient",
         target = player.battlefield.objects.at(-1);
         expect(target.hasKeyword(Keyword.Flying)).toBe(true);
         expect(target.abilities[0].source).toBe(target);
-        expect(target.characteristics.rulesText).toContain("Flying");
+        expect(target.abilities.map(ability => ability.getRulesText())).toContain("Flying");
     }
     expect(original.hasKeyword(Keyword.Flying)).toBe(false);
 });

@@ -127,6 +127,8 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .card-pile-grid button { width: 100%; padding: 0; border: 0; background: transparent; }
 .card-pile-grid button:disabled { opacity: .5; cursor: default; transform: none; }
 .card-pile-grid button:enabled:hover { outline: 2px solid #e3c58a; }
+.card-pile-grid li:hover { position: relative; z-index: 1; }
+.card-pile-grid canvas { pointer-events: none; }
 
 .earlier-public-choices { margin: 0 0 8px; padding-inline-start: 18px; font-size: 12px; }
 .resolving-choice .turn-control,
@@ -264,3 +266,29 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 }
 
 .testing-toggle input { margin: 0; accent-color: #83e6de; }
+
+.keyword-reminders:popover-open {
+    position: fixed;
+    inset: 0 auto auto 0;
+    display: grid;
+    gap: 6px;
+    width: min(220px, 40vw);
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #e6eee9;
+    overflow: visible;
+    transform-origin: top left;
+    pointer-events: none;
+}
+.keyword-reminders > div {
+    padding: 9px 12px;
+    border: 1px solid #54726d;
+    border-radius: 7px;
+    background: #0b222b;
+    box-shadow: 0 3px 10px #020e1359;
+}
+.keyword-reminders strong { display: block; color: #e3c58a; font-size: 14px; }
+.keyword-reminders p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; }

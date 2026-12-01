@@ -38,12 +38,11 @@ test("a filtered destruction effect checks its whole batch and uses each permane
         name: "Destroy all Walls",
         image_url: "",
         artist: "",
-        oracle_text: "Destroy all Walls.",
         types: [CardType.Sorcery],
         cost: "{1}",
         power: 0,
         toughness: 0,
-        abilities: [{ parts: {
+        abilities: [{ rulesText: "Destroy all Walls.", parts: {
             AbilityPart_SelectObjects: {
                 inSignal: "SPELL_RESOLVE",
                 saveAs: "WALLS",

@@ -1013,7 +1013,7 @@ describe("Nightmare", () => {
         const horse = permanent("Nightmare");
         gameEventManager.effects.layers.register({ select: () => [horse],
             changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: BasicLandType.Island })] });
-        expect(horse.characteristics.rulesText).toContain("number of Islands");
+        expect(horse.abilities[1].getRulesText()).toContain("number of Islands");
         moveTestCard(island, caster.hand);
         game.checkState();
         expect(caster.graveyard.objects.find(card => card.card === horse.card)?.getPowerToughness())

@@ -1,6 +1,6 @@
 import { type AbilityDef,BasicLandType,type CardColour } from "~/defs";
 
-const basicLandColours: Record<BasicLandType, CardColour> = {
+export const basicLandColours: Record<BasicLandType, CardColour> = {
     [BasicLandType.Plains]: "W",
     [BasicLandType.Island]: "U",
     [BasicLandType.Swamp]: "B",
@@ -9,6 +9,7 @@ const basicLandColours: Record<BasicLandType, CardColour> = {
 };
 
 const basicLandMana = new Map<string, AbilityDef>(Object.entries(basicLandColours).map(([subtype, colour]) => [subtype, {
+    rulesText: `{T}: Add {${colour}}.`,
     activateString: `{T}: Add {${colour}}`,
     isManaAbility: true,
     parts: {

@@ -3,12 +3,12 @@
         "name": "Animate Wall",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d5c83259-9b90-47c2-b48e-c7d78519e792.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Enchant Wall\nEnchanted Wall can attack as though it didn't have defender.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant Wall\nEnchanted Wall can attack as though it didn't have defender.",
                 "parts": {
                     "SimpleAura": {
                         "predicate": {
@@ -26,11 +26,11 @@
         "name": "Armageddon",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/b/5b6ddce7-b9c5-431d-a0b0-46d4aa93cbcb.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "Destroy all lands.",
         "types": ["Sorcery"],
         "cost": "{3}{W}",
         "abilities": [
             {
+                "rulesText": "Destroy all lands.",
                 "parts": {
                     "AbilityPart_SelectObjects": {
                         "inSignal": "SPELL_RESOLVE",
@@ -51,11 +51,11 @@
         "name": "Balance",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f9ea46a-411f-40ce-a873-a905180093f4.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.",
         "types": ["Sorcery"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.",
                 "parts": {
                     "AbilityPart_Effect_EqualizeCards": {
                         "inSignal": "SPELL_RESOLVE",
@@ -73,7 +73,6 @@
         "name": "Benalish Hero",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/1/11600105-56c6-4073-a4a6-8469030b39c9.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
         "flavorText": "Benalia has a complex caste system that changes with the lunar year. No matter what the season, the only caste that cannot be attained by either heredity or money is that of the hero.",
         "types": ["Creature"],
         "subtypes": ["Human", "Soldier"],
@@ -86,12 +85,12 @@
         "name": "Black Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/5/15967a39-303f-457d-bcde-51837c8d63e1.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:B}. This effect doesn't remove this Aura.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -99,12 +98,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has protection from {color:B}. This effect doesn't remove this Aura.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
+                            "rulesText": "Protection from {color:B}",
                             "parts": {
                                 "AbilityPart_Protection": { "colour": "B" }
                             }
@@ -121,11 +122,11 @@
         "name": "Blaze of Glory",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/8/98fba951-c5bb-497c-9292-ce1b2a1e1247.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Cast this spell only during combat before blockers are declared.\nTarget creature defending player controls can block any number of creatures this turn. It blocks each attacking creature this turn if able.",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Cast this spell only during combat before blockers are declared.\nTarget creature defending player controls can block any number of creatures this turn. It blocks each attacking creature this turn if able.",
                 "parts": {
                     "AbilityPart_CastDuringSteps": { "steps": ["BeginningOfCombat", "DeclareAttackers"] },
                     "AbilityPart_Target": {
@@ -150,12 +151,12 @@
         "name": "Blessing",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/1/f131fd27-18da-47ca-b59f-135bcac83abd.jpg",
         "artist": "Julie Baroh",
-        "oracle_text": "Enchant creature\n{W}: Enchanted creature gets +1/+1 until end of turn.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -163,6 +164,7 @@
                 }
             },
             {
+                "rulesText": "{W}: Enchanted creature gets +1/+1 until end of turn.",
                 "activateString": "{W}: Enchanted creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
@@ -179,12 +181,12 @@
         "name": "Blue Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/3/93f9f0f2-e1cc-4740-888c-1336c6de0a27.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:U}. This effect doesn't remove this Aura.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -192,12 +194,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has protection from {color:U}. This effect doesn't remove this Aura.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
+                            "rulesText": "Protection from {color:U}",
                             "parts": {
                                 "AbilityPart_Protection": { "colour": "U" }
                             }
@@ -214,11 +218,11 @@
         "name": "Castle",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b0da8d56-3178-44c2-9344-95d2346d326f.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "Untapped creatures you control get +0/+2.",
         "types": ["Enchantment"],
         "cost": "{3}{W}",
         "abilities": [
             {
+                "rulesText": "Untapped creatures you control get +0/+2.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "UNTAPPED_CREATURES",
@@ -238,11 +242,11 @@
         "name": "Circle of Protection: Blue",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/4/848b1a7f-e8ba-40b5-92b7-af1e963a0319.jpg",
         "artist": "Dameon Willich",
-        "rulesTextTemplate": "{1}: The next time a {color:U} source of your choice would deal damage to you this turn, prevent that damage.",
         "types": ["Enchantment"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "{1}: The next time a {color:U} source of your choice would deal damage to you this turn, prevent that damage.",
                 "activateString": "{1}: Prevent damage from a {color:U} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -256,11 +260,11 @@
         "name": "Circle of Protection: Green",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/a/1ae32d20-b438-4f43-b603-e8f706ecfb03.jpg",
         "artist": "Sandra Everingham",
-        "rulesTextTemplate": "{1}: The next time a {color:G} source of your choice would deal damage to you this turn, prevent that damage.",
         "types": ["Enchantment"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "{1}: The next time a {color:G} source of your choice would deal damage to you this turn, prevent that damage.",
                 "activateString": "{1}: Prevent damage from a {color:G} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -274,11 +278,11 @@
         "name": "Circle of Protection: Red",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/3/b3dd94c5-42f6-4148-be6e-2a3a4226cc0e.jpg",
         "artist": "Mark Tedin",
-        "rulesTextTemplate": "{1}: The next time a {color:R} source of your choice would deal damage to you this turn, prevent that damage.",
         "types": ["Enchantment"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "{1}: The next time a {color:R} source of your choice would deal damage to you this turn, prevent that damage.",
                 "activateString": "{1}: Prevent damage from a {color:R} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -292,11 +296,11 @@
         "name": "Circle of Protection: White",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/2/92df19c9-e127-42d9-8dd2-7fa5a7095428.jpg",
         "artist": "Douglas Shuler",
-        "rulesTextTemplate": "{1}: The next time a {color:W} source of your choice would deal damage to you this turn, prevent that damage.",
         "types": ["Enchantment"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "{1}: The next time a {color:W} source of your choice would deal damage to you this turn, prevent that damage.",
                 "activateString": "{1}: Prevent damage from a {color:W} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -310,12 +314,12 @@
         "name": "Consecrate Land",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/2/d2379f78-c03f-447f-b3c9-10a918d556e9.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "Enchant land\nEnchanted land has indestructible and can't be enchanted by other Auras.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant land\nEnchanted land has indestructible and can't be enchanted by other Auras.",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Land" }
@@ -334,11 +338,11 @@
         "name": "Conversion",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/3/13186bc9-8d9c-433b-ba15-121ef94dd68a.jpg",
         "artist": "Jesper Myrfors",
-        "rulesTextTemplate": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {W}{W}.\nAll {land:Mountain:plural} are {land:Plains:plural}.",
         "types": ["Enchantment"],
         "cost": "{2}{W}{W}",
         "abilities": [
             {
+                "rulesText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {W}{W}.",
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                     "AbilityPart_Effect_ChooseManaPayment": { "cost": "{W}{W}", "onDeclineSignal": "SACRIFICE" },
@@ -346,6 +350,7 @@
                 }
             },
             {
+                "rulesText": "All {land:Mountain:plural} are {land:Plains:plural}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "MOUNTAINS",
@@ -361,11 +366,11 @@
         "name": "Crusade",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/5/057986c7-20c0-4157-b4df-beae4ef5c66d.jpg",
         "artist": "Mark Poole",
-        "rulesTextTemplate": "{color:W:capital} creatures get +1/+1.",
         "types": ["Enchantment"],
         "cost": "{W}{W}",
         "abilities": [
             {
+                "rulesText": "{color:W:capital} creatures get +1/+1.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "WHITE_CREATURES",
@@ -385,11 +390,11 @@
         "name": "Death Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/a/fa5466cc-aa57-4a7f-8b21-d92b2fe02e13.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Regenerate target creature.",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Regenerate target creature.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_CREATURE",
@@ -408,11 +413,11 @@
         "name": "Disenchant",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/7/2722d7e2-61c6-4934-9c21-875ee78fd06c.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Destroy target artifact or enchantment.",
         "types": ["Instant"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "Destroy target artifact or enchantment.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_PERMANENT",
@@ -431,12 +436,12 @@
         "name": "Farmstead",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/4/3455b006-9ea5-4aef-8ad2-d0701eb0cacf.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Enchant land\nEnchanted land has \"At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.\"",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}{W}{W}",
         "abilities": [
             {
+                "rulesText": "Enchant land\nEnchanted land has \"At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.\"",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Land" }
@@ -445,6 +450,7 @@
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_LAND",
                         "grant": {
+                            "rulesText": "At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.",
                             "parts": {
                                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                                 "AbilityPart_Effect_ChooseManaPayment": { "cost": "{W}{W}", "onPaySignal": "GAIN_LIFE" },
@@ -460,12 +466,12 @@
         "name": "Green Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/f/1f6118b2-fe01-425a-a2ed-6d7c42286c8e.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:G}. This effect doesn't remove this Aura.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -473,12 +479,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has protection from {color:G}. This effect doesn't remove this Aura.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
+                            "rulesText": "Protection from {color:G}",
                             "parts": {
                                 "AbilityPart_Protection": { "colour": "G" }
                             }
@@ -495,11 +503,11 @@
         "name": "Guardian Angel",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/f/0f84d676-5327-454c-a033-b4498a9d28e2.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Prevent the next X damage that would be dealt to any target this turn. Until end of turn, you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage that would be dealt to that permanent or player this turn.",
         "types": ["Instant"],
         "cost": "{X}{W}",
         "abilities": [
             {
+                "rulesText": "Prevent the next X damage that would be dealt to any target this turn. Until end of turn, you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage that would be dealt to that permanent or player this turn.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "RECIPIENT",
@@ -518,14 +526,13 @@
         "name": "Healing Salve",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/2/e28de37e-84d5-4dc7-b36c-e14da5924729.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Choose one —\n• Target player gains 3 life.\n• Prevent the next 3 damage that would be dealt to any target this turn.",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [],
         "spellModes": [
             {
-                "text": "Target player gains 3 life.",
                 "abilities": [{
+                    "rulesText": "Target player gains 3 life.",
                     "parts": {
                         "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player"] },
                         "AbilityPart_Effect_GainLife": { "inSignal": "SPELL_RESOLVE", "target": "RECIPIENT", "amount": 3 }
@@ -533,8 +540,8 @@
                 }]
             },
             {
-                "text": "Prevent the next 3 damage that would be dealt to any target this turn.",
                 "abilities": [{
+                    "rulesText": "Prevent the next 3 damage that would be dealt to any target this turn.",
                     "parts": {
                         "AbilityPart_Target": {
                             "saveAs": "RECIPIENT",
@@ -551,12 +558,12 @@
         "name": "Holy Armor",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b01041d2-687e-4972-81c8-16690809275b.jpg",
         "artist": "Melissa A. Benson",
-        "oracle_text": "Enchant creature\nEnchanted creature gets +0/+2.\n{W}: Enchanted creature gets +0/+1 until end of turn.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -564,12 +571,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature gets +0/+2.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
                 }
             },
             {
+                "rulesText": "{W}: Enchanted creature gets +0/+1 until end of turn.",
                 "activateString": "{W}: Enchanted creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
@@ -585,12 +594,12 @@
         "name": "Holy Strength",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/9/e945a4cd-0eb1-4f54-898d-169ce2748a03.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature\nEnchanted creature gets +1/+2.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -598,6 +607,7 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature gets +1/+2.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "power": 1, "toughness": 2 }
@@ -609,11 +619,11 @@
         "name": "Island Sanctuary",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/1/c15e8a42-89de-42bc-8d5f-33426d207c3a.jpg",
         "artist": "Mark Poole",
-        "rulesTextTemplate": "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next turn, you can't be attacked except by creatures with flying and/or {land:Island:walk}.",
         "types": ["Enchantment"],
         "cost": "{1}{W}",
         "abilities": [
             {
+                "rulesText": "If you would draw a card during your draw step, instead you may skip that draw. If you do, until your next turn, you can't be attacked except by creatures with flying and/or {land:Island:walk}.",
                 "parts": { "AbilityPart_IslandSanctuary": { "landType": "Island" } }
             }
         ]
@@ -622,11 +632,11 @@
         "name": "Karma",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f30ad61-fcb7-4d55-ba86-94de1bf545e4.jpg",
         "artist": "Richard Thomas",
-        "rulesTextTemplate": "At the beginning of each player's upkeep, this enchantment deals damage to that player equal to the number of {land:Swamp:plural} they control.",
         "types": ["Enchantment"],
         "cost": "{2}{W}{W}",
         "abilities": [
             {
+                "rulesText": "At the beginning of each player's upkeep, this enchantment deals damage to that player equal to the number of {land:Swamp:plural} they control.",
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER" },
                     "AbilityPart_SelectObjects": {
@@ -649,12 +659,12 @@
         "name": "Lance",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/d/ddb633f5-cc4d-4157-8217-def90cb15e24.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "Enchant creature\nEnchanted creature has first strike.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -662,6 +672,7 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has first strike.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
@@ -676,7 +687,6 @@
         "name": "Mesa Pegasus",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/a/eaac88da-d19e-4771-944c-3709963d04e7.jpg",
         "artist": "Melissa A. Benson",
-        "oracle_text": "Flying; banding (Any creatures with banding, and up to one without, can attack in a band. Bands are blocked as a group. If any creatures with banding you control are blocking or being blocked by a creature, you divide that creature's combat damage, not its controller, among any of the creatures it's being blocked by or is blocking.)",
         "flavorText": "Before a woman marries in the village of Sursi, she must visit the land of the Mesa Pegasus. Legend has it that if the woman is pure of heart and her love is true, a Mesa Pegasus will appear, blessing her family with long life and good fortune.",
         "types": ["Creature"],
         "subtypes": ["Pegasus"],
@@ -689,7 +699,6 @@
         "name": "Northern Paladin",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/3/6303233b-35eb-49ca-b844-ba6b9fe1cbd2.jpg",
         "artist": "Douglas Shuler",
-        "rulesTextTemplate": "{W}{W}, {T}: Destroy target {color:B} permanent.",
         "flavorText": "\"Look to the north; there you will find aid and comfort.\"\n—The Book of Tal",
         "types": ["Creature"],
         "subtypes": ["Human", "Knight"],
@@ -698,6 +707,7 @@
         "toughness": 3,
         "abilities": [
             {
+                "rulesText": "{W}{W}, {T}: Destroy target {color:B} permanent.",
                 "activateString": "{W}{W}, {T}: Destroy target {color:B} permanent",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}{W}" },
@@ -716,7 +726,6 @@
         "name": "Pearled Unicorn",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/d/6daf1aab-1e58-4a5a-bc66-cb3f7c86e0e8.jpg",
         "artist": "Cornelius Brudi",
-        "oracle_text": "",
         "flavorText": "\"'Do you know, I always thought Unicorns were fabulous monsters, too? I never saw one alive before!' 'Well, now that we have seen each other,' said the Unicorn, 'if you'll believe in me, I'll believe in you.'\" —Lewis Carroll",
         "types": ["Creature"],
         "subtypes": ["Unicorn"],
@@ -728,7 +737,6 @@
         "name": "Personal Incarnation",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/a/caf9cef4-0f2d-478a-b119-fe1967687f74.jpg",
         "artist": "Kev Brockschmidt",
-        "oracle_text": "{0}: The next 1 damage that would be dealt to this creature this turn is dealt to its owner instead. Only this creature's owner may activate this ability.\nWhen this creature dies, its owner loses half their life, rounded up.",
         "types": ["Creature"],
         "subtypes": ["Avatar", "Incarnation"],
         "cost": "{3}{W}{W}{W}",
@@ -736,6 +744,7 @@
         "toughness": 6,
         "abilities": [
             {
+                "rulesText": "{0}: The next 1 damage that would be dealt to this creature this turn is dealt to its owner instead. Only this creature's owner may activate this ability.",
                 "activateString": "{0}: Redirect the next 1 damage to its owner",
                 "activator": "Owner",
                 "parts": {
@@ -744,6 +753,7 @@
                 }
             },
             {
+                "rulesText": "When this creature dies, its owner loses half their life, rounded up.",
                 "parts": {
                     "AbilityPart_Trigger_Dies": {},
                     "AbilityPart_ReadValue": { "value": "THIS.owner.life", "saveAs": "LIFE", "outSignal": "HALVE" },
@@ -757,11 +767,11 @@
         "name": "Purelace",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/f/2facf462-55cd-4da4-997f-2cf4add75628.jpg",
         "artist": "Sandra Everingham",
-        "rulesTextTemplate": "Target spell or permanent becomes {color:W}. (Mana symbols on that permanent remain unchanged.)",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Target spell or permanent becomes {color:W}.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "W" }
@@ -773,12 +783,12 @@
         "name": "Red Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/0/e0c64c01-c2aa-470b-88c6-3d3e4a969649.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:R}. This effect doesn't remove this Aura.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -786,12 +796,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has protection from {color:R}. This effect doesn't remove this Aura.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
+                            "rulesText": "Protection from {color:R}",
                             "parts": {
                                 "AbilityPart_Protection": { "colour": "R" }
                             }
@@ -808,11 +820,11 @@
         "name": "Resurrection",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/f/4fff6e6f-4ebd-4ec8-9443-59efb22d376c.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Return target creature card from your graveyard to the battlefield.",
         "types": ["Sorcery"],
         "cost": "{2}{W}{W}",
         "abilities": [
             {
+                "rulesText": "Return target creature card from your graveyard to the battlefield.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_CREATURE",
@@ -833,11 +845,11 @@
         "name": "Reverse Damage",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/943baea8-b173-4863-a3ab-dd217d483cd9.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "The next time a source of your choice would deal damage to you this turn, prevent that damage. You gain life equal to the damage prevented this way.",
         "types": ["Instant"],
         "cost": "{1}{W}{W}",
         "abilities": [
             {
+                "rulesText": "The next time a source of your choice would deal damage to you this turn, prevent that damage. You gain life equal to the damage prevented this way.",
                 "parts": {
                     "AbilityPart_Effect_ChooseDamageSource": { "inSignal": "SPELL_RESOLVE", "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
                     "AbilityPart_Effect_PreventNextDamageFromSource": {
@@ -854,11 +866,11 @@
         "name": "Righteousness",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d0ba7b76-f3d0-47d0-8a35-0c08e67200fb.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Target blocking creature gets +7/+7 until end of turn.",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Target blocking creature gets +7/+7 until end of turn.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "BLOCKER",
@@ -879,7 +891,6 @@
         "name": "Samite Healer",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/f/efba235e-04e5-449c-906c-0ac33f6d7929.jpg",
         "artist": "Tom Wänerstrand",
-        "oracle_text": "{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
         "flavorText": "Healers ultimately acquire the divine gifts of spiritual and physical wholeness. The most devout are also granted the ability to pass physical wholeness on to others.",
         "types": ["Creature"],
         "subtypes": ["Human", "Cleric"],
@@ -888,6 +899,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
                 "activateString": "{T}: Prevent the next 1 damage to any target",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -905,7 +917,6 @@
         "name": "Savannah Lions",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d05b92bd-797e-413f-a8b0-32e0937a1ee0.jpg",
         "artist": "Daniel Gelon",
-        "oracle_text": "",
         "flavorText": "The traditional kings of the jungle command a healthy respect in other climates as well. Relying mainly on their stealth and speed, Savannah Lions can take a victim by surprise, even in the endless flat plains of their homeland.",
         "types": ["Creature"],
         "subtypes": ["Cat"],
@@ -917,7 +928,6 @@
         "name": "Serra Angel",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/8/f8ac5006-91bd-4803-93da-f87cf196dd2f.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Flying\nVigilance (Attacking doesn't cause this creature to tap.)",
         "flavorText": "Born with wings of light and a sword of faith, this heavenly incarnation embodies both fury and purity.",
         "types": ["Creature"],
         "subtypes": ["Angel"],
@@ -933,11 +943,11 @@
         "name": "Swords to Plowshares",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/8/386ea9eb-abc1-4862-aa2d-8fb808d79490.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "Exile target creature. Its controller gains life equal to its power.",
         "types": ["Instant"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Exile target creature. Its controller gains life equal to its power.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "CREATURE",
@@ -959,7 +969,6 @@
         "name": "Veteran Bodyguard",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/b/cbd9ab01-a833-4fa4-8dee-151bd9800835.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "As long as this creature is untapped, all damage that would be dealt to you by unblocked creatures is dealt to this creature instead.",
         "flavorText": "Good bodyguards are hard to find, mainly because they don't live long.",
         "types": ["Creature"],
         "subtypes": ["Human"],
@@ -968,6 +977,7 @@
         "toughness": 5,
         "abilities": [
             {
+                "rulesText": "As long as this creature is untapped, all damage that would be dealt to you by unblocked creatures is dealt to this creature instead.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": [
                         { "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED_BODYGUARD" },
@@ -984,7 +994,6 @@
         "name": "Wall of Swords",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/9/99ec4723-b36c-4015-b361-736a6523e8f5.jpg",
         "artist": "Mark Tedin",
-        "oracle_text": "Defender (This creature can't attack.)\nFlying",
         "flavorText": "Just as the evil ones approached to slay Justina, she cast a great spell, imbuing her weapons with her own life force. Thus she fulfilled the prophecy: \"In the death of your savior will you find salvation.\"",
         "types": ["Creature"],
         "cost": "{3}{W}",
@@ -1004,7 +1013,6 @@
         "name": "White Knight",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/0/50abfba8-c9f9-4ebf-965a-4b425fe83129.jpg",
         "artist": "Daniel Gelon",
-        "rulesTextTemplate": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from {color:B} (This creature can't be blocked, targeted, dealt damage, or enchanted by anything {color:B}.)",
         "flavorText": "Out of the blackness and stench of the engulfing swamp emerged a shimmering figure. Only the splattered armor and ichor-stained sword hinted at the unfathomable evil the knight had just laid waste.",
         "types": ["Creature"],
         "subtypes": ["Human", "Knight"],
@@ -1013,19 +1021,19 @@
         "toughness": 2,
         "abilities": [
             { "keyword": "first strike" },
-            { "parts": { "AbilityPart_Protection": { "colour": "B" } } }
+            { "rulesText": "Protection from {color:B}", "parts": { "AbilityPart_Protection": { "colour": "B" } } }
         ]
     },
     {
         "name": "White Ward",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/9/49b22665-1501-420a-82ad-f71f6768bcf8.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has protection from {color:W}. This effect doesn't remove this Aura.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{W}",
         "abilities": [
             {
+                "rulesText": "Enchant creature",
                 "parts": {
                     "SimpleAura": {
                         "predicate": { "cardType": "Creature" }
@@ -1033,12 +1041,14 @@
                 }
             },
             {
+                "rulesText": "Enchanted creature has protection from {color:W}. This effect doesn't remove this Aura.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
+                            "rulesText": "Protection from {color:W}",
                             "parts": {
                                 "AbilityPart_Protection": { "colour": "W" }
                             }
@@ -1055,11 +1065,11 @@
         "name": "Wrath of God",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/2/a2788d69-6a3a-42f0-8736-cc6b57755ecd.jpg",
         "artist": "Quinton Hoover",
-        "oracle_text": "Destroy all creatures. They can't be regenerated.",
         "types": ["Sorcery"],
         "cost": "{2}{W}{W}",
         "abilities": [
             {
+                "rulesText": "Destroy all creatures. They can't be regenerated.",
                 "parts": {
                     "AbilityPart_SelectObjects": {
                         "inSignal": "SPELL_RESOLVE", "zone": "battlefield",
@@ -1077,7 +1087,6 @@
         "name": "Air Elemental",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/9/69c3b2a3-0daa-4d42-832d-fcdfda6555ea.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Flying",
         "flavorText": "These spirits of the air are winsome and wild, and cannot be truly contained. Only marginally intelligent, they often substitute whimsy for strategy, delighting in mischief and mayhem.",
         "types": ["Creature"],
         "subtypes": ["Elemental"],
@@ -1094,11 +1103,11 @@
         "name": "Ancestral Recall",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/0/70e7ddf2-5604-41e7-bb9d-ddd03d3e9d0b.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Target player draws three cards.",
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [
             {
+                "rulesText": "Target player draws three cards.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "TARGET_PLAYER",
@@ -1117,27 +1126,25 @@
         "name": "Animate Artifact",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/6/664b46f5-0424-4f4e-9f26-6bd2cf5e0357.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Enchant artifact\nAs long as enchanted artifact isn't a creature, it's an artifact creature with power and toughness each equal to its mana value.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{3}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
-            { "parts": { "AbilityPart_AnimateArtifact": {} } }
+            { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
+            { "rulesText": "As long as enchanted artifact isn't a creature, it's an artifact creature with power and toughness each equal to its mana value.", "parts": { "AbilityPart_AnimateArtifact": {} } }
         ]
     },
     {
         "name": "Blue Elemental Blast",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/0/20d666ef-39bf-4fbf-8201-5f1056539da2.jpg",
         "artist": "Richard Thomas",
-        "rulesTextTemplate": "Choose one —\n• Counter target {color:R} spell.\n• Destroy target {color:R} permanent.",
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [],
         "spellModes": [
             {
-                "text": "Counter target red spell.",
                 "abilities": [{
+                    "rulesText": "Counter target {color:R} spell.",
                     "parts": {
                         "AbilityPart_Target": {
                             "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "colour": "R" }
@@ -1149,8 +1156,8 @@
                 }]
             },
             {
-                "text": "Destroy target red permanent.",
                 "abilities": [{
+                    "rulesText": "Destroy target {color:R} permanent.",
                     "parts": {
                         "AbilityPart_Target": {
                             "saveAs": "PERMANENT", "validTargets": ["Permanent"], "predicate": { "colour": "R" }
@@ -1167,10 +1174,10 @@
         "name": "Braingeyser",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/2/62b19a12-6914-430e-81ce-dcfca47884df.jpg",
         "artist": "Mark Tedin",
-        "oracle_text": "Target player draws X cards.",
         "types": ["Sorcery"],
         "cost": "{X}{U}{U}",
         "abilities": [{
+            "rulesText": "Target player draws X cards.",
             "parts": {
                 "AbilityPart_Target": { "saveAs": "TARGET_PLAYER", "validTargets": ["Player"] },
                 "AbilityPart_Effect_DrawCards": {
@@ -1183,7 +1190,6 @@
         "name": "Clone",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/0/f00d33dd-4eb2-4446-9813-1923d8e2d2f3.jpg",
         "artist": "Julie Baroh",
-        "oracle_text": "You may have this creature enter as a copy of any creature on the battlefield.",
         "types": ["Creature"],
         "subtypes": ["Shapeshifter"],
         "cost": "{3}{U}",
@@ -1191,6 +1197,7 @@
         "toughness": 0,
         "abilities": [
             {
+                "rulesText": "You may have this creature enter as a copy of any creature on the battlefield.",
                 "parts": {
                     "AbilityPart_EnterAsCopy": {
                         "outSignal": "CHOOSE_COPY", "inSignal": "CHOICE_COMPLETE", "copyFrom": "ORIGINAL"
@@ -1212,13 +1219,12 @@
         "name": "Control Magic",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/b/7b52f459-c703-4a0b-9114-ff69eec61287.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "Enchant creature\nYou control enchanted creature.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{2}{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "You control enchanted creature.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
             } }
@@ -1228,10 +1234,10 @@
         "name": "Copy Artifact",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/d/fd5ed955-1193-4e6a-a3e2-f54c1f9bf063.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
         "types": ["Enchantment"],
         "cost": "{1}{U}",
         "abilities": [{
+            "rulesText": "You may have this enchantment enter as a copy of any artifact on the battlefield, except it's an enchantment in addition to its other types.",
             "parts": {
                 "AbilityPart_EnterAsCopy": {
                     "outSignal": "CHOOSE_COPY", "inSignal": "CHOICE_COMPLETE", "copyFrom": "ORIGINAL",
@@ -1256,10 +1262,10 @@
         "name": "Counterspell",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0df55e3f-14de-46ef-b6b1-616618724d9e.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Counter target spell.",
         "types": ["Instant"],
         "cost": "{U}{U}",
         "abilities": [{
+            "rulesText": "Counter target spell.",
             "parts": {
                 "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"] },
                 "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard" }
@@ -1270,13 +1276,12 @@
         "name": "Creature Bond",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/e/ee4bd7d1-77e5-46e5-a594-c24469e88c4c.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature\nWhen enchanted creature dies, this Aura deals damage equal to that creature's toughness to the creature's controller.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "When enchanted creature dies, this Aura deals damage equal to that creature's toughness to the creature's controller.", "parts": {
                 "AbilityPart_Trigger_Dies": {
                     "subject": "THIS.attachedTo",
                     "storeAs": "DYING", "beforeMoveSignal": "READ_DYING_CREATURE"
@@ -1293,10 +1298,10 @@
         "name": "Drain Power",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/a/ea3830c5-cc66-453e-9e53-0636e00ee0ee.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.",
         "types": ["Sorcery"],
         "cost": "{U}{U}",
         "abilities": [{
+            "rulesText": "Target player activates a mana ability of each land they control. Then that player loses all unspent mana and you add the mana lost this way.",
             "parts": {
                 "AbilityPart_Target": { "saveAs": "TARGET_PLAYER", "validTargets": ["Player"] },
                 "AbilityPart_SelectObjects": {
@@ -1319,13 +1324,12 @@
         "name": "Feedback",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/e/0eb8f591-d763-49bf-8ef9-86265aaa72f7.jpg",
         "artist": "Quinton Hoover",
-        "oracle_text": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, this Aura deals 1 damage to that player.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{2}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
-            { "parts": {
+            { "rulesText": "Enchant enchantment", "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
+            { "rulesText": "At the beginning of the upkeep of enchanted enchantment's controller, this Aura deals 1 damage to that player.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
             } }
@@ -1335,13 +1339,12 @@
         "name": "Flight",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/7/67c7784b-6b79-4268-a714-895c82809aff.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature\nEnchanted creature has flying.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchanted creature has flying.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "flying" } }
             } }
@@ -1351,13 +1354,12 @@
         "name": "Invisibility",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/8/1858ac51-e6a7-48d7-8759-166070ca13d8.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature\nEnchanted creature can't be blocked except by Walls.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchanted creature can't be blocked except by Walls.", "parts": {
                 "AbilityPart_CanOnlyBeBlockedBy": { "attacker": "THIS.attachedTo", "blocker": { "cardSubtype": "Wall" } }
             } }
         ]
@@ -1366,10 +1368,10 @@
         "name": "Jump",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/b/cb3f4b11-ad1b-48e2-a500-787d351b0174.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Target creature gains flying until end of turn.",
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [{
+            "rulesText": "Target creature gains flying until end of turn.",
             "parts": {
                 "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURE" },
                 "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": {
@@ -1382,10 +1384,10 @@
         "name": "Lifetap",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/1/11add837-7ee4-4104-b031-c161bce459ae.jpg",
         "artist": "Anson Maddocks",
-        "rulesTextTemplate": "Whenever {land:Forest:article} an opponent controls becomes tapped, you gain 1 life.",
         "types": ["Enchantment"],
         "cost": "{U}{U}",
         "abilities": [{
+            "rulesText": "Whenever {land:Forest:article} an opponent controls becomes tapped, you gain 1 life.",
             "parts": {
                 "AbilityPart_Trigger_BecomesTapped": {
                     "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "opponentOnly": true
@@ -1398,7 +1400,6 @@
         "name": "Lord of Atlantis",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/210c4a90-fc7a-4c76-aeaa-20a005e45386.jpg",
         "artist": "Melissa A. Benson",
-        "rulesTextTemplate": "Other Merfolk get +1/+1 and have {land:Island:walk}. (They can't be blocked as long as defending player controls {land:Island:article}.)",
         "flavorText": "A master of tactics, the Lord of Atlantis makes his people bold in battle merely by arriving to lead them.",
         "types": ["Creature"],
         "subtypes": ["Merfolk"],
@@ -1407,6 +1408,7 @@
         "toughness": 2,
         "abilities": [
             {
+                "rulesText": "Other Merfolk get +1/+1 and have {land:Island:walk}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "OTHER_MERFOLK",
@@ -1417,7 +1419,7 @@
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "OTHER_MERFOLK",
-                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Island" } } }
+                        "grant": { "rulesText": "{land:Island:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Island" } } }
                     }
                 }
             }
@@ -1427,10 +1429,9 @@
         "name": "Magical Hack",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/b/2bd4202c-0477-45aa-82fd-83c85d6d4bef.jpg",
         "artist": "Julie Baroh",
-        "oracle_text": "Change the text of target spell or permanent by replacing all instances of one basic land type with another. (For example, you may change \"swampwalk\" to \"plainswalk.\" This effect lasts indefinitely.)",
         "types": ["Instant"],
         "cost": "{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Change the text of target spell or permanent by replacing all instances of one basic land type with another.", "parts": {
             "AbilityPart_Target": { "validTargets": ["Spell", "Permanent"], "saveAs": "TARGET" },
             "AbilityPart_Effect_ChooseBasicLandType": [
                 { "inSignal": "SPELL_RESOLVE", "prompt": "Choose the basic land type to replace.", "saveAs": "FROM", "outSignal": "CHOOSE_REPLACEMENT" },
@@ -1443,7 +1444,6 @@
         "name": "Mahamoti Djinn",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/6/36204ddd-ddf7-4b44-ae3c-b4a5a41ac9cb.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Flying (This creature can't be blocked except by creatures with flying or reach.)",
         "flavorText": "Of royal blood among the spirits of the air, the Mahamoti Djinn rides on the wings of the winds. As dangerous in the gambling hall as he is in battle, he is a master of trickery and misdirection.",
         "types": ["Creature"],
         "subtypes": ["Djinn"],
@@ -1456,10 +1456,9 @@
         "name": "Mana Short",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/3/73e3e0b3-5284-464f-8c62-0f7801c966f5.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "Tap all lands target player controls and that player loses all unspent mana.",
         "types": ["Instant"],
         "cost": "{2}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Tap all lands target player controls and that player loses all unspent mana.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET_PLAYER", "validTargets": ["Player"] },
             "AbilityPart_SelectObjects": {
                 "inSignal": "SPELL_RESOLVE", "zone": "battlefield", "controlledBy": "TARGET_PLAYER",
@@ -1473,7 +1472,6 @@
         "name": "Merfolk of the Pearl Trident",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/b/2b871039-6a66-4ac3-95e7-24759c1f2f92.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "",
         "flavorText": "Most human scholars believe that Merfolk are the survivors of sunken Atlantis, humans adapted to the water. Merfolk, however, believe that humans sprang forth from Merfolk who adapted themselves in order to explore their last frontier.",
         "types": ["Creature"],
         "subtypes": ["Merfolk"],
@@ -1485,7 +1483,6 @@
         "name": "Phantasmal Forces",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/6/0631c7c8-9aa5-4333-8e20-20247fc47033.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Flying\nAt the beginning of your upkeep, sacrifice this creature unless you pay {U}.",
         "flavorText": "These beings embody the essence of true heroes long dead. Summoned from the dreamrealms, they rise to meet their enemies.",
         "types": ["Creature"],
         "subtypes": ["Illusion"],
@@ -1494,7 +1491,7 @@
         "toughness": 1,
         "abilities": [
             { "keyword": "flying" },
-            { "parts": {
+            { "rulesText": "At the beginning of your upkeep, sacrifice this creature unless you pay {U}.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                 "AbilityPart_Effect_ChooseManaPayment": { "cost": "{U}", "onDeclineSignal": "SACRIFICE" },
                 "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "THIS" }
@@ -1505,13 +1502,12 @@
         "name": "Phantasmal Terrain",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/c/1c371aa1-1619-41e3-8364-7bc9b8cf5d14.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "Enchant land\nAs this Aura enters, choose a basic land type.\nEnchanted land is the chosen type.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
-            { "parts": {
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "As this Aura enters, choose a basic land type.\nEnchanted land is the chosen type.", "parts": {
                 "AbilityPart_AsEnters": { "outSignal": "CHOOSE_TYPE", "inSignal": "TYPE_CHOSEN" },
                 "AbilityPart_Effect_ChooseBasicLandType": {
                     "inSignal": "CHOOSE_TYPE", "prompt": "Choose a basic land type.", "saveAs": "TYPE", "outSignal": "TYPE_CHOSEN"
@@ -1525,7 +1521,6 @@
         "name": "Phantom Monster",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e46d2cf5-e8d0-4fb2-b950-252d52084b63.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "Flying",
         "flavorText": "\"While, like a ghastly rapid river,\nThrough the pale door,\nA hideous throng rush out forever,\nAnd laugh—but smile no more.\"\n—Edgar Allan Poe, \"The Haunted Palace\"",
         "types": ["Creature"],
         "subtypes": ["Illusion"],
@@ -1538,26 +1533,25 @@
         "name": "Pirate Ship",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d0a7cb23-d229-43c5-addd-dcf423984b0c.jpg",
         "artist": "Tom Wänerstrand",
-        "rulesTextTemplate": "This creature can't attack unless defending player controls {land:Island:article}.\n{T}: This creature deals 1 damage to any target.\nWhen you control no {land:Island:plural}, sacrifice this creature.",
         "types": ["Creature"],
         "subtypes": ["Human", "Pirate"],
         "cost": "{4}{U}",
         "power": 4,
         "toughness": 3,
         "abilities": [
-            { "parts": {
+            { "rulesText": "This creature can't attack unless defending player controls {land:Island:article}.", "parts": {
                 "AbilityPart_AttackRequiresDefenderPermanent": {
                     "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
-            { "activateString": "{T}: Deal 1 damage to any target", "parts": {
+            { "rulesText": "{T}: This creature deals 1 damage to any target.", "activateString": "{T}: Deal 1 damage to any target", "parts": {
                 "AbilityPart_Activate_Tap": {},
                 "AbilityPart_Target": {
                     "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
                 },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 1 }] }
             } },
-            { "parts": {
+            { "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": {
                     "zone": "battlefield", "controlledBy": "THIS.controller",
                     "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
@@ -1571,13 +1565,12 @@
         "name": "Power Leak",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/c/ccc982b6-35b2-4e33-ace2-86cb79123e4f.jpg",
         "artist": "Drew Tucker",
-        "oracle_text": "Enchant enchantment\nAt the beginning of the upkeep of enchanted enchantment's controller, that player may pay any amount of mana. This Aura deals 2 damage to that player. Prevent X of that damage, where X is the amount of mana that player paid this way.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
-            { "parts": {
+            { "rulesText": "Enchant enchantment", "parts": { "SimpleAura": { "predicate": { "cardType": "Enchantment" } } } },
+            { "rulesText": "At the beginning of the upkeep of enchanted enchantment's controller, that player may pay any amount of mana. This Aura deals 2 damage to that player. Prevent X of that damage, where X is the amount of mana that player paid this way.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                 "AbilityPart_Effect_PayAnyMana": { "player": "UPKEEP_PLAYER", "saveAs": "MANA_PAID", "outSignal": "PAYMENT_COMPLETE" },
                 "AbilityPart_Effect_DealDamage": {
@@ -1592,10 +1585,9 @@
         "name": "Power Sink",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/b/1b342dd3-09b9-4108-bf12-a65d4cef4eb9.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Counter target spell unless its controller pays {X}. If that player doesn't, they tap all lands with mana abilities they control and lose all unspent mana.",
         "types": ["Instant"],
         "cost": "{X}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Counter target spell unless its controller pays {X}. If that player doesn't, they tap all lands with mana abilities they control and lose all unspent mana.", "parts": {
             "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"] },
             "AbilityPart_ReadValue": {
                 "inSignal": "SPELL_RESOLVE", "value": "SPELL.controller", "saveAs": "PAYER", "outSignal": "OFFER_PAYMENT"
@@ -1618,14 +1610,13 @@
         "name": "Prodigal Sorcerer",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e4dc1103-7bf1-47f6-9006-d3ed9ccd7a6a.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "{T}: This creature deals 1 damage to any target.",
         "flavorText": "Occasionally a member of the Institute of Arcane Study acquires a taste for worldly pleasures. Seldom do they have trouble finding employment.",
         "types": ["Creature"],
         "subtypes": ["Human", "Wizard", "Sorcerer"],
         "cost": "{2}{U}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "activateString": "{T}: Deal 1 damage to any target", "parts": {
+        "abilities": [{ "rulesText": "{T}: This creature deals 1 damage to any target.", "activateString": "{T}: Deal 1 damage to any target", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": {
                 "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
@@ -1637,10 +1628,9 @@
         "name": "Psionic Blast",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a6a86e6e-bfff-46af-9d36-c912901fea92.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Psionic Blast deals 4 damage to any target and 2 damage to you.",
         "types": ["Instant"],
         "cost": "{2}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Psionic Blast deals 4 damage to any target and 2 damage to you.", "parts": {
             "AbilityPart_Target": {
                 "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
             },
@@ -1654,13 +1644,12 @@
         "name": "Psychic Venom",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/3/f3f5b68a-6b0e-431e-89f0-ff60f17687a5.jpg",
         "artist": "Brian Snõddy",
-        "oracle_text": "Enchant land\nWhenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
-            { "parts": {
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "Whenever enchanted land becomes tapped, this Aura deals 2 damage to that land's controller.", "parts": {
                 "AbilityPart_Trigger_BecomesTapped": { "subject": "THIS.attachedTo", "storeAs": "TAPPED_LAND" },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "TAPPED_LAND.controller", "amount": 2 }] }
             } }
@@ -1670,7 +1659,6 @@
         "name": "Sea Serpent",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d0b333b7-db4d-4439-b0de-60414cbf8d7b.jpg",
         "artist": "Jeff A. Menges",
-        "rulesTextTemplate": "This creature can't attack unless defending player controls {land:Island:article}.\nWhen you control no {land:Island:plural}, sacrifice this creature.",
         "flavorText": "Legend has it that Serpents used to be bigger, but how could that be?",
         "types": ["Creature"],
         "subtypes": ["Serpent"],
@@ -1678,12 +1666,12 @@
         "power": 5,
         "toughness": 5,
         "abilities": [
-            { "parts": {
+            { "rulesText": "This creature can't attack unless defending player controls {land:Island:article}.", "parts": {
                 "AbilityPart_AttackRequiresDefenderPermanent": {
                     "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
-            { "parts": {
+            { "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": {
                     "zone": "battlefield", "controlledBy": "THIS.controller",
                     "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
@@ -1697,10 +1685,9 @@
         "name": "Siren's Call",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/9/d992b336-3b6e-43e1-8662-d85664349b44.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Cast this spell only during an opponent's turn, before attackers are declared.\nCreatures the active player controls attack this turn if able.\nAt the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn.",
         "types": ["Instant"],
         "cost": "{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Cast this spell only during an opponent's turn, before attackers are declared.\nCreatures the active player controls attack this turn if able.\nAt the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn.", "parts": {
             "AbilityPart_CastDuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_ReadValue": { "inSignal": "SPELL_RESOLVE", "value": "ACTIVE_PLAYER", "saveAs": "PLAYER", "outSignal": "CALL" },
             "AbilityPart_Effect_RequireAttacksThisTurn": { "inSignal": "CALL", "subject": "PLAYER" },
@@ -1721,10 +1708,9 @@
         "name": "Sleight of Mind",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/4/d427790c-e322-446e-8d7d-a6b48ad41a42.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Change the text of target spell or permanent by replacing all instances of one color word with another. (For example, you may change \"target black spell\" to \"target blue spell.\" This effect lasts indefinitely.)",
         "types": ["Instant"],
         "cost": "{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Change the text of target spell or permanent by replacing all instances of one color word with another.", "parts": {
             "AbilityPart_Target": { "validTargets": ["Spell", "Permanent"], "saveAs": "TARGET" },
             "AbilityPart_Effect_ChooseColour": [
                 { "inSignal": "SPELL_RESOLVE", "chooser": "THIS.controller", "prompt": "Choose the colour word to replace.", "saveAs": "FROM", "outSignal": "CHOOSE_REPLACEMENT" },
@@ -1737,10 +1723,9 @@
         "name": "Spell Blast",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/4/845734da-ab03-4dbc-bb5f-96481d3b8e88.jpg",
         "artist": "Brian Snõddy",
-        "oracle_text": "Counter target spell with mana value X. (For example, if that spell's mana cost is {3}{U}{U}, X is 5.)",
         "types": ["Instant"],
         "cost": "{X}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Counter target spell with mana value X.", "parts": {
             "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "manaValueEquals": "THIS.chosenX" } },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard" }
         } }]
@@ -1749,12 +1734,11 @@
         "name": "Stasis",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/6/b6cef408-5b4b-49f6-9531-be544815b93f.jpg",
         "artist": "Fay Jones",
-        "oracle_text": "Players skip their untap steps.\nAt the beginning of your upkeep, sacrifice this enchantment unless you pay {U}.",
         "types": ["Enchantment"],
         "cost": "{1}{U}",
         "abilities": [
-            { "parts": { "AbilityPart_SkipStep": { "step": "Untap" } } },
-            { "parts": {
+            { "rulesText": "Players skip their untap steps.", "parts": { "AbilityPart_SkipStep": { "step": "Untap" } } },
+            { "rulesText": "At the beginning of your upkeep, sacrifice this enchantment unless you pay {U}.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                 "AbilityPart_Effect_ChooseManaPayment": { "cost": "{U}", "onDeclineSignal": "SACRIFICE" },
                 "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "THIS" }
@@ -1765,13 +1749,12 @@
         "name": "Steal Artifact",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/3/83316930-d6ad-46ce-9b40-48eea856d95b.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Enchant artifact\nYou control enchanted artifact.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{2}{U}{U}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
-            { "parts": {
+            { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
+            { "rulesText": "You control enchanted artifact.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_ARTIFACT" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_ARTIFACT" }
             } }
@@ -1781,11 +1764,11 @@
         "name": "Thoughtlace",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/3/23749375-1416-47a4-9251-52f41fe2fae9.jpg",
         "artist": "Mark Poole",
-        "rulesTextTemplate": "Target spell or permanent becomes {color:U}. (Mana symbols on that permanent remain unchanged.)",
         "types": ["Instant"],
         "cost": "{U}",
         "abilities": [
             {
+                "rulesText": "Target spell or permanent becomes {color:U}.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "U" }
@@ -1797,10 +1780,9 @@
         "name": "Time Walk",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/0/e0139f60-d48e-46fb-9f5a-1e3d7558c834.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Take an extra turn after this one.",
         "types": ["Sorcery"],
         "cost": "{1}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Take an extra turn after this one.", "parts": {
             "AbilityPart_Effect_AddExtraTurn": { "inSignal": "SPELL_RESOLVE", "player": "THIS.controller" }
         } }]
     },
@@ -1808,10 +1790,9 @@
         "name": "Timetwister",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/a/9a49dc44-616e-4bdd-8220-0bb71eccc512.jpg",
         "artist": "Mark Tedin",
-        "oracle_text": "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)",
         "types": ["Sorcery"],
         "cost": "{2}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Each player shuffles their hand and graveyard into their library, then draws seven cards.", "parts": {
             "AbilityPart_SelectObjects": { "inSignal": "SPELL_RESOLVE", "zone": ["hand", "graveyard"], "saveAs": "CARDS", "outSignal": "MOVE" },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "MOVE", "target": "CARDS", "destination": "library", "outSignal": "SELECT_PLAYERS" },
             "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "SHUFFLE" },
@@ -1823,10 +1804,9 @@
         "name": "Twiddle",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/7/576e811f-26a3-4a7c-bd13-3b1cc3e184eb.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "You may tap or untap target artifact, creature, or land.",
         "types": ["Instant"],
         "cost": "{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "You may tap or untap target artifact, creature, or land.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Creature" }, { "cardType": "Land" }] } },
             "AbilityPart_Choice": { "inSignal": "SPELL_RESOLVE", "prompt": "Tap or untap the targeted permanent?", "options": [
                 { "label": "Tap", "when": { "target": "TARGET", "predicate": { "tapped": false } },
@@ -1841,10 +1821,9 @@
         "name": "Unsummon",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8512f2c1-6361-4b79-843f-80b6bceeeb99.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Return target creature to its owner's hand.",
         "types": ["Instant"],
         "cost": "{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Return target creature to its owner's hand.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "destination": "hand" }
         } }]
@@ -1853,13 +1832,12 @@
         "name": "Vesuvan Doppelganger",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/6/768f3a05-bd06-4a23-b9f2-94f6e618fd9f.jpg",
         "artist": "Quinton Hoover",
-        "oracle_text": "You may have this creature enter as a copy of any creature on the battlefield, except it doesn't copy that creature's color and it has \"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.\"",
         "types": ["Creature"],
         "subtypes": ["Shapeshifter"],
         "cost": "{3}{U}{U}",
         "power": 0,
         "toughness": 0,
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "You may have this creature enter as a copy of any creature on the battlefield, except it doesn't copy that creature's color and it has \"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability.\"", "parts": {
             "AbilityPart_EnterAsCopy": {
                 "outSignal": "CHOOSE_COPY", "inSignal": "CHOICE_COMPLETE", "copyFrom": "ORIGINAL",
                 "modify": { "signal": "READ_COLOURS", "saveAs": "COPY" }
@@ -1908,10 +1886,9 @@
         "name": "Volcanic Eruption",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/8/a80582b1-09db-45f8-b362-0e5207a5a8e6.jpg",
         "artist": "Douglas Shuler",
-        "rulesTextTemplate": "Destroy X target {land:Mountain:plural}. Volcanic Eruption deals damage to each creature and each player equal to the number of {land:Mountain:plural} put into a graveyard this way.",
         "types": ["Sorcery"],
         "cost": "{X}{U}{U}{U}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Destroy X target {land:Mountain:plural}. Volcanic Eruption deals damage to each creature and each player equal to the number of {land:Mountain:plural} put into a graveyard this way.", "parts": {
             "AbilityPart_Target": { "saveAs": "MOUNTAINS", "zone": "battlefield", "count": "THIS.chosenX", "predicate": { "cardSubtype": "Mountain" } },
             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "MOUNTAINS", "saveAs": "DESTROYED", "outSignal": "SELECT_CREATURES" },
             "AbilityPart_SelectObjects": { "inSignal": "SELECT_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
@@ -1926,7 +1903,6 @@
         "name": "Wall of Air",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da56fdf3-6a8f-4833-a5c3-197650cc4889.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Defender, flying (This creature can't attack, and it can block creatures with flying.)",
         "flavorText": "\"This 'standing windstorm' can hold us off indefinitely? Ridiculous!\" Saying nothing, she put a pinch of salt on the table. With a bang she clapped her hands, and the salt disappeared, blown away.",
         "types": ["Creature"],
         "subtypes": ["Wall"],
@@ -1939,7 +1915,6 @@
         "name": "Wall of Water",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/1/41faed1a-ded8-49ee-8e2a-c60d377775d7.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Defender (This creature can't attack.)\n{U}: This creature gets +1/+0 until end of turn.",
         "flavorText": "A deafening roar arose as the fury of an enormous vertical river supplanted our serenity. Eddies turned into whirling geysers, leveling everything in their path.",
         "types": ["Creature"],
         "subtypes": ["Wall"],
@@ -1948,7 +1923,7 @@
         "toughness": 5,
         "abilities": [
             { "keyword": "defender" },
-            { "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
+            { "rulesText": "{U}: This creature gets +1/+0 until end of turn.", "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{U}" },
                 "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
             } }
@@ -1958,7 +1933,6 @@
         "name": "Water Elemental",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/d/8de940d6-98c0-46a9-b5fd-e2b0899ea19e.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "",
         "flavorText": "Unpredictable as the sea itself, Water Elementals shift without warning from tranquility to tempest. Capricious and fickle, they flow restlessly from one shape to another, expressing their moods with their physical forms.",
         "types": ["Creature"],
         "subtypes": ["Elemental"],
@@ -1971,21 +1945,20 @@
         "name": "Animate Dead",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8fd7861d-925f-4b4c-a4ab-60be6f43d50b.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets -1/-0.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{1}{B}",
-        "abilities": [{ "parts": { "AbilityPart_AnimateDead": {} } }]
+        "abilities": [{ "rulesText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets -1/-0.", "parts": { "AbilityPart_AnimateDead": {} } }]
     },
     {
         "name": "Bad Moon",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/3/43572906-ea74-4411-a549-5dc401591d2a.jpg",
         "artist": "Jesper Myrfors",
-        "rulesTextTemplate": "{color:B:capital} creatures get +1/+1.",
         "types": ["Enchantment"],
         "cost": "{1}{B}",
         "abilities": [
             {
+                "rulesText": "{color:B:capital} creatures get +1/+1.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "BLACK_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature", "colour": "B" } },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "BLACK_CREATURES", "power": 1, "toughness": 1 }
@@ -1997,39 +1970,37 @@
         "name": "Black Knight",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/1/c1662949-0d69-49a3-8c69-daf10717ed4e.jpg",
         "artist": "Jeff A. Menges",
-        "rulesTextTemplate": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from {color:W} (This creature can't be blocked, targeted, dealt damage, or enchanted by anything white.)",
         "flavorText": "Battle doesn't need a purpose; the battle is its own purpose. You don't ask why a plague spreads or a field burns. Don't ask why I fight.",
         "types": ["Creature"],
         "subtypes": ["Human", "Knight"],
         "cost": "{B}{B}",
         "power": 2,
         "toughness": 2,
-        "abilities": [{ "keyword": "first strike" }, { "parts": { "AbilityPart_Protection": { "colour": "W" } } }]
+        "abilities": [{ "keyword": "first strike" }, { "rulesText": "Protection from {color:W}", "parts": { "AbilityPart_Protection": { "colour": "W" } } }]
     },
     {
         "name": "Bog Wraith",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/7/6701874e-986e-4b81-9268-90b6171e6187.jpg",
         "artist": "Jeff A. Menges",
-        "rulesTextTemplate": "{land:Swamp:walk:capital} (This creature can't be blocked as long as defending player controls {land:Swamp:article}.)",
         "flavorText": "'Twas in the bogs of Cannelbrae My mate did meet an early grave 'Twas nothing left for us to save In the peat-filled bogs of Cannelbrae.",
         "types": ["Creature"],
         "subtypes": ["Wraith"],
         "cost": "{3}{B}",
         "power": 3,
         "toughness": 3,
-        "abilities": [{ "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } }]
+        "abilities": [{ "rulesText": "{land:Swamp:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } }]
     },
     {
         "name": "Cursed Land",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cf5f3c61-1e54-4eea-bf82-311cfa988e6a.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{2}{B}{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             {
+                "rulesText": "At the beginning of the upkeep of enchanted land's controller, this Aura deals 1 damage to that player.",
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
@@ -2041,20 +2012,19 @@
         "name": "Dark Ritual",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/b/ebb6664d-23ca-456e-9916-afcd6f26aa7f.jpg",
         "artist": "Sandra Everingham",
-        "oracle_text": "Add {B}{B}{B}.",
         "types": ["Instant"],
         "cost": "{B}",
-        "abilities": [{ "parts": { "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}{B}{B}" } } }]
+        "abilities": [{ "rulesText": "Add {B}{B}{B}.", "parts": { "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}{B}{B}" } } }]
     },
     {
         "name": "Deathgrip",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/3/2371c126-f19a-472a-ba5f-3b1366274ea0.jpg",
         "artist": "Anson Maddocks",
-        "rulesTextTemplate": "{B}{B}: Counter target {color:G} spell.",
         "types": ["Enchantment"],
         "cost": "{B}{B}",
         "abilities": [
             {
+                "rulesText": "{B}{B}: Counter target {color:G} spell.",
                 "activateString": "{B}{B}: Counter target {color:G} spell",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}{B}" },
@@ -2068,11 +2038,11 @@
         "name": "Deathlace",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6ff1cefc-62cb-4525-b0c5-2b09603b4314.jpg",
         "artist": "Sandra Everingham",
-        "rulesTextTemplate": "Target spell or permanent becomes {color:B}. (Mana symbols on that permanent remain unchanged.)",
         "types": ["Instant"],
         "cost": "{B}",
         "abilities": [
             {
+                "rulesText": "Target spell or permanent becomes {color:B}.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "B" }
@@ -2084,7 +2054,6 @@
         "name": "Demonic Hordes",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/c/6c9bb8b1-fb79-4b99-ba09-c6e6c860de50.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "{T}: Destroy target land.\nAt the beginning of your upkeep, unless you pay {B}{B}{B}, tap this creature and sacrifice a land of an opponent's choice.",
         "flavorText": "Created to destroy Dominia, Demons can sometimes be bent to a more focused purpose.",
         "types": ["Creature"],
         "subtypes": ["Demon"],
@@ -2093,6 +2062,7 @@
         "toughness": 5,
         "abilities": [
             {
+                "rulesText": "{T}: Destroy target land.",
                 "activateString": "{T}: Destroy target land",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2101,6 +2071,7 @@
                 }
             },
             {
+                "rulesText": "At the beginning of your upkeep, unless you pay {B}{B}{B}, tap this creature and sacrifice a land of an opponent's choice.",
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                     "AbilityPart_Effect_ChooseManaPayment": { "cost": "{B}{B}{B}", "onDeclineSignal": "TAP" },
@@ -2121,11 +2092,11 @@
         "name": "Demonic Tutor",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/1/711d4d54-5520-4de8-9b93-79902ed8e562.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Search your library for a card, put that card into your hand, then shuffle.",
         "types": ["Sorcery"],
         "cost": "{1}{B}",
         "abilities": [
             {
+                "rulesText": "Search your library for a card, put that card into your hand, then shuffle.",
                 "parts": {
                     "AbilityPart_ChooseObjects": {
                         "inSignal": "SPELL_RESOLVE",
@@ -2145,11 +2116,10 @@
         "name": "Drain Life",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/d/5d077a49-73d4-4958-b42a-31b814e110e8.jpg",
         "artist": "Douglas Shuler",
-        "rulesTextTemplate": "Spend only {color:B} mana on X.\nDrain Life deals X damage to any target. You gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness.",
         "types": ["Sorcery"],
         "cost": "{X}{1}{B}",
         "xPaymentColour": "B",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Spend only {color:B} mana on X.\nDrain Life deals X damage to any target. You gain life equal to the damage dealt, but not more life than the player's life total before the damage was dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness.", "parts": {
             "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_DrainLife": { "inSignal": "SPELL_RESOLVE", "target": "RECIPIENT", "saveAs": "LIFE", "outSignal": "GAIN" },
             "AbilityPart_Effect_GainLife": { "inSignal": "GAIN", "target": "THIS.controller", "amount": "LIFE" }
@@ -2159,7 +2129,6 @@
         "name": "Drudge Skeletons",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/3/23614289-0d73-4747-a849-5cb67cc97d6a.jpg",
         "artist": "Sandra Everingham",
-        "oracle_text": "{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
         "flavorText": "Bones scattered around us joined to form misshapen bodies. We struck at them repeatedly—they fell, but soon formed again, with the same mocking look on their faceless skulls.",
         "types": ["Creature"],
         "subtypes": ["Skeleton"],
@@ -2168,6 +2137,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{B}: Regenerate this creature.",
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2177,13 +2147,13 @@
         "name": "Evil Presence",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/5/0551d66e-8cd4-48f0-aa17-15f26be9d85f.jpg",
         "artist": "Sandra Everingham",
-        "rulesTextTemplate": "Enchant land\nEnchanted land is {land:Swamp:article}.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
             {
+                "rulesText": "Enchanted land is {land:Swamp:article}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "LAND", "target": "THIS.attachedTo" },
                     "AbilityPart_SetBasicLandType": { "landsFrom": "LAND", "landType": "Swamp" }
@@ -2195,13 +2165,12 @@
         "name": "Fear",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/c/0cd927be-e63f-4371-a1d8-7a0489cb187e.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nEnchanted creature has fear. (It can't be blocked except by artifact creatures and/or black creatures.)",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchanted creature has fear.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "fear" } }
             } }
@@ -2211,7 +2180,6 @@
         "name": "Frozen Shade",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d0bd76c8-4cff-4c15-9686-7a299b589814.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "{B}: This creature gets +1/+1 until end of turn.",
         "flavorText": "\"There are some qualities—some incorporate things,/ That have a double life, which thus is made/ A type of twin entity which springs/ From matter and light, evinced in solid and shade.\"\n—Edgar Allan Poe, \"Silence\"",
         "types": ["Creature"],
         "subtypes": ["Shade"],
@@ -2220,6 +2188,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{B}: This creature gets +1/+1 until end of turn.",
                 "activateString": "{B}: This creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}" },
@@ -2232,22 +2201,20 @@
         "name": "Gloom",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/8/a8d10bc7-daeb-4c0d-9e4a-8eae8d11699f.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "{color:W:capital} spells cost {3} more to cast.\nActivated abilities of {color:W} enchantments cost {3} more to activate.",
         "types": ["Enchantment"],
         "cost": "{2}{B}",
         "abilities": [
-            { "parts": { "AbilityPart_IncreaseManaCost": { "action": "CastSpell", "predicate": { "colour": "W" }, "generic": 3 } } },
-            { "parts": { "AbilityPart_IncreaseManaCost": { "action": "ActivateAbility", "predicate": { "colour": "W", "cardType": "Enchantment" }, "generic": 3 } } }
+            { "rulesText": "{color:W:capital} spells cost {3} more to cast.", "parts": { "AbilityPart_IncreaseManaCost": { "action": "CastSpell", "predicate": { "colour": "W" }, "generic": 3 } } },
+            { "rulesText": "Activated abilities of {color:W} enchantments cost {3} more to activate.", "parts": { "AbilityPart_IncreaseManaCost": { "action": "ActivateAbility", "predicate": { "colour": "W", "cardType": "Enchantment" }, "generic": 3 } } }
         ]
     },
     {
         "name": "Howl from Beyond",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/7/67ec17e1-174b-4d07-a27f-91a333c4b2fb.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "Target creature gets +X/+0 until end of turn.",
         "types": ["Instant"],
         "cost": "{X}{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Target creature gets +X/+0 until end of turn.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
                 "inSignal": "SPELL_RESOLVE", "recipient": "CREATURE", "power": "THIS.chosenX"
@@ -2258,7 +2225,6 @@
         "name": "Hypnotic Specter",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/4/b43b900f-2d9b-442b-9699-058483604ec9.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random.",
         "flavorText": "\"...There was no trace/ Of aught on that illumined face...\"\n—Samuel Coleridge, \"Phantom\"",
         "types": ["Creature"],
         "subtypes": ["Specter"],
@@ -2267,7 +2233,7 @@
         "toughness": 2,
         "abilities": [
             { "keyword": "flying" },
-            { "parts": {
+            { "rulesText": "Whenever this creature deals damage to an opponent, that player discards a card at random.", "parts": {
                 "AbilityPart_SelectPlayersContinuously": { "opponentsOf": "THIS.controller", "saveAs": "OPPONENTS" },
                 "AbilityPart_Trigger_DealsDamage": { "sourcesFrom": "THIS", "recipientsFrom": "OPPONENTS", "storeRecipientAs": "DAMAGED_PLAYER" },
                 "AbilityPart_Effect_DiscardAtRandom": { "player": "DAMAGED_PLAYER" }
@@ -2278,18 +2244,17 @@
         "name": "Lich",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/2/4250caec-0e37-41be-9ec4-8938deb5f0d0.jpg",
         "artist": "Daniel Gelon",
-        "oracle_text": "As this enchantment enters, you lose life equal to your life total.\nYou don't lose the game for having 0 or less life.\nIf you would gain life, draw that many cards instead.\nWhenever you're dealt damage, sacrifice that many nontoken permanents. If you can't, you lose the game.\nWhen this enchantment is put into a graveyard from the battlefield, you lose the game.",
         "types": ["Enchantment"],
         "cost": "{B}{B}{B}{B}",
         "abilities": [
-            { "parts": {
+            { "rulesText": "As this enchantment enters, you lose life equal to your life total.", "parts": {
                 "AbilityPart_AsEnters": { "outSignal": "READ_LIFE" },
                 "AbilityPart_ReadValue": { "inSignal": "READ_LIFE", "value": "THIS.controller.life", "saveAs": "LIFE", "outSignal": "LOSE_LIFE" },
                 "AbilityPart_Effect_LoseLife": { "inSignal": "LOSE_LIFE", "target": "THIS.controller", "amount": "LIFE" }
             } },
-            { "parts": { "AbilityPart_PreventLifeTotalLoss": {} } },
-            { "parts": { "AbilityPart_DrawInsteadOfGainingLife": {} } },
-            { "parts": {
+            { "rulesText": "You don't lose the game for having 0 or less life.", "parts": { "AbilityPart_PreventLifeTotalLoss": {} } },
+            { "rulesText": "If you would gain life, draw that many cards instead.", "parts": { "AbilityPart_DrawInsteadOfGainingLife": {} } },
+            { "rulesText": "Whenever you're dealt damage, sacrifice that many nontoken permanents. If you can't, you lose the game.", "parts": {
                 "AbilityPart_Trigger_IsDealtDamage": { "recipient": "THIS.controller", "storeAmountAs": "DAMAGE" },
                 "AbilityPart_ChooseObjects": {
                     "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "predicate": { "token": false, "canBeSacrificed": true } },
@@ -2299,7 +2264,7 @@
                 "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "PERMANENTS" },
                 "AbilityPart_Effect_LoseGame": { "inSignal": "LOSE_GAME", "player": "CONTROLLER" }
             } },
-            { "parts": {
+            { "rulesText": "When this enchantment is put into a graveyard from the battlefield, you lose the game.", "parts": {
                 "AbilityPart_Trigger_Dies": {},
                 "AbilityPart_Effect_LoseGame": { "player": "CONTROLLER" }
             } }
@@ -2309,7 +2274,6 @@
         "name": "Lord of the Pit",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/9/2926777a-4f6e-4965-ba83-22cf7df02602.jpg",
         "artist": "Mark Tedin",
-        "oracle_text": "Flying, trample\nAt the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.",
         "types": ["Creature"],
         "subtypes": ["Demon"],
         "cost": "{4}{B}{B}{B}",
@@ -2318,7 +2282,7 @@
         "abilities": [
             { "keyword": "flying" },
             { "keyword": "trample" },
-            { "parts": {
+            { "rulesText": "At the beginning of your upkeep, sacrifice a creature other than this creature. If you can't, this creature deals 7 damage to you.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
                 "AbilityPart_ChooseObjects": {
                     "selection": { "zone": "battlefield", "controlledBy": "CONTROLLER", "excludeSource": true, "predicate": { "cardType": "Creature", "canBeSacrificed": true } },
@@ -2334,10 +2298,9 @@
         "name": "Mind Twist",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/e/eee9e106-a248-49d2-b8c8-6bbcd56ce739.jpg",
         "artist": "Julie Baroh",
-        "oracle_text": "Target player discards X cards at random.",
         "types": ["Sorcery"],
         "cost": "{X}{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Target player discards X cards at random.", "parts": {
             "AbilityPart_Target": { "saveAs": "PLAYER", "validTargets": ["Player"] },
             "AbilityPart_Effect_DiscardAtRandom": { "inSignal": "SPELL_RESOLVE", "player": "PLAYER", "count": "THIS.chosenX" }
         } }]
@@ -2346,7 +2309,6 @@
         "name": "Nether Shadow",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/1/f13ad58a-6f9b-420a-bac1-40929f5e616a.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "Haste\nAt the beginning of your upkeep, if this card is in your graveyard with three or more creature cards above it, you may put this card onto the battlefield.",
         "types": ["Creature"],
         "subtypes": ["Spirit"],
         "cost": "{B}{B}",
@@ -2354,7 +2316,7 @@
         "toughness": 1,
         "abilities": [
             { "keyword": "haste" },
-            { "parts": {
+            { "rulesText": "At the beginning of your upkeep, if this card is in your graveyard with three or more creature cards above it, you may put this card onto the battlefield.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.owner", "sourceZone": "graveyard" },
                 "AbilityPart_NetherShadowGraveyardCondition": {},
                 "AbilityPart_Choice": { "prompt": "Return Nether Shadow to the battlefield?", "options": [
@@ -2368,13 +2330,12 @@
         "name": "Nettling Imp",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/1/8105973c-a94d-444c-ba20-ab0fa978bee8.jpg",
         "artist": "Quinton Hoover",
-        "oracle_text": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.",
         "types": ["Creature"],
         "subtypes": ["Imp"],
         "cost": "{2}{B}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
+        "abilities": [{ "rulesText": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.", "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Activate_DuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_Target": {
@@ -2395,7 +2356,6 @@
         "name": "Nightmare",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/8/b8cdd6a7-f772-4ccb-914f-63f52ed54d6b.jpg",
         "artist": "Melissa A. Benson",
-        "rulesTextTemplate": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nNightmare's power and toughness are each equal to the number of {land:Swamp:plural} you control.",
         "flavorText": "The Nightmare arises from its lair in the swamps. As the poisoned land spreads, so does the Nightmare's rage and terrifying strength.",
         "types": ["Creature"],
         "subtypes": ["Nightmare", "Horse"],
@@ -2405,7 +2365,7 @@
         "toughness": 0,
         "abilities": [
             { "keyword": "flying" },
-            { "parts": {
+            { "rulesText": "Nightmare's power and toughness are each equal to the number of {land:Swamp:plural} you control.", "parts": {
                 "AbilityPart_SelectObjectsContinuously": { "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Land", "cardSubtype": "Swamp" }, "saveAs": "SWAMPS" },
                 "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "SWAMPS" }
             } }
@@ -2415,20 +2375,19 @@
         "name": "Paralyze",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/e/be33a155-de26-43d1-88f1-c926f1b7cb7c.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "When this Aura enters, tap enchanted creature.", "parts": {
                 "AbilityPart_Trigger_Enters": { "subject": "THIS" },
                 "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "THIS.attachedTo" }
             } },
-            { "parts": {
+            { "rulesText": "Enchanted creature doesn't untap during its controller's untap step.", "parts": {
                 "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS.attachedTo" }
             } },
-            { "parts": {
+            { "rulesText": "At the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                 "AbilityPart_Effect_ChooseManaPayment": { "player": "UPKEEP_PLAYER", "cost": "{4}", "onPaySignal": "UNTAP" },
                 "AbilityPart_Effect_UntapPermanents": { "inSignal": "UNTAP", "permanentsFrom": "THIS.attachedTo" }
@@ -2439,16 +2398,15 @@
         "name": "Pestilence",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/4/d42a6350-b16b-4e10-a273-e6cbb55dcb7a.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{B}: This enchantment deals 1 damage to each creature and each player.",
         "types": ["Enchantment"],
         "cost": "{2}{B}{B}",
         "abilities": [
-            { "parts": {
+            { "rulesText": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "End" },
                 "AbilityPart_Condition": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "none": true },
                 "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
             } },
-            { "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
+            { "rulesText": "{B}: This enchantment deals 1 damage to each creature and each player.", "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{B}" },
                 "AbilityPart_SelectObjects": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
                 "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
@@ -2463,7 +2421,6 @@
         "name": "Plague Rats",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/3/b3724e40-0622-4aee-9334-6c9fff88bcd5.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.",
         "flavorText": "\"Should you a Rat to madness tease\nWhy ev'n a Rat may plague you...\"\n—Samuel Coleridge, \"Recantation\"",
         "types": ["Creature"],
         "subtypes": ["Rat"],
@@ -2471,7 +2428,7 @@
         "powerToughnessText": "*/*",
         "power": 0,
         "toughness": 0,
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.", "parts": {
             "AbilityPart_SelectObjectsContinuously": { "zone": "battlefield", "predicate": { "cardType": "Creature", "cardName": "Plague Rats" }, "saveAs": "PLAGUE_RATS" },
             "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "PLAGUE_RATS" }
         } }]
@@ -2480,11 +2437,11 @@
         "name": "Raise Dead",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/e/ce07bede-2219-427c-a61a-56518751de42.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "Return target creature card from your graveyard to your hand.",
         "types": ["Sorcery"],
         "cost": "{B}",
         "abilities": [
             {
+                "rulesText": "Return target creature card from your graveyard to your hand.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "graveyard", "zoneOf": "THIS.controller", "predicate": { "cardType": "Creature" } },
                     "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "destination": "hand" }
@@ -2496,7 +2453,6 @@
         "name": "Royal Assassin",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/9/59590768-fa96-4869-8763-9d5ab6ac22ad.jpg",
         "artist": "Tom Wänerstrand",
-        "oracle_text": "{T}: Destroy target tapped creature.",
         "flavorText": "Trained in the arts of stealth, the royal assassins choose their victims carefully, relying on timing and precision rather than brute force.",
         "types": ["Creature"],
         "subtypes": ["Human", "Assassin"],
@@ -2505,6 +2461,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{T}: Destroy target tapped creature.",
                 "activateString": "{T}: Destroy target tapped creature",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2518,10 +2475,9 @@
         "name": "Sacrifice",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/2/12164aee-6a27-4246-8d15-2d6dd20d92e9.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "As an additional cost to cast this spell, sacrifice a creature.\nAdd an amount of {B} equal to the sacrificed creature's mana value.",
         "types": ["Instant"],
         "cost": "{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "As an additional cost to cast this spell, sacrifice a creature.\nAdd an amount of {B} equal to the sacrificed creature's mana value.", "parts": {
             "AbilityPart_Cast_Sacrifice": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice." },
             "AbilityPart_Effect_AddMana": { "inSignal": "SPELL_RESOLVE", "target": "THIS.controller", "mana": "{B}", "amount": "THIS.additionalCostCard.manaValue" }
         } }]
@@ -2530,7 +2486,6 @@
         "name": "Scathe Zombies",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/9/e9be6dcf-5e25-4b8c-9cd0-badf3771f81e.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "",
         "flavorText": "\"They groaned, they stirred, they all uprose,/ Nor spake, nor moved their eyes;/ It had been strange, even in a dream,/ To have seen those dead men rise.\"/ —Samuel Coleridge, \"The Rime of the Ancient Mariner\"",
         "types": ["Creature"],
         "subtypes": ["Zombie"],
@@ -2543,14 +2498,13 @@
         "name": "Scavenging Ghoul",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/2/426984e0-88e1-4a2d-9a1c-798b95864df3.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "At the beginning of each end step, put a corpse counter on this creature for each creature that died this turn.\nRemove a corpse counter from this creature: Regenerate this creature.",
         "types": ["Creature"],
         "subtypes": ["Zombie"],
         "cost": "{3}{B}",
         "power": 2,
         "toughness": 2,
         "abilities": [
-            { "parts": {
+            { "rulesText": "At the beginning of each end step, put a corpse counter on this creature for each creature that died this turn.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "End" },
                 "AbilityPart_CountEvents": {
                     "event": { "type": "ZoneChanged", "before": { "zone": "battlefield", "predicate": { "cardType": "Creature" } }, "after": { "zone": "graveyard" } },
@@ -2558,7 +2512,7 @@
                 },
                 "AbilityPart_Effect_ChangeCounters": { "inSignal": "COUNTED", "recipient": "THIS", "kind": "corpse", "amount": "DEATHS" }
             } },
-            { "activateString": "Remove a corpse counter: Regenerate Scavenging Ghoul", "parts": {
+            { "rulesText": "Remove a corpse counter from this creature: Regenerate this creature.", "activateString": "Remove a corpse counter: Regenerate Scavenging Ghoul", "parts": {
                 "AbilityPart_Activate_RemoveCounters": { "kind": "corpse" },
                 "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
             } }
@@ -2568,7 +2522,6 @@
         "name": "Sengir Vampire",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/1/510840f4-7c0e-4b47-8ebf-23c20cac4bd9.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Flying (This creature can't be blocked except by creatures with flying or reach.)\nWhenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.",
         "types": ["Creature"],
         "subtypes": ["Vampire"],
         "cost": "{3}{B}{B}",
@@ -2576,7 +2529,7 @@
         "toughness": 4,
         "abilities": [
             { "keyword": "flying" },
-            { "parts": {
+            { "rulesText": "Whenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.", "parts": {
                 "AbilityPart_Trigger_Dies": { "subject": { "cardType": "Creature" }, "storeAs": "DYING" },
                 "AbilityPart_EventCondition": { "event": { "type": "DamageDealt", "source": "THIS", "recipient": "DYING" } },
                 "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+1" }
@@ -2587,10 +2540,9 @@
         "name": "Simulacrum",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/5/35c3a78d-cc79-4187-929a-8aa1d1469990.jpg",
         "artist": "Mark Poole",
-        "oracle_text": "You gain life equal to the damage dealt to you this turn. Simulacrum deals damage to target creature you control equal to the damage dealt to you this turn.",
         "types": ["Instant"],
         "cost": "{1}{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "You gain life equal to the damage dealt to you this turn. Simulacrum deals damage to target creature you control equal to the damage dealt to you this turn.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Creature" } },
             "AbilityPart_SimulacrumDamage": { "inSignal": "SPELL_RESOLVE", "saveAs": "DAMAGE", "outSignal": "GAIN" },
             "AbilityPart_Effect_GainLife": { "inSignal": "GAIN", "target": "THIS.controller", "amount": "DAMAGE", "outSignal": "DEAL" },
@@ -2601,11 +2553,11 @@
         "name": "Sinkhole",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/4/04b31611-9053-4eaf-b392-21bb644fef5f.jpg",
         "artist": "Sandra Everingham",
-        "oracle_text": "Destroy target land.",
         "types": ["Sorcery"],
         "cost": "{B}{B}",
         "abilities": [
             {
+                "rulesText": "Destroy target land.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
@@ -2617,11 +2569,9 @@
         "name": "Terror",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21004958-2c7e-4a55-bc80-411c4d780106.jpg",
         "artist": "Ron Spencer",
-        "oracle_text": "Destroy target nonartifact, nonblack creature. It can't be regenerated.",
-        "rulesTextTemplate": "Destroy target nonartifact, non{color:B} creature. It can't be regenerated.",
         "types": ["Instant"],
         "cost": "{1}{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Destroy target nonartifact, non{color:B} creature. It can't be regenerated.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield",
                 "predicate": { "cardType": "Creature", "noneOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } },
             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE" },
@@ -2632,13 +2582,13 @@
         "name": "Unholy Strength",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/0/90563f90-0127-4164-b43b-f0321dc63a1d.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Enchant creature\nEnchanted creature gets +2/+1.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
+                "rulesText": "Enchanted creature gets +2/+1.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": 2, "toughness": 1 }
@@ -2650,7 +2600,6 @@
         "name": "Wall of Bone",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/e/ae20d442-a544-4a03-9ebf-5ecb137c67dd.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Defender (This creature can't attack.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
         "flavorText": "The Wall of Bone is said to be an aspect of the Great Wall in Hel, where the bones of all sinners wait for Ragnarok, when Hela will call them forth for the final battle.",
         "types": ["Creature"],
         "subtypes": ["Skeleton", "Wall"],
@@ -2660,6 +2609,7 @@
         "abilities": [
             { "keyword": "defender" },
             {
+                "rulesText": "{B}: Regenerate this creature.",
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2669,13 +2619,13 @@
         "name": "Warp Artifact",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/e/9e5e07a2-fbdf-4c4c-996a-fce40bab5de5.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Enchant artifact\nAt the beginning of the upkeep of enchanted artifact's controller, this Aura deals 1 damage to that player.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
+            { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             {
+                "rulesText": "At the beginning of the upkeep of enchanted artifact's controller, this Aura deals 1 damage to that player.",
                 "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
@@ -2687,13 +2637,13 @@
         "name": "Weakness",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/6/36ca06a1-9b9a-49a2-9c47-9b72228621bc.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "Enchant creature\nEnchanted creature gets -2/-1.",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{B}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
+                "rulesText": "Enchanted creature gets -2/-1.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": -2, "toughness": -1 }
@@ -2705,7 +2655,6 @@
         "name": "Will-o'-the-Wisp",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/1/a1a6f8e9-7bc1-4151-b55f-acf877b1a7a6.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{B}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
         "flavorText": "\"About, about in reel and rout\nThe death-fires danced at night;\nThe water, like a witch's oils,\nBurnt green, and blue and white.\"\n—Samuel Coleridge, \"The Rime of the Ancient Mariner\"",
         "types": ["Creature"],
         "subtypes": ["Spirit"],
@@ -2715,6 +2664,7 @@
         "abilities": [
             { "keyword": "flying" },
             {
+                "rulesText": "{B}: Regenerate this creature.",
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2724,10 +2674,9 @@
         "name": "Word of Command",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/6/96c21429-98d3-416b-be00-6aa9c4c5a006.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "Look at target opponent's hand and choose a card from it. You control that player until Word of Command finishes resolving. The player plays that card if able. While doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card. If the chosen card is cast as a spell, you control the player while that spell is resolving.",
         "types": ["Instant"],
         "cost": "{B}{B}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Look at target opponent's hand and choose a card from it. You control that player until Word of Command finishes resolving. The player plays that card if able. While doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and/or to play that card. If the chosen card is cast as a spell, you control the player while that spell is resolving.", "parts": {
             "AbilityPart_Target": { "saveAs": "OPPONENT", "validTargets": ["Player"], "opponentsOf": "THIS.controller" },
             "AbilityPart_ChooseObjects": {
                 "inSignal": "SPELL_RESOLVE", "selection": { "zone": "hand", "zoneOf": "OPPONENT" },
@@ -2740,7 +2689,6 @@
         "name": "Zombie Master",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/d/3d4255a0-d445-4c00-b936-bbf07851e1c8.jpg",
         "artist": "Jeff A. Menges",
-        "rulesTextTemplate": "Other Zombie creatures have {land:Swamp:walk}. (They can't be blocked as long as defending player controls {land:Swamp:article}.)\nOther Zombies have \"{B}: Regenerate this permanent.\"",
         "flavorText": "They say the Zombie Master controlled these foul creatures even before his own death, but now that he is one of them, nothing can make them betray him.",
         "types": ["Creature"],
         "subtypes": ["Zombie"],
@@ -2749,6 +2697,7 @@
         "toughness": 3,
         "abilities": [
             {
+                "rulesText": "Other Zombie creatures have {land:Swamp:walk}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "ZOMBIE_CREATURES",
@@ -2756,15 +2705,17 @@
                         "excludeSource": true,
                         "predicate": { "cardType": "Creature", "cardSubtype": "Zombie" }
                     },
-                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
+                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "rulesText": "{land:Swamp:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
                 }
             },
             {
+                "rulesText": "Other Zombies have \"{B}: Regenerate this permanent.\"",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "predicate": { "cardSubtype": "Zombie" } },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ZOMBIES",
                         "grant": {
+                            "rulesText": "{B}: Regenerate this permanent.",
                             "activateString": "{B}: Regenerate this permanent",
                             "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
                         }
@@ -2777,18 +2728,18 @@
         "name": "Burrowing",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/1/a14c05e4-8df3-450b-8a98-5028e73b14c1.jpg",
         "artist": "Mark Poole",
-        "rulesTextTemplate": "Enchant creature\nEnchanted creature has {land:Mountain:walk}. (It can't be blocked as long as defending player controls {land:Mountain:article}.)",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{R}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
+                "rulesText": "Enchanted creature has {land:Mountain:walk}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "ENCHANTED_CREATURE",
-                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
+                        "grant": { "rulesText": "{land:Mountain:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
                     }
                 }
             }
@@ -2798,11 +2749,11 @@
         "name": "Chaoslace",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/2/72ea2048-57bc-43d5-8987-33ca727f1a97.jpg",
         "artist": "Dameon Willich",
-        "rulesTextTemplate": "Target spell or permanent becomes {color:R}. (Its mana symbols remain unchanged.)",
         "types": ["Instant"],
         "cost": "{R}",
         "abilities": [
             {
+                "rulesText": "Target spell or permanent becomes {color:R}.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "R" }
@@ -2814,10 +2765,9 @@
         "name": "Disintegrate",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/7/8712c49e-f171-4669-bed9-87575a37af11.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Disintegrate deals X damage to any target. If it's a creature, it can't be regenerated this turn, and if it would die this turn, exile it instead.",
         "types": ["Sorcery"],
         "cost": "{X}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Disintegrate deals X damage to any target. If it's a creature, it can't be regenerated this turn, and if it would die this turn, exile it instead.", "parts": {
             "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_DealDamage": { "inSignal": "SPELL_RESOLVE", "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": "THIS.chosenX" }] },
             "AbilityPart_Effect_PreventRegenerationThisTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" },
@@ -2828,7 +2778,6 @@
         "name": "Dragon Whelp",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/b/6bbf1eab-bc32-4835-b566-8634b1fe81b0.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Flying\n{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.",
         "flavorText": "\"O to be a dragon . . . of silkworm size or immense . . .\"\n—Marianne Moore, \"O to Be a Dragon\"",
         "types": ["Creature"],
         "subtypes": ["Dragon"],
@@ -2837,7 +2786,7 @@
         "toughness": 3,
         "abilities": [
             { "keyword": "flying" },
-            { "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
+            { "rulesText": "{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.", "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{R}" },
                 "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 },
                 "AbilityPart_CountEvents": {
@@ -2855,7 +2804,6 @@
         "name": "Dwarven Demolition Team",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/3/03482c9c-1f25-4d73-9243-17462ea37ac4.jpg",
         "artist": "Kev Brockschmidt",
-        "oracle_text": "{T}: Destroy target Wall.",
         "flavorText": "Foolishly, Najib retreated to his castle at El-Abar; the next morning he was dead. In just one night, the dwarven forces had reduced the mighty walls to mere rubble.",
         "types": ["Creature"],
         "subtypes": ["Dwarf"],
@@ -2864,6 +2812,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{T}: Destroy target Wall.",
                 "activateString": "{T}: Destroy target Wall",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2877,13 +2826,12 @@
         "name": "Dwarven Warriors",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/d/2d4d87a3-5f8b-4152-9a8b-538ab49d62e8.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "{T}: Target creature with power 2 or less can't be blocked this turn.",
         "types": ["Creature"],
         "subtypes": ["Dwarf", "Warrior"],
         "cost": "{2}{R}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "activateString": "{T}: Target creature with power 2 or less can't be blocked this turn", "parts": {
+        "abilities": [{ "rulesText": "{T}: Target creature with power 2 or less can't be blocked this turn.", "activateString": "{T}: Target creature with power 2 or less can't be blocked this turn", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": 2 } } },
@@ -2894,7 +2842,6 @@
         "name": "Earth Elemental",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b24b5864-44c0-4bc8-8705-9504f83b2c03.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "",
         "flavorText": "Earth Elementals have the eternal strength of stone and the endurance of mountains. Primordially connected to the land they inhabit, they take a long-term view of things, scorning the impetuous haste of short-lived mortal creatures.",
         "types": ["Creature"],
         "subtypes": ["Elemental"],
@@ -2906,13 +2853,12 @@
         "name": "Earthbind",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a6d492b7-b0b3-420e-8d00-6dacb11de77e.jpg",
         "artist": "Quinton Hoover",
-        "oracle_text": "Enchant creature\nWhen this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature and this Aura gains \"Enchanted creature loses flying.\"",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{R}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
-            { "parts": {
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "When this Aura enters, if enchanted creature has flying, this Aura deals 2 damage to that creature and this Aura gains \"Enchanted creature loses flying.\"", "parts": {
                 "AbilityPart_Trigger_Enters": { "subject": "THIS" },
                 "AbilityPart_Condition": { "target": "THIS.attachedTo", "predicate": { "onBattlefield": true, "keyword": "flying" } },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "THIS.attachedTo", "amount": 2 }] },
@@ -2926,10 +2872,9 @@
         "name": "Earthquake",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/6/e68ac362-6cdc-48a6-bdd3-4f8ea32add64.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Earthquake deals X damage to each creature without flying and each player.",
         "types": ["Sorcery"],
         "cost": "{X}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Earthquake deals X damage to each creature without flying and each player.", "parts": {
             "AbilityPart_SelectObjects": { "inSignal": "SPELL_RESOLVE", "zone": "battlefield",
                 "predicate": { "cardType": "Creature", "noneOf": [{ "keyword": "flying" }] }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
             "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
@@ -2943,10 +2888,9 @@
         "name": "False Orders",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/e/7eb71ac4-796d-4011-9002-1129bc09c284.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.",
         "types": ["Instant"],
         "cost": "{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.", "parts": {
             "AbilityPart_CastDuringSteps": { "steps": ["DeclareBlockers"] },
             "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER", "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER" },
             "AbilityPart_FalseOrders": { "inSignal": "SPELL_RESOLVE", "blocker": "BLOCKER" }
@@ -2956,7 +2900,6 @@
         "name": "Fire Elemental",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da237992-2919-4e37-8f56-2164095f59b5.jpg",
         "artist": "Melissa A. Benson",
-        "oracle_text": "",
         "flavorText": "Fire Elementals are ruthless infernos, annihilating and consuming their foes in a frenzied holocaust. Crackling and blazing, they sear swift, terrible paths, leaving the land charred and scorched in their wake.",
         "types": ["Creature"],
         "subtypes": ["Elemental"],
@@ -2968,10 +2911,9 @@
         "name": "Fireball",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/7/b7623c00-144b-4a8f-9c6c-f5e9e4f65ece.jpg",
         "artist": "Mark Tedin",
-        "oracle_text": "This spell costs {1} more to cast for each target beyond the first.\nFireball deals X damage divided evenly, rounded down, among any number of targets.",
         "types": ["Sorcery"],
         "cost": "{X}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "This spell costs {1} more to cast for each target beyond the first.\nFireball deals X damage divided evenly, rounded down, among any number of targets.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGETS", "count": "Any", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Cast_CostPerAdditionalTarget": { "generic": 1 },
             "AbilityPart_Divide": { "inSignal": "SPELL_RESOLVE", "value": "THIS.chosenX", "divisor": { "countFrom": "TARGETS" },
@@ -2985,14 +2927,14 @@
         "name": "Firebreathing",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/e/3eb27381-505d-4e47-bf66-9e7ba91a5075.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Enchant creature\n{R}: Enchanted creature gets +1/+0 until end of turn.",
         "flavorText": "\"And topples round the dreary west\nA looming bastion fringed with fire.\"\n—Alfred, Lord Tennyson, \"In Memoriam\"",
         "types": ["Enchantment"],
         "subtypes": ["Aura"],
         "cost": "{R}",
         "abilities": [
-            { "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
+                "rulesText": "{R}: Enchanted creature gets +1/+0 until end of turn.",
                 "activateString": "{R}: Enchanted creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3005,11 +2947,11 @@
         "name": "Flashfires",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/e/ee8a05a4-0ce3-4abe-bb60-08af53cf08e5.jpg",
         "artist": "Dameon Willich",
-        "rulesTextTemplate": "Destroy all {land:Plains:plural}.",
         "types": ["Sorcery"],
         "cost": "{3}{R}",
         "abilities": [
             {
+                "rulesText": "Destroy all {land:Plains:plural}.",
                 "parts": {
                     "AbilityPart_SelectObjects": {
                         "inSignal": "SPELL_RESOLVE",
@@ -3027,10 +2969,9 @@
         "name": "Fork",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/6/e6b43916-fe2d-417a-a550-d7c795023297.jpg",
         "artist": "Amy Weber",
-        "rulesTextTemplate": "Copy target instant or sorcery spell, except that the copy is {color:R}. You may choose new targets for the copy.",
         "types": ["Instant"],
         "cost": "{R}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Copy target instant or sorcery spell, except that the copy is {color:R}. You may choose new targets for the copy.", "parts": {
             "AbilityPart_Target": { "zone": "stack", "predicate": { "anyOf": [{ "cardType": "Instant" }, { "cardType": "Sorcery" }] }, "saveAs": "SPELL" },
             "AbilityPart_Effect_CopySpell": {
                 "inSignal": "SPELL_RESOLVE", "target": "SPELL", "chooseNewTargets": true,
@@ -3043,7 +2984,6 @@
         "name": "Goblin Balloon Brigade",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/1/5129b422-7a35-4bc5-b14b-c814012a0d8f.jpg",
         "artist": "Andi Rusu",
-        "oracle_text": "{R}: This creature gains flying until end of turn.",
         "flavorText": "\"From up here we can drop rocks and arrows and more rocks!\" \"Uh, yeah boss, but how do we get down?\"",
         "types": ["Creature"],
         "subtypes": ["Goblin", "Warrior"],
@@ -3052,6 +2992,7 @@
         "toughness": 1,
         "abilities": [
             {
+                "rulesText": "{R}: This creature gains flying until end of turn.",
                 "activateString": "{R}: Gain flying until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3064,7 +3005,6 @@
         "name": "Goblin King",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/8/5873672d-37ea-4c0f-97f3-12b74fde112d.jpg",
         "artist": "Jesper Myrfors",
-        "rulesTextTemplate": "Other Goblins get +1/+1 and have {land:Mountain:walk}.",
         "flavorText": "To become king of the Goblins, one must assassinate the previous king. Thus, only the most foolish seek positions of leadership.",
         "types": ["Creature"],
         "subtypes": ["Goblin"],
@@ -3073,6 +3013,7 @@
         "toughness": 2,
         "abilities": [
             {
+                "rulesText": "Other Goblins get +1/+1 and have {land:Mountain:walk}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "saveAs": "OTHER_GOBLINS",
@@ -3083,7 +3024,7 @@
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_GOBLINS", "power": 1, "toughness": 1 },
                     "AbilityPart_GrantAbilityContinuously": {
                         "permanentsFrom": "OTHER_GOBLINS",
-                        "grant": { "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
+                        "grant": { "rulesText": "{land:Mountain:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
                     }
                 }
             }
@@ -3093,7 +3034,6 @@
         "name": "Granite Gargoyle",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/1/f15bf2b2-6848-4fbd-b89a-8d8da8ae1cdc.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "Flying\n{R}: This creature gets +0/+1 until end of turn.",
         "flavorText": "\"While most overworlders fortunately don't realize this, Gargoyles can be most delicious, providing you have the appropriate tools to carve them.\"\n—The Underworld Cookbook, by Asmoranomardicadaistinaculdacar",
         "types": ["Creature"],
         "subtypes": ["Gargoyle"],
@@ -3103,6 +3043,7 @@
         "abilities": [
             { "keyword": "flying" },
             {
+                "rulesText": "{R}: This creature gets +0/+1 until end of turn.",
                 "activateString": "{R}: This creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3115,7 +3056,6 @@
         "name": "Gray Ogre",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/3/73ae5276-b607-4f23-a9d2-e8cc7b8e3693.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "",
         "flavorText": "The Ogre philosopher Gnerdel believed the purpose of life was to live as high on the food chain as possible. She refused to eat vegetarians, and preferred to live entirely on creatures that preyed on sentient beings.",
         "types": ["Creature"],
         "subtypes": ["Ogre"],
@@ -3127,7 +3067,6 @@
         "name": "Hill Giant",
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0ddb98e8-13fe-4786-83f7-b72c56db135a.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "",
         "flavorText": "Fortunately, Hill Giants have large blind spots in which a human can easily hide. Unfortunately, these blind spots are beneath the bottoms of their feet.",
         "types": ["Creature"],
         "subtypes": ["Giant"],
@@ -3139,7 +3078,6 @@
         "name": "Hurloon Minotaur",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/8/78a9088f-8755-47cb-aa93-51d992ccab90.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "",
         "flavorText": "The Minotaurs of the Hurloon Mountains are known for their love of battle. They are also known for their hymns to the dead, sung for friend and foe alike. These hymns can last for days, filling the mountain valleys with their low, haunting sounds.",
         "types": ["Creature"],
         "subtypes": ["Minotaur"],
@@ -3151,14 +3089,13 @@
         "name": "Ironclaw Orcs",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d56421a8-34ae-4033-943f-c59a7bf2b6f9.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "This creature can't block creatures with power 2 or greater.",
         "flavorText": "Generations of genetic weeding have given rise to the deviously cowardly Ironclaw clan. To say that Orcs in general are vicious, depraved, and ignoble does not do justice to the Ironclaw.",
         "types": ["Creature"],
         "subtypes": ["Orc"],
         "cost": "{1}{R}",
         "power": 2,
         "toughness": 2,
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "This creature can't block creatures with power 2 or greater.", "parts": {
             "AbilityPart_CanOnlyBlock": { "attacker": { "power": { "operator": "<", "compareTo": 2 } } }
         } }]
     },
@@ -3166,7 +3103,6 @@
         "name": "Keldon Warlord",
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8fe3fd83-969c-4add-888f-86f4306b067c.jpg",
         "artist": "Kev Brockschmidt",
-        "oracle_text": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
         "types": ["Creature"],
         "subtypes": ["Human", "Barbarian"],
         "cost": "{2}{R}{R}",
@@ -3175,6 +3111,7 @@
         "toughness": 0,
         "abilities": [
             {
+                "rulesText": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": {
                         "zone": "battlefield",
@@ -3191,11 +3128,11 @@
         "name": "Lightning Bolt",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "Lightning Bolt deals 3 damage to any target.",
         "types": ["Instant"],
         "cost": "{R}",
         "abilities": [
             {
+                "rulesText": "Lightning Bolt deals 3 damage to any target.",
                 "parts": {
                     "AbilityPart_Target": {
                         "saveAs": "RECIPIENT",
@@ -3215,10 +3152,9 @@
         "name": "Mana Flare",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/f/7fb99a26-beeb-4aca-bb02-b2d2ce0595f9.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.",
         "types": ["Enchantment"],
         "cost": "{2}{R}",
-        "abilities": [{ "isManaAbility": true, "parts": {
+        "abilities": [{ "rulesText": "Whenever a player taps a land for mana, that player adds one mana of any type that land produced.", "isManaAbility": true, "parts": {
             "AbilityPart_Trigger_TappedForMana": { "predicate": { "cardType": "Land" }, "playerAs": "PLAYER", "manaAs": "PRODUCED" },
             "AbilityPart_Effect_ChooseManaType": { "chooser": "PLAYER", "manaFrom": "PRODUCED", "saveAs": "CHOSEN_MANA", "outSignal": "ADD_MANA" },
             "AbilityPart_Effect_AddMana": { "inSignal": "ADD_MANA", "target": "PLAYER", "manaFrom": "CHOSEN_MANA" }
@@ -3228,10 +3164,9 @@
         "name": "Manabarbs",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/6121f72f-680f-4bb4-ae4d-37ee4ebed4d8.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player.",
         "types": ["Enchantment"],
         "cost": "{3}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player.", "parts": {
             "AbilityPart_Trigger_TappedForMana": { "predicate": { "cardType": "Land" }, "playerAs": "PLAYER" },
             "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "PLAYER", "amount": 1 }] }
         } }]
@@ -3240,7 +3175,6 @@
         "name": "Mons's Goblin Raiders",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/4/b4eb3db3-6a7c-488a-9433-d5d1d3133816.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "",
         "flavorText": "The intricate dynamics of Rundvelt Goblin affairs are often confused with anarchy. The chaos, however, is the chaos of a thundercloud, and direction will sporadically and violently appear. Pashalik Mons and his raiders are the thunderhead that leads in the storm.",
         "types": ["Creature"],
         "subtypes": ["Goblin"],
@@ -3252,7 +3186,6 @@
         "name": "Orcish Artillery",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/9/a97208b1-a91b-4129-8a00-2f97b418accc.jpg",
         "artist": "Anson Maddocks",
-        "oracle_text": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
         "flavorText": "In a rare display of ingenuity, the Orcs invented an incredibly destructive weapon. Most Orcish artillerists are those who dared criticize its effectiveness.",
         "types": ["Creature"],
         "subtypes": ["Orc", "Warrior"],
@@ -3261,6 +3194,7 @@
         "toughness": 3,
         "abilities": [
             {
+                "rulesText": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
                 "activateString": "{T}: Deal 2 damage to any target and 3 damage to you",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -3281,10 +3215,9 @@
         "name": "Orcish Oriflamme",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/1/911538ea-322c-4c40-a9c3-35e47fe60fce.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Attacking creatures you control get +1/+0.",
         "types": ["Enchantment"],
         "cost": "{3}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Attacking creatures you control get +1/+0.", "parts": {
             "AbilityPart_SelectObjectsContinuously": {
                 "zone": "battlefield", "controlledBy": "THIS.controller",
                 "predicate": { "cardType": "Creature", "attacking": true }, "saveAs": "ATTACKERS"
@@ -3296,10 +3229,9 @@
         "name": "Power Surge",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/2/62858604-ca5a-4f69-a045-a7515ebfabf2.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.",
         "types": ["Enchantment"],
         "cost": "{R}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "At the beginning of each player's upkeep, this enchantment deals X damage to that player, where X is the number of untapped lands they controlled at the beginning of this turn.", "parts": {
             "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER" },
             "AbilityPart_CountPermanentsAtTurnStart": {
                 "predicate": { "cardType": "Land", "tapped": false }, "saveAs": "LAND_COUNT", "outSignal": "COUNTED"
@@ -3313,10 +3245,9 @@
         "name": "Raging River",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61e4f56d-1f4f-49f2-8534-0d09196a3327.jpg",
         "artist": "Sandra Everingham",
-        "oracle_text": "Whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a \"left\" pile and a \"right\" pile. Then, for each attacking creature you control, choose \"left\" or \"right.\" That creature can't be blocked this combat except by creatures with flying and creatures in a pile with the chosen label.",
         "types": ["Enchantment"],
         "cost": "{R}{R}",
-        "abilities": [{ "parts": {
+        "abilities": [{ "rulesText": "Whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a \"left\" pile and a \"right\" pile. Then, for each attacking creature you control, choose \"left\" or \"right.\" That creature can't be blocked this combat except by creatures with flying and creatures in a pile with the chosen label.", "parts": {
             "AbilityPart_Trigger_OneOrMoreAttack": { "controlledBy": "THIS.controller" },
             "AbilityPart_RagingRiver": {}
         } }]
@@ -3325,15 +3256,14 @@
         "name": "Red Elemental Blast",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/7/776ad9be-3309-4f1d-9f27-6219d9477662.jpg",
         "artist": "Richard Thomas",
-        "rulesTextTemplate": "Choose one —\n• Counter target {color:U} spell.\n• Destroy target {color:U} permanent.",
         "types": ["Instant"],
         "cost": "{R}",
         "abilities": [],
         "spellModes": [
             {
-                "text": "Counter target blue spell.",
                 "abilities": [
                     {
+                        "rulesText": "Counter target {color:U} spell.",
                         "parts": {
                             "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "colour": "U" } },
                             "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "SPELL", "destination": "graveyard" }
@@ -3342,9 +3272,9 @@
                 ]
             },
             {
-                "text": "Destroy target blue permanent.",
                 "abilities": [
                     {
+                        "rulesText": "Destroy target {color:U} permanent.",
                         "parts": {
                             "AbilityPart_Target": { "saveAs": "PERMANENT", "validTargets": ["Permanent"], "predicate": { "colour": "U" } },
                             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "PERMANENT" }
@@ -3358,7 +3288,6 @@
         "name": "Roc of Kher Ridges",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/3/731a4b86-c213-4d8e-bf01-0a0e8cff0ff1.jpg",
         "artist": "Andi Rusu",
-        "oracle_text": "Flying",
         "flavorText": "We encountered a valley topped with immense boulders and eerie rock formations. Suddenly one of these boulders toppled from its perch and sprouted gargantuan wings, casting a shadow of darkness and sending us fleeing in terror.",
         "types": ["Creature"],
         "subtypes": ["Bird"],
@@ -3371,20 +3300,19 @@
         "name": "Rock Hydra",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/1/410ac9e6-fbc1-4cc8-84db-84e2eb1bab97.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "This creature enters with X +1/+1 counters on it.\nFor each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.\n{R}: Prevent the next 1 damage that would be dealt to this creature this turn.\n{R}{R}{R}: Put a +1/+1 counter on this creature. Activate only during your upkeep.",
         "types": ["Creature"],
         "subtypes": ["Hydra"],
         "cost": "{X}{R}{R}",
         "power": 0,
         "toughness": 0,
         "abilities": [
-            { "parts": { "AbilityPart_EntersWithCounters": { "kind": "+1/+1", "amount": "X" } } },
-            { "parts": { "AbilityPart_PreventDamageWithCounters": { "kind": "+1/+1" } } },
-            { "activateString": "{R}: Prevent the next 1 damage to Rock Hydra this turn", "parts": {
+            { "rulesText": "This creature enters with X +1/+1 counters on it.", "parts": { "AbilityPart_EntersWithCounters": { "kind": "+1/+1", "amount": "X" } } },
+            { "rulesText": "For each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.", "parts": { "AbilityPart_PreventDamageWithCounters": { "kind": "+1/+1" } } },
+            { "rulesText": "{R}: Prevent the next 1 damage that would be dealt to this creature this turn.", "activateString": "{R}: Prevent the next 1 damage to Rock Hydra this turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{R}" },
                 "AbilityPart_Effect_PreventDamage": { "target": "THIS", "amount": 1 }
             } },
-            { "activateString": "{R}{R}{R}: Put a +1/+1 counter on Rock Hydra", "parts": {
+            { "rulesText": "{R}{R}{R}: Put a +1/+1 counter on this creature. Activate only during your upkeep.", "activateString": "{R}{R}{R}: Put a +1/+1 counter on Rock Hydra", "parts": {
                 "AbilityPart_Activate_DuringSteps": { "steps": ["Upkeep"], "turn": "Yours" },
                 "AbilityPart_Activate_Mana": { "cost": "{R}{R}{R}" },
                 "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+1" }
@@ -3395,7 +3323,6 @@
         "name": "Sedge Troll",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/1/b13bf496-f3c0-4c13-8282-e7abfab6a198.jpg",
         "artist": "Dan Frazier",
-        "rulesTextTemplate": "This creature gets +1/+1 as long as you control {land:Swamp:article}.\n{B}: Regenerate this creature.",
         "flavorText": "The stench in the hovel was overpowering; something loathsome was cooking. Occasionally something surfaced in the thick paste, but my host would casually push it down before I could quite make out what it was.",
         "types": ["Creature"],
         "subtypes": ["Troll"],
@@ -3404,6 +3331,7 @@
         "toughness": 2,
         "abilities": [
             {
+                "rulesText": "This creature gets +1/+1 as long as you control {land:Swamp:article}.",
                 "parts": {
                     "AbilityPart_SelectObjectsContinuously": [
                         {
@@ -3418,6 +3346,7 @@
                 }
             },
             {
+                "rulesText": "{B}: Regenerate this creature.",
                 "activateString": "{B}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}" },
@@ -3430,11 +3359,11 @@
         "name": "Shatter",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/0/50dc7fc1-cb6a-4c68-b993-1a25cf16226e.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "Destroy target artifact.",
         "types": ["Instant"],
         "cost": "{1}{R}",
         "abilities": [
             {
+                "rulesText": "Destroy target artifact.",
                 "parts": {
                     "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardType": "Artifact" }, "saveAs": "TARGET" },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
@@ -3446,7 +3375,6 @@
         "name": "Shivan Dragon",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/e/fefbf149-f988-4f8b-9f53-56f5878116a6.jpg",
         "artist": "Melissa A. Benson",
-        "oracle_text": "Flying\n{R}: This creature gets +1/+0 until end of turn.",
         "flavorText": "While it's true most Dragons are cruel, the Shivan Dragon seems to take particular glee in the misery of others, often tormenting its victims much like a cat plays with a mouse before delivering the final blow.",
         "types": ["Creature"],
         "subtypes": ["Dragon"],
@@ -3456,6 +3384,7 @@
         "abilities": [
             { "keyword": "flying" },
             {
+                "rulesText": "{R}: This creature gets +1/+0 until end of turn.",
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3468,14 +3397,13 @@
         "name": "Stone Giant",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/f/7ffaedb9-25f8-4304-9085-e12505b93312.jpg",
         "artist": "Dameon Willich",
-        "oracle_text": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.",
         "flavorText": "What goes up, must come down.",
         "types": ["Creature"],
         "subtypes": ["Giant"],
         "cost": "{2}{R}{R}",
         "power": 3,
         "toughness": 4,
-        "abilities": [{ "activateString": "{T}: Give target creature you control flying until end of turn", "parts": {
+        "abilities": [{ "rulesText": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.", "activateString": "{T}: Give target creature you control flying until end of turn", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "CONTROLLER", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "toughness": { "operator": "<", "compareTo": "THIS.power" } } },
@@ -3490,11 +3418,11 @@
         "name": "Stone Rain",
         "image_url": "https://cards.scryfall.io/art_crop/front/5/7/57ff74cb-a2ed-4123-ac42-f72f9820049e.jpg",
         "artist": "Daniel Gelon",
-        "oracle_text": "Destroy target land.",
         "types": ["Sorcery"],
         "cost": "{2}{R}",
         "abilities": [
             {
+                "rulesText": "Destroy target land.",
                 "parts": {
                     "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
@@ -3506,11 +3434,11 @@
         "name": "Tunnel",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b21ebc9f-a93e-4d18-b3e8-8459e3abbf31.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Destroy target Wall. It can't be regenerated.",
         "types": ["Instant"],
         "cost": "{R}",
         "abilities": [
             {
+                "rulesText": "Destroy target Wall. It can't be regenerated.",
                 "parts": {
                     "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardSubtype": "Wall" }, "saveAs": "TARGET" },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" },
@@ -3523,7 +3451,6 @@
         "name": "Uthden Troll",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/f/2ff21a6f-83a7-4bf3-a078-294e303232cc.jpg",
         "artist": "Douglas Shuler",
-        "oracle_text": "{R}: Regenerate this creature.",
         "flavorText": "\"Oi oi oi, me gotta hurt in 'ere,\nOi oi oi, me smell a ting is near,\nGonna bosh 'n gonna nosh 'n da\nhurt'll disappear.\"\n—Traditional",
         "types": ["Creature"],
         "subtypes": ["Troll"],
@@ -3532,6 +3459,7 @@
         "toughness": 2,
         "abilities": [
             {
+                "rulesText": "{R}: Regenerate this creature.",
                 "activateString": "{R}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3544,7 +3472,6 @@
         "name": "Wall of Fire",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/f/efcf12cd-fb70-444e-9641-73ffa0e8f16e.jpg",
         "artist": "Richard Thomas",
-        "oracle_text": "Defender (This creature can't attack.)\n{R}: This creature gets +1/+0 until end of turn.",
         "flavorText": "Conjured from the bowels of hell, the fiery wall forms an impassable barrier, searing the soul of any creature attempting to pass through its terrible bursts of flame.",
         "types": ["Creature"],
         "subtypes": ["Wall"],
@@ -3554,6 +3481,7 @@
         "abilities": [
             { "keyword": "defender" },
             {
+                "rulesText": "{R}: This creature gets +1/+0 until end of turn.",
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3566,7 +3494,6 @@
         "name": "Wall of Stone",
         "image_url": "https://cards.scryfall.io/art_crop/front/1/4/140e567c-6e4a-42b0-8084-d6c9695ae802.jpg",
         "artist": "Dan Frazier",
-        "oracle_text": "Defender (This creature can't attack.)",
         "flavorText": "The Earth herself lends her strength to these walls of living stone, which possess the stability of ancient mountains. These mighty bulwarks thwart ground-based troops, providing welcome relief for weary warriors who defend the land.",
         "types": ["Creature"],
         "subtypes": ["Wall"],
@@ -3579,7 +3506,6 @@
         "name": "Grizzly Bears",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/e/ce2d603a-3231-4a8c-bf39-1617586ea870.jpg",
         "artist": "Jeff A. Menges",
-        "oracle_text": "",
         "flavorText": "Don't try to outrun one of Dominia's Grizzlies; it'll catch you, knock you down, and eat you. Of course, you could run up a tree. In that case you'll get a nice view before it knocks the tree down and eats you.",
         "types": ["Creature"],
         "subtypes": ["Bear"],
@@ -3591,11 +3517,11 @@
         "name": "Black Lotus",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg",
         "artist": "Christopher Rush",
-        "oracle_text": "{T}, Sacrifice this artifact: Add three mana of any one color.",
         "types": ["Artifact"],
         "cost": "{0}",
         "abilities": [
             {
+                "rulesText": "{T}, Sacrifice this artifact: Add three mana of any one color.",
                 "activateString": "{T}, Sacrifice Black Lotus: Add three mana of any one color",
                 "isManaAbility": true,
                 "parts": {
@@ -3615,11 +3541,11 @@
         "name": "Celestial Prism",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/4/a47417cb-1ea7-4f65-ba06-e27a99373114.jpg",
         "artist": "Amy Weber",
-        "oracle_text": "{2}, {T}: Add one mana of any color.",
         "types": ["Artifact"],
         "cost": "{3}",
         "abilities": [
             {
+                "rulesText": "{2}, {T}: Add one mana of any color.",
                 "activateString": "{2}, {T}: Add one mana of any color",
                 "isManaAbility": true,
                 "parts": {
@@ -3639,7 +3565,6 @@
         "name": "Badlands",
         "image_url": "https://cards.scryfall.io/art_crop/front/7/1/717f6d10-9144-4ade-9ac6-a481cc66b875.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "({T}: Add {B} or {R}.)",
         "types": ["Land"],
         "subtypes": ["Swamp", "Mountain"],
         "abilities": []
@@ -3648,7 +3573,6 @@
         "name": "Bayou",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/1/412ceddd-2b9a-4551-a6bf-ae2830a2010a.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "({T}: Add {B} or {G}.)",
         "types": ["Land"],
         "subtypes": ["Swamp", "Forest"],
         "abilities": []
@@ -3657,7 +3581,6 @@
         "name": "Plateau",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/e/6eafa00b-c628-40f6-86eb-88e1361fc7a0.jpg",
         "artist": "Drew Tucker",
-        "oracle_text": "({T}: Add {R} or {W}.)",
         "types": ["Land"],
         "subtypes": ["Mountain", "Plains"],
         "abilities": []
@@ -3666,7 +3589,6 @@
         "name": "Savannah",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/94f7e24c-2546-41b6-81ad-5e920b07e64e.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "({T}: Add {G} or {W}.)",
         "types": ["Land"],
         "subtypes": ["Forest", "Plains"],
         "abilities": []
@@ -3675,7 +3597,6 @@
         "name": "Scrubland",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/e/bebe39d4-21fb-46a4-a1ec-b97102e46c15.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "({T}: Add {W} or {B}.)",
         "types": ["Land"],
         "subtypes": ["Plains", "Swamp"],
         "abilities": []
@@ -3684,7 +3605,6 @@
         "name": "Taiga",
         "image_url": "https://cards.scryfall.io/art_crop/front/6/0/60df6592-0b3b-4b87-aeb2-8fa94b4fb7be.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "({T}: Add {R} or {G}.)",
         "types": ["Land"],
         "subtypes": ["Mountain", "Forest"],
         "abilities": []
@@ -3693,7 +3613,6 @@
         "name": "Tropical Island",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/9/a9c6c759-aabf-44e7-ba8c-33c5df232b56.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "({T}: Add {G} or {U}.)",
         "types": ["Land"],
         "subtypes": ["Forest", "Island"],
         "abilities": []
@@ -3702,7 +3621,6 @@
         "name": "Tundra",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/0/a03e8c5b-f4ed-4fd7-ba05-db813ccc05eb.jpg",
         "artist": "Jesper Myrfors",
-        "oracle_text": "({T}: Add {W} or {U}.)",
         "types": ["Land"],
         "subtypes": ["Plains", "Island"],
         "abilities": []
@@ -3711,7 +3629,6 @@
         "name": "Underground Sea",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/f/ff76ac86-8a8a-47fe-9388-8950ca3e26c3.jpg",
         "artist": "Rob Alexander",
-        "oracle_text": "({T}: Add {U} or {B}.)",
         "types": ["Land"],
         "subtypes": ["Island", "Swamp"],
         "abilities": []

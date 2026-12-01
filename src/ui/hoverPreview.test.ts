@@ -5,11 +5,15 @@ import type { Spell } from "@engine/GameObject";
 import { addTestCard,FOREST,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import Game,{ game } from "@engine/Game";
 import { cardData } from "~/index";
+import { BasicLandType,Keyword } from "~/defs";
+import { replaceRulesWord } from "@engine/effects/TextChanges";
+import { WordKind } from "~/rulesWords";
+import { keywordRemindersFor } from "./keywordReminders";
 import * as artwork from "./cardFace";
 import UICard from "./UICard";
 
 vi.mock("@ui/UIRoot", () => ({
-    pixi: {}, uiRoot: { cardOverlay: new RenderLayer() },
+    pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer() },
 }));
 vi.mock("@utility/imageUtility", () => ({ loadImageFromExternalUrl: async (): Promise<undefined> => undefined }));
 
@@ -45,6 +49,58 @@ test.each([0, 180])("the %i degree side previews upright and restores the card a
     } finally {
         vi.unstubAllGlobals();
     }
+});
+
+test("hovering a card near the left edge stacks its current keywords and keeps the hit area still", () => {
+    const body = { append: vi.fn() };
+    const element = () => ({ style: { transform: "" }, offsetWidth: 220, offsetHeight: 140,
+        append: vi.fn(), replaceChildren: vi.fn(), showPopover: vi.fn(), remove: vi.fn(), setAttribute: vi.fn() });
+    vi.stubGlobal("document", { body, createElement: element });
+    vi.stubGlobal("window", { innerWidth: 900, innerHeight: 700, matchMedia: () => ({ matches: false }) });
+    try {
+        Game.init();
+        const player = game.addPlayer([]);
+        const angel = addTestCard(cardData.find(card => card.name === "Serra Angel"), player, player.battlefield);
+        const side = new Container();
+        side.position.set(60, 180);
+        side.angle = 180;
+        const view = side.addChild(new UICard(angel));
+        view.emit("pointerover", undefined);
+        view.onRender(undefined);
+        const panel: ReturnType<typeof element> = body.append.mock.calls[0][0];
+        const boxes = () => panel.replaceChildren.mock.lastCall.map(box => box.append.mock.calls[0].map((el: HTMLElement) => el.textContent));
+        expect(boxes()).toEqual([
+            ["Flying", expect.stringContaining("reach")], ["Vigilance", expect.stringContaining("tap")],
+        ]);
+        expect(panel.style.transform).toMatch(/^translate\(8px,/);
+        expect(view.art.getBounds().left).toBeCloseTo(236);
+        expect(view.getGlobalPosition().x).toBe(60);
+        const { revoke } = angel.grantAbility({ keyword: Keyword.Haste, parts: {} }, angel);
+        view.onRender(undefined);
+        expect(boxes().map(([title]) => title)).toEqual(["Flying", "Vigilance", "Haste"]);
+        revoke();
+        view.onRender(undefined);
+        expect(boxes()).toHaveLength(2);
+        view.emit("pointerout", undefined);
+        expect(panel.remove).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+});
+
+test("qualified keyword reminders follow word changes and repeated grants appear once", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const card = (name: string) => addTestCard(cardData.find(def => def.name === name), player, player.hand);
+    const wraith = card("Bog Wraith");
+    gameEventManager.effects.layers.registerResolved({ select: () => [wraith], changes: [
+        replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: BasicLandType.Island }),
+    ] });
+    expect([...keywordRemindersFor(wraith.characteristics)]).toEqual([["Islandwalk", expect.stringContaining("an Island")]]);
+    const knight = card("White Knight");
+    knight.grantAbility({ keyword: Keyword.FirstStrike, parts: {} }, knight);
+    expect([...keywordRemindersFor(knight.characteristics).keys()]).toEqual(["First strike", "Protection from black"]);
+    expect([...keywordRemindersFor(card("Flight").characteristics).keys()]).toEqual(["Enchant creature"]);
+    expect([...keywordRemindersFor(card("Drudge Skeletons").characteristics).keys()]).toEqual(["Regenerate"]);
+    expect(keywordRemindersFor(card("Grizzly Bears").characteristics).size).toBe(0);
 });
 
 test("Chaoslace recolours a spell and its permanent, and an expired frame load cannot overwrite the current colour", async () => {

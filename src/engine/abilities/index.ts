@@ -62,7 +62,7 @@ export function makeAbility(def: AbilityDef, source: CardObject, grantedBy?: Car
 
 // CR 113.7a: An occurrence has its own inputs and retains the source's text at trigger time.
 export function copyAbilityForResolution(ability: Ability, controller: Player, inputs: Ability["slate"]) {
-    const copy = makeAbility(ability.def, ability.source, ability.grantedBy);
+    const copy = makeAbility(ability.originalDefinition, ability.source, ability.grantedBy);
     const words = ability.wordReplacements;
     copy.wordSource = () => words;
     for (const [key, value] of Object.entries({ ...ability.slate, ...inputs }))

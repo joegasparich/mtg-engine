@@ -10,10 +10,5 @@ export class CardDefinitionDraft {
     grantAbility(grant: AbilityDef) {
         const definition = this.definition;
         definition.abilities = [...(definition.abilities ?? []), grant];
-        if (grant.rulesText) {
-            definition.oracle_text = [definition.oracle_text, grant.rulesText].filter(Boolean).join("\n");
-            if (definition.rulesTextTemplate)
-                definition.rulesTextTemplate += "\n" + grant.rulesText;
-        }
     }
 }

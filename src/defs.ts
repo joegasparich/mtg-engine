@@ -10,8 +10,6 @@ export interface CardDef {
     artist: string,
     flavorText?: string,
     powerToughnessText?: string,
-    oracle_text: string,
-    rulesTextTemplate?: string,
     types: readonly CardType[],
     subtypes?: string[],
     colours?: readonly CardColour[],
@@ -30,7 +28,6 @@ export function definitionColours(def: Readonly<CardDef>) {
 }
 
 export type SpellModeDef = {
-    text: string;
     abilities: readonly AbilityDef[];
 };
 

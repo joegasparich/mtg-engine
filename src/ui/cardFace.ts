@@ -1,8 +1,9 @@
 import { Texture } from "pixi.js";
 import type { Characteristics } from "@engine/effects/Layers";
+import { basicLandColours,getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { loadImageFromExternalUrl } from "@utility/imageUtility";
-import { BasicLandType,type CardColour,type CardDef,CardType,cardColours,definitionColours } from "~/defs";
-import { isBasicLandType } from "~/rulesWords";
+import { type CardColour,type CardDef,CardType,cardColours,definitionColours,type Keyword } from "~/defs";
+import { abilityRulesText,isBasicLandType,spellModeText } from "~/rulesWords";
 import { type Box,displayRulesText,drawRulesText } from "./cardRulesText";
 import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
 import { CardFont,cardFont,loadCardFonts } from "./cardFonts";
@@ -19,20 +20,15 @@ const normal = "#211b17";
 const green = "#155c32";
 const red = "#962326";
 
-const landColours: Record<BasicLandType, CardColour> = {
-    [BasicLandType.Plains]: "W", [BasicLandType.Island]: "U", [BasicLandType.Swamp]: "B",
-    [BasicLandType.Mountain]: "R", [BasicLandType.Forest]: "G",
-};
-
 export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet<CardColour>, subtypes: readonly string[] = def.subtypes ?? []) {
     const colours = currentColours ? [...currentColours] : definitionColours(def);
     if (def.types.includes(CardType.Land) && colours.length <= 1) {
         const lands = subtypes.filter(isBasicLandType);
         if (!colours.length && lands.length === 2) {
-            const [left, right] = lands.map(type => `l${landColours[type].toLowerCase()}`);
+            const [left, right] = lands.map(type => `l${basicLandColours[type].toLowerCase()}`);
             return { frame: left, rightFrame: right, stats: "m15PTC" };
         }
-        const colour = colours[0] ?? (lands.length === 1 ? landColours[lands[0]] : undefined);
+        const colour = colours[0] ?? (lands.length === 1 ? basicLandColours[lands[0]] : undefined);
         return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}` };
     }
     const style = colours.length > 1 ? "M" : colours[0] ?? "A";
@@ -43,31 +39,61 @@ export function frameKey(layers: ReturnType<typeof frameLayers>) {
     return layers.rightFrame ? `${layers.frame}/${layers.rightFrame}` : layers.frame;
 }
 
-type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "rulesText" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
+type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "wordReplacements" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
+
+function faceRules(def: Readonly<CardDef>, state?: Readonly<FaceState>) {
+    const printed = def.abilities ?? [];
+    const modes = def.spellModes ?? [];
+    const words = state?.wordReplacements;
+    const landTypes = (state?.types ?? def.types).includes(CardType.Land)
+        ? (state?.subtypes ?? def.subtypes ?? []).filter(isBasicLandType) : [];
+    const intrinsic = new Map(landTypes.map(type => [getBasicLandMana(type), basicLandColours[type]]));
+    // CR 700.2. A spell on the stack still shows every mode. Its bound chosen mode is already in that list.
+    const entries = state ? state.abilities.filter(ability => !modes.some(mode => mode.abilities.includes(ability.originalDefinition)))
+        .map(ability => ({ def: ability.originalDefinition, text: ability.getRulesText(words) }))
+        : [...printed, ...intrinsic.keys()].map(def => ({ def, text: abilityRulesText(def) }));
+    const inactiveKeywords: Keyword[] = [];
+    if (state) {
+        // Retain a lost printed keyword at its printed position for the strike-through.
+        for (const [index, def] of printed.entries()) {
+            if (!def.keyword || entries.some(entry => entry.def.keyword === def.keyword)) continue;
+            const next = entries.findIndex(entry => !printed.includes(entry.def) || printed.indexOf(entry.def) > index);
+            entries.splice(next < 0 ? entries.length : next, 0, { def, text: abilityRulesText(def) });
+            inactiveKeywords.push(def.keyword);
+        }
+    }
+    const lines: string[] = [];
+    if (modes.length) lines.push("Choose one —", ...modes.map(mode => "• " + spellModeText(mode, words)));
+    const mana = entries.filter(entry => intrinsic.has(entry.def)).map(entry => intrinsic.get(entry.def));
+    let drewMana = false;
+    for (const entry of entries) {
+        // CR 305.6. Combine the intrinsic mana abilities that the land currently has into one line.
+        if (intrinsic.has(entry.def)) {
+            if (drewMana) continue;
+            drewMana = true;
+            if (mana.length > 1) {
+                lines.push(`{T}: Add ${mana.map(colour => `{${colour}}`).join(" or ")}.`);
+                continue;
+            }
+        }
+        if (entry.text) lines.push(entry.text);
+    }
+    const rulesText = displayRulesText(lines.join("\n"));
+    const manaSymbol = mana.length === 1 && lines.length === 1 && isBasicLandType(def.name) ? mana[0] : undefined;
+    return { rulesText, manaSymbol, inactiveKeywords };
+}
 
 export function faceValues(def: Readonly<CardDef>, state?: Readonly<FaceState>, damage = 0) {
     const types = state?.types ?? def.types;
     const subtypes = state?.subtypes ?? def.subtypes ?? [];
     const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
-    let rulesText = displayRulesText(state?.rulesText ?? def.oracle_text);
-    let manaSymbol: CardColour | undefined;
-    // CR 305.6: The reminder on a land with only intrinsic mana abilities follows its current land types.
-    if (types.includes(CardType.Land) && /^\{T\}: Add \{[WUBRG]\}(?: or \{[WUBRG]\})?\.$/.test(rulesText)
-        && def.oracle_text.startsWith("({T}: Add ")) {
-        const mana = subtypes.filter(isBasicLandType).map(type => landColours[type]);
-        rulesText = mana.length ? `{T}: Add ${mana.map(colour => `{${colour}}`).join(" or ")}.` : "";
-        if (basic && mana.length === 1) manaSymbol = mana[0];
-    }
     const creature = types.includes(CardType.Creature);
     const power = state?.power ?? def.power ?? 0;
     const toughness = (state?.toughness ?? def.toughness ?? 0) - damage;
     const printedStats = state ? undefined : def.powerToughnessText?.split("/");
-    // CR 612.3. Losing a printed keyword changes its presentation on the live face.
-    const inactiveKeywords = state?.definition.abilities?.flatMap(({ keyword }) =>
-        keyword && !state.abilities.some(ability => ability.def.keyword === keyword) ? [keyword] : []) ?? [];
     const ink = (value: number, base: number) => value > base ? green : value < base ? red : normal;
     return {
-        name: state?.name ?? def.name, types, subtypes, basic, rulesText, manaSymbol, inactiveKeywords,
+        name: state?.name ?? def.name, types, subtypes, basic, ...faceRules(state?.definition ?? def, state),
         power: creature ? printedStats?.[0] ?? String(power) : "",
         toughness: creature ? printedStats?.[1] ?? String(toughness) : "",
         powerInk: ink(power, state?.basePower ?? def.power),

@@ -3,6 +3,8 @@ import { AbilityPart,makeAbility } from "@engine/abilities";
 import { AbilityParts } from "@engine/abilities/registry";
 import { abilityGrant,AbilityRemoval,removeAbilities } from "@engine/effects/AbilityGrant";
 import { change,type Characteristics,Layer,type LayerEffect } from "@engine/effects/Layers";
+import { replaceRulesWord } from "@engine/effects/TextChanges";
+import { WordKind } from "~/rulesWords";
 import { statModifier } from "@engine/effects/PowerToughness";
 import { CardChoicePresentation,CardChoiceVisibility,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent,OptionalDecision,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
@@ -64,8 +66,8 @@ test("all layers and P/T sublayers apply in rules order even with opposite times
         { select: () => target.name === "Face down" ? [target] : [],
             changes: [change(Layer.Control, () => [opponent] as const, (state, p) => { state.controller = p; })] },
         { select: () => target.controller === opponent ? [target] : [],
-            changes: [change(Layer.Text, () => [] as const, state => { state.rulesText = "Changed text"; })] },
-        { select: () => target.characteristics.rulesText === "Changed text" ? [target] : [],
+            changes: [replaceRulesWord({ kind: WordKind.Colour, from: "W", to: "G" })] },
+        { select: () => target.characteristics.wordReplacements.length ? [target] : [],
             changes: [change(Layer.Type, () => [] as const, state => { state.types = [...state.types, CardType.Artifact]; })] },
         { select: () => target.hasType(CardType.Artifact) ? [target] : [], changes: [setColour("U")] },
         { select: () => target.colours.has("U") ? [target] : [], changes: [flying.change] },
@@ -77,7 +79,7 @@ test("all layers and P/T sublayers apply in rules order even with opposite times
         })] },
     ];
     for (const effect of effects.reverse()) layers.register(effect);
-    expect(target.characteristics).toMatchObject({ name: "Face down", rulesText: "Changed text", controller: opponent,
+    expect(target.characteristics).toMatchObject({ name: "Face down", controller: opponent,
         basePower: 3, baseToughness: 4, power: 7, toughness: 5 });
     expect(layers.copiable(target).name).toBe("Face down");
     expect(target.zone).toBe(opponent.battlefield);

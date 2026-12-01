@@ -11,6 +11,7 @@ import type { CardObject } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { CardType } from "~/defs";
+import { spellModeText } from "~/rulesWords";
 
 export class PlayerAction_PlayCard extends PlayerAction {
     private mayDeclineManaAbilities = false;
@@ -48,12 +49,14 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
         // 601.2b–c: Announce the mode before X and any targets.
         const currentGame = game;
+        const { definition, wordReplacements } = this.object.characteristics;
         const choice: SpellModeChoice = {
             kind: ResolutionChoiceKind.SpellMode, required: !!this.instruction,
             player,
             sourceName: this.object.name,
-            options: this.object.def.spellModes.map(({ text }, mode) => ({
-                text, enabled: this.object.canChooseSpellMode(mode, this.instruction),
+            options: definition.spellModes.map((modeDef, mode) => ({
+                text: spellModeText(modeDef, wordReplacements),
+                enabled: this.object.canChooseSpellMode(mode, this.instruction),
             })),
             submit: (actor, mode) => currentGame.submitResolutionChoice(choice, actor,
                 () => mode === null ? !this.instruction : (choice.options[mode]?.enabled && this.object.canChooseSpellMode(mode, this.instruction) && canPay()),

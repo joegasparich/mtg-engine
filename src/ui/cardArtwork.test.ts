@@ -1,9 +1,13 @@
 import { loadTextures } from "pixi.js";
+import gameEventManager from "@engine/events/GameEventManager";
+import { replaceRulesWord } from "@engine/effects/TextChanges";
+import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
-import { CardType,Keyword } from "~/defs";
+import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
+import { WordKind } from "~/rulesWords";
 
 test("Pixi recognizes the artwork URL for every card", () => {
     const unsupported = cardData.filter(card => !loadTextures.test(card.image_url));
@@ -26,18 +30,21 @@ test("card definitions use Oracle costs and rules even when the printing differs
     const orcs = cardData.find(card => card.name === "Orcish Artillery");
     expect(orcs.cost).toBe("{1}{R}{R}");
     expect(cardData.find(card => card.name === "Warp Artifact")?.cost).toBe("{B}{B}");
-    expect(cardData.find(card => card.name === "Air Elemental")?.oracle_text).toBe("Flying");
+    expect(faceValues(cardData.find(card => card.name === "Air Elemental")).rulesText).toBe("Flying");
 });
 
 test("a copied or modified face uses live text, types and remaining toughness", () => {
     const bears = cardData.find(card => card.name === "Grizzly Bears");
     const printed = faceValues(bears);
-    const state = { definition: bears, abilities: [] as const, name: bears.name,
-        types: [CardType.Artifact, CardType.Creature], subtypes: ["Bear"], rulesText: "{T}: Add {G}.",
-        power: 3, basePower: 2, toughness: 4, baseToughness: 4 };
+    Game.init();
+    const player = game.addPlayer([]);
+    const creature = addTestCard(bears, player, player.battlefield);
+    creature.grantAbility({ rulesText: "{T}: Add {G}.", parts: {} }, creature);
+    const state = { ...creature.characteristics, types: [CardType.Artifact, CardType.Creature],
+        power: 3, toughness: 4, baseToughness: 4 };
     const live = faceValues(bears, state, 2);
     expect(printed.rulesText).toBe("");
-    expect(live).toMatchObject({ rulesText: state.rulesText, types: state.types, power: "3", toughness: "2" });
+    expect(live).toMatchObject({ rulesText: "{T}: Add {G}.", types: state.types, power: "3", toughness: "2" });
     expect(live.powerInk).not.toBe(printed.powerInk);
     expect(live.toughnessInk).not.toBe(printed.toughnessInk);
     expect(sameFace(printed, live)).toBe(false);
@@ -59,7 +66,7 @@ test("Earthbind crosses out Flying on Dragon Whelp after its trigger resolves an
     passPriorityRound();
     const grounded = face();
     expect(grounded.inactiveKeywords).toEqual([Keyword.Flying]);
-    expect(grounded.rulesText).toBe(whelp.def.oracle_text);
+    expect(grounded.rulesText).toBe(faceValues(whelp.def).rulesText);
 
     moveTestCard(player.battlefield.objects.find(object => object.card === earthbind.card), player.graveyard);
     const flying = face();
@@ -70,7 +77,7 @@ test("Earthbind crosses out Flying on Dragon Whelp after its trigger resolves an
 test("the original face of a variable creature retains its stars and a live face shows its evaluated stats", () => {
     const horse = cardData.find(card => card.name === "Nightmare");
     expect(faceValues(horse)).toMatchObject({ power: "*", toughness: "*" });
-    expect(faceValues(horse, { ...horse, definition: horse, abilities: [], subtypes: horse.subtypes, rulesText: horse.oracle_text,
+    expect(faceValues(horse, { ...horse, definition: horse, abilities: [], wordReplacements: [], subtypes: horse.subtypes,
         power: 3, toughness: 3, basePower: 3, baseToughness: 3 })).toMatchObject({ power: "3", toughness: "3" });
 });
 
@@ -109,8 +116,11 @@ test("card faces show keyword names, abilities and mana symbols without reminder
 
 test("a basic land's symbol and accessible rules follow its current land type", () => {
     const island = cardData.find(card => card.name === "Island");
-    const forest = faceValues(island, { ...island, definition: island, abilities: [], subtypes: ["Forest"], rulesText: island.oracle_text,
-        basePower: 0, baseToughness: 0 });
+    Game.init();
+    const player = game.addPlayer([]);
+    const land = addTestCard(island, player, player.battlefield);
+    land.subtypes = [BasicLandType.Forest];
+    const forest = faceValues(island, land.characteristics);
     expect(forest).toMatchObject({ manaSymbol: "G", rulesText: "{T}: Add {G}." });
 });
 
@@ -123,6 +133,63 @@ test("a dual land shows its two frame colours and updates both the frame and man
     const changed = frameLayers(bayou, new Set(), subtypes);
     expect(changed).toEqual({ frame: "lb", stats: "m15PTB" });
     expect(frameKey(changed)).not.toBe(frameKey(frameLayers(bayou)));
-    const state = { ...bayou, definition: bayou, abilities: [] as const, subtypes, rulesText: bayou.oracle_text, basePower: 0, baseToughness: 0 };
-    expect(faceValues(bayou, state)).toMatchObject({ basic: false, manaSymbol: undefined, rulesText: "{T}: Add {B}." });
+    Game.init();
+    const player = game.addPlayer([]);
+    const land = addTestCard(bayou, player, player.battlefield);
+    land.subtypes = subtypes;
+    expect(faceValues(bayou, land.characteristics)).toMatchObject({ basic: false, manaSymbol: undefined, rulesText: "{T}: Add {B}." });
+});
+
+test("a changed land word updates both the lord's face and the ability it grants", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const lord = addTestCard(cardData.find(card => card.name === "Lord of Atlantis"), player, player.battlefield);
+    const merfolk = addTestCard(cardData.find(card => card.name === "Merfolk of the Pearl Trident"), player, player.battlefield);
+    const layers = gameEventManager.effects.layers;
+    const face = () => faceValues(merfolk.def, merfolk.characteristics);
+    const before = face();
+    expect(before.rulesText).toBe("Islandwalk");
+    const restore = layers.registerResolved({ select: () => [lord], changes: [
+        replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Island, to: BasicLandType.Forest }),
+    ] });
+    layers.registerResolved({ select: () => [merfolk], changes: [
+        replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Forest, to: BasicLandType.Swamp }),
+    ] });
+    expect(faceValues(lord.def, lord.characteristics).rulesText).toBe("Other Merfolk get +1/+1 and have forestwalk.");
+    expect(face().rulesText).toBe("Forestwalk");
+    expect(sameFace(before, face())).toBe(false);
+    restore();
+    expect(sameFace(before, face())).toBe(true);
+    moveTestCard(lord, player.graveyard);
+    expect(face().rulesText).toBe("");
+});
+
+test("Sleight of Mind updates both printed modes once on the stack", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    game.addPlayer([]);
+    startMainPhase();
+    const target = addTestCard(cardData.find(card => card.name === "Dragon Whelp"), player, player.battlefield);
+    const blast = addTestCard(cardData.find(card => card.name === "Blue Elemental Blast"), player, player.hand);
+    expect(game.stack.spellCast(player, blast, [target], 0, 1)).toBe(true);
+    const spell = game.stack.objects[0] as Spell;
+    const sleight = addTestCard(cardData.find(card => card.name === "Sleight of Mind"), player, player.hand);
+    expect(game.stack.spellCast(player, sleight, [spell])).toBe(true);
+    passPriorityRound();
+    game.pendingColourChoice.submit(player, "R");
+    game.pendingColourChoice.submit(player, "G");
+    expect(faceValues(blast.def, spell.characteristics).rulesText).toBe("Choose one —\n• Counter target green spell.\n• Destroy target green permanent.");
+});
+
+test("the live face follows ability order and drops a removed nonkeyword ability", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const gloom = addTestCard(cardData.find(card => card.name === "Gloom"), player, player.battlefield);
+    const [spells, activations] = gloom.abilities;
+    gloom.abilities = [activations, spells];
+    expect(faceValues(gloom.def, gloom.characteristics).rulesText.split("\n")).toEqual([
+        "Activated abilities of white enchantments cost {3} more to activate.", "White spells cost {3} more to cast.",
+    ]);
+    gloom.abilities = [activations];
+    expect(faceValues(gloom.def, gloom.characteristics).rulesText).toBe("Activated abilities of white enchantments cost {3} more to activate.");
 });

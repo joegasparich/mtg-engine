@@ -1,0 +1,48 @@
+import type { Characteristics } from "@engine/effects/Layers";
+import { BasicLandType,Keyword,cardColours,colourNames } from "~/defs";
+import { keywordData } from "~/index";
+import { renderRulesText } from "~/rulesWords";
+
+// CR 702. These explanations belong to the hover UI, separate from the card's rules text.
+const reminders: Record<Keyword, string> = {
+    [Keyword.Banding]: "Creatures with banding and up to one without it can attack as a band. If one is blocked, all are blocked. When a creature with banding blocks or is blocked, you choose how the opposing creatures assign their combat damage.",
+    [Keyword.Defender]: "This creature can’t attack.",
+    [Keyword.DoubleStrike]: "This creature deals both first-strike and regular combat damage.",
+    [Keyword.Fear]: "Only artifact creatures and black creatures can block this creature.",
+    [Keyword.FirstStrike]: "This creature deals combat damage before creatures without first strike or double strike.",
+    [Keyword.Flying]: "Only creatures with flying or reach can block this creature.",
+    [Keyword.Haste]: "This creature can attack and use its tap or untap abilities as soon as it comes under your control.",
+    [Keyword.Indestructible]: "This permanent can’t be destroyed. Lethal damage doesn’t destroy it.",
+    [Keyword.Reach]: "This creature can block creatures with flying.",
+    [Keyword.Trample]: "After assigning lethal damage to its blockers, this attacker can assign excess damage to the player, planeswalker, or battle it’s attacking.",
+    [Keyword.Vigilance]: "Attacking doesn’t cause this creature to tap.",
+};
+
+// CR 702.5, 702.14, 702.16 and 701.19. These appear directly in ability text.
+const textReminders = new Map<string, string>([
+    ["Enchant", "Choose a target matching this description as you cast the Aura. It enters attached to that target."],
+    ["Regenerate", "The next time the permanent would be destroyed this turn, tap it, remove it from combat, and remove all damage marked on it instead."],
+]);
+for (const type of Object.values(BasicLandType))
+    textReminders.set(`${type}walk`, renderRulesText(`This creature can’t be blocked if the defending player controls {land:${type}:article}.`));
+for (const colour of cardColours) {
+    const name = colourNames[colour].toLowerCase();
+    textReminders.set(`Protection from ${name}`, `This permanent can’t be damaged, enchanted, equipped, blocked, or targeted by anything ${name}.`);
+}
+
+export function keywordRemindersFor({ abilities, wordReplacements }: Pick<Characteristics, "abilities" | "wordReplacements">) {
+    const entries = new Map<string, string>();
+    for (const ability of abilities) {
+        const keyword = ability.def.keyword;
+        if (keyword) {
+            entries.set(keywordData[keyword].rulesText, reminders[keyword]);
+            continue;
+        }
+        for (const line of ability.getRulesText(wordReplacements).split("\n")) {
+            const title = /^(?:[^":]+: )?Regenerate\b/.test(line) ? "Regenerate" : line;
+            const reminder = textReminders.get(title.startsWith("Enchant ") ? "Enchant" : title);
+            if (reminder) entries.set(title, reminder);
+        }
+    }
+    return entries;
+}

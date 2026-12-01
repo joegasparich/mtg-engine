@@ -11,14 +11,12 @@ export interface Box {
 
 const reminderFreeText = new Map<string, string>();
 
-// CR 207.2a. Parenthetical reminders are omitted on the rendered face. Keep a
-// basic land's intrinsic mana ability (CR 305.6) available for its symbol and accessible label.
+// CR 207.2a. Parenthetical reminders are omitted on the rendered face.
 export function displayRulesText(text: string) {
     if (!text.includes("(")) return text;
     const cached = reminderFreeText.get(text);
     if (cached !== undefined) return cached;
-    const result = text.replace(/\((\{T\}: Add [^()]+)\)/g, "$1")
-        .replace(/[ \t]*\([^()]*\)/g, "").split("\n").map(line => line.trim()).filter(Boolean).join("\n");
+    const result = text.replace(/[ \t]*\([^()]*\)/g, "").split("\n").map(line => line.trim()).filter(Boolean).join("\n");
     reminderFreeText.set(text, result);
     return result;
 }

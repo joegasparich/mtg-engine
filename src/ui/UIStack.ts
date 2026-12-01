@@ -103,6 +103,8 @@ export class UIStack extends UIZone<PIXI.Container> {
             ? this.root.getCardView(object) : this.abilities.get(object)).filter(view => view?.parent === this);
         this.visible = views.length > 0 && !game.hasPendingResolutionChoice
             && !(this.stack.isResolving && this.root.targetingBoardOnly);
+        if (!this.visible)
+            for (const view of views) if (view instanceof UICard) view.clearPreview();
         const gaps = Math.max(1, views.length - 1);
         const dx = Math.min(CARD_OFFSET_X, (width / scale * 0.68 - CARD_WIDTH) / gaps);
         const dy = Math.min(CARD_OFFSET_Y, (height / scale * 0.62 - CARD_HEIGHT) / gaps);

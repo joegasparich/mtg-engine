@@ -65,15 +65,15 @@ test("a variable target count can be cancelled and locks the number of distinct 
 test("shows each mode, rejects unavailable choices, and can cancel before choosing targets", () => {
     const other = game.addPlayer([]);
     startMainPhase();
-    const targetCreature = { parts: { AbilityPart_Target: {
+    const targetCreature = { rulesText: "Choose a creature", parts: { AbilityPart_Target: {
         saveAs: "CREATURE", validTargets: [TargetTypeKeys.Permanent],
         predicate: { cardType: CardType.Creature },
     } } };
-    const targetPlayer = { parts: { AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] } } };
+    const targetPlayer = { rulesText: "Choose a player", parts: { AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] } } };
     const def: CardDef = {
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{G}", abilities: [],
-        spellModes: [{ text: "Choose a creature", abilities: [targetCreature] },
-            { text: "Choose a player", abilities: [targetPlayer] }],
+        spellModes: [{ abilities: [targetCreature] },
+            { abilities: [targetPlayer] }],
     };
     const card = addTestCard(def, player, player.hand);
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
@@ -111,10 +111,10 @@ test("announces the mode before X and preserves each spell's mode until it resol
     const def: CardDef = {
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{X}{G}", abilities: [],
         spellModes: [
-            { text: "Gain life", abilities: [{ parts: {
+            { abilities: [{ rulesText: "Gain life", parts: {
                 AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "THIS.controller", amount: 1 },
             } }] },
-            { text: "Target player gains life", abilities: [{ parts: {
+            { abilities: [{ rulesText: "Target player gains life", parts: {
                 AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] },
                 AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "PLAYER", amount: 2 },
             } }] },

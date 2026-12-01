@@ -15,7 +15,6 @@ export interface Characteristics {
     wordReplacements: readonly WordReplacement[];
     definition: Readonly<CardDef>;
     name: string;
-    rulesText: string;
     cost?: ManaCost;
     types: readonly CardType[];
     subtypes: readonly string[];

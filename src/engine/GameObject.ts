@@ -91,7 +91,7 @@ export class CardObject extends GameObject {
     bindDefinition(def: Readonly<CardDef>): Characteristics {
         const cost = def.cost ? [...ManaUtility.parseManaString<ManaCost>(def.cost)] as ManaCost : undefined;
         const colours = new Set(definitionColours(def));
-        return { wordReplacements: [], definition: def, name: def.name, rulesText: def.oracle_text, types: def.types, subtypes: def.subtypes ?? [], cost,
+        return { wordReplacements: [], definition: def, name: def.name, types: def.types, subtypes: def.subtypes ?? [], cost,
             colours, baseColours: colours,
             power: def.power, toughness: def.toughness, basePower: def.power, baseToughness: def.toughness,
             abilities: (def.abilities ?? []).map(ability => this.createAbility(ability)) };

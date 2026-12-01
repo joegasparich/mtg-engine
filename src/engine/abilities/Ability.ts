@@ -3,7 +3,7 @@ import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
 import { AbilityPart_Trigger } from "./parts/trigger/AbilityPart_Trigger";
 import { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
-import { renderRulesText,type WordReplacement } from "~/rulesWords";
+import { abilityRulesText,renderRulesText,type WordReplacement } from "~/rulesWords";
 import type { CardObject } from "@engine/GameObject";
 import gameEventManager from "@engine/events/GameEventManager";
 import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
@@ -54,9 +54,17 @@ export class Ability {
     wordSource?: () => readonly WordReplacement[];
 
     get wordReplacements(): readonly WordReplacement[] {
+        return this.wordsFromSource();
+    }
+
+    private wordsFromSource(sourceWords?: readonly WordReplacement[]): readonly WordReplacement[] {
         // 207.2a, 612.2: Words in a keyword's reminder text cannot be changed.
         if (this.def.keyword) return [];
-        return this.wordSource?.() ?? (this.grantedBy ? [] : this.source.characteristics.wordReplacements);
+        return this.wordSource?.() ?? (this.grantedBy ? [] : sourceWords ?? this.source.characteristics.wordReplacements);
+    }
+
+    getRulesText(sourceWords?: readonly WordReplacement[]) {
+        return abilityRulesText(this.originalDefinition, this.wordsFromSource(sourceWords));
     }
 
     private staticEffects?: TimedEffect[];

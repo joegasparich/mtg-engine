@@ -1,6 +1,7 @@
 import { createFaceCanvas,faceValues,frameLayers,loadCardFace } from "./cardFace";
 import { Point } from "pixi.js";
 import type { UITargeter } from "./UITargeter";
+import { UIKeywordReminders } from "./UIKeywordReminders";
 import { pixi,uiRoot } from "./UIRoot";
 import type { ZoneChanged } from "@engine/events";
 import type { CardObject } from "@engine/GameObject";
@@ -17,6 +18,8 @@ export class UICardPiles {
     private readonly empty = document.createElement("p");
     private readonly grid = document.createElement("ul");
     private readonly closeButton = document.createElement("button");
+    private readonly reminders = new UIKeywordReminders();
+    private hoveredImage?: HTMLCanvasElement;
     private pile?: CardPile;
     private targeter?: UITargeter;
     private targetPiles: readonly CardPile[] = [];
@@ -28,6 +31,8 @@ export class UICardPiles {
         this.prompt.className = "card-pile-prompt";
         this.pileChoices.className = "spell-target-choices card-pile-choices";
         this.grid.className = "card-pile-grid";
+        this.grid.addEventListener("scroll", () => this.hideReminders());
+        window.addEventListener("resize", () => this.hideReminders());
 
         this.closeButton.addEventListener("click", () => this.dismiss());
         this.dialog.addEventListener("cancel", event => {
@@ -136,6 +141,7 @@ export class UICardPiles {
     }
 
     private renderPile() {
+        this.hideReminders();
         const { pile, targeter } = this;
         const cards = pile.zone.objects;
         this.empty.hidden = cards.length > 0;
@@ -149,6 +155,17 @@ export class UICardPiles {
             const def = state.definition;
             const values = faceValues(def, state);
             image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
+            item.addEventListener("pointerenter", () => {
+                this.hideReminders();
+                this.hoveredImage = image;
+                this.reminders.update(card.characteristics, this.dialog);
+                const bounds = image.getBoundingClientRect();
+                const shift = this.reminders.place(bounds.left, bounds.top, bounds.width);
+                if (shift) image.style.translate = `${shift}px 0`;
+            });
+            item.addEventListener("pointerleave", () => {
+                if (this.hoveredImage === image) this.hideReminders();
+            });
             loadCardFace(def, frameLayers(def, state.colours)).then(face => {
                 if (face && image.isConnected)
                     face.draw(image, values);
@@ -172,12 +189,19 @@ export class UICardPiles {
         }));
     }
 
+    private hideReminders() {
+        this.reminders.hide();
+        if (this.hoveredImage) this.hoveredImage.style.translate = "";
+        this.hoveredImage = undefined;
+    }
+
     private dismiss() {
         if (this.targeter) this.targeter.cancel();
         else this.close();
     }
 
     private close() {
+        this.hideReminders();
         this.pile = undefined;
         if (this.targeter) this.targeter.onSelectionChanged = undefined;
         this.targeter = undefined;
