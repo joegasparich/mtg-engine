@@ -3,7 +3,7 @@ import { GameEvent_ActivateAbility,GameEvent_TapCard,GameEvent_UntapCard } from 
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type Player from "@engine/Player";
-import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
@@ -76,4 +76,20 @@ test("a no-matches condition checks only the objects in its selection", () => {
     expect(ability.meetsConditions()).toBe(true);
     land.controller = player;
     expect(ability.meetsConditions()).toBe(false);
+});
+
+test("an intervening condition uses the departed source's last tapped state even if the card returns", () => {
+    startMainPhase();
+    const source = addTestCard({ ...creature, abilities: [{ parts: {
+        AbilityPart_Trigger_BecomesTapped: { subject: "THIS" },
+        AbilityPart_Condition: { target: "THIS", predicate: { tapped: true } },
+        AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
+    } }] }, player, player.battlefield);
+    gameEventManager.addEvent(new GameEvent_TapCard(source));
+    expect(game.stack.objects).toHaveLength(1);
+    // CR 603.4, 608.2h. The returned permanent is a new object with its own status.
+    const returned = moveTestCard(moveTestCard(source, player.hand), player.battlefield);
+    expect(returned.tapped).toBe(false);
+    passPriorityRound();
+    expect(player.life).toBe(21);
 });

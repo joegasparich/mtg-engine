@@ -4434,6 +4434,54 @@
         ]
     },
     {
+        "name": "Ankh of Mishra",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/5/f594b7aa-d44e-47c4-989b-565f881e25f1.jpg",
+        "artist": "Amy Weber",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a land enters, this artifact deals 2 damage to that land's controller.",
+                "parts": {
+                    "AbilityPart_Trigger_Enters": { "type": "Land", "storeAs": "LAND" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "LAND.controller", "amount": 2 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Basalt Monolith",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/6/66a74c89-6f86-4ec8-af17-391cd5026054.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [
+            {
+                "rulesText": "This artifact doesn't untap during your untap step.",
+                "parts": {
+                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" }
+                }
+            },
+            {
+                "rulesText": "{T}: Add {C}{C}{C}.",
+                "activateString": "{T}: Add {C}{C}{C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}{C}{C}" }
+                },
+                "isManaAbility": true
+            },
+            {
+                "rulesText": "{3}: Untap this artifact.",
+                "activateString": "{3}: Untap this artifact",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{3}" },
+                    "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Black Lotus",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b0faa7f2-b547-42c4-a810-839da50dadfe.jpg",
         "artist": "Christopher Rush",
@@ -4477,6 +4525,540 @@
                     "AbilityPart_Effect_AddMana": {
                         "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR"
                     }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Conservator",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/7/c7824e2a-4eff-4f72-9216-0db30a4f4252.jpg",
+        "artist": "Amy Weber",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn.",
+                "activateString": "{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{3}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_PreventDamage": { "target": "CONTROLLER", "amount": 2 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Copper Tablet",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/0/30935e4a-013e-4c46-ad05-304df8e5dfa4.jpg",
+        "artist": "Amy Weber",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [
+            {
+                "rulesText": "At the beginning of each player's upkeep, this artifact deals 1 damage to that player.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Crystal Rod",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/6/76693233-7961-4b7e-80f2-ed90e494c4aa.jpg",
+        "artist": "Amy Weber",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a player casts a {color:U} spell, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "U" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Dingus Egg",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/5/65eb6cda-e512-40a8-9c1f-335b713409ff.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.",
+                "parts": {
+                    "AbilityPart_Trigger_Dies": { "subject": { "cardType": "Land" }, "storeAs": "LAND", "beforeMoveSignal": "READ_CONTROLLER" },
+                    "AbilityPart_ReadValue": { "inSignal": "READ_CONTROLLER", "value": "LAND.controller", "saveAs": "RECIPIENT" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 2 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Disrupting Scepter",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/a/ca571ee8-07a2-43b8-9acf-89cbfd3cf7c9.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [
+            {
+                "rulesText": "{3}, {T}: Target player discards a card. Activate only during your turn.",
+                "activateString": "{3}, {T}: Target player discards a card",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{3}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Activate_DuringSteps": { "turn": "Yours" },
+                    "AbilityPart_Target": { "saveAs": "PLAYER", "validTargets": ["Player"] },
+                    "AbilityPart_ChooseObjects": {
+                        "player": "PLAYER",
+                        "selection": { "zone": "hand", "zoneOf": "PLAYER" },
+                        "autoChooseIfForced": true,
+                        "prompt": "Choose a card to discard.",
+                        "saveAs": "CARD",
+                        "outSignal": "DISCARD"
+                    },
+                    "AbilityPart_Effect_DiscardCards": { "inSignal": "DISCARD", "cardsFrom": "CARD" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Gauntlet of Might",
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da248001-ed75-4b68-9532-37d3cd5afc4c.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{color:R:capital} creatures get +1/+1.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "colour": "R" },
+                        "saveAs": "CREATURES"
+                    },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "CREATURES", "power": 1, "toughness": 1 }
+                }
+            },
+            {
+                "rulesText": "Whenever {land:Mountain:article} is tapped for mana, its controller adds an additional {R}.",
+                "parts": {
+                    "AbilityPart_Trigger_TappedForMana": { "predicate": { "cardSubtype": "Mountain" }, "playerAs": "PLAYER" },
+                    "AbilityPart_Effect_AddMana": { "target": "PLAYER", "mana": "{R}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Helm of Chatzuk",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/7/3792c6ef-c4e6-4923-9a51-7d28fbc5c393.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "{1}, {T}: Target creature gains banding until end of turn.",
+                "activateString": "{1}, {T}: Target creature gains banding until end of turn",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_GrantAbility": { "permanentsFrom": "CREATURE", "duration": "UntilEndOfTurn", "grant": { "keyword": "banding" } }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Howling Mine",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/1/51f8f6e1-a451-4262-90d3-5107caf54175.jpg",
+        "artist": "Mark Poole",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [
+            {
+                "rulesText": "At the beginning of each player's draw step, if this artifact is untapped, that player draws an additional card.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Draw", "savePlayerAs": "DRAWING_PLAYER" },
+                    "AbilityPart_Condition": { "target": "THIS", "predicate": { "tapped": false } },
+                    "AbilityPart_Effect_DrawCards": { "playersFrom": "DRAWING_PLAYER" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Icy Manipulator",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/9/29dc1596-a2e7-4d60-9f99-89babaef8a06.jpg",
+        "artist": "Douglas Shuler",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{1}, {T}: Tap target artifact, creature, or land.",
+                "activateString": "{1}, {T}: Tap target artifact, creature, or land",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "validTargets": ["Permanent"],
+                        "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Creature" }, { "cardType": "Land" }] }
+                    },
+                    "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Iron Star",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/7/5786de12-cade-43c2-a6b0-0c5b294b9d0e.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a player casts a {color:R} spell, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "R" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Ivory Cup",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/9/9964d8d8-dc97-4e5f-9f52-173f7e2c37fd.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a player casts a {color:W} spell, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "W" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Jayemdae Tome",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/a/cac8c421-5b92-481d-b2de-560c0231ab58.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "subtypes": ["Book"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{4}, {T}: Draw a card.",
+                "activateString": "{4}, {T}: Draw a card",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{4}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_DrawCards": { "playersFrom": "CONTROLLER" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Living Wall",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/a/4a98ada6-923a-44a5-bdef-ea6a160b481e.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Artifact", "Creature"],
+        "flavorText": "Some fiendish mage had created a horrifying wall of living flesh, patched together from a jumble of still-recognizable body parts. As we sought to hew our way through it, some unknown power healed the gaping wounds we cut, denying us passage.",
+        "subtypes": ["Wall"],
+        "power": 0,
+        "toughness": 6,
+        "cost": "{4}",
+        "abilities": [
+            { "keyword": "defender" },
+            {
+                "rulesText": "{1}: Regenerate this creature.",
+                "activateString": "{1}: Regenerate this creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Mana Vault",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/9/19499cb7-eccb-4e69-af32-6002d447a160.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "This artifact doesn't untap during your untap step.",
+                "parts": {
+                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" }
+                }
+            },
+            {
+                "rulesText": "At the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{4}", "onPaySignal": "UNTAP" },
+                    "AbilityPart_Effect_UntapPermanents": { "inSignal": "UNTAP", "permanentsFrom": "THIS" }
+                }
+            },
+            {
+                "rulesText": "At the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Draw", "player": "THIS.controller" },
+                    "AbilityPart_Condition": { "target": "THIS", "predicate": { "tapped": true } },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 1 }] }
+                }
+            },
+            {
+                "rulesText": "{T}: Add {C}{C}{C}.",
+                "activateString": "{T}: Add {C}{C}{C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}{C}{C}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Meekstone",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/3/13a68a17-22ee-47c9-870a-83e911862b94.jpg",
+        "artist": "Quinton Hoover",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Creatures with power 3 or greater don't untap during their controllers' untap steps.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "power": { "operator": ">", "compareTo": 2 } },
+                        "saveAs": "CREATURES"
+                    },
+                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "CREATURES" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Mox Emerald",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b0e1427c-05cd-465b-be59-97ed6e39f7ba.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {G}.",
+                "activateString": "{T}: Add {G}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{G}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Mox Jet",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/2/92bcd1ce-19b1-4d78-8b09-95242ca08d76.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {B}.",
+                "activateString": "{T}: Add {B}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{B}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Mox Pearl",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/e/8ebe4be7-e12a-4596-a899-fbd5b152e879.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {W}.",
+                "activateString": "{T}: Add {W}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{W}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Mox Ruby",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/9/8945585f-4773-493d-a0fe-d707db910b38.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {R}.",
+                "activateString": "{T}: Add {R}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{R}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Mox Sapphire",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/2/82da0972-b17b-4600-9efd-e9430a0db04b.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{0}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {U}.",
+                "activateString": "{T}: Add {U}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{U}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Obsianus Golem",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/c/4c8e9f5c-deba-4443-bf9d-fb2be75c5418.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Artifact", "Creature"],
+        "flavorText": "\"The foot stone is connected to the ankle stone, the ankle stone is connected to the leg stone...\"\n—Song of the Artificer",
+        "subtypes": ["Golem"],
+        "power": 4,
+        "toughness": 6,
+        "cost": "{6}",
+        "abilities": []
+    },
+    {
+        "name": "Rod of Ruin",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/f/af957200-c538-4f52-b105-6db7a7abb4dc.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{3}, {T}: This artifact deals 1 damage to any target.",
+                "activateString": "{3}, {T}: This artifact deals 1 damage to any target",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{3}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "RECIPIENT",
+                        "validTargets": ["Player", "Permanent"],
+                        "predicate": { "cardType": "Creature" }
+                    },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Sol Ring",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c4300d24-1cae-4dd5-be7e-38cc677cf5bd.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {C}{C}.",
+                "activateString": "{T}: Add {C}{C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}{C}" }
+                },
+                "isManaAbility": true
+            }
+        ]
+    },
+    {
+        "name": "Soul Net",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/b/2b814198-814b-4619-a158-327af675f8f2.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a creature dies, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_Dies": { "subject": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Throne of Bone",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/2/a2931ae0-7836-4000-b9ec-f2029ebf5d96.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a player casts a {color:B} spell, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "B" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Winter Orb",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/3/9359f60c-9a27-4e53-b35b-964a121a6fba.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [{
+            "rulesText": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+            "parts": {
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED_ORB" },
+                "AbilityPart_GrantAbility": {
+                    "continuous": true,
+                    "permanentsFrom": "UNTAPPED_ORB",
+                    "grant": { "parts": {
+                        "AbilityPart_LimitUntapStepToOne": { "predicate": { "cardType": "Land" } }
+                    } }
+                }
+            }
+        }]
+    },
+    {
+        "name": "Wooden Sphere",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bcae01a2-171b-47cd-87be-f1e4e5314326.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{1}",
+        "abilities": [
+            {
+                "rulesText": "Whenever a player casts a {color:G} spell, you may pay {1}. If you do, you gain 1 life.",
+                "parts": {
+                    "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "G" } },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
                 }
             }
         ]
