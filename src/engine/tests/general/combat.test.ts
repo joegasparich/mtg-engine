@@ -1,4 +1,5 @@
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
+import { AdditionalBlockCount } from "@engine/abilities/parts/AbilityPart_BlockAdditionalCreatures";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { snapshotCardState } from "@engine/CardState";
@@ -165,7 +166,7 @@ describe("trample", () => {
         const trampler = creature(playerA, 4, 4, Keyword.Trample);
         const partner = creature(playerA, 2, 2);
         const shared = addTestCard({ ...cardData[GRIZZLY_BEARS], power: 0,
-            abilities: [{ parts: { AbilityPart_BlockAnyNumber: {} } }] }, playerB, playerB.battlefield);
+            abilities: [{ parts: { AbilityPart_BlockAdditionalCreatures: { count: AdditionalBlockCount.Any } } }] }, playerB, playerB.battlefield);
         const other = creature(playerB, 0, 3);
         beginDamage([trampler, partner], [[shared, trampler], [shared, partner], [other, partner]]);
         game.pendingCombatDamageChoice.submit(playerA, [0, 4]);
@@ -566,12 +567,31 @@ test("can reassign and withdraw a block while keeping the previous assignment af
     expect(CombatManager.blockingCreatures.has(blocker)).toBe(false);
 });
 
+test("additional block permissions stack on their recipient and expire independently", () => {
+    const blocker = addTestCard(cardData[GRIZZLY_BEARS], playerB, playerB.battlefield);
+    const other = addTestCard(cardData[GRIZZLY_BEARS], playerB, playerB.battlefield);
+    const grant = (count: number | AdditionalBlockCount) =>
+        blocker.grantAbility({ parts: { AbilityPart_BlockAdditionalCreatures: { count } } }, other);
+
+    const first = grant(1);
+    const second = grant(2);
+    expect(CombatManager.blockLimit(blocker)).toBe(4);
+    expect(CombatManager.blockLimit(other)).toBe(1);
+    const unlimited = grant(AdditionalBlockCount.Any);
+    first.revoke();
+    expect(CombatManager.blockLimit(blocker)).toBe(Infinity);
+    unlimited.revoke();
+    expect(CombatManager.blockLimit(blocker)).toBe(3);
+    second.revoke();
+    expect(CombatManager.blockLimit(blocker)).toBe(1);
+});
+
 test("permission to block multiple attackers leaves the choice of blocks to the defender", () => {
     const first = addTestCard(cardData[GRIZZLY_BEARS], playerA, playerA.battlefield);
     const second = addTestCard(cardData[GRIZZLY_BEARS], playerA, playerA.battlefield);
     const blocker = addTestCard({
         ...cardData[GRIZZLY_BEARS],
-        abilities: [{ parts: { AbilityPart_BlockAnyNumber: {} } }],
+        abilities: [{ parts: { AbilityPart_BlockAdditionalCreatures: { count: AdditionalBlockCount.Any } } }],
     }, playerB, playerB.battlefield);
 
     game.startGame();

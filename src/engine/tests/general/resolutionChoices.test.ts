@@ -12,7 +12,7 @@ import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
-import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -174,13 +174,14 @@ test("collects multiplayer choices in turn order and commits each batch simultan
     const caster = game.addPlayer([]);
     const active = game.addPlayer([]);
     const next = game.addPlayer([]);
-    game.startGame();
+    startTestGame();
+    stockLibrary(caster);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
     game.currentTurnPlayerID = active.id;
     const [casterLand] = lands(caster, 2);
     const activeLands = lands(active, 4);
     const nextLands = lands(next, 3);
-    const [casterLandInHand] = hand(caster, 1);
+    const [casterLandInHand] = caster.hand.objects;
     const [activeDiscard, activeKeep] = hand(active, 2);
     const [nextDiscard, nextKeep] = hand(next, 2);
     const source = addTestCard({ ...testSpell, types: [CardType.Instant] }, caster, caster.hand);

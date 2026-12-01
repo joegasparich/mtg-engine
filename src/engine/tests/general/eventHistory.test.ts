@@ -7,7 +7,7 @@ import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManage
 import Game,{ game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,startMainPhase,startTestGame } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
@@ -53,7 +53,7 @@ test("turn starts snapshot the active player's permanents, including on an extra
     land.controller = player;
     land.tapped = true;
     addTestCard(bear, opponent, opponent.battlefield);
-    game.startGame();
+    startTestGame();
     const [first] = records.thisTurn(GameRecordType.TurnStarted);
     expect(first.player).toBe(player);
     expect(first.controlledPermanents).toMatchObject([{ name: "Forest", types: [CardType.Land], tapped: true }]);

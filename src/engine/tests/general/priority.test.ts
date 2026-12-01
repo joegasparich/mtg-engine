@@ -6,13 +6,13 @@ import { GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_GoToN
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,BASIC_DECK,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { cardData } from "~/index";
 
 beforeEach(() => Game.init());
 
 test("passes priority in turn order and resolves one object at a time in stack order", () => {
-    const player = game.addPlayer([]);
+    const player = game.addPlayer(BASIC_DECK);
     const opponent = game.addPlayer([]);
     const third = game.addPlayer([]);
     startMainPhase();
@@ -22,7 +22,7 @@ test("passes priority in turn order and resolves one object at a time in stack o
     const forest = addTestCard(cardData[FOREST], player, player.hand);
     const opponentBears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.hand);
     const recall = addTestCard(cardData[ANCESTRAL_RECALL], opponent, opponent.hand);
-    const drawn = addTestCard(cardData[FOREST], third, third.library);
+    const drawn = stockLibrary(third, 3);
 
     gameEventManager.addEvent(new GameEvent_CastSpell(opponent, recall, [third]));
     expect(recall.zone).toBe(opponent.hand);
@@ -50,7 +50,7 @@ test("passes priority in turn order and resolves one object at a time in stack o
     expect(game.priorityPlayer).toBe(player);
     expect(third.hand.objects).toHaveLength(0);
     gameEventManager.addEvent(new GameEvent_Advance(player));
-    expect(third.hand.objects.map(object => object.card)).toEqual([drawn.card]);
+    expect(third.hand.objects.map(object => object.card)).toEqual(drawn.reverse().map(card => card.card));
     expect(game.priorityPlayer).toBe(player);
     expect(game.stack.objects).toMatchObject([{ card: bears.card }]);
     expect(player.battlefield.objects).toHaveLength(0);
@@ -65,7 +65,8 @@ test.each([false, true])("auto-skip finds an opponent's playable instant, then d
     const opponent = game.addPlayer([]);
     const island = addTestCard(cardData.find(card => card.name === "Island"), opponent, opponent.battlefield);
     const recall = addTestCard(cardData[ANCESTRAL_RECALL], opponent, opponent.hand);
-    game.startGame({ allowAutoSkip: true });
+    startTestGame({ allowAutoSkip: true });
+    stockLibrary(opponent, 3);
     expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
     expect(game.priorityPlayer).toBe(opponent);
 
@@ -95,10 +96,11 @@ test.each([false, true])("auto-skip finds an opponent's playable instant, then d
 test("ending the turn gives the opponent a final chance to respond", () => {
     const player = game.addPlayer([]);
     const opponent = game.addPlayer([]);
-    game.startGame({ allowAutoSkip: true });
+    startTestGame({ allowAutoSkip: true });
     gameEventManager.addEvent(new GameEvent_Advance(player));
     gameEventManager.addEvent(new GameEvent_Advance(player));
     expect(game.canEndTurn).toBe(true);
+    stockLibrary(opponent, 4);
     const recall = addTestCard(cardData[ANCESTRAL_RECALL], opponent, opponent.hand);
     addTestCard(cardData.find(card => card.name === "Island"), opponent, opponent.battlefield);
 
@@ -122,7 +124,7 @@ test("auto-skip offers an affordable special action to its authorized player at 
     const opponent = game.addPlayer([]);
     const source = addTestCard(cardData[FOREST], player, player.battlefield);
     const forest = addTestCard(cardData[FOREST], opponent, opponent.battlefield);
-    game.startGame({ allowAutoSkip: true });
+    startTestGame({ allowAutoSkip: true });
     expect(game.currentStepIndex).toBe(StepIndex.Main);
     const ability = makeAbility({ parts: {
         AbilityPart_Activate_Mana: { cost: "{1}" },

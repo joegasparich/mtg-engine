@@ -1,4 +1,6 @@
 import Game,{ game } from "@engine/Game";
+import { GameEvent_GoToStep,GameLossReason } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
 import { StepIndex } from "@engine/Step";
 import { BASIC_DECK,FOREST,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { cardData } from "~/index";
@@ -58,6 +60,18 @@ test("should load deck", () => {
 });
 
 const SEVEN_FORESTS = [FOREST, FOREST, FOREST, FOREST, FOREST, FOREST, FOREST];
+test("a short opening draw loses at the first priority check, while drawing exactly seven is safe", () => {
+    Game.init();
+    const short = game.addPlayer([FOREST]);
+    const full = game.addPlayer(SEVEN_FORESTS);
+    game.startGame();
+    expect(game.players.map(player => player.hand.objects.length)).toEqual([1, 7]);
+    expect(game.isOver).toBe(false);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+    expect(short.lossReason).toBe(GameLossReason.EmptyLibrary);
+    expect(full.lossReason).toBeUndefined();
+});
+
 test("should draw 7 cards", async () => {
     Game.init();
     const player = game.addPlayer(SEVEN_FORESTS);

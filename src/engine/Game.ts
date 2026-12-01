@@ -610,6 +610,11 @@ export default class Game {
             // CR 704.5a: Check life totals together with the other state-based actions.
             if (player.life <= 0)
                 actions.push(new GameEvent_LoseGame(player, GameLossReason.LifeTotal));
+            // CR 704.5b: Count attempts only since the last state-based check, even if the loss is prevented.
+            if (player.attemptedDrawFromEmptyLibrary) {
+                player.attemptedDrawFromEmptyLibrary = false;
+                actions.push(new GameEvent_LoseGame(player, GameLossReason.EmptyLibrary));
+            }
             for (const permanent of player.battlefield.objects)
                 permanent.checkState(actions);
         }

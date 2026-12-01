@@ -11,7 +11,7 @@ import { type Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { type CardDef,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -381,7 +381,7 @@ test.each([
 });
 
 test.each([StepIndex.Main, StepIndex.SecondMain])("plays the first land directly onto the battlefield in main phase step %s", step => {
-    game.startGame();
+    startTestGame();
     const forest = addForestToHand(player);
     gameEventManager.addEvent(new GameEvent_GoToStep(step));
 
@@ -409,7 +409,7 @@ test.each([StepIndex.Main, StepIndex.SecondMain])("plays the first land directly
 });
 
 test("the casting event and stack reject lands", () => {
-    game.startGame();
+    startTestGame();
     const forest = addForestToHand(player);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 
@@ -422,7 +422,7 @@ test("the casting event and stack reject lands", () => {
 });
 
 test("a land play requires an empty stack even if the action was already offered", () => {
-    game.startGame();
+    startTestGame();
     const forest = addForestToHand(player);
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
@@ -440,7 +440,7 @@ test("a land play requires an empty stack even if the action was already offered
 });
 
 test("both main phases share one land play, including previously offered actions", () => {
-    game.startGame();
+    startTestGame();
     const firstLand = addForestToHand(player);
     const secondLand = addForestToHand(player);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
@@ -461,7 +461,7 @@ test("both main phases share one land play, including previously offered actions
 });
 
 test("a rejected land play is skipped while the next event is recorded", () => {
-    game.startGame();
+    startTestGame();
     const forest = addForestToHand(player);
     const rejected = new GameEvent_PlayLand(player, forest);
     const completed = new GameEvent_Log(GameEventType.Log, "After the rejected land play");
@@ -493,7 +493,9 @@ test("a rejected land play is skipped while the next event is recorded", () => {
 
 test("a new turn restores the land play for the active player only", () => {
     const opponent = game.addPlayer([]);
-    game.startGame();
+    startTestGame();
+    stockLibrary(player);
+    stockLibrary(opponent);
     const firstLand = addForestToHand(player);
     const secondLand = addForestToHand(player);
     const opponentLand = addForestToHand(opponent);

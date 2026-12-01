@@ -8,7 +8,7 @@ import Game,{ game } from "@engine/Game";
 import { Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,startTestGame } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { AttachmentSubtype,type CardDef,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
@@ -134,7 +134,7 @@ test("black creatures cannot declare a block on a protected attacker but can blo
     const multicoloured = addCreature(opponent, { cost: "{B}{G}" });
     const green = addCreature(opponent);
 
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
     new PlayerActions.DeclareAttacker(protectedAttacker).perform(player);
     new PlayerActions.DeclareAttacker(bandmate).perform(player);
@@ -157,7 +157,7 @@ test("combat damage keeps each source and marks unprevented damage simultaneousl
     const green = addCreature(player);
     const blocker = addCreature(opponent, { toughness: 3, abilities: [protection] });
 
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
     new PlayerActions.DeclareAttacker(black).perform(player);
     new PlayerActions.DeclareAttacker(green).perform(player);

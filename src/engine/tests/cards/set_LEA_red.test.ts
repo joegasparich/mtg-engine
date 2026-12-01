@@ -4,16 +4,16 @@ import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard } from "@engine/events";
+import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DiscardCard,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameLossReason } from "@engine/events";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import gameEventManager from "@engine/events/GameEventManager";
+import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Permanent,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -205,6 +205,7 @@ describe("Dragon Whelp", () => {
             passPriorityRound();
         }
         expect(game.stack.objects).toHaveLength(0);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
         gameEventManager.addEvent(new GameEvent_Advance(opponent));
@@ -518,6 +519,7 @@ describe("Stone Giant", () => {
         passPriorityRound();
         expect(creature.hasKeyword(Keyword.Flying)).toBe(true);
         expect(game.stack.objects).toHaveLength(0);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         expect(creature.hasKeyword(Keyword.Flying)).toBe(false);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
@@ -880,7 +882,7 @@ describe("Power Surge", () => {
 
     test("can damage its own controller even when it entered after the turn started", () => {
         const land = permanent("Mountain");
-        game.startGame();
+        startTestGame();
         moveTestCard(land, caster.hand);
         permanent("Power Surge");
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
@@ -891,7 +893,7 @@ describe("Power Surge", () => {
     test("triggers for zero untapped lands and deals no damage", () => {
         permanent("Mountain").tapped = true;
         permanent("Power Surge");
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         expect(game.stack.objects).toHaveLength(1);
         passPriorityRound();
@@ -921,6 +923,148 @@ test.each([0, 1])("Red Elemental Blast mode %i accepts only blue targets of the 
     expect(caster.manaPool[ManaColour.R]).toBe(0);
 });
 
+describe("Wheel of Fortune", () => {
+    test("casts for {2}{R}, discards all hands together, then draws seven per player in turn order", () => {
+        startMainPhase();
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        stockLibrary(opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+        const keptGrave = addTestCard(def("Mountain"), caster, caster.graveyard);
+        const oldCard = inHand("Gray Ogre");
+        const wheel = inHand("Wheel of Fortune", opponent);
+        opponent.manaPool[ManaColour.Colourless] = 3;
+        expect(playerActionManager.canPayForSpell(wheel, opponent)).toBe(false);
+        opponent.manaPool[ManaColour.Colourless] = 2;
+        opponent.manaPool[ManaColour.R] = 1;
+        new PlayerActions.PlayCard(wheel).perform(opponent);
+        const [spell] = game.stack.objects;
+        expect(spell).toMatchObject({ card: wheel.card });
+        expect(opponent.manaPool.every(amount => amount === 0)).toBe(true);
+        const lateCard = inHand("Lightning Bolt");
+        const discarded = game.players.flatMap(player => player.hand.objects);
+        const libraries = game.players.map(player => stockLibrary(player, 8).map(card => card.card));
+        const batches: GameEvent_DiscardCard[][] = [];
+        gameEventManager.records.onBatch(records => {
+            const discards = records.flatMap(record => record.type === GameRecordType.ZoneChanged
+                && record.cause instanceof GameEvent_DiscardCard ? [record.cause] : []);
+            if (discards.length) batches.push(discards);
+        });
+        const draws: Player[] = [];
+        gameEventManager.onGamePerformed<GameEvent_DrawCard>(GameEventType.DrawCard, draw => {
+            expect(spell.zone).toBe(game.stack);
+            expect(batches).toHaveLength(1);
+            draws.push(draw.player);
+        });
+
+        passPriorityRound();
+        expect(batches.map(batch => batch.map(event => event.cardObject))).toEqual([discarded]);
+        expect(draws.map(player => player.id)).toEqual([...Array(7).fill(opponent.id), ...Array(7).fill(caster.id)]);
+        for (const player of game.players) {
+            expect(player.hand.objects.map(card => card.card)).toEqual(libraries[player.id].slice(1).reverse());
+            expect(player.library.objects.map(card => card.card)).toEqual(libraries[player.id].slice(0, 1));
+        }
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([keptGrave.card, oldCard.card, lateCard.card]);
+        expect(opponent.graveyard.objects.at(-1).card).toBe(wheel.card);
+    });
+
+    test("waits for the graveyard order before either player draws", () => {
+        startMainPhase();
+        gameEventManager.manualGraveyardOrdering = true;
+        const ogre = inHand("Gray Ogre", opponent);
+        const bolt = inHand("Lightning Bolt", opponent);
+        stockLibrary(caster, 7);
+        stockLibrary(opponent, 7);
+        expect(game.stack.spellCast(caster, inHand("Wheel of Fortune"))).toBe(true);
+        passPriorityRound();
+        chooseEarliestTimestamps(opponent, ogre);
+        const order = game.pendingResolutionChoice;
+        expect(order?.sourceName).toBe("Graveyard order");
+        expect(game.players.map(player => player.library.objects.length)).toEqual([7, 7]);
+        order.submit(opponent, [order.options.find(option => option.card === bolt.card)]);
+        expect(opponent.graveyard.objects.map(card => card.card)).toEqual([bolt.card, ogre.card]);
+        expect(game.players.map(player => player.hand.objects.length)).toEqual([7, 7]);
+    });
+
+    test.each([[7, 7], [3, 7], [7, 0], [0, 3]])("empty hands still draw from libraries of %i and %i cards", (first, second) => {
+        startMainPhase();
+        stockLibrary(caster, first);
+        stockLibrary(opponent, second);
+        const wheel = inHand("Wheel of Fortune");
+        const losses: Player[][] = [];
+        gameEventManager.records.onBatch(records => {
+            const lost = records.filter(record => record.type === GameRecordType.PlayerLost);
+            if (lost.length) {
+                expect(caster.graveyard.objects.at(-1).card).toBe(wheel.card);
+                expect(game.players.map(player => player.hand.objects.length)).toEqual([first, second]);
+                losses.push(lost.map(record => record.player));
+            }
+        });
+        expect(game.stack.spellCast(caster, wheel)).toBe(true);
+        passPriorityRound();
+        expect(game.players.map(player => player.hand.objects.length)).toEqual([first, second]);
+        const expected = game.players.filter((_, i) => [first, second][i] < 7);
+        expect(losses).toEqual(expected.length ? [expected] : []);
+        for (const player of game.players)
+            expect(player.lossReason).toBe(expected.includes(player) ? GameLossReason.EmptyLibrary : undefined);
+    });
+});
+
+describe("Two-Headed Giant of Foriys", () => {
+    test("casts for {4}{R}, blocks two of three attackers, and divides four damage between them", () => {
+        const raiders = permanent("Mons's Goblin Raiders", opponent);
+        const bears = permanent("Grizzly Bears", opponent);
+        const ogre = permanent("Gray Ogre", opponent);
+        startMainPhase();
+        const card = inHand("Two-Headed Giant of Foriys");
+        caster.manaPool[ManaColour.Colourless] = 5;
+        expect(playerActionManager.canPayForSpell(card, caster)).toBe(false);
+        caster.manaPool[ManaColour.Colourless] = 4;
+        caster.manaPool[ManaColour.R] = 1;
+        new PlayerActions.PlayCard(card).perform(caster);
+        passPriorityRound();
+        const [giant] = caster.battlefield.objects;
+        expect(giant).toMatchObject({ card: card.card, power: 4, toughness: 4 });
+        expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
+
+        stockLibrary(opponent);
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        for (const attacker of [raiders, bears, ogre])
+            new PlayerActions.DeclareAttacker(attacker).perform(opponent, [caster]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+        const block = new PlayerActions.DeclareBlocker(giant);
+        block.perform(caster, [raiders]);
+        expect(CombatManager.canConfirmBlocks()).toBe(true);
+        block.perform(caster, [bears]);
+        block.perform(caster, [ogre]);
+        expect(CombatManager.blockingCreatures.get(giant)).toEqual(new Set([raiders, bears]));
+
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.CombatDamage));
+        const split = game.pendingCombatDamageChoice;
+        expect(split).toMatchObject({ player: caster, source: giant, recipients: [raiders, bears], total: 4 });
+        split.submit(caster, [1, 3]);
+        expect(raiders.retired && bears.retired).toBe(true);
+        expect(giant.damageTaken).toBe(3);
+        expect([caster.life, opponent.life]).toEqual([18, 20]);
+    });
+
+    test("tramples over a blocker after assigning lethal damage", () => {
+        const giant = permanent("Two-Headed Giant of Foriys");
+        const bears = permanent("Grizzly Bears", opponent);
+        startMainPhase();
+        declareAttackers(giant);
+        passPriorityRound();
+        new PlayerActions.DeclareBlocker(bears).perform(opponent, [giant]);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.CombatDamage));
+        const split = game.pendingCombatDamageChoice;
+        expect(split.recipients).toEqual([bears, opponent]);
+        expect(split.canAssign([1, 3])).toBe(false);
+        split.submit(caster, [2, 2]);
+        expect(bears.retired).toBe(true);
+        expect(opponent.life).toBe(18);
+    });
+});
+
 describe("Smoke", () => {
     test("casts for {R}{R} and lets each active player choose their one creature to untap", () => {
         startMainPhase();
@@ -938,6 +1082,7 @@ describe("Smoke", () => {
         const land = permanent("Mountain", opponent);
         for (const card of [...mine, ...theirs, land]) card.tapped = true;
         permanent("Shivan Dragon", opponent);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         const choice = game.pendingResolutionChoice;
         expect(choice.player).toBe(opponent);
@@ -989,6 +1134,7 @@ describe("Smoke", () => {
         const paralyze = enchant("Paralyze", locked);
         passPriorityRound();
         free.tapped = true;
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         expect(game.pendingResolutionChoice).toBeNull();
         expect([locked.tapped, free.tapped]).toEqual([true, false]);
@@ -1065,6 +1211,7 @@ describe("Rock Hydra", () => {
         const actions = () => playerActionManager.getCardActions(hydra, caster);
         caster.manaPool[ManaColour.R] = 3;
         expect(actions()).toHaveLength(1);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         gameEventManager.addEvent(new GameEvent_Advance(opponent));
         caster.manaPool[ManaColour.R] = 3;

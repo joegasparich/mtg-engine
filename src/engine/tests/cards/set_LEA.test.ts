@@ -19,7 +19,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,type CardColour,type CardDef,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -303,6 +303,7 @@ describe("Guardian Angel", () => {
         expect(caster.life).toBe(19);
         expect(returned.damageTaken).toBe(0);
 
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
         // The next main phase belongs to the opponent. Give the original caster priority again.
         gameEventManager.addEvent(new GameEvent_Advance(opponent));
@@ -811,7 +812,7 @@ describe("Ancestral Recall", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 
         island = addTestCard(cardData.find(card => card.name === "Island"), caster, caster.battlefield);
@@ -928,7 +929,7 @@ describe("Animate Wall", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 
         plains = cardByName("Plains", caster, caster.battlefield);
@@ -1014,7 +1015,7 @@ describe.each([
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 
         ward = addTestCard(wardDef, caster, caster.hand);
@@ -1251,7 +1252,7 @@ describe("Armageddon", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
         armageddon = addTestCard(cardData.find(card => card.name === "Armageddon"), caster, caster.hand);
     });
@@ -1326,7 +1327,7 @@ describe("Balance", () => {
         Game.init();
         caster = game.addPlayer([]);
         opponent = game.addPlayer([]);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
         balance = addCard("Balance", caster, caster.hand);
     });
@@ -2072,7 +2073,7 @@ test("Mesa Pegasus can band with Pearled Unicorn and is blocked when the Unicorn
     const unicorn = addTestCard(cardData.find(card => card.name === "Pearled Unicorn"), attacker, attacker.battlefield);
     const blocker = addTestCard(cardData[GRIZZLY_BEARS], defender, defender.battlefield);
 
-    game.startGame({ allowAutoSkip: false });
+    startTestGame({ allowAutoSkip: false });
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
     for (const creature of [pegasus, unicorn])
         new PlayerActions.DeclareAttacker(creature).perform(attacker, [defender]);
@@ -2249,7 +2250,7 @@ describe("Lord of Atlantis", () => {
             expect(AbilityPart_Landwalk.hasLandwalk(recipient, BasicLandType.Island)).toBe(true);
         }
 
-        game.startGame({ allowAutoSkip: false });
+        startTestGame({ allowAutoSkip: false });
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
         new PlayerActions.DeclareAttacker(lord).perform(caster, [opponent]);
         gameEventManager.addEvent(new GameEvent_Advance(caster));
@@ -3623,6 +3624,7 @@ describe("Control Magic", () => {
     test("simultaneously losing both Auras keeps an attacker under its original controller", () => {
         const older = enchant(caster, creature);
         const newer = enchant(opponent, creature);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
         new PlayerActions.DeclareAttacker(creature).perform(opponent, [caster]);

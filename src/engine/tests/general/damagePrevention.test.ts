@@ -12,7 +12,7 @@ import { type CardObject,type Permanent,Spell } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -512,6 +512,8 @@ test("source selection uses the resolution state and rejects choices that become
 test("a Circle protects its controller from the chosen unblocked attacker in combat", () => {
     const chosen = addTestCard(redCreature, protectedPlayer, protectedPlayer.battlefield);
     const other = addTestCard(redCreature, protectedPlayer, protectedPlayer.battlefield);
+    stockLibrary(protectedPlayer);
+    stockLibrary(opponent);
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     circle = addTestCard(redCircle, opponent, opponent.battlefield);
@@ -536,6 +538,8 @@ test("a Circle protects its controller from the chosen unblocked attacker in com
 test("combat waits for prevention allocation before dealing damage and granting priority", () => {
     const first = addTestCard(redCreature, protectedPlayer, protectedPlayer.battlefield);
     const second = addTestCard(cardData[GRIZZLY_BEARS], protectedPlayer, protectedPlayer.battlefield);
+    stockLibrary(protectedPlayer);
+    stockLibrary(opponent);
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     shield(opponent, 1);

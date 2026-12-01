@@ -13,7 +13,7 @@ import { CardObject,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -216,7 +216,7 @@ describe("Lord of the Pit", () => {
     test("tramples over a flying blocker for its remaining damage", () => {
         const lord = permanent("Lord of the Pit");
         const blocker = permanent("Air Elemental", opponent);
-        game.startGame();
+        startTestGame();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         passPriorityRound();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
@@ -233,7 +233,7 @@ describe("Lord of the Pit", () => {
     });
 
     test("requires its controller to choose another creature on their upkeep", () => {
-        game.startGame();
+        startTestGame();
         const lord = permanent("Lord of the Pit");
         const skeletons = permanent("Drudge Skeletons");
         const knight = permanent("Black Knight");
@@ -255,7 +255,7 @@ describe("Lord of the Pit", () => {
     });
 
     test("deals 7 damage if no other creature can be sacrificed when the trigger resolves", () => {
-        game.startGame();
+        startTestGame();
         const lord = permanent("Lord of the Pit");
         const skeletons = permanent("Drudge Skeletons");
         const knight = permanent("Black Knight");
@@ -273,7 +273,7 @@ describe("Lord of the Pit", () => {
     });
 
     test("two Lords can sacrifice each other as their triggers resolve", () => {
-        game.startGame();
+        startTestGame();
         const first = permanent("Lord of the Pit");
         const second = permanent("Lord of the Pit");
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
@@ -290,7 +290,7 @@ describe("Nether Shadow", () => {
     const bury = (name: string, owner = caster) => addTestCard(def(name), owner, owner.graveyard);
 
     test.each([true, false])("the owner may return it when three creature cards are above it (return = %s)", accept => {
-        game.startGame();
+        startTestGame();
         const shadow = bury("Nether Shadow");
         for (const name of ["Black Knight", "Dark Ritual", "Scathe Zombies", "Swamp", "Drudge Skeletons"])
             bury(name);
@@ -316,7 +316,7 @@ describe("Nether Shadow", () => {
 
     test("can return after its owner puts it below three creatures destroyed at the same time", () => {
         gameEventManager.manualGraveyardOrdering = true;
-        game.startGame();
+        startTestGame();
         const creatures = ["Black Knight", "Drudge Skeletons", "Scathe Zombies", "Nether Shadow"].map(name => permanent(name));
         const shadow = creatures[3];
         gameEventManager.performSimultaneous(creatures.map(creature => new GameEvent_DestroyPermanent(creature)));
@@ -332,7 +332,7 @@ describe("Nether Shadow", () => {
     });
 
     test("counts only creatures above this copy in its owner's graveyard at the start of that player's upkeep", () => {
-        game.startGame();
+        startTestGame();
         bury("Black Knight");
         bury("Nether Shadow");
         bury("Scathe Zombies");
@@ -352,7 +352,7 @@ describe("Nether Shadow", () => {
     });
 
     test.each(["remove creature", "reenter graveyard"])("rechecks the condition for the original graveyard object (%s)", response => {
-        game.startGame();
+        startTestGame();
         const shadow = bury("Nether Shadow");
         bury("Black Knight");
         bury("Drudge Skeletons");
@@ -499,6 +499,7 @@ describe("Demonic Hordes", () => {
         const ownLand = permanent("Swamp");
         const theirLand = permanent("Forest", opponent);
         expect(playerActionManager.getCardActions(hordes, caster)).toEqual([]);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
         expect(game.stack.objects).toHaveLength(0);
@@ -524,7 +525,7 @@ describe("Demonic Hordes", () => {
     });
 
     test.each([ManaPaymentDecision.Pay, ManaPaymentDecision.Decline])("resolves the optional upkeep payment (%s)", decision => {
-        game.startGame();
+        startTestGame();
         const hordes = permanent("Demonic Hordes");
         const swamps = Array.from({ length: 3 }, () => permanent("Swamp"));
         const theirLand = permanent("Forest", opponent);
@@ -551,7 +552,7 @@ describe("Demonic Hordes", () => {
     });
 
     test("taps even when there is no land to sacrifice", () => {
-        game.startGame();
+        startTestGame();
         const hordes = permanent("Demonic Hordes");
         permanent("Swamp", opponent);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
@@ -561,7 +562,7 @@ describe("Demonic Hordes", () => {
     });
 
     test("still requires a sacrifice if the creature leaves before resolution", () => {
-        game.startGame();
+        startTestGame();
         const hordes = permanent("Demonic Hordes");
         const land = permanent("Forest");
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
@@ -914,6 +915,7 @@ describe("Nettling Imp", () => {
     });
 
     function beginOpponentsCombat() {
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.BeginningOfCombat));
         gameEventManager.addEvent(new GameEvent_Advance(opponent));
@@ -1148,6 +1150,7 @@ describe("Pestilence", () => {
         expect(game.stack.objects).toHaveLength(0);
         moveTestCard(creature, opponent.graveyard);
         expect(game.stack.objects).toHaveLength(0);
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
         expect(game.currentTurnPlayer()).toBe(opponent);
@@ -1241,6 +1244,7 @@ describe("Scavenging Ghoul", () => {
         passPriorityRound();
         expect(ghoul.counters.get(CounterKind.Corpse)).toBe(2);
 
+        stockLibrary(opponent);
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
         expect(game.currentTurnPlayer()).toBe(opponent);

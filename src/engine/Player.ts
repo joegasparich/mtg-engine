@@ -12,6 +12,7 @@ export default class Player {
     get counters() { return countersOn(this); }
     life = 20;
     lossReason?: GameLossReason;
+    attemptedDrawFromEmptyLibrary = false;
     manaPool: ManaAmount = [0, 0, 0, 0, 0, 0];
     lastTurnStartedAt = -1;
 

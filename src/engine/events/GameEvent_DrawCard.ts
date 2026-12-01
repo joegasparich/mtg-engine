@@ -13,8 +13,11 @@ export class GameEvent_DrawCard extends GameEvent {
     perform(): boolean {
         // 121.1: Read the top card when this individual draw happens.
         const top = this.player.library.getTopCard();
-        if (!top)
+        if (!top) {
+            // CR 121.4: The loss is checked after the resolving spell or ability finishes.
+            this.player.attemptedDrawFromEmptyLibrary = true;
             return false;
+        }
 
         const move = new GameEvent_ChangeCardZone(top, this.player.hand);
         move.effect = this.effect;

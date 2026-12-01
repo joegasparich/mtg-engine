@@ -6,7 +6,7 @@ import { StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { cardData } from "~/index";
 
@@ -250,7 +250,7 @@ test("auto-skip stops for land plays in both main phases", () => {
 });
 
 test("auto-skip finishes the next player's draw before entering their main phase", () => {
-    const opponent = game.addPlayer([FOREST]);
+    const opponent = game.addPlayer(Array<number>(7).fill(FOREST));
     game.startGame({allowAutoSkip: true});
     const forest = opponent.hand.objects[0];
     gameEventManager.addEvent(new GameEvent_ChangeCardZone(forest, opponent.library));
@@ -273,7 +273,7 @@ test("auto-skip finishes the next player's draw before entering their main phase
 });
 
 test("auto-skip sees lands untap before checking the next player's spells", () => {
-    const opponent = game.addPlayer([MONS_GOBLIN_RAIDERS]);
+    const opponent = game.addPlayer(Array<number>(8).fill(MONS_GOBLIN_RAIDERS));
     game.startGame({allowAutoSkip: true});
     const goblin = opponent.hand.objects[0];
     const mountain = addTestCard(cardData[MOUNTAIN], opponent, opponent.battlefield);
@@ -303,7 +303,8 @@ test.each([false, true])("empty turns pause in both main phases and at end of tu
     gameEventManager.onPerformed(GameEventType.StepStart, recordStep);
     try {
         game.autoPassPriority = autoPassPriority;
-        game.startGame({allowAutoSkip: true});
+        startTestGame({allowAutoSkip: true});
+        stockLibrary(opponent);
         expect(game.currentTurnPlayer()).toBe(player);
         expect(game.currentStepIndex).toBe(StepIndex.Main);
         expect(game.priorityPlayer).toBe(player);

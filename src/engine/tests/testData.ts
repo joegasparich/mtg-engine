@@ -1,6 +1,6 @@
 import Card from "@engine/Card";
-import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_GoToStep } from "@engine/events";
-import gameEventManager from "@engine/events/GameEventManager";
+import { GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DrawCards,GameEvent_GoToStep } from "@engine/events";
+import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -18,8 +18,30 @@ export const ANCESTRAL_RECALL = cardData.findIndex(c => c.name == "Ancestral Rec
 
 export const BASIC_DECK = [FOREST, FOREST, FOREST, FOREST, FOREST, FOREST, GRIZZLY_BEARS, GRIZZLY_BEARS, GRIZZLY_BEARS, GRIZZLY_BEARS, GRIZZLY_BEARS, GRIZZLY_BEARS];
 
+export function stockLibrary(player: Player, count = 1) {
+    return Array.from({ length: count }, () => addTestCard(cardData[FOREST], player, player.library));
+}
+
+export function startTestGame(options?: Parameters<typeof game.startGame>[0]) {
+    // Supply an opponent for single-player board fixtures so the first turn follows duel rules.
+    if (game.players.length === 1 && !game.players[0].library.objects.length) game.addPlayer([]);
+    // Board fixtures supply their own hands. Deal only the opening cards supplied in each library.
+    const dealOpeningHands = (check: EventCheck) => {
+        for (const event of [...check.events]) {
+            if (event instanceof GameEvent_DrawCards && !event.effect && event.count === 7 && event.player.library.objects.length < 7)
+                check.replace(event, new GameEvent_DrawCards(event.player, event.player.library.objects.length));
+        }
+    };
+    gameEventManager.onCheck(dealOpeningHands);
+    try {
+        game.startGame(options);
+    } finally {
+        gameEventManager.offCheck(dealOpeningHands);
+    }
+}
+
 export function startMainPhase() {
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 }
 

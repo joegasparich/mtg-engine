@@ -5,6 +5,7 @@ import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 export enum GameLossReason {
     LifeTotal,
     Effect,
+    EmptyLibrary,
 }
 
 export class GameEvent_LoseGame extends GameEvent {

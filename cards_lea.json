@@ -138,7 +138,7 @@
                         "target": "BLOCKER",
                         "grant": {
                             "parts": {
-                                "AbilityPart_BlockAnyNumber": {},
+                                "AbilityPart_BlockAdditionalCreatures": { "count": "Any" },
                                 "AbilityPart_BlockEachAttacker": {}
                             }
                         }
@@ -3458,6 +3458,23 @@
         ]
     },
     {
+        "name": "Two-Headed Giant of Foriys",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/1/31c687dc-ee0c-4e54-a2b3-5d8e633b3245.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "None know if this Giant is the result of aberrant magics, Siamese twins, or a mentalist's schizophrenia.",
+        "types": ["Creature"],
+        "subtypes": ["Giant"],
+        "cost": "{4}{R}",
+        "power": 4,
+        "toughness": 4,
+        "abilities": [
+            { "keyword": "trample" },
+            { "rulesText": "This creature can block an additional creature each combat.", "parts": {
+                "AbilityPart_BlockAdditionalCreatures": { "count": 1 }
+            } }
+        ]
+    },
+    {
         "name": "Uthden Troll",
         "image_url": "https://cards.scryfall.io/art_crop/front/2/f/2ff21a6f-83a7-4bf3-a078-294e303232cc.jpg",
         "artist": "Douglas Shuler",
@@ -3511,6 +3528,19 @@
         "power": 0,
         "toughness": 8,
         "abilities": [{ "keyword": "defender" }]
+    },
+    {
+        "name": "Wheel of Fortune",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/7/67b369c4-faa8-45c8-a1b9-98f228b69682.jpg",
+        "artist": "Daniel Gelon",
+        "types": ["Sorcery"],
+        "cost": "{2}{R}",
+        "abilities": [{ "rulesText": "Each player discards their hand, then draws seven cards.", "parts": {
+            "AbilityPart_SelectObjects": { "inSignal": "SPELL_RESOLVE", "zone": "hand", "saveAs": "HANDS", "outSignal": "DISCARD" },
+            "AbilityPart_Effect_DiscardCards": { "inSignal": "DISCARD", "cardsFrom": "HANDS", "outSignal": "SELECT_PLAYERS" },
+            "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DRAW" },
+            "AbilityPart_Effect_DrawCards": { "inSignal": "DRAW", "playersFrom": "PLAYERS", "count": 7 }
+        } }]
     },
     {
         "name": "Grizzly Bears",

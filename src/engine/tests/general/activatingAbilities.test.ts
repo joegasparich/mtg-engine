@@ -8,7 +8,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
 import { AbilityActivator,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 
 test("a mana ability taps its land and resolves without touching the stack", () => {
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
@@ -320,7 +320,7 @@ test("a step-restricted activation uses the activator's opponent and the configu
             AbilityPart_Activate_DuringSteps: { turn: TurnRestriction.Opponents, steps: ["Upkeep"] },
         } }],
     }, player, player.battlefield);
-    game.startGame();
+    startTestGame();
     source.controller = opponent;
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
     expect(source.abilities[0].canActivate()).toBe(false);

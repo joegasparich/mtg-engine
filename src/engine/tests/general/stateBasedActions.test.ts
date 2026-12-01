@@ -1,16 +1,44 @@
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { ZoneKind } from "@engine/Zone";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
-import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToStep,GameEvent_StepStart,GameLossReason } from "@engine/events";
+import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GainLife,GameEvent_GoToStep,GameEvent_LoseGame,GameEvent_StepStart,GameLossReason } from "@engine/events";
 import gameEventManager,{ type EventCheck,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type CardObject,Spell,StackAbility } from "@engine/GameObject";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound } from "@engine/tests/testData";
+import { addTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startTestGame } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
 beforeEach(() => Game.init());
+
+test("drawing the last card and skipping a draw are safe, and a prevented empty-library loss is checked only once", () => {
+    const player = game.addPlayer([]);
+    addTestCard(cardData[FOREST], player, player.library);
+    const draw = () => gameEventManager.addEvent(new GameEvent_DrawCard(player));
+    draw();
+    expect(player.library.objects).toHaveLength(0);
+    expect(game.isOver).toBe(false);
+    const skip = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_DrawCard);
+    gameEventManager.onCheck(skip);
+    try {
+        draw();
+    } finally {
+        gameEventManager.offCheck(skip);
+    }
+    expect(game.isOver).toBe(false);
+    const preventLoss = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_LoseGame);
+    gameEventManager.onCheck(preventLoss);
+    try {
+        draw();
+    } finally {
+        gameEventManager.offCheck(preventLoss);
+    }
+    game.checkState();
+    expect(game.isOver).toBe(false);
+    draw();
+    expect(player.lossReason).toBe(GameLossReason.EmptyLibrary);
+});
 
 test("zero toughness and lethal damage are processed together outside combat", () => {
     const player = game.addPlayer([]);
@@ -132,7 +160,7 @@ test("cleanup checks state-based actions after removing marked damage", () => {
     const player = game.addPlayer([]);
     const doomed = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const survivor = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
     expect(game.currentStepIndex).toBe(StepIndex.End);
 

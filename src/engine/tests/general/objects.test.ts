@@ -6,7 +6,7 @@ import Game,{ game } from "@engine/Game";
 import { Permanent,Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,moveTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -42,7 +42,7 @@ test("casting, resolving, leaving, and returning create distinct objects for one
 
 test("a stale action and queued events cannot affect a replacement object", () => {
     const player = game.addPlayer([]);
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
     const handObject = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const play = new PlayerActions.PlayCard(handObject);
@@ -67,7 +67,7 @@ test("a stale action and queued events cannot affect a replacement object", () =
 
 test("a target request ends when its source object leaves the hand", () => {
     const player = game.addPlayer([]);
-    game.startGame();
+    startTestGame();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
     player.manaPool[ManaColour.U] = 1;
     const source = addTestCard(cardData[ANCESTRAL_RECALL], player, player.hand);

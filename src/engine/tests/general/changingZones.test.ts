@@ -5,7 +5,7 @@ import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManage
 import Game,{ game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { cardData } from "~/index";
 
@@ -114,6 +114,25 @@ test("should go to graveyard when destroyed", () => {
     expect(bears.retired).toBe(true);
 });
 
+test("discarding a selection ignores repeats and cards that have left the hand, then continues", () => {
+    const opponent = game.addPlayer([]);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Effect_DiscardCards: { cardsFrom: "CARDS", outSignal: "DONE" },
+        AbilityPart_Effect_GainLife: { inSignal: "DONE", target: "THIS.controller", amount: 1 },
+    } }] }, player, player.battlefield);
+    const card = addTestCard(cardData[FOREST], opponent, opponent.hand);
+    const stale = addTestCard(cardData[FOREST], player, player.hand);
+    const returned = moveTestCard(moveTestCard(stale, player.graveyard), player.hand);
+    const ability = source.abilities[0];
+    ability.slate.CARDS = [card, card, stale, source];
+    ability.fireSignal("default");
+    expect(opponent.graveyard.objects.map(object => object.card)).toEqual([card.card]);
+    expect(player.hand.objects).toEqual([returned]);
+    expect(player.life).toBe(21);
+    ability.fireSignal("default");
+    expect(player.life).toBe(22);
+});
+
 test("drawing uses the saved player selection and skips an empty selection", () => {
     const opponent = game.addPlayer([]);
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
@@ -139,6 +158,7 @@ test("drawing uses the saved player selection and skips an empty selection", () 
 test("each player's draws wait for the active player's draw replacement choices", () => {
     const active = game.addPlayer([]);
     startMainPhase();
+    stockLibrary(active);
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Draw));
     expect(game.currentTurnPlayer()).toBe(active);
@@ -157,11 +177,11 @@ test("each player's draws wait for the active player's draw replacement choices"
     expect(game.pendingOptionalChoice?.player).toBe(active);
     expect(player.hand.objects).toHaveLength(0);
     game.pendingOptionalChoice.submit(active, OptionalDecision.Decline);
-    expect(active.hand.objects).toHaveLength(1);
+    expect(active.hand.objects).toHaveLength(2);
     expect(game.pendingOptionalChoice?.player).toBe(active);
     expect(player.hand.objects).toHaveLength(0);
     game.pendingOptionalChoice.submit(active, OptionalDecision.Accept);
-    expect(active.hand.objects).toHaveLength(1);
+    expect(active.hand.objects).toHaveLength(2);
     expect(player.hand.objects).toHaveLength(2);
     expect(game.stack.objects).toHaveLength(0);
 });
