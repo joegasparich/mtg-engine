@@ -13,6 +13,7 @@ import { cardData } from "~/index";
 import UICard from "@ui/UICard";
 import { uiRoot } from "@ui/UIRoot";
 import { AnimationQueue,atPlayback } from "@ui/animationQueue";
+import { UIKeywordReminders } from "@ui/UIKeywordReminders";
 import { BoardAnimations } from "@ui/boardAnimations";
 import { faceDownCreature } from "@engine/effects/Layers";
 import * as artwork from "@ui/cardFace";
@@ -165,6 +166,7 @@ test("combat damage moves the source into contact and returns it as the recipien
 
 test("a controller's inspected face cannot leak through the first half of a queued public reveal", async () => {
     const { creature, queue, mount } = boardFixture();
+    vi.spyOn(UIKeywordReminders.prototype, "update").mockImplementation(() => {});
     creature.faceDown = true;
     const view = mount(creature, 110);
     Object.defineProperty(uiRoot, "viewingPlayer", { configurable: true, value: creature.controller });

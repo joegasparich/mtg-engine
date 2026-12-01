@@ -1,4 +1,6 @@
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
+import { DecisionModel } from "../src/ai/decisionModel.mjs";
+import { responsesAnswer,responsesBody } from "./responses.mjs";
 import { latestGameWriter } from "./latestGame.mjs";
 
 // The playtest server owns the credential. Only a local browser can use this relay.
@@ -13,7 +15,7 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         const address = req.socket.remoteAddress;
         const localHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host ?? "");
         if (!localHost || (address !== "127.0.0.1" && address !== "::1" && address !== "::ffff:127.0.0.1"))
-            return reply(403, { error: "Open the playtest on localhost to use the Decisions API." });
+            return reply(403, { error: "Open the playtest on localhost to use the AI opponent." });
         const origin = req.headers.origin;
         if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`)
             return reply(403, { error: "Invalid request origin." });
@@ -42,14 +44,25 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         }
         const key = getKey();
         if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
-        if (request?.model !== "gpt-6-luna" || !Array.isArray(request.input) || request.questions?.length !== 1
+        if (!Object.values(DecisionModel).includes(request?.model) || !Array.isArray(request.input) || request.questions?.length !== 1
             || request.questions[0]?.type !== "choice")
             return reply(400, { error: "Expected one fixed-choice game decision." });
+        const decisions = request.model === DecisionModel.Decisions;
+        const planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
+        let body;
+        if (decisions) {
+            body = { model: request.model, input: request.input, questions: request.questions, prompt_cache_options: request.prompt_cache_options };
+        } else {
+            if (!Array.isArray(request.questions[0].choices) || !request.questions[0].choices.length)
+                return reply(400, { error: "Expected numbered game choices." });
+            try { body = responsesBody(request, planning); }
+            catch { return reply(400, { error: "Invalid game input for the Responses API." }); }
+        }
         try {
-            const response = await send("https://api.openai.com/v1/decisions", {
+            const response = await send(`https://api.openai.com/v1/${decisions ? "decisions" : "responses"}`, {
                 method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ model: request.model, input: request.input, questions: request.questions }),
-                signal: AbortSignal.timeout(45_000),
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(decisions ? 45_000 : 180_000),
             });
             if (!response.ok) {
                 const reason = response.status === 401 || response.status === 403 ? "Check the API key and model access."
@@ -57,9 +70,11 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
                 return reply(response.status, { error: `OpenAI returned HTTP ${response.status}. ${reason}` });
             }
             const result = await response.json();
-            return reply(200, { answers: result.answers });
+            if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
+            const answer = responsesAnswer(result, request.questions[0], planning);
+            return reply(200, { answers: answer ? [answer] : [], usage: result.usage });
         } catch {
-            return reply(502, { error: "The playtest server could not reach the OpenAI Decisions API. Retry the decision." });
+            return reply(502, { error: "The playtest server could not reach OpenAI. Retry the decision." });
         }
     };
 }

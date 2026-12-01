@@ -65,6 +65,7 @@ export default class Game {
     private priority: Player | null = null;
     private pendingPriority: Player | null = null;
     private passes = 0;
+    private openingPriorityRound = false;
     private autoAdvance = false;
     private cleanupNeedsPriority = false;
     declarationPlayer: Player | null = null;
@@ -184,6 +185,11 @@ export default class Game {
         // CR 307.5: Priority, the active player's main phase, and an empty stack.
         return this.priorityPlayer === player && this.currentTurnPlayer() === player && !this.stack.objects.length
             && (this.currentStepIndex === StepIndex.Main || this.currentStepIndex === StepIndex.SecondMain);
+    }
+
+    // CR 117.3a–c: Passing around the table preserves the opening window. Acting or resolving a stack object ends it.
+    get isStepStartPriority() {
+        return this.openingPriorityRound && !!this.priorityPlayer && !this.declarationPlayer && !this.stack.objects.length;
     }
 
     get canEndTurn() {
@@ -458,6 +464,7 @@ export default class Game {
 
     notePriorityAction() {
         // 117.3c, 117.4: A player retains priority after acting and starts a new round of passes.
+        this.openingPriorityRound = false;
         this.passes = 0;
     }
 
@@ -525,6 +532,7 @@ export default class Game {
         this.setPriority(null);
         this.passes = 0;
         if (this.stack.resolveTop(resolved => {
+            this.openingPriorityRound = false;
             // A prevented zone change can leave the same spell on the stack.
             if (!resolved)
                 this.autoAdvance = false;
@@ -548,6 +556,7 @@ export default class Game {
 
         this.declarationPlayer = null;
         step.confirm?.();
+        if (CombatManager.declaredAnyAttackers) this.openingPriorityRound = false;
         // 508.2, 509.2: The turn player gets priority after combat declarations.
         this.pendingPriority = this.currentTurnPlayer();
         return true;
@@ -683,6 +692,7 @@ export default class Game {
         const index = this.currentStepIndex;
         const player = this.currentTurnPlayer();
         const step = Step.all[index];
+        this.openingPriorityRound = index !== StepIndex.Untap && index !== StepIndex.Cleanup;
         this.cleanupNeedsPriority = false;
         this.declarationPlayer = step.declarationPlayer?.(player) ?? null;
         step.onStart?.(player);

@@ -33,9 +33,9 @@ export async function startGame() {
     uiRoot.onPlayerAdded(human);
     uiRoot.onPlayerAdded(ai);
 
-    const status = uiRoot.addAIStatus(() => opponent.retry());
+    const { status, ...controls } = uiRoot.addAIStatus(() => opponent.retry());
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
-    const opponent = new DecisionsPlayer(game, ai.id, requestDecision, status, log);
+    const opponent = new DecisionsPlayer(game, ai.id, requestDecision, status, { ...controls, log });
     pixi.ticker.add(() => { void opponent.tick(); });
 
     game.startGame({allowAutoSkip: true});

@@ -1,3 +1,4 @@
+import { frameLayers,loadCardFace } from "./cardFace";
 import { setCardText } from "./cardSymbols";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
@@ -17,7 +18,9 @@ import { Zone, ZoneKind } from "@engine/Zone";
 import { Step,StepIndex } from "@engine/Step";
 import { removeCustomContextMenu } from "@ui/contextMenu";
 import { createManaPoolDisplay } from "@ui/manaPool";
-import { createPlayerStatusLabel } from "@ui/playerStatus";
+import { createDecisionUsageCounter,createPlayerStatusLabel } from "@ui/playerStatus";
+import type { DecisionExplanation } from "~/ai/decisionModel.mjs";
+import { createDecisionModelControl } from "@ui/decisionModelControl";
 import { createAutoPassControl } from "@ui/autoPassControl";
 import { createTestingCheckbox } from "@ui/testingCheckbox";
 import { UITargeter } from "@ui/UITargeter";
@@ -76,6 +79,7 @@ export default class UIRoot extends PIXI.Container {
     readonly combat: UICombat;
     private resolutionChoice?: UIResolutionChoice;
     private targetPicker?: UITargeter;
+    private readonly modelControl = createDecisionModelControl();
     private readonly selectionStatus = document.createElement('p');
     private readonly lifeTotalsPanel = document.createElement('aside');
     private readonly revealedCards = document.createElement("div");
@@ -109,10 +113,6 @@ export default class UIRoot extends PIXI.Container {
         gameEventManager.records.onBatch(records => this.boardAnimations.batch(records));
         gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
         pixi.ticker.add(ticker => this.animations.advance(ticker.deltaMS));
-        // Choice hit areas must match the displayed board, especially for physical board choices.
-        const finishPlayback = () => this.animations.finish();
-        for (const type of [GameEventType.StartTargeting, GameEventType.RequestResolutionChoice, GameEventType.RequestCombatDamageChoice])
-            gameEventManager.onPerformed(type, finishPlayback);
         pixi.renderer.on('resize', this.layoutBoard);
         this.combat = new UICombat(this);
         this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
@@ -145,13 +145,14 @@ export default class UIRoot extends PIXI.Container {
             createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
                 this.syncSpecialActions();
             }),
+            this.modelControl.label,
             createAutoPassControl(this.viewingPlayer, () => game.checkState()),
             createTestingCheckbox("Show opponent’s hand (testing)", this, "showOpponentHand"),
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
         document.body.append(devControls);
 
-        gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => {
+        gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => this.animations.enqueue(atPlayback(() => {
             const request = event.targeter;
             if (!humanHasDecision() || game.pendingTargeter !== request)
                 return;
@@ -170,19 +171,23 @@ export default class UIRoot extends PIXI.Container {
                 return;
             }
             this.focusCardSelection();
-        });
+        })));
 
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, (event: GameEvent_RequestResolutionChoice) => {
             if (!humanHasDecision()) return;
-            removeCustomContextMenu();
-            this.resolutionChoice?.close();
-            document.body.classList.add('resolving-choice');
-            this.selectionStatus.textContent = '';
             const decision = game.currentDecision(event.chooser);
             if (!decision || !("choiceKind" in decision)) return;
-            this.resolutionChoice = new UIResolutionChoice(this, decision,
-                event.choice.kind === ResolutionChoiceKind.Card ? event.choice : undefined);
-            this.resolutionChoice.open();
+            // Board selections use the positions reached by the preceding animations.
+            this.animations.enqueue(atPlayback(() => {
+                if (game.currentDecision(event.chooser)?.id !== decision.id) return;
+                removeCustomContextMenu();
+                this.resolutionChoice?.close();
+                document.body.classList.add('resolving-choice');
+                this.selectionStatus.textContent = '';
+                this.resolutionChoice = new UIResolutionChoice(this, decision,
+                    event.choice.kind === ResolutionChoiceKind.Card ? event.choice : undefined);
+                this.resolutionChoice.open();
+            }));
         });
         gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => {
             this.resolutionChoice?.close();
@@ -362,11 +367,28 @@ export default class UIRoot extends PIXI.Container {
         button.textContent = "Retry AI decision";
         button.hidden = true;
         button.onclick = retry;
-        this.lifeTotalsPanel.append(status, button);
-        return (message: string, failed: boolean) => {
+        const counter = createDecisionUsageCounter();
+        const explanations = document.createElement("details");
+        explanations.hidden = true;
+        const summary = document.createElement("summary");
+        summary.textContent = "AI explanations (testing)";
+        const list = document.createElement("ol");
+        list.className = "ai-explanations";
+        explanations.append(summary, list);
+        const onExplanation = (entry: DecisionExplanation) => {
+            const row = document.createElement("li");
+            const choice = document.createElement("strong");
+            choice.textContent = [`Turn ${entry.turn}`, entry.step, entry.source, entry.prompt, entry.choice].filter(Boolean).join(" · ");
+            row.append(choice, document.createElement("br"), entry.reason);
+            list.prepend(row);
+            explanations.hidden = false;
+        };
+        this.lifeTotalsPanel.append(counter.element, explanations, status, button);
+        const setStatus = (message: string, failed: boolean) => {
             status.textContent = message;
             button.hidden = !failed;
         };
+        return { status: setStatus, recordUsage: counter.recordUsage, getModel: this.modelControl.getModel, onExplanation };
     }
 
     onPlayerAdded(player: Player) {
@@ -447,10 +469,18 @@ export default class UIRoot extends PIXI.Container {
         const enterPile = this.cardPiles.capturePile(newZone);
         const reveal = oldObject.faceDown && !appearance.faceDown;
         const attachedTo = newObject instanceof Permanent ? newObject.attachedTo : undefined;
+        const readableSpell = newZone.kind === ZoneKind.Stack && newObject instanceof Spell && !newObject.isPermanent;
+        const travelMS = 550;
+        const readMS = 1600;
+        let ready = !readableSpell;
+        if (readableSpell) {
+            void loadCardFace(appearance.face, frameLayers(appearance.face, appearance.state, newObject.card.kind))
+                .finally(() => { ready = true; });
+        }
         let duration = 250;
         if (oldZone?.kind === ZoneKind.Library && newZone.kind === ZoneKind.Hand) duration = 110;
-        if (newZone.kind === ZoneKind.Stack && newObject instanceof Spell && !newObject.isPermanent) duration = 550;
-        return { duration, start: () => {
+        if (readableSpell) duration = travelMS + readMS;
+        return { duration, reducedDuration: readableSpell ? readMS : 0, ready: () => ready, start: reduced => {
             // CR 708.9: Reveal publicly even when the destination is a hand or library.
             if (reveal) {
                 const line = document.createElement("div");
@@ -475,7 +505,9 @@ export default class UIRoot extends PIXI.Container {
                     if (origin) host.toLocal(origin, undefined, view.position);
                 } else destination.addCard(view, origin);
                 if (newZone !== game.stack) view.battlefieldDrop = undefined;
-                return view.moveIntoPlace(transform);
+                const move = view.moveIntoPlace(transform);
+                if (!readableSpell) return move;
+                return progress => move(reduced ? 1 : Math.min(1, progress * duration / travelMS));
             }
 
             const pile = this.cardPiles.pileTransform(newZone);

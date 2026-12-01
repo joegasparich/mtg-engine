@@ -1,6 +1,7 @@
 import { ManaUtility } from "@engine/mana";
 import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
+import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { cardImage } from "./cardImage";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { game } from "@engine/Game";
@@ -15,6 +16,7 @@ type Choice = Extract<PlayerDecision, { choiceKind: ResolutionChoiceKind }>;
 
 export class UIResolutionChoice {
     private readonly panel = document.createElement("section");
+    private readonly preview = new CardHoverPreview();
     private readonly status = document.createElement("p");
     private readonly confirm = document.createElement("button");
     readonly cardSelection?: UICardSelection;
@@ -177,7 +179,10 @@ export class UIResolutionChoice {
             const item = document.createElement("li");
             const content = select ? document.createElement("button") : item;
             if (library) {
-                content.append(cardImage(this.board.options[index]), entry.label);
+                const card = this.board.options[index];
+                const image = cardImage(card);
+                content.append(image, entry.label);
+                this.preview.bind(item, image, card, this.panel);
             } else if (select) {
                 const player = entry.card?.controller ?? entry.owner;
                 const tapped = entry.card?.tapped ? ", tapped" : "";
@@ -277,6 +282,7 @@ export class UIResolutionChoice {
 
     close() {
         this.orbThrow?.close();
+        this.preview.hide();
         this.panel.remove();
     }
 

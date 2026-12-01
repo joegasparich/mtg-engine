@@ -86,7 +86,7 @@ export class BoardAnimations {
                     // Preload the public front while earlier cues play, so the flip never opens onto an empty texture.
                     void loadCardFace(appearance.face, frameLayers(appearance.face, appearance.state, permanent.card.kind))
                         .finally(() => { loaded = true; });
-                    animations.push({ duration: 360, ready: () => loaded,
+                    animations.push({ duration: 360, ready: reduced => reduced || loaded,
                         start: () => this.root.getCardView(permanent)?.flip(appearance) });
                     break;
                 }

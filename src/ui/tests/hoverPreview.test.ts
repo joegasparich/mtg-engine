@@ -4,7 +4,8 @@ import gameEventManager from "@engine/events/GameEventManager";
 import type { Spell } from "@engine/GameObject";
 import { addTestCard,FOREST,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import Game,{ game } from "@engine/Game";
-import { cardData } from "~/index";
+import { UIKeywordReminders } from "@ui/UIKeywordReminders";
+import { cardData,keywordData } from "~/index";
 import { BasicLandType,Keyword } from "~/defs";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
@@ -73,16 +74,17 @@ test("hovering a card near the left edge stacks its current keywords and keeps t
         const boxes = () => panel.replaceChildren.mock.lastCall.map(box => box.append.mock.calls[0].map((el: HTMLElement) => el.textContent));
         expect(boxes()).toEqual([
             ["Flying", expect.stringContaining("reach")], ["Vigilance", expect.stringContaining("tap")],
+            ["Summoning sickness", expect.stringContaining("attack or activate")],
         ]);
         expect(panel.style.transform).toMatch(/^translate\(8px,/);
         expect(view.art.getBounds().left).toBeCloseTo(236);
         expect(view.getGlobalPosition().x).toBe(60);
-        const { revoke } = angel.grantAbility({ keyword: Keyword.Haste, parts: {} }, angel);
+        const { revoke } = angel.grantAbility(keywordData[Keyword.Haste], angel);
         view.onRender(undefined);
         expect(boxes().map(([title]) => title)).toEqual(["Flying", "Vigilance", "Haste"]);
         revoke();
         view.onRender(undefined);
-        expect(boxes()).toHaveLength(2);
+        expect(boxes().at(-1)[0]).toBe("Summoning sickness");
         view.emit("pointerout", undefined);
         expect(panel.remove).toHaveBeenCalledOnce();
     } finally { vi.unstubAllGlobals(); }
@@ -164,6 +166,7 @@ test("only the viewing controller can inspect a hidden face and late artwork can
     const opponent = game.addPlayer([]);
     let viewer = opponent;
     const perspective = vi.spyOn(uiRoot, "viewingPlayer", "get").mockImplementation(() => viewer);
+    vi.spyOn(UIKeywordReminders.prototype, "update").mockImplementation(() => {});
     const art = Promise.withResolvers<artwork.CardFace>();
     const back = { texture: new Texture(), values: artwork.faceValues(faceDownCreature) } as artwork.CardFace;
     const load = vi.spyOn(artwork, "loadCardFace").mockImplementation(def =>

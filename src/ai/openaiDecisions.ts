@@ -1,12 +1,17 @@
+import { CardKind } from "@engine/Card";
+import { ManaUtility } from "@engine/mana";
 import type Game from "@engine/Game";
 import { ActionKind,DecisionKind,type DecisionAnswer,type PlayerDecision } from "@engine/PlayerDecision";
 import { SubjectKind } from "@engine/PlayerObservation";
 import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
-import { CardChoicePresentation } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { DecisionModel,dynamicModel,type DecisionModelSelection,type DecisionExplanation } from "./decisionModel.mjs";
+import { endTurnAction,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
+type MenuEntry = DecisionCandidate & { shortcut?: TurnShortcut };
 
 const maxChoices = 255;
 
@@ -41,48 +46,82 @@ function targetLabel(option: { kind: SubjectKind; id: number; label: string }, v
 function phaseGuidance(view: Observation): string {
     const phase = Step.phaseIndex(view.step);
     const ownTurn = view.turnPlayer === view.viewer;
-    if (phase === PhaseIndex.Combat) {
-        let advice = "Assess whether combat favors your side. Use the current attackers and blockers, legal blocks, keywords and available tricks to estimate damage to each player, which creatures survive, and the risk of a lethal counterattack.";
-        if (!ownTurn && view.step === StepIndex.DeclareBlockers)
-            advice += "If possible configure blocks so that your blockers survive. Consider whether it's worth losing your blocker. Ensure you are blocking lethal damage";
-        return advice;
-    }
+    if (phase === PhaseIndex.Combat) return "Weigh combat damage, trades, and the counterattack.";
     if (phase !== PhaseIndex.Main && phase !== PhaseIndex.SecondMain) return "";
-    const advice = ownTurn
-        ? "Consider which instant-speed spells or abilities you want available on the opponent's turn and how much mana of each color to leave untapped."
-        : "Consider which instant-speed responses you may still need this turn and reserve the mana and colors to pay for them.";
-    if (phase === PhaseIndex.SecondMain) return ownTurn
-        ? `${advice} This is your last main phase. Weigh holding mana against developing your board now, especially if your hand has no worthwhile response.` : advice;
-    const timing = ownTurn
-        ? "Before casting, weigh the benefit of acting before combat against waiting until your second main phase. Waiting can conceal information and let combat results inform your play."
-        : "Consider whether responding before the opponent attacks improves combat for you or whether the play can wait until their second main phase.";
-    return `${timing} ${advice}`;
+    const mana = ownTurn ? "Consider holding mana for the opponent’s turn." : "Reserve mana for later responses.";
+    if (phase === PhaseIndex.SecondMain) return ownTurn ? `Last main phase. Weigh developing your board now. ${mana}` : mana;
+    return ownTurn ? `Weigh casting now against waiting until your second main phase. ${mana}`
+        : `Weigh responding before combat against waiting for the second main phase. ${mana}`;
 }
 
+const strategy = [
+    "Play Magic: The Gathering to win from your seat. Choose a listed option using the current board and prior plays.",
+    "Develop mana and threats. Weigh trades and lethal damage. Auto-pay taps mana sources, so prefer passing with lands untapped unless floating mana helps now.",
+    "Confirm finished combat declarations. End your turn when done.",
+].join(" ");
+
+const numberQuantities: Partial<Record<ResolutionChoiceKind, string>> = {
+    [ResolutionChoiceKind.X]: "the value of X",
+    [ResolutionChoiceKind.CounterCount]: "the number of counters",
+    [ResolutionChoiceKind.TargetCount]: "the number of targets",
+    [ResolutionChoiceKind.ManaAmountPayment]: "the amount of mana to pay",
+};
+
 function instructions(decision: PlayerDecision, view: Observation, objects: Map<number, VisibleObject>) {
-    const goal = [`You are Player ${decision.chooser}. Choose the play most likely to win from your side of the board.`, phaseGuidance(view)].filter(Boolean).join(" ");
-    if (decision.kind === DecisionKind.Actions)
-        return [
-            goal,
-            "Compare acting now with passing and keeping your resources. Pass priority when waiting is as good or better.",
-            "Develop your mana and board, look for lethal damage, and save removal and combat tricks for a worthwhile exchange.",
-            "Before casting a targeted spell, identify its target and what the spell achieves.",
-            "availableMana.total includes floating mana and usable mana sources with triggered bonuses. Each source can tap for one of its listed outputs. Payment previews estimate ordinary auto-pay before resolution at X=0 and the minimum target count. Each listed instant is individually affordable by mana, subject to targets and other costs. Independent color maxima can share a source.",
-            "Auto-pay taps lands when you choose a spell or ability. If you have no immediate use for mana, prefer passing with lands untapped. This keeps your opponent guessing about instant-speed responses. Float mana manually when doing so has a concrete benefit.",
-            "Confirm combat once satisfied with your attackers or blockers.",
-        ].join(" ");
+    if (decision.kind === DecisionKind.Actions) {
+        if (view.declarationPlayer != null) {
+            if (view.step === StepIndex.DeclareAttackers)
+                return "Choose your attackers. Weigh damage, likely blocks, and the creatures you need for defense. Confirm when finished.";
+            if (view.step === StepIndex.DeclareBlockers)
+                return "Assign blockers to attackers. Prevent lethal damage and weigh which creatures survive each block. Confirm when finished.";
+        }
+        const top = view.stack.at(-1);
+        if (top) {
+            const pending = "source" in top ? `the ability from ${top.name}` : top.name;
+            return `Do you want to respond to ${pending} before it resolves, or pass priority?`;
+        }
+        return [`What is your next action during ${view.stepName}?`, phaseGuidance(view)].filter(Boolean).join(" ");
+    }
     if (decision.kind === DecisionKind.Targets) {
         const source = objects.get(decision.source);
         const rules = Array.isArray(source?.rules) ? source.rules.join(" ") : source?.rules;
+        const effect = source?.zone === ZoneKind.Hand && !("modes" in source && source.modes?.length)
+            ? rules || decision.effect : decision.effect || rules;
         return [
-            goal, `Choose targets for ${decision.sourceName}.`, rules,
-            "Check who controls each target and which side benefits after resolution.",
-            "Aim damage or removal at an opposing threat or an opponent you can finish.",
-            "Protect your own creatures and direct beneficial effects to your side unless the board gives a concrete advantage for doing otherwise.",
-            decision.cancellable && "Cancel if keeping the spell or ability is better than every available target.",
+            `Choose ${decision.count} ${decision.count === 1 ? "target" : "targets"} for ${decision.sourceName}.`,
+            effect, "Consider who controls each target and who benefits when the effect resolves.",
         ].filter(Boolean).join(" ");
     }
-    return `${goal} Consider the source's effect, who benefits, and what you spend. Decline optional costs or effects when they offer no advantage.`;
+    if (decision.kind === DecisionKind.CombatDamage) {
+        const source = objects.get(decision.source)?.name ?? `creature #${decision.source}`;
+        const recipients = decision.recipients.map(r => r.kind === SubjectKind.Player
+            ? `Player ${r.id}` : objects.get(r.id)?.name ?? `object #${r.id}`);
+        return `Assign ${source}'s ${decision.total} combat damage. The amounts correspond, in order, to ${recipients.join(", ")}.`;
+    }
+    const source = decision.sourceName;
+    switch (decision.kind) {
+        case DecisionKind.DamageAllocation: {
+            const hits = decision.hits.map(hit => `${hit.sourceName} to ${hit.recipientName}`);
+            return `Choose how ${source} will ${decision.action} ${decision.total} damage. The amounts correspond, in order, to ${hits.join(", ")}.`;
+        }
+        case DecisionKind.ManaSpend:
+            return `Choose how to spend ${decision.total} mana for ${source}. Each option lists amounts in W, U, B, R, G, C order.`;
+        case DecisionKind.Number: {
+            const quantity = numberQuantities[decision.choiceKind] ?? decision.prompt;
+            return `Choose ${quantity} for ${source} (${decision.min}–${decision.max}).`;
+        }
+        case DecisionKind.Cards:
+            return `${source} — ${decision.prompt} Select ${decision.min === decision.max ? decision.max : `${decision.min}–${decision.max}`} ${decision.max === 1 ? "card" : "cards"}.`;
+        case DecisionKind.Options:
+            if (decision.prompt) return `${source} — ${decision.prompt}`;
+            switch (decision.choiceKind) {
+                case ResolutionChoiceKind.SpellMode: return `Choose a mode for ${source}.`;
+                case ResolutionChoiceKind.ManaPayment: return `Pay the listed cost for ${source}, or decline?`;
+                case ResolutionChoiceKind.ManaAbility: return `Which mana ability will you use for ${source}?`;
+                case ResolutionChoiceKind.ReplacementOrder: return `Which replacement effect should apply first for ${source}?`;
+                default: return `Which option do you choose for ${source}?`;
+            }
+    }
 }
 
 // Grow complete plans lazily. Most test-deck decisions fit into a single choice menu.
@@ -146,15 +185,15 @@ function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate>
     }
 }
 
-function buildRequest(game: Game, decision: PlayerDecision, entries: DecisionCandidate[], custom: boolean) {
+function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[], options: DecisionOptions) {
     const observation = game.observe(decision.chooser);
     const objects = visibleObjects(observation);
     const mana = manaInformation(game, decision);
-    const targets = !custom && decision.kind === DecisionKind.Targets
+    const targets = !options.candidates && decision.kind === DecisionKind.Targets
         ? decision.options.map(option => targetLabel(option, observation, objects)) : undefined;
-    const choices = entries.map(({ label, answer }, index) => {
+    const choices = entries.map(({ label, answer, shortcut }, index) => {
         let description: string | undefined;
-        if (!custom && decision.kind === DecisionKind.Actions && typeof answer === "number") {
+        if (!shortcut && !options.candidates && decision.kind === DecisionKind.Actions && typeof answer === "number") {
             const option = decision.options[answer];
             if (option.kind === ActionKind.Pass)
                 label += observation.stack.length ? " — let the top spell or ability resolve if everyone passes" : " — hold resources and advance if everyone passes";
@@ -171,52 +210,122 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: DecisionCan
             }
         } else if (targets && Array.isArray(answer)) {
             const selected = answer.map(i => targets[i]).join(", ");
-            label = label === "Keep original targets" ? `${label} (${selected})` : selected || "Done";
+            label = label === "Keep original targets" ? `${label} (${selected})` : `Target ${selected}`;
+        } else if (decision.kind === DecisionKind.Targets && targets && answer === null) {
+            label = `Cancel target selection for ${decision.sourceName}`;
         }
         return { value: `${index + 1}. ${label}`, description };
     });
+    // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
+    const { players, ...turnState } = observation;
+    const views = players.map(({ id, hand, graveyard, battlefield, ...resources }) => {
+        const compact = ({ zone: _zone, ...card }: typeof battlefield[number]) => {
+            const printed = card.printedManaCost && ManaUtility.parseManaString(card.printedManaCost);
+            return { ...card, owner: card.owner === id ? undefined : card.owner,
+                controller: card.controller === id ? undefined : card.controller,
+                kind: card.kind === CardKind.Card ? undefined : card.kind,
+                faceDown: card.faceDown || undefined, rules: card.rules.length ? card.rules : undefined,
+                keywords: card.keywords.length ? card.keywords : undefined, subtypes: card.subtypes.length ? card.subtypes : undefined,
+                manaCost: printed && card.manaCost?.every((n, i) => n === printed[i]) ? undefined : card.manaCost,
+                counters: Object.keys(card.counters).length ? card.counters : undefined };
+        };
+        const permanents = battlefield.map(compact).map(({ tapped, damage, counters, controlledSinceTurnStart, ...card }) => ({
+            card, state: { id: card.id, tapped, damage, counters, controlledSinceTurnStart },
+        }));
+        return {
+            zones: { id, hand: hand?.map(compact), graveyard: graveyard.map(compact), battlefield: permanents.map(p => p.card) },
+            state: { id, ...resources, battlefieldState: permanents.map(p => p.state) },
+        };
+    });
     return {
-        model: "gpt-6-luna",
-        input: [{ role: "user" as const, content: [{ type: "input_json" as const, data: {
-            observation, decision, ...mana, candidates: custom ? entries : undefined,
-        } }] }],
+        model: options.model ?? DecisionModel.Decisions,
+        prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
+        input: [{ role: "developer", content: [
+            { type: "input_text", text: strategy + (options.scratchpad === undefined
+                ? " Skip opposing step starts only if you plan no play there."
+                : " Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.") },
+        ] }, { role: "user", content: [
+            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones) }), prompt_cache_breakpoint: { mode: "explicit" } },
+            { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, decision, ...mana, candidates: options.candidates ? entries : undefined,
+                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined } },
+        ] }] as const,
         questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: instructions(decision, observation, objects), choices }],
     };
 }
 
-// Prepare locally, then let the server-side caller send request to POST /v1/decisions.
+type DecisionOptions = {
+    candidates?: readonly DecisionCandidate[];
+    model?: DecisionModel;
+    selection?: DecisionModelSelection;
+    scratchpad?: string;
+    history?: readonly DecisionExplanation[];
+    onEndTurn?: (plan: TurnPlan) => void;
+};
+
+// Prepare locally, then let the playtest relay call the selected model.
 // Keep this returned binding with the in-flight request so late answers cannot select a newer move.
-export function prepareOpenAIDecision(game: Game, seat: number, decisionId: number, candidates?: readonly DecisionCandidate[]) {
+export function prepareOpenAIDecision(game: Game, seat: number, decisionId: number, options: DecisionOptions = {}) {
     const decision = game.currentDecision(seat);
     if (!decision || decision.id !== decisionId) throw new Error("Decision is no longer current for this seat");
     if (decision.kind === DecisionKind.Cards && decision.presentation === CardChoicePresentation.ChaosOrbThrow)
         throw new Error("Chaos Orb requires a physical throw result");
-    const entries: DecisionCandidate[] = [];
+    const entries: MenuEntry[] = [];
+    const turn = game.turnNumber;
+    const endAction = options.onEndTurn && !options.candidates ? endTurnAction(game, decision) : undefined;
+    const selection = options.selection ?? DecisionModel.Decisions;
+    const planning = selection === DecisionModel.Terra || selection === DecisionModel.Sol;
+    const shortcuts = endAction === undefined ? [] : planning ? [TurnShortcut.EndTurn] : Object.values(TurnShortcut);
+    const reasoningModel = selection === dynamicModel ? DecisionModel.Terra : planning ? selection : undefined;
+    // Keep the same numbered game options when the reasoning model takes over a full menu.
+    const limit = maxChoices - shortcuts.length - (reasoningModel ? 1 : 0);
     const seen = new Set<string>();
     let examined = 0;
-    for (const entry of candidates ?? menuCandidates(decision)) {
+    for (const entry of options.candidates ?? menuCandidates(decision)) {
         const key = JSON.stringify(entry.answer);
         if (!seen.has(key) && game.canSubmitDecision(seat, decision.id, entry.answer)) {
             entries.push(structuredClone(entry));
             seen.add(key);
         }
-        if (entries.length === maxChoices || ++examined >= 8192) break;
+        if (entries.length === limit || ++examined >= 8192) break;
     }
+    for (const shortcut of shortcuts) entries.push({ label: shortcut, answer: endAction, shortcut });
     if (!entries.length) throw new Error("No legal AI candidate found for this decision.");
-    const request = entries.length === 1 ? null : buildRequest(game, decision, entries, candidates !== undefined);
+    const request = entries.length === 1 ? null : buildRequest(game, decision, entries, options);
     const question = request?.questions[0];
-    const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i].answer]));
-    const answerForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown }[] }) => {
+    const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i]]));
+    const handoffChoice = reasoningModel && request?.model === DecisionModel.Decisions ? `${entries.length + 1}. Think harder` : undefined;
+    if (handoffChoice) {
+        question.instructions = [
+            question.instructions,
+            planning ? `Use the scratchpad for this window. Pick "${handoffChoice}" if the board has changed enough to reconsider your plan or the choice is difficult.`
+                : `Prefer "${handoffChoice}" whenever two plays look reasonable or you are unsure which is best.`,
+        ].join(" ");
+        question.choices.push({ value: handoffChoice, description: `Let ${reasoningModel === DecisionModel.Sol ? "Sol" : "Terra"} compare the plays and make this decision.` });
+    }
+    const choiceForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown; reason?: string; scratchpad?: string | null }[] }) => {
         if (!question || !Array.isArray(response?.answers)) return undefined;
         const matches = response.answers.filter(item => item?.type === "choice" && item.name === question.name);
-        if (matches.length === 1 && typeof matches[0].choice === "string") return answers.get(matches[0].choice);
+        if (matches.length !== 1) return;
+        const { choice, reason, scratchpad } = matches[0];
+        if (typeof choice !== "string") return;
+        if (choice === handoffChoice) return reasoningModel;
+        const entry = answers.get(choice);
+        if (!entry) return;
+        return {
+            answer: entry.answer, shortcut: entry.shortcut, choice, reason, scratchpad,
+            submit: () => {
+                if (!game.submitDecision(seat, decision.id, entry.answer)) return false;
+                if (entry.shortcut) options.onEndTurn({ shortcut: entry.shortcut, turn });
+                return true;
+            },
+        };
     };
     return {
-        request, answerForResponse, onlyAnswer: entries.length === 1 ? entries[0].answer : undefined,
+        request, choiceForResponse, onlyAnswer: entries.length === 1 ? entries[0].answer : undefined,
         submitOnlyChoice: () => entries.length === 1 && game.submitDecision(seat, decision.id, entries[0].answer),
-        submitResponse: (response: Parameters<typeof answerForResponse>[0]) => {
-            const answer = answerForResponse(response);
-            return answer !== undefined && game.submitDecision(seat, decision.id, answer);
+        submitResponse: (response: Parameters<typeof choiceForResponse>[0]) => {
+            const selected = choiceForResponse(response);
+            return typeof selected !== "string" && (selected?.submit() ?? false);
         },
     };
 }

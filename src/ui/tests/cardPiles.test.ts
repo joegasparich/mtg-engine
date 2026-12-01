@@ -1,27 +1,35 @@
-import { Container,Point } from "pixi.js";
+import { Container,Point,Texture } from "pixi.js";
 import Game,{ game } from "@engine/Game";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
-import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
 import { cardData } from "~/index";
 import { AnimationQueue } from "@ui/animationQueue";
 import UIRoot,{ pixi } from "@ui/UIRoot";
+import UICard from "@ui/UICard";
+import { UIStack } from "@ui/UIStack";
+import { UIZone } from "@ui/UIZone";
 import { UICardPiles } from "@ui/UICardPiles";
 import * as artwork from "@ui/cardFace";
 
 class PileElement extends EventTarget {
+    getContext = (): null => null;
+    className = "";
+    style = { setProperty: vi.fn(), width: "", height: "" };
+    showPopover = vi.fn();
+    remove = vi.fn();
     textContent = "";
     children: PileElement[] = [];
     classList = { toggle: vi.fn() };
     setAttribute = vi.fn();
     append(...items: PileElement[]) { this.children.push(...items); }
     replaceChildren(...items: PileElement[]) { this.children = items; }
-    getBoundingClientRect = () => ({ x: 10, y: 10, right: 60, width: 50, height: 70 });
+    getBoundingClientRect = () => ({ left: 10, top: 10, x: 10, y: 10, right: 60, width: 50, height: 70 });
 }
 
 test("a library card travels back-up to the graveyard, reveals on arrival, then flies to exile", () => {
-    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 900, innerHeight: 700 }));
     vi.stubGlobal("document", { createElement: () => new PileElement(), body: new PileElement() });
     const face = vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
     const back = vi.spyOn(artwork, "loadCardBack").mockResolvedValue(undefined);
@@ -37,8 +45,8 @@ test("a library card travels back-up to the graveyard, reveals on arrival, then 
         const graveyard = piles.addPile(player.graveyard, "Graveyard");
         const exile = piles.addPile(game.exile, "Exile");
         const surface = (control: HTMLElement) => control.children[0] as unknown as PileElement;
-        surface(graveyard).getBoundingClientRect = () => ({ x: 110, y: 10, right: 160, width: 50, height: 70 });
-        surface(exile).getBoundingClientRect = () => ({ x: 190, y: 80, right: 220, width: 30, height: 30 });
+        surface(graveyard).getBoundingClientRect = () => ({ left: 110, top: 10, x: 110, y: 10, right: 160, width: 50, height: 70 });
+        surface(exile).getBoundingClientRect = () => ({ left: 190, top: 80, x: 190, y: 80, right: 220, width: 30, height: 30 });
         const queue = new AnimationQueue(() => false);
         const layer = new Container();
         const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), {
@@ -75,6 +83,14 @@ test("a library card travels back-up to the graveyard, reveals on arrival, then 
         queue.finish();
         expect(surface(graveyard).children[0].setAttribute).toHaveBeenCalledWith("aria-label", expect.stringContaining(top.name));
         expect(surface(exile).textContent).toBe("0");
+        graveyard.dispatchEvent(new Event("pointerenter"));
+        const body = document.body as unknown as PileElement;
+        const preview = body.children.find(child => child.className === "card-hover-preview");
+        expect(preview.showPopover).toHaveBeenCalledOnce();
+        expect(preview.setAttribute).toHaveBeenCalledWith("aria-label", expect.stringContaining(top.name));
+        expect(preview.style.width).toBe("225px");
+        graveyard.dispatchEvent(new Event("pointerleave"));
+        expect(preview.remove).toHaveBeenCalledOnce();
     } finally {
         Object.assign(pixi, { renderer: originalRenderer });
         vi.unstubAllGlobals();
@@ -91,11 +107,75 @@ test("draws travel quickly and nonpermanent spells take longer to enter the stac
     const bolt = addTestCard(cardData.find(card => card.name === "Lightning Bolt"), player, player.hand);
     const wheel = addTestCard(cardData.find(card => card.name === "Wheel of Fortune"), player, player.hand);
     const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), { cardPiles: { capturePile: vi.fn() } });
+    const face = vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
     const durations: number[] = [];
     gameEventManager.records.on(GameRecordType.ZoneChanged, event => durations.push(root.zoneAnimation(event).duration));
     gameEventManager.addEvent(new GameEvent_DrawCard(player));
     const bears = player.hand.objects.at(-1);
     for (const card of [bolt, wheel, bears])
         expect(game.stack.spellCast(player, card, card === bolt ? [opponent] : [])).toBe(true);
-    expect(durations).toEqual([110, 550, 550, 250]);
+    expect(durations).toEqual([110, 2150, 2150, 250]);
+    face.mockRestore();
+});
+
+test("an immediately resolved opposing Wrath waits for its face, holds on the stack, then flies to the graveyard", async () => {
+    Game.init();
+    game.addPlayer([]);
+    const caster = game.addPlayer([]);
+    startMainPhase();
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("document", { createElement: () => new PileElement(), body: new PileElement() });
+    const renderer = { screen: { width: 900, height: 700 },
+        events: { mapPositionToPoint: (point: Point, x: number, y: number) => point.set(x, y) } };
+    const originalRenderer = pixi.renderer;
+    Object.assign(pixi, { renderer });
+    const loading = Promise.withResolvers<artwork.CardFace>();
+    vi.spyOn(artwork, "loadCardFace").mockReturnValue(loading.promise);
+    vi.spyOn(artwork, "loadCardBack").mockResolvedValue(Texture.WHITE);
+    try {
+        const wrath = addTestCard(cardData.find(def => def.name === "Wrath of God"), caster, caster.hand);
+        const queue = new AnimationQueue(() => false);
+        const piles = new UICardPiles();
+        const graveyard = piles.addPile(caster.graveyard, "Graveyard");
+        const layer = new Container();
+        const zones = new Map();
+        const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), {
+            animations: queue, cardPiles: piles, zones, cardToUICard: new Map(),
+            boardAnimations: { layer, remember: vi.fn() },
+        });
+        const stack = new UIStack(game.stack, root);
+        const hand = new UIZone(caster.hand);
+        zones.set(caster.hand, hand).set(game.stack, stack);
+        const view = new UICard(wrath);
+        root.cardToUICard.set(wrath.card.id, view);
+        hand.addCard(view, new Point(450, 45));
+        gameEventManager.records.on(GameRecordType.ZoneChanged, event => queue.enqueue(root.zoneAnimation(event)));
+        expect(game.stack.spellCast(caster, wrath)).toBe(true);
+        passPriorityRound();
+        expect(caster.graveyard.objects.at(-1).card).toBe(wrath.card);
+        queue.advance(3000);
+        expect(view.parent).toBe(hand);
+        const faceTexture = new Texture();
+        loading.resolve({ texture: faceTexture, values: artwork.faceValues(wrath.def) } as artwork.CardFace);
+        await loading.promise;
+        queue.advance(550);
+        await Promise.resolve();
+        expect(view.art.texture).toBe(faceTexture);
+        expect(view.getGlobalPosition()).toMatchObject({ x: 450, y: 350 });
+        queue.advance(1599);
+        expect(stack.visible && view.parent === stack).toBe(true);
+        queue.advance(1);
+        expect(view.parent).toBe(layer);
+        expect(view.getGlobalPosition()).toMatchObject({ x: 450, y: 350 });
+        queue.advance(125);
+        expect(view.x).toBeCloseTo((450 + 35) / 2);
+        expect(graveyard.children[0].children).toHaveLength(0);
+        queue.advance(125);
+        expect(view.parent).toBeNull();
+        expect(graveyard.children[0].children).toHaveLength(1);
+    } finally {
+        Object.assign(pixi, { renderer: originalRenderer });
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
 });

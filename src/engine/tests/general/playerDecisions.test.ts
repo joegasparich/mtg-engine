@@ -109,7 +109,7 @@ test("bounded numeric and allocation candidates are validated locally before a r
     const chosen = vi.fn();
     game.requestNumberChoice({ kind: ResolutionChoiceKind.X, player: a, sourceName: "X", max: Number.MAX_SAFE_INTEGER }, chosen, n => n === 4);
     const x = game.currentDecision(a);
-    const only = prepareOpenAIDecision(game, a.id, x.id, [{ label: "Three", answer: 3 }, { label: "Four", answer: 4 }]);
+    const only = prepareOpenAIDecision(game, a.id, x.id, { candidates: [{ label: "Three", answer: 3 }, { label: "Four", answer: 4 }] });
     expect(only.request).toBeNull();
     expect(only.submitOnlyChoice()).toBe(true);
     expect(chosen).toHaveBeenCalledExactlyOnceWith(4);

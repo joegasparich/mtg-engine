@@ -45,9 +45,9 @@ test("opening passes preserve the previous file, and the first play saves the bu
         const send = vi.fn(async (request: ReturnType<typeof prepareOpenAIDecision>["request"]) => {
             const q = request.questions[0];
             const choice = q.choices.find(o => o.value.includes("Pass priority")).value;
-            return { answers: [{ type: "choice", name: q.name, choice }] };
+            return { answers: [{ type: "choice", name: q.name, choice }], usage: { input_tokens: 42, output_tokens: 0, total_tokens: 42 } };
         });
-        await new DecisionsPlayer(game, ai.id, send, vi.fn(), log).tick();
+        await new DecisionsPlayer(game, ai.id, send, vi.fn(), { log }).tick();
         expect(send).toHaveBeenCalledOnce();
         expect(readFileSync(path, "utf8")).toBe(saved);
         expect(forest.tapped).toBe(false);
@@ -64,7 +64,7 @@ test("opening passes preserve the previous file, and the first play saves the bu
         const decision = lines.find(e => e.type === "decision");
         const result = lines.find(e => e.type === "decisionResult");
         expect(decision.request.questions[0].choices).toContainEqual({ value: result.apiAnswers[0].choice });
-        expect(result).toMatchObject({ id: decision.id, accepted: true });
+        expect(result).toMatchObject({ id: decision.id, accepted: true, usage: { input_tokens: 42, output_tokens: 0, total_tokens: 42 } });
         expect(upstream).not.toHaveBeenCalled();
         const beforeRetry = readFileSync(path, "utf8");
         const restart = latestGameWriter(dir);

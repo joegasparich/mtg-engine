@@ -1,6 +1,7 @@
 import * as PIXI from "pixi.js";
 
 import { canInspect,canSeeCard } from "@engine/PlayerObservation";
+import { previewSpellPayment } from "@engine/spellPaymentPreview";
 import { ActionKind } from "@engine/PlayerDecision";
 import { actionMenu } from "./playerInput";
 import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
@@ -15,14 +16,14 @@ import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCard
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
-import type { CardDef } from "~/defs";
+import { type CardDef,CardType } from "~/defs";
 
 export const CARD_WIDTH = 125;
 export const CARD_HEIGHT = 175;
 const COPY_PREVIEW_GAP = 12;
 const PREVIEW_MARGIN = 8;
-const HOVER_SCALE = 1.8;
-const ATTACK_ANGLE = 10;
+export const HOVER_SCALE = 1.8;
+const TILT_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
 // Capture the public face at the outcome, before another instruction can change this object.
@@ -67,7 +68,8 @@ export default class UICard extends PIXI.Container {
     private combatRole: 'attack' | 'block' | null = null;
     private combatTarget: UICard | undefined;
     private combatColour?: number | null;
-    private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean; clearDropHighlight?: () => void };
+    private readonly paymentDrags = new Set<UICard>();
+    private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean; clearDropHighlight?: () => void; manaSources?: UICard[] };
 
     public layout(x: number, y: number, angle = 0) {
         this.resting = { x, y, angle };
@@ -301,7 +303,7 @@ export default class UICard extends PIXI.Container {
         if (this.press?.dragging)
             return;
 
-        if (hovered && this.object.zone !== game.stack)
+        if (hovered && this.appearance.zone !== ZoneKind.Stack)
             uiRoot.cardOverlay.attach(this.artwork);
         else if (this.artwork.parentRenderLayer)
             uiRoot.cardOverlay.detach(this.artwork);
@@ -384,8 +386,8 @@ export default class UICard extends PIXI.Container {
         const group = this.battlefieldGroup;
         if (group?.permanent === this) group.updateTypes(characteristics.types);
         const dragging = group?.dragging ?? this.press?.dragging;
-        const attackAngle = this.combatRole === 'attack' ? ATTACK_ANGLE : 0;
-        const restingAngle = this.appearance.tapped ? 90 : this.resting.angle + attackAngle;
+        const tilt = this.combatRole === 'attack' || this.paymentDrags.size > 0 ? TILT_ANGLE : 0;
+        const restingAngle = this.appearance.tapped ? 90 : this.resting.angle + tilt;
         if (!dragging && !this.travelling) {
             const position = group?.permanent === this ? group.position : this.position;
             const advance = this.combatAdvance();
@@ -394,9 +396,9 @@ export default class UICard extends PIXI.Container {
         }
         if (!this.turning && !this.travelling) this.angle += ((dragging && !group ? 0 : restingAngle) - this.angle) * ease;
 
-        const preview = !this.showingBack && this.hovered && !uiRoot?.animations?.busy && !dragging && this.object.zone !== game.stack;
+        const preview = !this.showingBack && this.hovered && !uiRoot?.animations?.busy && !dragging && this.appearance.zone !== ZoneKind.Stack;
         const lifted = preview && this.object.zone instanceof Hand;
-        if (preview) this.reminders.update(characteristics);
+        if (preview) this.reminders.update(this.object);
         else this.reminders.hide();
 
         this.motion += (1 - this.motion) * ease;
@@ -538,8 +540,15 @@ export default class UICard extends PIXI.Container {
             }
             this.press.dragging = true;
             this.cursor = 'grabbing';
+            const play = this.handPlayAction();
+            if (play && !game.infiniteMana && !this.object.hasType(CardType.Land)) {
+                const payment = previewSpellPayment(this.object);
+                const sources = this.object.owner.battlefield.objects.filter(source => payment?.preview.tapped.includes(source.id));
+                this.press.manaSources = sources.map(source => uiRoot.getCardView(source)).filter(Boolean);
+                for (const view of this.press.manaSources) view.paymentDrags.add(this);
+            }
             const battlefield = this.battlefieldGroup?.battlefield
-                ?? (this.handPlayAction() ? uiRoot.playerToUIPlayer.get(this.object.owner)?.battlefield : undefined);
+                ?? (play ? uiRoot.playerToUIPlayer.get(this.object.owner)?.battlefield : undefined);
             this.press.clearDropHighlight = battlefield?.highlightDropArea();
             if (!this.battlefieldGroup) {
                 this.hovered = false;
@@ -578,6 +587,7 @@ export default class UICard extends PIXI.Container {
         if (!this.press)
             return;
 
+        for (const view of this.press.manaSources ?? []) view.paymentDrags.delete(this);
         this.press.clearDropHighlight?.();
         this.press = undefined;
         this.battlefieldGroup?.cancelDrag(this);

@@ -2,7 +2,7 @@
 export interface BoardAnimation {
     duration: number;
     reducedDuration?: number;
-    ready?(): boolean;
+    ready?(reducedMotion: boolean): boolean;
     start(reducedMotion: boolean): ((progress: number) => void) | void;
 }
 
@@ -70,7 +70,7 @@ export class AnimationQueue {
         while (this.busy) {
             if (!this.current) {
                 const batch = this.waiting[0];
-                if (milliseconds !== Infinity && !reduced && batch.some(item => item.ready && !item.ready())) return;
+                if (milliseconds !== Infinity && batch.some(item => item.ready && !item.ready(reduced))) return;
                 this.waiting.shift();
                 if (this.openGroup?.batch === batch) this.openGroup = undefined;
                 const current: PlayingBatch = { elapsed: 0, duration: 0, reduced, frames: [] };

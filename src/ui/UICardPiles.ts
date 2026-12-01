@@ -3,7 +3,7 @@ import { cardImage } from "./cardImage";
 import { Matrix,Point } from "pixi.js";
 import { CARD_WIDTH } from "./UICard";
 import type { UITargeter } from "./UITargeter";
-import { UIKeywordReminders } from "./UIKeywordReminders";
+import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
@@ -27,8 +27,8 @@ export class UICardPiles {
     private readonly empty = document.createElement("p");
     private readonly grid = document.createElement("ul");
     private readonly closeButton = document.createElement("button");
-    private readonly reminders = new UIKeywordReminders();
-    private hoveredImage?: HTMLCanvasElement;
+    private readonly preview = new CardHoverPreview();
+    private hoveredGraveyard?: CardPile;
     private pile?: CardPile;
     private targeter?: UITargeter;
     private targetPiles: readonly CardPile[] = [];
@@ -40,9 +40,6 @@ export class UICardPiles {
         this.prompt.className = "card-pile-prompt";
         this.pileChoices.className = "spell-target-choices card-pile-choices";
         this.grid.className = "card-pile-grid";
-        this.grid.addEventListener("scroll", () => this.hideReminders());
-        window.addEventListener("resize", () => this.hideReminders());
-
         this.closeButton.addEventListener("click", () => this.dismiss());
         this.dialog.addEventListener("cancel", event => {
             event.preventDefault();
@@ -83,6 +80,18 @@ export class UICardPiles {
             control.setAttribute("aria-haspopup", "dialog");
             control.addEventListener("click", () => this.open(pile));
         }
+        if (zone instanceof Graveyard) {
+            control.addEventListener("pointerenter", (event: PointerEvent) => {
+                if (event.pointerType === "touch") return;
+                this.hoveredGraveyard = pile;
+                const top = pile.cards.at(-1);
+                if (top) this.preview.show(surface, top, document.body);
+            });
+            control.addEventListener("pointerleave", () => {
+                if (this.hoveredGraveyard === pile) this.hoveredGraveyard = undefined;
+                this.preview.hideFor(surface);
+            });
+        }
         this.piles.push(pile);
         this.capturePile(zone)();
         return control;
@@ -98,7 +107,7 @@ export class UICardPiles {
             const { surface, caption, control } = pile;
             const label = `${pile.label} (${count})${top ? ` · ${top.displayName}` : ""}`;
             control.setAttribute("aria-label", label);
-            control.title = label;
+            if (!(zone instanceof Graveyard)) control.title = label;
             control.classList.toggle("empty", count === 0);
             control.classList.toggle("stacked", count > 1);
             if (zone instanceof Exile) {
@@ -107,7 +116,9 @@ export class UICardPiles {
             } else {
                 caption.textContent = `${zone.name} · ${count}`;
                 if (zone instanceof Graveyard && pile.cards.at(-1) !== top) {
+                    this.preview.hideFor(surface);
                     surface.replaceChildren(...(top ? [cardImage(top)] : []));
+                    if (top && this.hoveredGraveyard === pile) this.preview.show(surface, top, document.body);
                 }
             }
             pile.cards = cards;
@@ -147,8 +158,8 @@ export class UICardPiles {
     }
 
     private open(pile: CardPile) {
-        uiRoot.animations.finish();
         if (this.targeter && !this.targetPiles.includes(pile)) return;
+        this.hoveredGraveyard = undefined;
         this.showPile(pile);
         this.closeButton.hidden = !!this.targeter && !this.targeter.request.onCancelled;
         this.closeButton.textContent = this.targeter ? "Cancel" : "Close";
@@ -184,7 +195,7 @@ export class UICardPiles {
     }
 
     private renderPile() {
-        this.hideReminders();
+        this.preview.hide();
         const { pile, targeter } = this;
         const cards = pile.cards;
         this.empty.hidden = cards.length > 0;
@@ -193,17 +204,7 @@ export class UICardPiles {
         this.grid.replaceChildren(...cards.slice().reverse().map(card => {
             const item = document.createElement("li");
             const image = cardImage(card);
-            item.addEventListener("pointerenter", () => {
-                this.hideReminders();
-                this.hoveredImage = image;
-                this.reminders.update(card.characteristics, this.dialog);
-                const bounds = image.getBoundingClientRect();
-                const shift = this.reminders.place(bounds.left, bounds.top, bounds.width);
-                if (shift) image.style.translate = `${shift}px 0`;
-            });
-            item.addEventListener("pointerleave", () => {
-                if (this.hoveredImage === image) this.hideReminders();
-            });
+            this.preview.bind(item, image, card, this.dialog);
             if (!targeter) {
                 item.append(image);
                 if (pile.zone instanceof Exile)
@@ -222,19 +223,13 @@ export class UICardPiles {
         }));
     }
 
-    private hideReminders() {
-        this.reminders.hide();
-        if (this.hoveredImage) this.hoveredImage.style.translate = "";
-        this.hoveredImage = undefined;
-    }
-
     private dismiss() {
         if (this.targeter) this.targeter.cancel();
         else this.close();
     }
 
     private close() {
-        this.hideReminders();
+        this.preview.hide();
         this.pile = undefined;
         if (this.targeter) this.targeter.onSelectionChanged = undefined;
         this.targeter = undefined;

@@ -40,6 +40,7 @@ export const TargetTypesMap: Record<TargetTypeKeys, TargetType> = {
 export type ActionTarget = GameObject | Player;
 export type Targeter = {
     source: CardObject;
+    effect?: string;
     targetType: TargetType;
     zone?: TargetZone;
     count: number;
@@ -263,7 +264,7 @@ class PlayerActionManager {
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,
                    validateTargets: (targets: ActionTarget[]) => boolean,
                    onTargeted: (targets: ActionTarget[]) => void, zone: TargetZone | undefined,
-                   options: Pick<Targeter, "player" | "candidates" | "required" | "canSelectTarget" | "originalTargets">) {
+                   options: Pick<Targeter, "player" | "candidates" | "required" | "canSelectTarget" | "originalTargets" | "effect">) {
         if (game.hasPendingPlayerInput)
             return;
 

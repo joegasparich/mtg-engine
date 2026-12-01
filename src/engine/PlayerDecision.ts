@@ -11,7 +11,7 @@ import type Game from "@engine/Game";
 import { game as liveGame } from "@engine/Game";
 import { CardObject,Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { observeCard,subject } from "@engine/PlayerObservation";
+import { canSeeCard,observeCard,subject } from "@engine/PlayerObservation";
 import { StepIndex } from "@engine/Step";
 import { ManaUtility } from "@engine/mana";
 import { colourNames } from "~/defs";
@@ -114,7 +114,7 @@ function arrayDecision<T>(view: T, valid: (answer: number[]) => boolean, submit:
     } };
 }
 
-function targetDecision(request: Targeter, chooser: Player) {
+function targetDecision(game: Game, request: Targeter, chooser: Player) {
     const candidates = targetCandidates(request);
     const resolve = (indices: readonly number[]) => indices.map(i => candidates[i]);
     const canSubmit = (indices: readonly number[]) => indices.length === request.count && indices.every(i => !!candidates[i])
@@ -122,6 +122,7 @@ function targetDecision(request: Targeter, chooser: Player) {
     return arrayDecision({
         kind: DecisionKind.Targets as const, chooser: chooser.id, player: request.player.id, source: request.source.id,
         sourceName: request.source.displayName, count: request.count,
+        effect: canSeeCard(game, chooser, request.source) ? request.effect : undefined,
         options: candidates.map(target => ({ ...subject(target), label: target instanceof CardObject ? target.displayName : `Player ${target.id}` })),
         originalTargets: request.originalTargets?.map(target => candidates.indexOf(target)),
     }, canSubmit, indices => request.onTargeted(resolve(indices), chooser), request.onCancelled);
@@ -204,7 +205,7 @@ function resolutionDecision(game: Game, choice: ResolutionChoice, chooser: Playe
 
 export function playerDecision(game: Game, chooser: Player, choice: ResolutionChoice) {
     if (choice) return resolutionDecision(game, choice, chooser);
-    if (game.pendingTargeter) return targetDecision(game.pendingTargeter, chooser);
+    if (game.pendingTargeter) return targetDecision(game, game.pendingTargeter, chooser);
     const damage = game.pendingCombatDamageChoice;
     if (damage) return arrayDecision({ kind: DecisionKind.CombatDamage as const, chooser: chooser.id, source: damage.source.id,
         recipients: damage.recipients.map(subject), total: damage.total, reassign: damage.reassign },

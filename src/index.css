@@ -127,7 +127,23 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .card-pile-grid button { width: 100%; padding: 0; border: 0; background: transparent; }
 .card-pile-grid button:disabled { opacity: .5; cursor: default; transform: none; }
 .card-pile-grid button:enabled:hover { outline: 2px solid #e3c58a; }
-.card-pile-grid li:hover { position: relative; z-index: 1; }
+.card-hover-preview:popover-open {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5%;
+    background: #142d36;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .card-hover-preview:popover-open { animation: expand-card 140ms ease-out; }
+    @keyframes expand-card { from { scale: var(--initial-scale); } }
+}
 .card-pile-grid canvas { pointer-events: none; }
 
 .earlier-public-choices { margin: 0 0 8px; padding-inline-start: 18px; font-size: 12px; }
@@ -215,6 +231,19 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .player-status .taking-damage { color: #ffbd86; text-shadow: 0 0 6px #fa7947; }
 .life-totals > div:empty { display: none; }
 .life-totals button { pointer-events: auto; }
+.life-totals summary { pointer-events: auto; cursor: pointer; }
+.ai-explanations {
+    width: min(290px, 62vw);
+    max-height: 32vh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.ai-explanations li + li { margin-top: 8px; }
+.life-totals details > div { white-space: pre-line; }
 .player-piles {
     position: fixed;
     left: clamp(6px, 1.2vw, 20px);

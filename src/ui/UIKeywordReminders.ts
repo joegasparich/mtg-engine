@@ -1,4 +1,5 @@
-import type { Characteristics } from "@engine/effects/Layers";
+import { type CardObject,Permanent } from "@engine/GameObject";
+import { SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import { keywordRemindersFor } from "~/keywordReminders";
 
 const GAP = 8;
@@ -6,10 +7,18 @@ const MARGIN = 8;
 
 export class UIKeywordReminders {
     private panel?: HTMLElement;
-    private titles: string[] = [];
+    private entries = new Map<string, string>();
 
-    update(state: Readonly<Characteristics>, parent?: HTMLElement) {
-        const entries = keywordRemindersFor(state);
+    update(card: CardObject, parent?: HTMLElement) {
+        const entries = keywordRemindersFor(card.characteristics);
+        if (card instanceof Permanent) {
+            // CR 302.6: Some effects waive the attack restriction only.
+            const restrictions = [];
+            if (card.hasSummoningSickness(SummoningSicknessAction.Attack)) restrictions.push("attack");
+            if (card.hasSummoningSickness(SummoningSicknessAction.PayTapCost)) restrictions.push("activate abilities with the tap or untap symbol in their cost");
+            if (restrictions.length)
+                entries.set("Summoning sickness", `This creature can’t ${restrictions.join(" or ")} until its controller’s next turn.`);
+        }
         if (!entries.size) {
             this.hide();
             return;
@@ -23,8 +32,8 @@ export class UIKeywordReminders {
             this.panel.showPopover();
         }
         const titles = [...entries.keys()];
-        if (titles.length !== this.titles.length || titles.some((title, i) => title !== this.titles[i])) {
-            this.titles = titles;
+        if (entries.size !== this.entries.size || titles.some(title => entries.get(title) !== this.entries.get(title))) {
+            this.entries = entries;
             this.panel.replaceChildren(...titles.map(title => {
                 const box = document.createElement("div");
                 const heading = document.createElement("strong");
@@ -57,6 +66,6 @@ export class UIKeywordReminders {
         if (!this.panel) return;
         this.panel.remove();
         this.panel = undefined;
-        this.titles = [];
+        this.entries.clear();
     }
 }

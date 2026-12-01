@@ -1,10 +1,11 @@
 import { CanvasTextMetrics, Point } from "pixi.js";
+import type { Spell } from "@engine/GameObject";
 import { PlayerActions } from "@engine/actions";
 import { GameEvent_Advance, GameEvent_GoToStep } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game, { game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
-import { addTestCard, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
+import { addTestCard, FOREST, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
 import UICard,{ CARD_WIDTH } from "@ui/UICard";
 import * as artwork from "@ui/cardFace";
 import type UIRoot from "@ui/UIRoot";
@@ -71,6 +72,35 @@ test("a spell entering the stack casts its shadow only where the card is drawn",
         }
         stack.removeCard(card);
         expect(stack.visible).toBe(false);
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("Balance stays face up beside the board while the opponent chooses lands to keep", () => {
+    vi.stubGlobal("document", {
+        createElement: () => ({ setAttribute: vi.fn(), getContext: (): null => null }), body: { append: vi.fn() },
+    });
+    vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    try {
+        Game.init();
+        const viewer = game.addPlayer([]);
+        const caster = game.addPlayer([]);
+        startMainPhase();
+        for (const player of [caster, viewer, viewer]) addTestCard(cardData[FOREST], player, player.battlefield);
+        const balance = addTestCard(cardData.find(def => def.name === "Balance"), caster, caster.hand);
+        game.stack.spellCast(caster, balance);
+        const stack = new UIStack(game.stack, { targetingBoardOnly: false } as UIRoot);
+        const view = new UICard(game.stack.objects[0] as Spell);
+        stack.addCard(view);
+        passPriorityRound();
+        expect(game.pendingResolutionChoice).toMatchObject({ player: viewer, count: 1 });
+        expect(stack.visible && view.visible).toBe(true);
+        expect(stack.x).toBeLessThan(450);
+        expect(stack.eventMode).toBe("none");
+        game.pendingResolutionChoice.submit(viewer, [viewer.battlefield.objects[0]]);
+        expect(caster.graveyard.objects.at(-1).card).toBe(balance.card);
     } finally {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();

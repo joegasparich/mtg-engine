@@ -93,7 +93,8 @@ export class AbilityPart_Target extends AbilityPart {
             }
             playerActionManager.startTargeting(source, this.targetTypes, count,
                 targets => targets.length === count && source.withCastingX(x, () => this.validateTargets(targets, originalTargets)) && canPayForCount(count),
-                finish, this.zone, { player, required, candidates: () => this.candidates(), canSelectTarget, originalTargets });
+                finish, this.zone, { player, required, candidates: () => this.candidates(), canSelectTarget, originalTargets,
+                    effect: this.ability.getRulesText() });
         };
         if (originalTargets) {
             // 707.10c: A copy inherits the announced count and goes on the stack after target selection.

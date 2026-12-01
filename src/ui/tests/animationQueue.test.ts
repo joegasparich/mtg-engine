@@ -16,10 +16,10 @@ test("short simultaneous animations finish once, with excess frame time carried 
     expect(queue.busy).toBe(false);
 });
 
-test.each([true, false])("reduced motion or opening a choice finishes all cues even with pending artwork (%s)", reduced => {
+test.each([true, false])("reduced motion or flushing playback finishes skippable cues even with pending artwork (%s)", reduced => {
     const queue = new AnimationQueue(() => reduced);
     const seen: string[] = [];
-    queue.enqueue({ duration: 400, ready: () => false, start: () => t => { if (t === 1) seen.push("flip"); } });
+    queue.enqueue({ duration: 400, ready: reduced => reduced, start: () => t => { if (t === 1) seen.push("flip"); } });
     queue.enqueue(atPlayback(() => seen.push("leave")));
     if (!reduced) {
         queue.advance(500);

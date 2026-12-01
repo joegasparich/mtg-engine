@@ -4,8 +4,7 @@ import { DropShadowFilter } from "pixi-filters";
 import { CardKind } from "@engine/Card";
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { game } from "@engine/Game";
-import { type StackAbility } from "@engine/GameObject";
+import { Spell,type StackAbility } from "@engine/GameObject";
 import type { Stack } from "@engine/Stack";
 import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
 import { pixi,type default as UIRoot } from "@ui/UIRoot";
@@ -51,6 +50,9 @@ export class UIStack extends UIZone<PIXI.Container> {
     private readonly abilities = new Map<StackAbility, UIStackAbility>();
     private readonly status = document.createElement("p");
 
+    // undefined between choices, null for choices without a resolving spell.
+    private choiceSpell?: Spell | null;
+
     constructor(private readonly stack: Stack, private readonly root: UIRoot, schedule = (apply: () => void) => apply()) {
         super(stack);
         this.sortableChildren = true;
@@ -64,8 +66,17 @@ export class UIStack extends UIZone<PIXI.Container> {
         this.status.className = "visually-hidden";
         this.status.setAttribute("role", "status");
         document.body.append(this.status);
-        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, () => this.layout());
-        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => this.layout());
+        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, () => {
+            const resolving = stack.resolvingObject;
+            schedule(() => {
+                this.choiceSpell = resolving instanceof Spell ? resolving : null;
+                this.layout();
+            });
+        });
+        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => schedule(() => {
+            this.choiceSpell = undefined;
+            this.layout();
+        }));
         gameEventManager.onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => schedule(() => {
             if (event.onStack) {
                 const view = new UIStackAbility(event.ability);
@@ -96,6 +107,7 @@ export class UIStack extends UIZone<PIXI.Container> {
     override removeCard(card: UICard) {
         super.removeCard(card);
         removeItem(this.order, card);
+        card.visible = true;
         card.zIndex = 0;
         this.update();
     }
@@ -104,13 +116,18 @@ export class UIStack extends UIZone<PIXI.Container> {
 
     layout() {
         const { width, height } = pixi.screen;
-        this.position.set(width / 2, height / 2);
+        const choosing = this.choiceSpell !== undefined;
+        this.position.set(choosing ? width * 0.22 : width / 2, height / 2);
         const scale = Math.max(0.01, Math.min(STACK_SCALE, width / 300, height / 320));
         this.scale.set(scale);
 
-        const views = this.order;
-        this.visible = views.length > 0 && !game.hasPendingResolutionChoice
-            && !(this.stack.isResolving && this.root.targetingBoardOnly);
+        const views = this.order.filter(view => {
+            view.visible = !choosing || (view instanceof UICard && view.object === this.choiceSpell);
+            if (!view.visible && view instanceof UICard) view.clearPreview();
+            return view.visible;
+        });
+        this.visible = views.length > 0 && !(this.stack.isResolving && this.root.targetingBoardOnly);
+        this.eventMode = choosing ? "none" : "auto";
         if (!this.visible)
             for (const view of views) if (view instanceof UICard) view.clearPreview();
         const gaps = Math.max(1, views.length - 1);
