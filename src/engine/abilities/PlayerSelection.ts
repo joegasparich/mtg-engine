@@ -9,10 +9,10 @@ export interface PlayerSelection {
 }
 
 export function selectPlayers(ability: Ability, { target, opponentsOf }: Omit<PlayerSelection, "saveAs">): Player[] {
-    let players = game.players;
+    let players = game.remainingPlayers;
     if (target !== undefined) {
         const player = resolveAbilityGrammar(target, ability);
-        players = player instanceof Player ? [player] : [];
+        players = player instanceof Player && players.includes(player) ? [player] : [];
     }
     if (opponentsOf === undefined)
         return [...players];

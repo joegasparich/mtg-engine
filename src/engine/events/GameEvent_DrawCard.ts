@@ -12,6 +12,7 @@ export class GameEvent_DrawCard extends GameEvent {
 
     perform(): boolean {
         // 121.1: Read the top card when this individual draw happens.
+        if (this.player.lossReason !== undefined) return false;
         const top = this.player.library.getTopCard();
         if (!top) {
             // CR 121.4: The loss is checked after the resolving spell or ability finishes.

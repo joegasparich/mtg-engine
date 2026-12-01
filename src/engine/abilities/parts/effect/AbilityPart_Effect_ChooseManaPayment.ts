@@ -36,6 +36,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                 ability.fireSignal(signal);
         };
 
+        if (player.lossReason !== undefined) return signalResult(ManaPaymentDecision.Decline);
+
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
         if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
             || GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost, player.manaPool))) {

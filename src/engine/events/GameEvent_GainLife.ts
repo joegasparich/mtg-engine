@@ -12,7 +12,7 @@ export class GameEvent_GainLife extends GameEvent {
 
     // CR 119.3, 119.9: A gain of zero produces no event to apply or replace.
     get canGainLife() {
-        return Number.isSafeInteger(this.amount) && this.amount > 0;
+        return this.player.lossReason === undefined && Number.isSafeInteger(this.amount) && this.amount > 0;
     }
 
     perform(record: AppendGameRecord): boolean {

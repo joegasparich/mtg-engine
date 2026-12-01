@@ -17,8 +17,7 @@ export class AbilityPart_Effect_DrawCards extends AbilityPart_Effect {
 
         // CR 121.2c: Each selected player finishes their draws in active-player-first turn order.
         const selected = new Set(this.ability.slate[this.playersFrom]);
-        const active = game.currentTurnPlayerID;
-        const players = [...game.players.slice(active), ...game.players.slice(0, active)].filter(player => selected.has(player));
+        const players = game.turnOrder().filter(player => selected.has(player));
         for (const player of players) {
             const event = count === 1 ? new GameEvent_DrawCard(player) : new GameEvent_DrawCards(player, count);
             if (players.length === 1)

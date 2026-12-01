@@ -21,7 +21,7 @@ export class GameEvent_CopySpell extends GameEvent {
     }
 
     perform(record: AppendGameRecord) {
-        if (this.original.zone !== game.stack || this.copy.zone || this.copy.retired
+        if (this.copy.owner.lossReason !== undefined || this.original.zone !== game.stack || this.copy.zone || this.copy.retired
             || !(this.original.hasType(CardType.Instant) || this.original.hasType(CardType.Sorcery))) return false;
         // 707.10c: Put the copy directly on the stack with its final targets.
         game.stack.onEnter(this.copy);

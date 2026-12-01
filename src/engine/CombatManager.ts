@@ -1,5 +1,6 @@
 import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding";
 import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_BeginBlockerDeclaration } from "@engine/events/GameEvent_BeginBlockerDeclaration";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
@@ -43,8 +44,26 @@ export class CombatManager {
     private static blocksConfirmed = false;
 
     static get attackingBands(): readonly ReadonlySet<Permanent>[] { return this.bands; }
-    static get defendingPlayer(): Player | null {
-        return this.attackingPlayer && game.players.length > 1 ? game.randomOpponent(this.attackingPlayer) : null;
+    static get defendingPlayers(): Player[] {
+        return this.attackingPlayer ? game.opponentsOf(this.attackingPlayer) : [];
+    }
+
+    // CR 802.4: Each attacked seat finishes declaring before the next one begins.
+    static beginNextBlockerDeclaration(previous?: Player): boolean {
+        // Walk forward from the last declaration, stopping at the attacking seat even if a defender has left.
+        const attacker = this.attackingPlayer;
+        if (!attacker) return false;
+        const seats = game.players;
+        let index = ((previous ?? attacker).id + 1) % seats.length;
+        while (index !== attacker.id) {
+            const player = seats[index];
+            if (player.lossReason === undefined && this.beingAttacked(player)) {
+                gameEventManager.performImmediate(new GameEvent_BeginBlockerDeclaration(player));
+                return true;
+            }
+            index = (index + 1) % seats.length;
+        }
+        return false;
     }
 
     static reset() {
@@ -128,12 +147,11 @@ export class CombatManager {
 
     static nextRequiredAttacker() {
         const player = CombatManager.attackingPlayer;
-        const defender = CombatManager.defendingPlayer;
-        if (!defender) return;
+        if (!player) return;
 
         // 508.1c–d: An attack requirement can only compel a legal attack.
         for (const creature of player.battlefield.objects) {
-            if (CombatManager.attackingCreatures.has(creature) || !CombatManager.canAttack(creature, defender))
+            if (CombatManager.attackingCreatures.has(creature) || !CombatManager.canAttack(creature))
                 continue;
             const check = new GameEvent_CheckRequiredAttack(creature);
             gameEventManager.checkEvent(check);
@@ -177,7 +195,7 @@ export class CombatManager {
     }
 
     static canConfirmBlocks(): boolean {
-        const defender = CombatManager.defendingPlayer;
+        const defender = game.declarationPlayer;
         if (!defender)
             return true;
 
@@ -284,7 +302,9 @@ export class CombatManager {
         }
     }
 
-    static canAttack(attacker: Permanent, defender = CombatManager.defendingPlayer) {
+    static canAttack(attacker: Permanent, defender?: Player): boolean {
+        if (!defender) return this.defendingPlayers.some(target => this.canAttack(attacker, target));
+        if (!this.defendingPlayers.includes(defender)) return false;
         if (attacker.controller !== CombatManager.attackingPlayer)
             return false;
 
@@ -338,6 +358,7 @@ export class CombatManager {
     }
 
     static hasAnyAttackers(player: Player): boolean {
+        if (!player) return false;
         for (const permanent of player.battlefield.objects) {
             if (CombatManager.canAttack(permanent))
                 return true;
@@ -381,7 +402,11 @@ export class CombatManager {
             const assignments: CombatDamageAssignment[] = [];
             const next = () => {
                 const entry = sources.next();
-                if (entry.done) return assignDamageForSide(assignments, finish);
+                if (entry.done) {
+                    // CR 802.5: Multiple players assign combat damage in APNAP order.
+                    const ordered = game.turnOrder().flatMap(player => assignments.filter(item => item.player === player));
+                    return assignDamageForSide(ordered, finish);
+                }
                 const source = entry.value;
                 // 510.4: Eligibility for this damage step is established before assignment.
                 const struckFirst = CombatManager.firstStrikeSources.has(source);
@@ -398,7 +423,7 @@ export class CombatManager {
                     const check = new GameEvent_CheckCombatDamageAssignment(source, recipients);
                     if (!gameEventManager.checkEvent(check)) return;
                     // 510.1b–d: An attacker can assign to the defender if unblocked or trampling.
-                    if (attacking && (CombatManager.isUnblocked(source) || check.canAssignExcess))
+                    if (attacking && defending.lossReason === undefined && (CombatManager.isUnblocked(source) || check.canAssignExcess))
                         check.defender = defending;
                     if (check.recipients.length || check.defender) return check;
                 };
@@ -425,7 +450,7 @@ export class CombatManager {
     }
 
     static potentialAttackTargetsFor(attacker: Permanent): Player[] {
-        return game.players.filter(p => p != attacker.controller);
+        return this.defendingPlayers.filter(player => this.canAttack(attacker, player));
     }
 
     static potentialBlockTargetsFor(blocker: Permanent): Permanent[] {

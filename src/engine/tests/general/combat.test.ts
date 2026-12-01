@@ -630,7 +630,7 @@ test("validates and edits multiple bands during attacker declaration", () => {
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
     expect(CombatManager.setAttackingBands(playerA, [[bander, first]])).toBe(false);
     for (const attacker of [bander, secondBander, first, second])
-        new PlayerActions.DeclareAttacker(attacker).perform(playerA);
+        new PlayerActions.DeclareAttacker(attacker).perform(playerA, [playerB]);
 
     expect(CombatManager.setAttackingBands(playerA, [[first, second]])).toBe(false);
     expect(CombatManager.setAttackingBands(playerA, [[bander, first, second]])).toBe(false);

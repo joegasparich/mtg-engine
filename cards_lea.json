@@ -132,7 +132,7 @@
                 "parts": {
                     "AbilityPart_CastDuringSteps": { "steps": ["BeginningOfCombat", "DeclareAttackers"] },
                     "AbilityPart_Target": {
-                        "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER",
+                        "zone": "battlefield", "controlledByDefendingPlayer": true,
                         "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER"
                     },
                     "AbilityPart_GrantAbility": {
@@ -2957,7 +2957,7 @@
         "cost": "{R}",
         "abilities": [{ "rulesText": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.", "parts": {
             "AbilityPart_CastDuringSteps": { "steps": ["DeclareBlockers"] },
-            "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER", "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER" },
+            "AbilityPart_Target": { "zone": "battlefield", "controlledByDefendingPlayer": true, "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER" },
             "AbilityPart_FalseOrders": { "inSignal": "SPELL_RESOLVE", "blocker": "BLOCKER" }
         } }]
     },

@@ -9,9 +9,11 @@ import { GameEvent_BeginTurn,GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_P
 import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCombatDamageChoice,GameEvent_SubmitCombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import {
     type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type ReplacementOrderChoice,
-    GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,
+    GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,type OptionChoice,ManaPaymentDecision,
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
+import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
+import { GameEvent_LeaveGame } from "@engine/events/GameEvent_LeaveGame";
 import { GameEvent_LoseGame,GameLossReason } from "@engine/events/GameEvent_LoseGame";
 import { GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
@@ -19,7 +21,7 @@ import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
 import gameEventManager,{ type GameEvent,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
-import { type CardObject,Spell } from "@engine/GameObject";
+import { CardObject,Spell,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
@@ -32,6 +34,7 @@ class GameOptions {
     allowAutoSkip = false;
     holdPriority?: (player: Player) => boolean;
     mulligans?: boolean;
+    startingSeat?: number;
 }
 
 export type SpecialAction = {
@@ -67,12 +70,15 @@ export default class Game {
     pendingTargeter: Targeter | null = null;
     private priority: Player | null = null;
     private pendingPriority: Player | null = null;
-    private passes = 0;
+    private readonly passed = new Set<Player>();
     private openingPriorityRound = false;
     private autoAdvance = false;
     private cleanupNeedsPriority = false;
     declarationPlayer: Player | null = null;
     private resolutionChoice: ResolutionChoice | null = null;
+    private readonly openingChoices = new Map<Player, ResolutionChoice>();
+    private substituteChooser?: Player;
+    private readonly refreshCardChoices = new WeakMap<CardResolutionChoice, () => boolean>();
     private combatDamageChoice: CombatDamageChoice | null = null;
     private readonly specialActions = new Map<Ability, SpecialAction>();
 
@@ -87,18 +93,24 @@ export default class Game {
     }
 
     decisionMakerFor(player: Player): Player {
+        if (player.lossReason !== undefined) {
+            if (this.resolutionChoice?.player === player && this.substituteChooser && this.substituteChooser.lossReason === undefined)
+                return this.substituteChooser;
+            return this.turnOrder(player.id + 1)[0];
+        }
         const source = this.stack.resolvingObject;
-        return source instanceof Spell ? this.resolutionControllers.get(source)?.get(player) ?? player : player;
+        const controller = source instanceof Spell && this.resolutionControllers.get(source)?.get(player);
+        return controller && controller.lossReason === undefined ? controller : player;
     }
 
     get decisionPlayer(): Player | null {
         if (this.isOver) return null;
-        const owner = this.resolutionChoice?.player ?? this.pendingTargeter?.player;
+        const owner = this.firstOpeningChoice?.player ?? this.resolutionChoice?.player ?? this.pendingTargeter?.player;
         if (owner) return this.decisionMakerFor(owner);
         if (this.combatDamageChoice) return this.combatDamageChoice.player;
         if (this.stack.isResolving || !this.options) return null;
         return this.activePlayer() ?? (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.Cleanup
-            ? this.currentTurnPlayer() : null);
+            ? this.turnOrder()[0] : null);
     }
 
     observe(viewer: Player | number) {
@@ -106,16 +118,28 @@ export default class Game {
         return observeGame(this, typeof viewer === "number" ? this.players[viewer] : viewer);
     }
 
-    private issued?: { key: object | number; chooser: Player; id: number; input: ReturnType<typeof playerDecision> };
+    private get firstOpeningChoice(): ResolutionChoice | undefined {
+        return this.openingChoices.values().next().value;
+    }
+
+    hasDecisionFor(player: Player | null) {
+        return !!player && !this.isOver && (this.openingChoices.size
+            ? this.openingChoices.has(player) : this.decisionPlayer === player);
+    }
+
+    private readonly issued = new Map<Player, { key: object | number; id: number; input: ReturnType<typeof playerDecision> }>();
 
     private decisionFor(viewer: Player | number) {
-        const chooser = this.decisionPlayer;
-        if (game !== this || !chooser || (viewer !== chooser && viewer !== chooser.id)) return null;
-        const key = this.resolutionChoice ?? this.pendingTargeter ?? this.combatDamageChoice ?? gameEventManager.revision;
-        if (this.issued?.key !== key || this.issued.chooser !== chooser) {
-            this.issued = { key, chooser, id: ++nextDecisionId, input: playerDecision(this, chooser, this.resolutionChoice) };
+        const chooser = typeof viewer === "number" ? this.players[viewer] : viewer;
+        if (game !== this || !this.hasDecisionFor(chooser)) return null;
+        const choice = this.openingChoices.get(chooser) ?? this.resolutionChoice;
+        const key = choice ?? this.pendingTargeter ?? this.combatDamageChoice ?? gameEventManager.revision;
+        let issued = this.issued.get(chooser);
+        if (issued?.key !== key) {
+            issued = { key, id: ++nextDecisionId, input: playerDecision(this, chooser, choice) };
+            this.issued.set(chooser, issued);
         }
-        return this.issued;
+        return issued;
     }
 
     // Omit viewer for a trusted match driver. A seat only receives its own decisions.
@@ -139,7 +163,8 @@ export default class Game {
     }
 
     get pendingResolutionChoice() {
-        return this.resolutionChoice?.kind === ResolutionChoiceKind.Card ? this.resolutionChoice : null;
+        const choice = this.firstOpeningChoice ?? this.resolutionChoice;
+        return choice?.kind === ResolutionChoiceKind.Card ? choice : null;
     }
     get pendingManaPaymentChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.ManaPayment ? this.resolutionChoice : null;
@@ -154,7 +179,8 @@ export default class Game {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.Colour ? this.resolutionChoice : null;
     }
     get pendingOptionalChoice() {
-        return this.resolutionChoice?.kind === ResolutionChoiceKind.Optional ? this.resolutionChoice : null;
+        const choice = this.firstOpeningChoice ?? this.resolutionChoice;
+        return choice?.kind === ResolutionChoiceKind.Optional ? choice : null;
     }
     get pendingOptionChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.Option ? this.resolutionChoice : null;
@@ -179,10 +205,22 @@ export default class Game {
         return choice?.kind === ResolutionChoiceKind.ReplacementOrder
             || choice?.kind === ResolutionChoiceKind.DamagePreventionAllocation ? choice : null;
     }
-    get hasPendingResolutionChoice() { return this.resolutionChoice !== null; }
+    get hasPendingResolutionChoice() { return this.openingChoices.size > 0 || this.resolutionChoice !== null; }
     get pendingCombatDamageChoice() { return this.combatDamageChoice; }
-    get hasPendingPlayerInput() { return !!(this.pendingTargeter || this.resolutionChoice || this.combatDamageChoice); }
-    get isOver() { return this.players.some(player => player.lossReason !== undefined); }
+    get hasPendingPlayerInput() { return !!(this.pendingTargeter || this.hasPendingResolutionChoice || this.combatDamageChoice); }
+    get remainingPlayers() { return this.players.filter(player => player.lossReason === undefined); }
+    get isOver() {
+        return this.players.some(player => player.lossReason !== undefined) && this.remainingPlayers.length <= 1;
+    }
+
+    // CR 101.4: Keep seat IDs stable, including when the active player has left.
+    turnOrder(start = this.currentTurnPlayerID): Player[] {
+        return [...this.players.slice(start), ...this.players.slice(0, start)].filter(player => player.lossReason === undefined);
+    }
+
+    opponentsOf(player: Player) {
+        return this.turnOrder(player.id + 1).filter(other => other !== player);
+    }
     get priorityPlayer() { return this.isOver || this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priority; }
     canActAsSorcery(player: Player) {
         // CR 307.5: Priority, the active player's main phase, and an empty stack.
@@ -218,7 +256,7 @@ export default class Game {
         gameEventManager.startGame(() => game.isOver, () => game.settleState(),
             () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
-                turnOrder: () => [...game.players.slice(game.currentTurnPlayerID), ...game.players.slice(0, game.currentTurnPlayerID)],
+                turnOrder: () => game.turnOrder(),
                 chooseEffect: (player, options, resume) => game.chooseReplacementEffect(player, options, resume),
                 allocate: (player, hits, total, action, resume) => game.allocateDamageEffect(player, hits, total, action, resume),
             }, (player, options, next) => game.requestResolutionChoice({
@@ -243,10 +281,60 @@ export default class Game {
             if (game.recentPublicActions.length > 32)
                 game.recentPublicActions.splice(0, game.recentPublicActions.length - 32);
         });
+        gameEventManager.records.onBatch(records => {
+            if (game.players.length > 2 && !game.isOver && records.some(record => record.type === GameRecordType.PlayerLost))
+                game.removeDepartedPlayers();
+        });
         gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject, newObject }) => {
             game.objectsToCease.delete(oldObject);
             if (shouldCeaseToExist(newObject)) game.objectsToCease.add(newObject);
         });
+    }
+
+    private removeDepartedPlayers() {
+        // CR 800.4a: Owned objects depart together. Re-evaluate control before exiling anything.
+        const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack];
+        const leaving = zones.flatMap(zone => [...zone.objects] as (CardObject | StackAbility)[])
+            .filter((object): object is CardObject => object instanceof CardObject && object.owner.lossReason !== undefined);
+        if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card)));
+        const exile: GameEvent_ChangeCardZone[] = [];
+        for (const object of [...this.stack.objects]) {
+            if (object.controller.lossReason === undefined) continue;
+            if (object instanceof StackAbility) this.stack.onLeave(object);
+            else exile.push(new GameEvent_ChangeCardZone(object, this.exile));
+        }
+        for (const player of this.players) {
+            if (player.lossReason === undefined) continue;
+            for (const permanent of player.battlefield.objects)
+                exile.push(new GameEvent_ChangeCardZone(permanent, this.exile));
+        }
+        if (exile.length) gameEventManager.performSimultaneous(exile);
+        if (this.pendingTargeter?.player.lossReason !== undefined) this.pendingTargeter = null;
+        if (this.combatDamageChoice) {
+            // CR 800.4e: Rebuild the uncommitted assignment using the surviving combatants.
+            this.combatDamageChoice = null;
+            CombatManager.assignCombatDamage(this.currentStepIndex === StepIndex.FirstStrikeDamage);
+        }
+        if (this.priority && this.priority.lossReason !== undefined) {
+            this.pendingPriority = this.turnOrder(this.priority.id + 1)[0];
+            this.setPriority(null);
+        }
+        if (this.pendingPriority?.lossReason !== undefined)
+            this.pendingPriority = this.turnOrder(this.pendingPriority.id + 1)[0];
+        if (this.declarationPlayer?.lossReason !== undefined) {
+            const previous = this.declarationPlayer;
+            this.declarationPlayer = null;
+            if (this.currentStepIndex !== StepIndex.DeclareBlockers || !CombatManager.beginNextBlockerDeclaration(previous)) {
+                this.currentStep().confirm?.();
+                this.pendingPriority = this.turnOrder()[0];
+            }
+        }
+        if (this.resolutionChoice?.kind === ResolutionChoiceKind.Card && this.refreshCardChoices.get(this.resolutionChoice)?.()) return;
+        if (this.resolutionChoice && (this.resolutionChoice.player.lossReason !== undefined || this.substituteChooser?.lossReason !== undefined)) {
+            const choice = this.resolutionChoice;
+            this.resolutionChoice = null;
+            this.openResolutionChoice(choice);
+        }
     }
 
     private orderZone(player: Player, zone: ZoneKind.Library | ZoneKind.Graveyard, cards: CardObject[], resume: () => void) {
@@ -268,6 +356,7 @@ export default class Game {
                     : { sourceName: "Graveyard order", prompt: "Choose the lowest of the remaining cards in your graveyard.",
                         visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => {
+                if (!card) return resume();
                 ordered.push(card);
                 next(remaining.filter(other => other !== card));
             });
@@ -278,6 +367,8 @@ export default class Game {
     requestResolutionChoice(details: CardChoice, resume: (cards: readonly CardObject[]) => void,
         isStillEligible?: (card: CardObject) => boolean) {
         const optionZones = new Map(details.options.map(card => [card, card.zone]));
+        const eligible = (card: CardObject) => optionZones.has(card)
+            && (isStillEligible ? isStillEligible(card) : !!card.zone && optionZones.get(card) === card.zone);
         const choice: CardResolutionChoice = {
             ...details,
             kind: ResolutionChoiceKind.Card,
@@ -288,13 +379,27 @@ export default class Game {
                 ? actor => this.submitResolutionChoice(choice, actor, () => true, () => {})
                 : undefined,
             canChoose: selected => selected.length >= (choice.minCount ?? choice.count) && selected.length <= choice.count
-                && new Set(selected).size === selected.length && selected.every(card => optionZones.has(card)
-                    && (isStillEligible ? isStillEligible(card) : !!card.zone && optionZones.get(card) === card.zone)),
+                && new Set(selected).size === selected.length && selected.every(eligible),
             submit: (player, cards) => {
                 const selected = [...cards];
                 this.submitResolutionChoice(choice, player, () => choice.canChoose(selected), () => resume(selected));
             },
         };
+        this.refreshCardChoices.set(choice, () => {
+            const options = details.options.filter(eligible);
+            if (options.length === details.options.length) return false;
+            // CR 609.3: Continue with the available cards if a seat leaves during a choice.
+            this.submitResolutionChoice(choice, this.decisionMakerFor(choice.player), () => true, () => {
+                if (!options.length) return resume([]);
+                const updated = { ...details, options };
+                if (!updated.presentation || updated.presentation === CardChoicePresentation.ChaosOrbThrow) {
+                    updated.count = Math.min(updated.count, options.length);
+                    if (updated.minCount !== undefined) updated.minCount = Math.min(updated.minCount, updated.count);
+                }
+                this.requestResolutionChoice(updated, resume, isStillEligible);
+            });
+            return true;
+        });
         this.openResolutionChoice(choice);
     }
 
@@ -321,22 +426,59 @@ export default class Game {
     }
 
     openResolutionChoice(choice: ResolutionChoice) {
+        const source = this.stack.resolvingObject;
+        // CR 800.4f–h: A departed seat cannot pay. For other instructions the
+        // object's controller chooses a substitute. Rules choices go to the next living seat.
+        if (choice.player.lossReason !== undefined && source?.controller && source.controller.lossReason === undefined) {
+            const candidates = this.opponentsOf(source.controller);
+            if (candidates.length > 1 && choice.kind !== ResolutionChoiceKind.ManaPayment && choice.kind !== ResolutionChoiceKind.ManaAmountPayment) {
+                const select: OptionChoice = {
+                    kind: ResolutionChoiceKind.Option, player: source.controller, sourceName: choice.sourceName,
+                    prompt: "Choose a player to make the departed opponent’s choice.",
+                    options: candidates.map(player => player.name),
+                    submit: (actor, index) => this.submitResolutionChoice(select, actor,
+                        () => Number.isInteger(index) && !!candidates[index], () => this.presentChoice(choice, candidates[index])),
+                };
+                this.presentChoice(select);
+                return;
+            }
+            this.presentChoice(choice, candidates[0]);
+        } else this.presentChoice(choice);
+    }
+
+    private presentChoice(choice: ResolutionChoice, substitute?: Player) {
+        if (this.currentStepIndex === StepIndex.OpeningHand) {
+            if (this.openingChoices.has(choice.player)) throw new Error("This player already has an opening hand choice");
+            this.openingChoices.set(choice.player, choice);
+            gameEventManager.addEvent(new GameEvent_RequestResolutionChoice(choice, choice.player));
+            return;
+        }
         if (this.hasPendingPlayerInput)
             throw new Error("A player choice is already pending");
 
         this.resolutionChoice = choice;
+        this.substituteChooser = substitute;
+        if (choice.player.lossReason !== undefined) {
+            const chooser = this.decisionMakerFor(choice.player);
+            if (choice.kind === ResolutionChoiceKind.ManaPayment) return choice.submit(chooser, ManaPaymentDecision.Decline);
+            if (choice.kind === ResolutionChoiceKind.ManaAmountPayment) return choice.submit(chooser, 0);
+        }
         gameEventManager.addEvent(new GameEvent_RequestResolutionChoice(choice, this.decisionMakerFor(choice.player)));
     }
 
     submitResolutionChoice(choice: ResolutionChoice, player: Player, accept: () => boolean, resume: () => void) {
-        if (game !== this || this.resolutionChoice !== choice || player !== this.decisionMakerFor(choice.player))
+        const isPending = () => (this.openingChoices.get(choice.player) ?? this.resolutionChoice) === choice;
+        if (game !== this || !isPending() || player !== this.decisionMakerFor(choice.player))
             return;
 
         const event = new GameEvent_SubmitResolutionChoice(choice, player, () => {
-            if (this.resolutionChoice !== choice || !accept())
+            if (!isPending() || !accept())
                 return false;
 
-            this.resolutionChoice = null;
+            if (!this.openingChoices.delete(choice.player)) {
+                this.resolutionChoice = null;
+                this.substituteChooser = undefined;
+            }
             return true;
         });
         event.then(resume);
@@ -406,25 +548,24 @@ export default class Game {
         this.openResolutionChoice(choice);
     }
 
-    addPlayer(deck: number[]): Player {
+    addPlayer(deck: number[], name?: string): Player {
         const id = this.players.length;
-        const player = new Player(id, deck);
+        const player = new Player(id, deck, name);
         this.players.push(player);
 
         return player;
     }
-    currentTurnPlayer(): Player {
-        return this.players[this.currentTurnPlayerID];
+    currentTurnPlayer(): Player | null {
+        const seat = this.players[this.currentTurnPlayerID];
+        return seat?.lossReason === undefined ? seat : null;
     }
     activePlayer(): Player | null {
         return this.isOver ? null : this.declarationPlayer ?? this.priorityPlayer;
     }
-    randomOpponent(player: Player): Player {
-        return this.players[(player.id + 1) % this.players.length]; // TODO: Randomize
-    }
 
     startGame(options?: GameOptions) {
         this.options = options ?? new GameOptions();
+        if (!this.players[this.options.startingSeat ?? 0]) throw new Error("The starting seat must be a player in this game");
         this.pendingTargeter = null;
         if (this.options.mulligans) this.currentStepIndex = StepIndex.OpeningHand;
 
@@ -443,12 +584,12 @@ export default class Game {
             this.dealingOpeningHands = false;
         }
 
-        this.currentTurnPlayerID = 0;
-        this.regularTurnPlayerID = 0;
+        this.currentTurnPlayerID = this.options.startingSeat ?? 0;
+        this.regularTurnPlayerID = this.currentTurnPlayerID;
         this.extraTurns.length = 0;
         this.turnNumber = 0;
         const begin = () => {
-            this.requestTurn(this.players[0], 0, []);
+            this.requestTurn(this.currentTurnPlayer(), 0, []);
             this.autoAdvance = this.options.allowAutoSkip;
             this.checkState();
         };
@@ -473,7 +614,7 @@ export default class Game {
     notePriorityAction() {
         // 117.3c, 117.4: A player retains priority after acting and starts a new round of passes.
         this.openingPriorityRound = false;
-        this.passes = 0;
+        this.passed.clear();
     }
 
     registerSpecialActionUntilEndOfTurn(action: SpecialAction) {
@@ -516,7 +657,7 @@ export default class Game {
     }
 
     private specialActionEvent(player: Player, action: SpecialAction, duringPayment: boolean, payment?: SelectedManaPayment) {
-        return new GameEvent_TakeSpecialAction(`Player ${player.id} · ${action.label}`, () => {
+        return new GameEvent_TakeSpecialAction(`${player.name} · ${action.label}`, () => {
             const allowed = duringPayment ? playerActionManager.isPayingManaCost(player) && this.getManaPaymentActions(player).includes(action)
                 : this.getSpecialActions(player).includes(action);
             if (game !== this || !allowed) return false;
@@ -529,22 +670,22 @@ export default class Game {
     }
 
     private passPriority(player: Player): boolean {
-        this.passes++;
-        if (this.passes < this.players.length) {
+        this.passed.add(player);
+        if (this.remainingPlayers.some(seat => !this.passed.has(seat))) {
             this.priority = null;
-            this.pendingPriority = this.players[(player.id + 1) % this.players.length];
+            this.pendingPriority = this.turnOrder(player.id + 1)[0];
             return true;
         }
 
         // 117.4: A full round of passes resolves one object or ends the step.
         this.setPriority(null);
-        this.passes = 0;
+        this.passed.clear();
         if (this.stack.resolveTop(resolved => {
             this.openingPriorityRound = false;
             // A prevented zone change can leave the same spell on the stack.
             if (!resolved)
                 this.autoAdvance = false;
-            this.pendingPriority = this.currentTurnPlayer();
+            this.pendingPriority = this.turnOrder()[0];
         }))
             return true;
 
@@ -562,11 +703,14 @@ export default class Game {
         if (step.canConfirm?.() === false)
             return false;
 
+        const declaring = this.declarationPlayer;
         this.declarationPlayer = null;
+        if (this.currentStepIndex === StepIndex.DeclareBlockers && CombatManager.beginNextBlockerDeclaration(declaring))
+            return true;
         step.confirm?.();
         if (CombatManager.declaredAnyAttackers) this.openingPriorityRound = false;
         // 508.2, 509.2: The turn player gets priority after combat declarations.
-        this.pendingPriority = this.currentTurnPlayer();
+        this.pendingPriority = this.turnOrder()[0];
         return true;
     }
 
@@ -580,12 +724,12 @@ export default class Game {
 
     nextStep(doAutoSkip: boolean, skipEmptyCombat = false): boolean {
         if (this.isOver || this.hasPendingPlayerInput || this.stack.isResolving || this.stack.objects.length
-            || (this.declarationPlayer && !this.confirmDeclaration()))
+            || (this.declarationPlayer && (!this.confirmDeclaration() || this.declarationPlayer)))
             return false;
 
         this.setPriority(null);
         this.pendingPriority = null;
-        this.passes = 0;
+        this.passed.clear();
         this.autoAdvance = doAutoSkip;
         this.endStep(this.currentStepIndex);
         this.startNextStep(skipEmptyCombat);
@@ -615,9 +759,10 @@ export default class Game {
 
     private requestNextTurn(number: number, firstActions: GameEvent[]) {
         // 500.7: The newest extra turn comes first and doesn't advance regular turn order.
-        const extra = this.extraTurns.pop();
+        let extra = this.extraTurns.pop();
+        while (extra && extra.lossReason !== undefined) extra = this.extraTurns.pop();
         if (!extra)
-            this.regularTurnPlayerID = (this.regularTurnPlayerID + 1) % this.players.length;
+            this.regularTurnPlayerID = this.turnOrder(this.regularTurnPlayerID + 1)[0].id;
         this.requestTurn(extra ?? this.players[this.regularTurnPlayerID], number, firstActions);
     }
 
@@ -703,9 +848,9 @@ export default class Game {
         this.openingPriorityRound = index !== StepIndex.Untap && index !== StepIndex.Cleanup;
         this.cleanupNeedsPriority = false;
         this.declarationPlayer = step.declarationPlayer?.(player) ?? null;
-        step.onStart?.(player);
+        if (player || index === StepIndex.Cleanup) step.onStart?.(player);
         if (!this.declarationPlayer && index !== StepIndex.Untap && index !== StepIndex.Cleanup)
-            this.pendingPriority = player;
+            this.pendingPriority = this.turnOrder()[0];
         const announce = () => gameEventManager.addEvent(new GameEvent_StepStart(player, index));
         if (this.hasPendingResolutionChoice) gameEventManager.continueResolution(announce);
         else announce();
@@ -737,7 +882,12 @@ export default class Game {
             return false;
 
         const actions: GameEvent[] = [];
+        // CR 800.4c: A later control change can uncover a departed default controller.
         for (const player of this.players) {
+            if (player.lossReason !== undefined)
+                actions.push(...player.battlefield.objects.map(card => new GameEvent_ChangeCardZone(card, this.exile)));
+        }
+        for (const player of this.remainingPlayers) {
             // CR 704.5a: Check life totals together with the other state-based actions.
             if (player.life <= 0)
                 actions.push(new GameEvent_LoseGame(player, GameLossReason.LifeTotal));
@@ -768,7 +918,7 @@ export default class Game {
             return false;
 
         if (this.pendingPriority || this.cleanupNeedsPriority) {
-            const player = this.pendingPriority ?? this.currentTurnPlayer();
+            const player = this.pendingPriority ?? this.turnOrder()[0];
             this.pendingPriority = null;
             this.cleanupNeedsPriority = false;
             this.setPriority(player);

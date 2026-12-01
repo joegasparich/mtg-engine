@@ -12,7 +12,7 @@ import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -119,6 +119,7 @@ describe("Verduran Enchantress", () => {
         stockLibrary(caster, 2);
         const enchantment = inHand("Fastbond");
         expect(game.stack.spellCast(caster, enchantment)).toBe(true);
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(3);
         passPriorityRound();
         game.pendingOptionChoice.submit(caster, 1);
@@ -932,11 +933,13 @@ test("Camouflage allows a giant to block two Basilisks and fires both blocking t
     game.pendingResolutionChoice.submit(opponent, [giant]);
     game.pendingResolutionChoice.submit(opponent, [giant]);
     expect(CombatManager.blockingCreatures.get(giant)).toEqual(new Set(attackers));
+    chooseTriggerOrder();
     expect(game.stack.objects).toHaveLength(2);
     for (const basilisk of attackers) moveTestCard(basilisk, caster.hand);
     passPriorityRound();
     passPriorityRound();
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    chooseTriggerOrder();
     expect(game.stack.objects).toHaveLength(2);
     passPriorityRound();
     expect(opponent.graveyard.objects.map(object => object.card)).toContain(giant.card);
@@ -1071,6 +1074,7 @@ describe("Fastbond", () => {
         permanent("Mountain");
         expect(game.stack.objects).toHaveLength(0);
         playLand("Forest");
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         expect(caster.life).toBe(20);
         moveTestCard(bond, caster.graveyard);

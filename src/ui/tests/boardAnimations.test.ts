@@ -1,3 +1,4 @@
+import * as drawing from "@ui/drawUtility";
 import { Container,Point,RenderLayer } from "pixi.js";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
@@ -27,7 +28,7 @@ vi.mock("@ui/UIRoot", () => ({
 function boardFixture() {
     Game.init();
     const owner = game.addPlayer([]);
-    const opponent = game.addPlayer([]);
+    const opponent = game.addPlayer([], "Maya");
     startMainPhase();
     const bear = () => addTestCard(cardData[GRIZZLY_BEARS], owner, owner.battlefield);
     const source = bear(), creature = bear();
@@ -40,6 +41,7 @@ function boardFixture() {
     Object.assign(uiRoot, {
         animations: queue, getCardView, showPlayerImpact,
         playerStatusPosition: () => new Point(400, 100),
+        getPileCardPosition: (): undefined => undefined,
         stackAbilityPosition: (): undefined => undefined, zonePosition: (): undefined => undefined,
         zoneAnimation: () => atPlayback(leave),
     });
@@ -184,7 +186,7 @@ test("simultaneous noncombat hits fly together to the final recipients and a pre
     expect(board.layer.children).toHaveLength(2);
     expect(showPlayerImpact).not.toHaveBeenCalled();
     queue.advance(280);
-    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "OpenAI · 19 life");
+    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "Maya · 19 life");
     expect(board.layer.children.map(ring => ring.x).sort((a, b) => a - b)).toEqual([110, 400]);
     queue.finish();
     expect(board.layer.children).toHaveLength(0);
@@ -284,4 +286,52 @@ test("casting with two Forests animates both mana taps and source highlights tog
         queue.advance(95);
         expect(views.map(view => view.angle)).toEqual([0, 0]);
     } finally { stop(); }
+});
+
+test("AI targeting shows every arrow for 500 ms of playback before continuing", async () => {
+    const { creature, source, sourceView, opponent, mount, queue, board } = boardFixture();
+    const target = mount(creature, 110);
+    const seat = new Container().addChild(new Container());
+    seat.position.set(420, 120);
+    Object.assign(uiRoot, { playerToUIPlayer: new Map([[opponent, { targetAnchor: seat }]]) });
+    const draw = vi.spyOn(drawing, "drawArrow");
+    queue.enqueue({ duration: 120, start: () => () => {} });
+    const done = vi.fn();
+    const finished = board.previewTargets(source, [creature, opponent]).then(done);
+    queue.advance(119);
+    expect(draw).not.toHaveBeenCalled();
+    queue.advance(1);
+    expect(board.layer.children).toHaveLength(2);
+    expect(draw.mock.calls.map(([, from, to]) => [from, to])).toEqual([
+        [sourceView.getGlobalPosition(), target.getGlobalPosition()], [sourceView.getGlobalPosition(), seat.getGlobalPosition()],
+    ]);
+    seat.position.set(290, 80);
+    queue.advance(499);
+    await Promise.resolve();
+    expect(draw.mock.lastCall[2]).toEqual(seat.getGlobalPosition());
+    expect(done).not.toHaveBeenCalled();
+    queue.advance(1);
+    await finished;
+    expect(done).toHaveBeenCalledOnce();
+    expect(board.layer.children).toHaveLength(0);
+});
+
+test("simultaneous attackers lunge toward their own defenders on opposite sides", () => {
+    const { source, sourceView, creature, opponent, mount, queue, board } = boardFixture();
+    const otherDefender = game.addPlayer([]);
+    const anchors = [new Container(), new Container()];
+    anchors[0].position.set(-400, 40);
+    anchors[1].position.set(800, 40);
+    Object.assign(uiRoot, { playerToUIPlayer: new Map([[opponent, { targetAnchor: anchors[0] }], [otherDefender, { targetAnchor: anchors[1] }]]) });
+    const secondView = mount(creature, 210);
+    board.batch([
+        { type: GameRecordType.Attacks, attacker: source, defender: opponent, combatNumber: 1 },
+        { type: GameRecordType.Attacks, attacker: creature, defender: otherDefender, combatNumber: 1 },
+    ]);
+    queue.advance(120);
+    expect(sourceView.animationOffset.x).toBeLessThan(-40);
+    expect(secondView.animationOffset.x).toBeGreaterThan(40);
+    queue.finish();
+    expect(sourceView.animationOffset.x).toBeCloseTo(0);
+    expect(secondView.animationOffset.x).toBeCloseTo(0);
 });

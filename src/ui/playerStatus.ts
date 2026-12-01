@@ -1,4 +1,6 @@
+import { viewingPlayer } from "./playerInput";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { game } from "@engine/Game";
 import type Player from "@engine/Player";
 import type { DecisionModel } from "~/ai/decisionModel.mjs";
 import { estimatedDecisionCostUSD,type DecisionUsage } from "~/ai/decisionUsage";
@@ -35,22 +37,21 @@ export function createDecisionUsageCounter() {
 
 export function playerStatusText(player: Player) {
     const counts = Array.from(player.counters, ([kind, count]) => `${count} × ${kind}`);
-    const name = player.id === 0 ? "You" : "OpenAI";
+    const four = game.players.length > 2;
+    const name = player === viewingPlayer() ? "You" : player.name;
+    if (player.lossReason !== undefined) return `${name} · eliminated`;
+    if (four) counts.unshift(`${player.hand.objects.length} in hand`);
     return [`${name} · ${player.life} life`, ...counts].join(" · ");
 }
 
 export function createPlayerStatusLabel(player: Player, schedule = (apply: () => void) => apply()) {
     const label = document.createElement("span");
     label.setAttribute("aria-live", "polite");
-    let lastLife: number;
-    let lastCounters: Player["counters"];
-
+    let previous: string;
     const refresh = () => {
-        const { life, counters } = player;
-        if (life === lastLife && counters === lastCounters) return;
-        lastLife = life;
-        lastCounters = counters;
         const text = playerStatusText(player);
+        if (text === previous) return;
+        previous = text;
         schedule(() => { label.textContent = text; });
     };
 

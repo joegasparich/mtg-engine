@@ -51,10 +51,10 @@ test("targeting keeps an arrow on every selected card and player while the curso
         mousePos.set(240, 180);
         source.position.set(70, 350);
         cardView.position.set(90, 45);
-        expect(endpoints()).toEqual([[240, 180], [90, 45], [200, 0]]);
+        expect(endpoints()).toEqual([[240, 180], [90, 45], [200, 22]]);
 
         picker.cardSelection.toggle(creature);
-        expect(endpoints()).toEqual([[240, 180], [200, 0]]);
+        expect(endpoints()).toEqual([[240, 180], [200, 22]]);
         picker.cardSelection.toggle(creature);
         clickPlayer(picker.playerAreas[0]);
         expect(submit).toHaveBeenCalledWith([opponent, creature, caster]);

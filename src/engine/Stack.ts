@@ -6,6 +6,7 @@ import { Ability,HardcodedSignals } from "@engine/abilities";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
 import { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager from "@engine/events/GameEventManager";
+import { type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
@@ -112,6 +113,7 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     queueTrigger(trigger: TriggeredStackAbility) {
+        if (trigger.controller.lossReason !== undefined) return;
         // CR 605.4a: Triggered mana abilities resolve immediately, including during a payment.
         if (trigger.ability.def.isManaAbility)
             trigger.resolve();
@@ -122,14 +124,35 @@ export class Stack extends Zone<Spell | StackAbility> {
     putWaitingTriggersOnStack(): boolean {
         if (!this.waitingTriggers.length)
             return false;
-        do {
-            const trigger = this.waitingTriggers.shift();
-            trigger.chooseTriggerTargets(() => {
-                this.onEnter(trigger);
-                if (trigger.targets.length)
-                    gameEventManager.records.publish([{ type: GameRecordType.TriggerTargetsChosen, trigger }], []);
-            });
-        } while (this.waitingTriggers.length && !game.hasPendingPlayerInput);
+        // CR 603.3b: Finish each controller's triggers in APNAP order before granting priority.
+        const batch = this.waitingTriggers.splice(0);
+        const groups = game.turnOrder().map(player => batch.filter(trigger => trigger.controller === player));
+        const next = () => {
+            while (groups.length && (!groups[0].length || groups[0][0].controller.lossReason !== undefined)) groups.shift();
+            const group = groups[0];
+            if (!group) return;
+            const put = (index: number) => {
+                const [trigger] = group.splice(index, 1);
+                if (trigger.controller.lossReason !== undefined) return gameEventManager.continueResolution(next);
+                trigger.chooseTriggerTargets(() => {
+                    if (trigger.controller.lossReason !== undefined) return;
+                    this.onEnter(trigger);
+                    if (trigger.targets.length)
+                        gameEventManager.records.publish([{ type: GameRecordType.TriggerTargetsChosen, trigger }], []);
+                });
+                gameEventManager.continueResolution(next);
+            };
+            if (group.length === 1) return put(0);
+            const choice: OptionChoice = {
+                kind: ResolutionChoiceKind.Option, player: group[0].controller, sourceName: "Triggered abilities",
+                prompt: "Choose the next ability to put on the stack. The last one added resolves first.",
+                options: group.map(trigger => `${trigger.source.displayName} #${trigger.source.id} · ${trigger.ability.getRulesText()} (#${trigger.id})`),
+                submit: (player, index) => game.submitResolutionChoice(choice, player,
+                    () => Number.isInteger(index) && index >= 0 && index < group.length, () => put(index)),
+            };
+            game.openResolutionChoice(choice);
+        };
+        next();
         return true;
     }
 

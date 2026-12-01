@@ -1,6 +1,6 @@
 import { CombatManager } from "@engine/CombatManager";
 import Player from "@engine/Player";
-import { DiscardCause,GameEvent_BeginBlockerDeclaration,GameEvent_CheckMaximumHandSize,GameEvent_Cleanup,GameEvent_DiscardCard,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
+import { DiscardCause,GameEvent_CheckMaximumHandSize,GameEvent_Cleanup,GameEvent_DiscardCard,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import { CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
 import { game } from "@engine/Game";
@@ -48,8 +48,7 @@ export class DeclareAttackersStep implements Step {
 
 export class DeclareBlockersStep implements Step {
     onStart() {
-        const defender = CombatManager.defendingPlayer;
-        if (defender) gameEventManager.performImmediate(new GameEvent_BeginBlockerDeclaration(defender));
+        CombatManager.beginNextBlockerDeclaration();
     }
 
     canConfirm(): boolean {
@@ -78,6 +77,10 @@ export class EndOfCombatStep implements Step {
 
 export class CleanupStep implements Step {
     onStart(player: Player): void {
+        if (!player) {
+            gameEventManager.performImmediate(new GameEvent_Cleanup(player));
+            return;
+        }
         const limit = new GameEvent_CheckMaximumHandSize(player);
         gameEventManager.checkEvent(limit);
         const excess = player.hand.objects.length - limit.limit;

@@ -35,7 +35,7 @@ export default class Player {
         this.graveyard,
     ];
 
-    constructor(id: number, deck: number[]) {
+    constructor(id: number, deck: number[], readonly name = `Player ${id}`) {
         this.id = id;
         for (const index of deck)
             this.library.onEnter(new CardObject(new Card(cardData[index], this)));

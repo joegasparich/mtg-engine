@@ -430,3 +430,39 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 }
 .keyword-reminders strong { display: block; color: #e3c58a; font-size: 14px; }
 .keyword-reminders p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; }
+
+.four-player .player-piles.right-seat { left: calc(50% + 8px); }
+.four-player .player-piles { gap: 6px; flex-wrap: wrap; max-width: 23vw; }
+.four-player .player-piles .pile-surface { width: clamp(24px, 3.5vw, 44px); }
+.four-player .player-status {
+    flex-basis: 100%;
+    font-size: clamp(10px, 1vw, 13px);
+    text-shadow: 0 1px 3px black;
+}
+.four-player .turn-controls { left: 25%; }
+.four-player .life-totals { max-height: 26vh; overflow-y: auto; pointer-events: auto; }
+.resolving-choice .new-match { visibility: visible; }
+
+.match-setup {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    background: radial-gradient(ellipse at top, #23494a, #0c232b 75%);
+}
+.match-setup form {
+    box-sizing: border-box;
+    width: min(24rem, calc(100% - 2rem));
+    margin: auto;
+    padding: 2rem;
+    background: #102c34;
+    border: 1px solid #54726d;
+    border-radius: 12px;
+    box-shadow: 0 14px 44px #0005;
+}
+.match-setup h1 { margin: 0 0 1.5rem; font-size: 1.6rem; }
+.match-setup label { display: grid; gap: .35rem; margin: .9rem 0; color: #c1dfd9; }
+.match-setup select { padding: .55rem; color: #ecf5f1; background: #13252d; border: 1px solid #54726d; border-radius: 6px; font: inherit; }
+.match-setup button { width: 100%; margin-top: .7rem; font: inherit; font-weight: 600; }

@@ -14,7 +14,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,ANCESTRAL_RECALL,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,type CardColour,type CardDef,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -1105,6 +1105,7 @@ describe("Lifetap", () => {
         expect(game.stack.objects).toHaveLength(0);
         gameEventManager.performSimultaneous([new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
         game.checkState();
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         passPriorityRound();
         passPriorityRound();
@@ -1795,6 +1796,22 @@ describe("Sea Serpent", () => {
         gameEventManager.addEvent(new GameEvent_TapCard(defendingIsland));
         attack.perform(caster);
         expect(CombatManager.attackingCreatures.get(serpent)).toBe(opponent);
+    });
+
+    test("a four-player attack can pick either opponent with an Island", () => {
+        const third = game.addPlayer([]);
+        const fourth = game.addPlayer([]);
+        for (const seat of [caster, third, fourth]) addTestCard(island, seat, seat.battlefield);
+        const serpent = addTestCard(def, caster, caster.battlefield);
+        stockLibrary(caster, 8);
+        startMainPhase();
+        game.goToStep(StepIndex.DeclareAttackers);
+        expect(CombatManager.potentialAttackTargetsFor(serpent)).toEqual([third, fourth]);
+        const attack = new PlayerActions.DeclareAttacker(serpent);
+        attack.perform(caster, [opponent]);
+        expect(CombatManager.attackingCreatures.has(serpent)).toBe(false);
+        attack.perform(caster, [fourth]);
+        expect(CombatManager.attackingCreatures.get(serpent)).toBe(fourth);
     });
 
     test("casts for {5}{U} without an Island and is sacrificed even if its controller gains an Island in response", () => {
@@ -2534,6 +2551,7 @@ describe("Vesuvan Doppelganger", () => {
         game.stack.resolveAll();
         game.pendingOptionChoice.submit(player, 0);
         upkeep(player);
+        chooseTriggerOrder();
         for (const choice of [bears, target])
             game.pendingTargeter.onTargeted([choice], player);
         expect(game.stack.objects).toHaveLength(2);

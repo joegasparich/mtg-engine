@@ -573,6 +573,7 @@ export class StackAbility extends GameObject {
 export class TriggeredStackAbility extends StackAbility {
     static create(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"] = {}): TriggeredStackAbility | undefined {
         // 603.4: Evaluate the condition against this occurrence, including its event inputs.
+        if (controller.lossReason !== undefined) return;
         const trigger = new TriggeredStackAbility(controller, ability.source, ability, signal, inputs);
         return trigger.ability.meetsConditions() ? trigger : undefined;
     }

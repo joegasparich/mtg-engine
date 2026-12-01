@@ -12,10 +12,11 @@ export class PlayerAction_DeclareAttacker extends PlayerAction<Permanent> {
         return `Declare ${this.object.name} as an attacker`;
     }
 
-    perform(player: Player, _targets?: ActionTarget[]) {
-        const defender = CombatManager.defendingPlayer;
-        if (!defender || !this.canEdit(player) || !CombatManager.canAttack(this.object, defender))
-            return;
+    perform(player: Player, targets?: ActionTarget[]) {
+        if (!this.canEdit(player)) return;
+        const choices = targets ?? CombatManager.potentialAttackTargetsFor(this.object);
+        const [defender] = choices;
+        if (choices.length !== 1 || !(defender instanceof Player) || !CombatManager.canAttack(this.object, defender)) return;
 
         gameEventManager.revision++;
         CombatManager.attackingCreatures.set(this.object, defender);

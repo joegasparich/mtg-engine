@@ -31,6 +31,7 @@ export enum GameEventType {
     CastSpell,
     CopySpell,
     CreateToken,
+    LeaveGame,
     CeaseToExist,
     StackAbilityChanged,
     ChangeCardZone,

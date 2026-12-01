@@ -168,3 +168,19 @@ test.each([0, 180])("the %i-degree battlefield keeps lands behind spaced permane
         expect(b.x - a.x).toBeGreaterThan(CARD_HEIGHT * a.scale.x);
     } finally { pixi.screen.width = width; }
 });
+
+test("each seat's battlefield accepts drops only inside its own quadrant after a resize", () => {
+    Game.init();
+    const sides = [0, 180, 180, 0].map(angle => new UIPlayer(game.addPlayer([]), new Point(), angle));
+    for (const [width, height] of [[1440, 900], [960, 640]]) {
+        sides.forEach(side => side.layoutSeat(width, height, true, 58));
+        for (const [i, side] of sides.entries()) {
+            const x = width * (i < 2 ? 0.25 : 0.75);
+            const bottom = i === 0 || i === 3;
+            expect(side.scale.x).toBeCloseTo(0.65 * 1.5);
+            expect(side.position).toMatchObject({ x, y: bottom ? height : 0 });
+            const drop = new Point(x, height * (bottom ? 0.54 : 0.46));
+            expect(sides.filter(player => player.battlefield.containsDrop(drop))).toEqual([side]);
+        }
+    }
+});

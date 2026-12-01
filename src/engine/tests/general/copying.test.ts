@@ -9,7 +9,7 @@ import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
 import { CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
@@ -83,6 +83,7 @@ test("a copied entry replacement applies before observers and the copied enters 
     game.pendingResolutionChoice.submit(player, [original]);
     expect(observe).toHaveBeenCalledOnce();
     expect(gameEventManager.records.thisTurn(GameRecordType.BecomesTapped)).toEqual([]);
+    chooseTriggerOrder();
     expect(game.stack.objects).toHaveLength(2);
     game.stack.resolveAll();
     expect(player.life).toBe(life + 2);

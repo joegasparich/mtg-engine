@@ -1,4 +1,4 @@
-import { Container,RenderLayer,Texture } from "pixi.js";
+import { Container,RenderLayer,Texture,TextureSource } from "pixi.js";
 import { change,faceDownCreature,Layer } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
 import type { Spell } from "@engine/GameObject";
@@ -12,7 +12,7 @@ import { WordKind } from "~/rulesWords";
 import { keywordRemindersFor } from "~/keywordReminders";
 import * as artwork from "@ui/cardFace";
 import { uiRoot } from "@ui/UIRoot";
-import UICard from "@ui/UICard";
+import UICard,{ CARD_WIDTH,HOVER_SCALE } from "@ui/UICard";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
@@ -30,7 +30,7 @@ test("copies of the same printed card share face loads only when their frames ma
     await Promise.all([printed, recoloured]);
 });
 
-test.each([0, 180])("the %i degree side previews upright and restores the card angle immediately", angle => {
+test.each([[0, 1], [180, 1], [0, 0.975], [180, 0.975]])("the %i degree seat at scale %f previews at duel size and restores its angle", (angle, scale) => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     try {
         Game.init();
@@ -38,11 +38,13 @@ test.each([0, 180])("the %i degree side previews upright and restores the card a
         startMainPhase();
         const side = new Container();
         side.angle = angle;
+        side.scale.set(scale);
         const card = side.addChild(new UICard(addTestCard(cardData[FOREST], player, player.hand)));
         card.layout(14, 0, -12);
         for (let i = 0; i < 100; i++) card.onRender(undefined);
         card.emit("pointerover", undefined);
-        card.onRender(undefined);
+        for (let i = 0; i < 100; i++) card.onRender(undefined);
+        expect(card.art.getBounds().width).toBeCloseTo(CARD_WIDTH * HOVER_SCALE);
         const hovered = card.art.getGlobalTransform();
         expect(Math.atan2(hovered.b, hovered.a)).toBeCloseTo(0);
         card.emit("pointerout", undefined);
@@ -192,5 +194,45 @@ test("only the viewing controller can inspect a hidden face and late artwork can
         perspective.mockRestore();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
+    }
+});
+
+test("a batched card texture remains bindable when damage clears and is released with its view", async () => {
+    const printed = new Texture({ source: new TextureSource() });
+    const live = new Texture({ source: new TextureSource() });
+    const source = live.source;
+    vi.stubGlobal("document", { createElement: () => ({}) });
+    vi.spyOn(Texture, "from").mockReturnValue(live);
+    try {
+        Game.init();
+        const player = game.addPlayer([]);
+        const bears = addTestCard(cardData.find(def => def.name === "Grizzly Bears"), player, player.battlefield);
+        const face = Object.assign(Object.create(artwork.CardFace.prototype), {
+            texture: printed, values: artwork.faceValues(bears.def), draw: vi.fn(),
+        });
+        vi.spyOn(artwork, "loadCardFace").mockResolvedValue(face);
+        const view = new Container().addChild(new UICard(bears));
+        await Promise.resolve();
+        bears.damageTaken = 1;
+        view.onRender(undefined);
+        expect(view.art.texture).toBe(live);
+
+        bears.damageTaken = 0;
+        view.onRender(undefined);
+        expect(view.art.texture).toBe(printed);
+        // Pixi can reuse a batch containing both the printed and the previously drawn live source.
+        expect(source.style.addressModeU).toBe(printed.source.style.addressModeU);
+        bears.damageTaken = 1;
+        view.onRender(undefined);
+        expect(view.art.texture).toBe(live);
+        expect(Texture.from).toHaveBeenCalledOnce();
+        view.destroy({ children: true });
+        expect(source.destroyed).toBe(true);
+        expect(printed.source.destroyed).toBe(false);
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+        printed.destroy(true);
+        if (!live.destroyed) live.destroy(true);
     }
 });

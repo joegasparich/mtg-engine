@@ -33,10 +33,9 @@ export class AbilityPart_Effect_GuardianAngel extends AbilityPart_Effect {
 
         // 116.2c and 400.7: The caster can pay repeatedly for the original recipient.
         ability.slate.SHIELD_AMOUNT = [1];
-        const name = recipient instanceof Player ? `Player ${recipient.id}` : recipient.name;
         game.registerSpecialActionUntilEndOfTurn({
             player: source.controller,
-            label: `Pay ${paymentCost} to prevent 1 damage to ${name}`,
+            label: `Pay ${paymentCost} to prevent 1 damage to ${recipient.name}`,
             ability,
         });
     }

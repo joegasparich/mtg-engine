@@ -9,7 +9,7 @@ import { CardType } from "~/defs";
 export enum TurnShortcut {
     SkipCombat = "Skip this combat",
     EndTurn = "End my turn",
-    EndTurnAndSkip = "End my turn and pass at the start of my opponent’s steps",
+    EndTurnAndSkip = "End my turn and pass at opponents’ step starts until my next turn",
 }
 
 type EndTurnPlan = { shortcut: TurnShortcut.EndTurn | TurnShortcut.EndTurnAndSkip; turn: number };
@@ -63,7 +63,8 @@ export function automaticTurnAction(game: Game, decision: PlayerDecision, plan: 
     if (game.turnNumber === plan.turn && game.currentTurnPlayer()?.id === decision.chooser) {
         // Confirm an empty attack only when legal. Required attacks and unfinished declarations still need a choice.
         if (game.declarationPlayer || game.isStepStartPriority) return endTurnAction(game, decision);
-    } else if (plan.shortcut === TurnShortcut.EndTurnAndSkip && game.turnNumber === plan.turn + 1
+    } else if (plan.shortcut === TurnShortcut.EndTurnAndSkip && game.turnNumber > plan.turn
+        && game.players[decision.chooser].lastTurnStartedAt === plan.turn
         && game.currentTurnPlayer()?.id !== decision.chooser && game.isStepStartPriority) {
         const index = decision.options.findIndex(option => option.kind === ActionKind.Pass);
         return index >= 0 ? index : undefined;

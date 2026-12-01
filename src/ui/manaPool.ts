@@ -1,5 +1,6 @@
 import { CanvasSource,Sprite,Texture } from "pixi.js";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { viewingPlayer } from "./playerInput";
 import { ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { cardTextRuns,drawCardSymbol,symbolNames } from "./cardSymbols";
@@ -19,7 +20,7 @@ export function createManaPoolDisplay(player: Player, seatAngle: number) {
     const status = document.createElement("div");
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
-    status.setAttribute("aria-label", seatAngle === 0 ? "Your mana pool" : "Opponent’s mana pool");
+    status.setAttribute("aria-label", player === viewingPlayer() ? "Your mana pool" : `${player.name}’s mana pool`);
     document.body.append(status);
 
     let previous: string;

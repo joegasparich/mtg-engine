@@ -9,7 +9,7 @@ import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
 
 const bear = cardData[GRIZZLY_BEARS];
@@ -108,6 +108,7 @@ test("a damage trigger reads both slate selections and captures each matching so
     slate.SOURCES = [];
     slate.RECIPIENTS = [];
     gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 1));
+    chooseTriggerOrder();
     expect(game.stack.objects).toMatchObject([
         { ability: { slate: { HIT: [creature] } } },
         { ability: { slate: { HIT: [owner] } } },

@@ -26,6 +26,8 @@ export class AbilityPart_Effect_PayAnyMana extends AbilityPart_Effect {
                 this.ability.fireSignal(this.outSignal);
         };
 
+        if (player.lossReason !== undefined) return finish(0);
+
         // CR 608.2g: Include mana abilities available during the payment.
         const max = game.infiniteMana ? Number.MAX_SAFE_INTEGER
             : ManaPaymentSelection.forAutoPay(player).upperManaBound().total;

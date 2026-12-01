@@ -2,14 +2,16 @@ import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { decisionsMiddleware } from "../../server/decisions.mjs";
 import Game,{ game } from "@engine/Game";
+import playerActionManager from "@engine/actions/PlayerActionManager";
+import { CombatManager } from "@engine/CombatManager";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 import { SubjectKind } from "@engine/PlayerObservation";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,BASIC_DECK,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { actionMenu,setHumanPlayer,viewingPlayer } from "@ui/playerInput";
 import { cardData } from "~/index";
-import { DecisionModel,dynamicModel,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,type DecisionExplanation } from "./decisionModel.mjs";
 import { DecisionsPlayer } from "./decisionsPlayer";
 import { prepareOpenAIDecision } from "./openaiDecisions";
 
@@ -152,7 +154,7 @@ test("target selection identifies the active ability on a card with several abil
     if (decision.kind !== DecisionKind.Actions) throw new Error("Expected priority");
     const activate = decision.options.findIndex(o => o.source === ship.id && o.kind === ActionKind.Activate);
     expect(game.submitDecision(player, decision.id, activate)).toBe(true);
-    const { instructions } = prepareOpenAIDecision(game, player.id, game.currentDecision(player).id, { selection: dynamicModel }).request.questions[0];
+    const { instructions } = prepareOpenAIDecision(game, player.id, game.currentDecision(player).id, { mode: AIMode.Dynamic }).request.questions[0];
     expect(instructions).toMatch(/^Choose 1 target for Pirate Ship\. .*deals 1 damage to any target/);
     expect(instructions).not.toContain("sacrifice");
 });
@@ -307,7 +309,7 @@ test("failed requests pause until retry, and local forced choices skip the netwo
     await controller.tick();
     expect(send).toHaveBeenCalledTimes(2);
     expect(assignment).toHaveBeenLastCalledWith([2, 1]);
-    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Decisions);
+    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Luna);
 });
 
 test("a stale remote choice never acts for the next chooser", async () => {
@@ -324,7 +326,7 @@ test("a stale remote choice never acts for the next chooser", async () => {
     finish.resolve({ answers: [], usage });
     await waiting;
     expect(game.currentDecision(human).id).toBe(next.id);
-    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Decisions);
+    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Luna);
 });
 
 async function relayDecision(request: unknown, send: typeof fetch, key = "test-key", origin = "http://localhost:5173", host = "localhost:5173") {
@@ -341,7 +343,7 @@ test("the local relay supplies the server credential and returns the answers and
     const request = { model: "gpt-6-luna", prompt_cache_options: { mode: "explicit", ttl: "30m" }, input: ["Game board"], questions: [{ type: "choice" }] };
     const send = vi.fn<typeof fetch>(async () => Response.json({ model: "gpt-6-luna", answers: [], usage }));
     const invoke = async (key: string, origin = "http://localhost:5173", host = "localhost:5173") => {
-        return relayDecision(request, send, key, origin, host);
+        return relayDecision({ ...request, api: AIMode.Decisions }, send, key, origin, host);
     };
     expect((await invoke("")).writeHead).toHaveBeenCalledWith(503, expect.anything());
     expect((await invoke("test-key", "https://other.example")).writeHead).toHaveBeenCalledWith(403, expect.anything());
@@ -354,13 +356,12 @@ test("the local relay supplies the server credential and returns the answers and
     }));
 });
 
-test("accepted explanations follow the AI across decisions and failed attempts stay out of the next request", async () => {
+test.each(Object.values(DecisionModel))("%s uses Responses and carries accepted explanations across decisions", async model => {
     const { ai } = table();
     const explain = vi.fn();
     const onScratchpadChange = vi.fn();
     const meter = vi.fn();
     const status = vi.fn();
-    const model = DecisionModel.Responses;
     const replies = [
         { option: 2, reason: "Save the mana.", scratchpad: "Hold removal for their end step." }, { option: 99, reason: "Invalid move.", scratchpad: "Bad plan." },
         { option: 1, reason: "The opponent is tapped out.", scratchpad: null }, { option: 1, reason: "Press the advantage.", scratchpad: "" }, { option: 1, reason: "Develop the board.", scratchpad: null },
@@ -392,7 +393,7 @@ test("accepted explanations follow the AI across decisions and failed attempts s
         return JSON.parse(reply.end.mock.lastCall[0]);
     };
     const controller = new DecisionsPlayer(game, ai.id, send, status, {
-        getModel: () => model, onExplanation: explain, recordUsage: meter, onScratchpadChange,
+        getMode: () => AIMode.Responses, getResponsesModel: () => model, onExplanation: explain, recordUsage: meter, onScratchpadChange,
     });
     const ask = () => game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     ask();
@@ -415,7 +416,7 @@ test("accepted explanations follow the AI across decisions and failed attempts s
     expect(entries[0]).toMatchObject({ step: "Main", source: "Test", prompt: "Act?", choice: "2. Yes" });
 
     ask();
-    await new DecisionsPlayer(game, ai.id, send, status, { getModel: () => model }).tick();
+    await new DecisionsPlayer(game, ai.id, send, status, { getMode: () => AIMode.Responses, getResponsesModel: () => model }).tick();
     expect(histories.at(-1)).toEqual([]);
     expect(plans).toEqual(["", ...Array(3).fill("Hold removal for their end step."), ""]);
 });
@@ -431,15 +432,15 @@ test("Dynamic hands a choice to Responses once, retries Responses, and starts th
     const send = vi.fn(async (request: Request) => {
         const q = request.questions[0];
         const escalate = q.choices.find(c => c.value.endsWith(". Think harder"));
-        if (request.model === DecisionModel.Responses && failResponses) {
+        if (request.model === DecisionModel.Sol && failResponses) {
             failResponses = false;
             throw new Error("Try again");
         }
-        const choice = request.model === DecisionModel.Decisions && !picked.mock.calls.length ? escalate : q.choices[0];
+        const choice = request.model === DecisionModel.Luna && !picked.mock.calls.length ? escalate : q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: choice.value,
-            reason: request.model === DecisionModel.Responses ? "Save the card." : undefined }], usage };
+            reason: request.model === DecisionModel.Sol ? "Save the card." : undefined }], usage };
     });
-    const controller = new DecisionsPlayer(game, ai.id, send, status, { getModel: () => dynamicModel, recordUsage: meter, onExplanation: explain });
+    const controller = new DecisionsPlayer(game, ai.id, send, status, { getMode: () => AIMode.Dynamic, recordUsage: meter, onExplanation: explain });
     ask();
     const id = game.currentDecision(ai).id;
     await controller.tick();
@@ -454,7 +455,7 @@ test("Dynamic hands a choice to Responses once, retries Responses, and starts th
     ask();
     await controller.tick();
     const requests = send.mock.calls.map(([request]) => request);
-    expect(requests.map(r => r.model)).toEqual([DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Decisions]);
+    expect(requests.map(r => r.model)).toEqual([DecisionModel.Luna, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Luna]);
     const [first, delegated, retry, next] = requests;
     const firstQuestion = first.questions[0];
     expect(firstQuestion.instructions).toContain(`Prefer "${firstQuestion.choices.at(-1).value}"`);
@@ -465,7 +466,7 @@ test("Dynamic hands a choice to Responses once, retries Responses, and starts th
     expect(delegated.input).toEqual(first.input);
     expect(retry).toEqual(delegated);
     expect(next.input[1].content[1].data.previousChoices).toEqual([explain.mock.calls[0][0]]);
-    expect(meter.mock.calls.map(([, model]) => model)).toEqual([DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Decisions]);
+    expect(meter.mock.calls.map(([, model]) => model)).toEqual([DecisionModel.Luna, DecisionModel.Sol, DecisionModel.Luna]);
 
     const source = addTestCard(def("Hill Giant"), ai, ai.battlefield);
     game.requestCombatDamageChoice({ player: ai, source, recipients: [source, ai], total: 3 }, false, a => a[0] === 2, picked);
@@ -479,7 +480,7 @@ test("a stale Think harder reply never escalates the next decision", async () =>
     const ask = () => game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     const pending = Promise.withResolvers<Answers>();
     const send = vi.fn((_request: Request) => pending.promise);
-    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getModel: () => dynamicModel });
+    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getMode: () => AIMode.Dynamic });
     ask();
     const waiting = controller.tick();
     const q = send.mock.lastCall[0].questions[0];
@@ -488,7 +489,7 @@ test("a stale Think harder reply never escalates the next decision", async () =>
     pending.resolve({ answers: [{ type: "choice", name: q.name, choice: q.choices.at(-1).value }] });
     await waiting;
     await controller.tick();
-    expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Decisions, DecisionModel.Decisions]);
+    expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Luna, DecisionModel.Luna]);
 });
 
 test("Dynamic lets Responses assign and confirm attackers and blockers, even after End my turn", async () => {
@@ -508,7 +509,7 @@ test("Dynamic lets Responses assign and confirm attackers and blockers, even aft
             ?? q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
     });
-    const options = { getModel: (): typeof dynamicModel => dynamicModel };
+    const options = { getMode: (): typeof AIMode.Dynamic => AIMode.Dynamic };
     const attackAI = new DecisionsPlayer(game, attacker.id, send, vi.fn(), options);
     const blockAI = new DecisionsPlayer(game, defender.id, send, vi.fn(), options);
 
@@ -529,7 +530,7 @@ test("Dynamic lets Responses assign and confirm attackers and blockers, even aft
     expect(prompts[3]).toMatch(/^Assign blockers/);
     expect(prompts[5]).not.toContain("Assign blockers");
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([
-        DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Decisions,
+        DecisionModel.Luna, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Luna,
     ]);
 });
 
@@ -541,12 +542,12 @@ test("a creature without a legal attack does not send Dynamic to Responses", asy
         const q = request.questions[0];
         return { answers: [{ type: "choice", name: q.name, choice: q.choices[0].value }] };
     });
-    await new DecisionsPlayer(game, human.id, send, vi.fn(), { getModel: () => dynamicModel }).tick();
-    expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Decisions]);
+    await new DecisionsPlayer(game, human.id, send, vi.fn(), { getMode: () => AIMode.Dynamic }).tick();
+    expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Luna]);
 });
 
 test("Responses uses Decisions for combat windows and damage, and can take back the same choice", async () => {
-    const model = DecisionModel.Responses;
+    const model = DecisionModel.Sol;
     const { human, ai } = table();
     game.infiniteMana = true;
     const bear = addTestCard(def("Grizzly Bears"), human, human.battlefield);
@@ -562,7 +563,7 @@ test("Responses uses Decisions for combat windows and damage, and can take back 
         return { answers: [{ type: "choice", name: q.name, choice: choice.value,
             scratchpad: request.model === model ? note : undefined, reason: request.model === model ? "Hold mana." : undefined }], usage };
     });
-    const controller = new DecisionsPlayer(game, human.id, send, vi.fn(), { getModel: () => model });
+    const controller = new DecisionsPlayer(game, human.id, send, vi.fn(), { getMode: () => AIMode.Responses, getResponsesModel: () => model });
     await controller.tick();
     const first = send.mock.lastCall[0];
     expect(first.model).toBe(model);
@@ -572,7 +573,7 @@ test("Responses uses Decisions for combat windows and damage, and can take back 
     const id = game.currentDecision(human).id;
     await controller.tick();
     const cheap = send.mock.lastCall[0];
-    expect(cheap.model).toBe(DecisionModel.Decisions);
+    expect(cheap.model).toBe(DecisionModel.Luna);
     expect(cheap.input[1].content[1].data.scratchpad).toBe(note);
     expect(game.currentDecision(human).id).toBe(id);
     await controller.tick();
@@ -590,18 +591,18 @@ test("Responses uses Decisions for combat windows and damage, and can take back 
 
     game.goToStep(StepIndex.EndOfCombat);
     await controller.tick();
-    expect(send.mock.lastCall[0].model).toBe(DecisionModel.Decisions);
+    expect(send.mock.lastCall[0].model).toBe(DecisionModel.Luna);
     game.goToStep(StepIndex.SecondMain);
     await controller.tick();
     expect(send.mock.lastCall[0].model).toBe(model);
     const source = addTestCard(def("Hill Giant"), human, human.battlefield);
     game.requestCombatDamageChoice({ player: human, source, recipients: [source, ai], total: 3 }, false, () => true, () => {});
     await controller.tick();
-    expect(send.mock.lastCall[0].model).toBe(DecisionModel.Decisions);
+    expect(send.mock.lastCall[0].model).toBe(DecisionModel.Luna);
     expect(send.mock.lastCall[0].questions[0].choices.at(-1).value).toContain("Think harder");
 });
 
-test("the AI waits for the human's final hand, then evaluates its own redraw and bottom choice", async () => {
+test("the AI evaluates its own redraw and bottom choice alongside the human", async () => {
     Game.init();
     const deck = (name: string) => Array<number>(12).fill(cardData.indexOf(def(name)));
     const human = game.addPlayer(deck("Mountain"));
@@ -619,9 +620,8 @@ test("the AI waits for the human's final hand, then evaluates its own redraw and
     await opponent.tick();
     game.submitDecision(human, game.currentDecision(human).id, 0);
     await opponent.tick();
-    expect(send).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(3);
     game.submitDecision(human, game.currentDecision(human).id, [0]);
-    for (let n = 0; n < 3; n++) await opponent.tick();
     expect(send).toHaveBeenCalledTimes(3);
     const requests = send.mock.calls.map(([request]) => request);
     for (const request of requests) {
@@ -634,3 +634,93 @@ test("the AI waits for the human's final hand, then evaluates its own redraw and
     expect(ai.hand.objects).toHaveLength(6);
     expect(game.currentStepIndex).not.toBe(StepIndex.OpeningHand);
 });
+
+test.each([false, true])("all bot opening requests overlap and stay private (bots only: %s)", async botsOnly => {
+    Game.init();
+    const seats = ["Plains", "Island", "Mountain", "Forest"].map(name =>
+        game.addPlayer(Array(16).fill(cardData.indexOf(def(name)))));
+    setHumanPlayer(botsOnly ? null : seats[0]);
+    game.startGame({ allowAutoSkip: false, mulligans: true });
+    const bots = botsOnly ? seats : seats.slice(1);
+    const release: (() => void)[] = [];
+    const send = vi.fn(async (request: Request) => {
+        await new Promise<void>(resolve => release.push(resolve));
+        const q = request.questions[0];
+        return { answers: [{ type: "choice", name: q.name, choice: q.choices[0].value }] };
+    });
+    const controllers = bots.map(player => new DecisionsPlayer(game, player.id, send, vi.fn()));
+    const ticks = controllers.map(controller => controller.tick());
+    await Promise.all(controllers.map(controller => controller.tick()));
+    expect(send).toHaveBeenCalledTimes(bots.length);
+    expect(viewingPlayer()).toBe(botsOnly ? null : seats[0]);
+    for (const [i, player] of bots.entries()) {
+        const zones: { id: number; hand?: { name: string }[] }[] = JSON.parse(send.mock.calls[i][0].input[1].content[0].text).cardZones;
+        expect(zones.filter(zone => zone.hand).map(zone => zone.id)).toEqual([player.id]);
+        expect(zones[player.id].hand.map(card => card.name)).toEqual(player.hand.objects.map(card => card.name));
+    }
+    const first = game.currentDecision(seats[0]).id;
+    for (let i = bots.length - 1; i >= 0; i--) {
+        release[i]();
+        await ticks[i];
+    }
+    if (!botsOnly) {
+        expect(game.currentStepIndex).toBe(StepIndex.OpeningHand);
+        expect(game.submitDecision(seats[0], first, 0)).toBe(true);
+    } else {
+        expect(actionMenu()).toBeUndefined();
+    }
+    expect(game.currentStepIndex).toBe(StepIndex.Untap);
+});
+
+test("four bots finish a match while the spectator has no active seat", async () => {
+    Game.init();
+    const land = cardData.indexOf(def("Forest"));
+    const seats = ["Maya", "Felix", "Nora", "Theo"].map((name, i) => game.addPlayer(Array(7 + i).fill(land), name));
+    setHumanPlayer(null);
+    const send = async (request: Request) => {
+        const q = request.questions[0];
+        const choice = q.choices.find(option => option.value.includes("Pass priority")) ?? q.choices[0];
+        return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
+    };
+    const bots = seats.map(seat => new DecisionsPlayer(game, seat.id, send, vi.fn()));
+    game.startGame({ allowAutoSkip: true, mulligans: true });
+    for (let frame = 0; frame < 200 && !game.isOver; frame++) {
+        expect(actionMenu()).toBeUndefined();
+        await Promise.all(bots.map(bot => bot.tick()));
+    }
+    expect(game.isOver).toBe(true);
+    expect(game.remainingPlayers).toEqual([seats[3]]);
+});
+
+test.each(["Lightning Bolt", "Prodigal Sorcerer", "Grizzly Bears"])(
+    "%s waits for its target arrow before committing the bot choice", async name => {
+        Game.init();
+        const seats = ["Maya", "Felix", "Nora", "Theo"].map(player => game.addPlayer(BASIC_DECK, player));
+        const [bot, , defender] = seats;
+        setHumanPlayer(null);
+        const attacking = name === "Grizzly Bears";
+        const source = addTestCard(def(name), bot, name === "Lightning Bolt" ? bot.hand : bot.battlefield);
+        game.infiniteMana = true;
+        startMainPhase();
+        if (attacking) game.goToStep(StepIndex.DeclareAttackers);
+        else playerActionManager.getCardActions(source, bot)[0].perform(bot);
+        const wait = Promise.withResolvers<void>();
+        const preview = vi.fn(() => wait.promise);
+        const send = vi.fn(async (request: Request) => {
+            const q = request.questions[0];
+            return { answers: [{ type: "choice", name: q.name, choice: q.choices.find(c => c.value.includes(defender.name)).value }] };
+        });
+        const controller = new DecisionsPlayer(game, bot.id, send, vi.fn(), { previewTargets: preview });
+        const id = game.currentDecision(bot).id;
+        const playing = controller.tick();
+        await Promise.resolve();
+        expect(preview).toHaveBeenCalledExactlyOnceWith(source, [defender]);
+        expect(game.currentDecision(bot).id).toBe(id);
+        await controller.tick();
+        expect(send).toHaveBeenCalledOnce();
+        wait.resolve();
+        await playing;
+        expect(game.currentDecision(bot)?.id).not.toBe(id);
+        if (attacking) expect([...CombatManager.attackingCreatures]).toEqual([[source, defender]]);
+        else expect(game.stack.objects.at(-1).targets).toEqual([defender]);
+    });

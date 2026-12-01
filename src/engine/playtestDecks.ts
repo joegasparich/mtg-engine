@@ -378,8 +378,8 @@ function buildDeck(cards: Record<string, number>): number[] {
     });
 }
 
-export function chooseStartingDecks(): [number[], number[]] {
+export function chooseStartingDecks(count: 2 | 4): number[][] {
     const decks = [...decklists];
     shuffleArray(decks);
-    return [buildDeck(decks[0]), buildDeck(decks[1])];
+    return decks.slice(0, count).map(buildDeck);
 }

@@ -56,6 +56,8 @@ export default class UICard extends PIXI.Container {
     private originalFace?: PIXI.Sprite;
     private printedImage?: CardFace;
     private displayedValues?: ReturnType<typeof faceValues>;
+    // Pixi can keep a source in a cached draw batch after a sprite switches textures.
+    // Reuse this canvas for the lifetime of the card view.
     private liveTexture?: PIXI.Texture;
     private counterLabel?: PIXI.Text;
     private displayedCounters?: CardObject["counters"];
@@ -66,10 +68,17 @@ export default class UICard extends PIXI.Container {
     private hovered = false;
     private motion = 0.65;
     private combatRole: 'attack' | 'block' | null = null;
-    private combatTarget: UICard | undefined;
+    private combatTarget?: PIXI.Container;
     private combatColour?: number | null;
     private readonly paymentDrags = new Set<UICard>();
     private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean; clearDropHighlight?: () => void; manaSources?: UICard[] };
+
+    layoutTargetPreview() {
+        const x = Math.max(CARD_WIDTH / 2 + 6, pixi.screen.width * 0.22);
+        const y = pixi.screen.height / 2;
+        this.layout(x, y);
+        this.position.set(x, y);
+    }
 
     public layout(x: number, y: number, angle = 0) {
         this.resting = { x, y, angle };
@@ -118,7 +127,13 @@ export default class UICard extends PIXI.Container {
         this.on('pointerover', () => this.setHovered(true));
         this.on('pointerout', () => this.setHovered(false));
         this.on("removed", () => this.clearPreview());
-        this.on("destroyed", () => this.reminders.hide());
+        this.once("destroyed", () => {
+            this.reminders.hide();
+            this.stopWatchingPermanent?.();
+            if (this.art.texture === this.liveTexture) this.art.texture = PIXI.Texture.EMPTY;
+            this.liveTexture?.destroy(true);
+            this.liveTexture = undefined;
+        });
         this.on('pointerdown', this.onMouseDown);
         this.on('pointerup', this.onMouseUp);
         this.on('pointerupoutside', this.onMouseUpOutside);
@@ -206,7 +221,7 @@ export default class UICard extends PIXI.Container {
     }
 
     private get hideFace() {
-        if (uiRoot?.showOpponentHand && uiRoot.viewingPlayer && this.appearance.zone === ZoneKind.Hand) return false;
+        if (uiRoot?.showOpponentHand && this.appearance.zone === ZoneKind.Hand) return false;
         return this.concealed;
     }
 
@@ -218,8 +233,6 @@ export default class UICard extends PIXI.Container {
                 this.face = undefined;
                 this.printedImage = undefined;
                 this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
-                this.liveTexture?.destroy(true);
-                this.liveTexture = undefined;
                 this.copyIcon?.destroy();
                 this.originalFace?.destroy();
                 this.copyIcon = undefined;
@@ -241,8 +254,6 @@ export default class UICard extends PIXI.Container {
             if (this.face !== face) {
                 this.printedImage = undefined;
                 this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
-                this.liveTexture?.destroy(true);
-                this.liveTexture = undefined;
             }
             this.face = face;
             this.frame = key;
@@ -344,8 +355,6 @@ export default class UICard extends PIXI.Container {
         this.displayedValues = values;
         if (sameFace(image.values, values)) {
             this.art.texture = image.texture;
-            this.liveTexture?.destroy(true);
-            this.liveTexture = undefined;
             return;
         }
         if (!this.liveTexture) {
@@ -407,7 +416,8 @@ export default class UICard extends PIXI.Container {
                     / ((copyPreview ? 2 : 1) * CARD_WIDTH),
                 (pixi.screen.height - 2 * PREVIEW_MARGIN) / CARD_HEIGHT)
             : HOVER_SCALE;
-        const boardScale = group?.scale.x ?? 1;
+        const transform = preview ? this.getGlobalTransform() : undefined;
+        const boardScale = transform ? Math.hypot(transform.a, transform.b) : 1;
         const size = (preview ? previewScale / boardScale : 1) * this.motion;
         this.art.width += (CARD_WIDTH * size - this.art.width) * ease;
         this.art.height += (CARD_HEIGHT * size - this.art.height) * ease;
@@ -434,8 +444,7 @@ export default class UICard extends PIXI.Container {
             this.artwork.x += (lift * sin - this.artwork.x) * ease;
             this.artwork.y += (lift * cos - this.artwork.y) * ease;
         }
-        if (preview) {
-            const transform = this.getGlobalTransform();
+        if (transform) {
             this.artwork.rotation = -Math.atan2(transform.b, transform.a);
         } else {
             this.artwork.rotation = 0;
@@ -494,7 +503,7 @@ export default class UICard extends PIXI.Container {
         }
     }
 
-    public setCombatDisplay(role: 'attack' | 'block' | null, colour?: number | null, target?: UICard) {
+    public setCombatDisplay(role: 'attack' | 'block' | null, colour?: number | null, target?: PIXI.Container) {
         this.combatRole = role;
         this.combatTarget = target;
         this.combatColour = colour;

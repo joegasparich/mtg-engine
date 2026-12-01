@@ -15,8 +15,13 @@ export function subject(target: ActionTarget) {
     return { kind: target instanceof Player ? SubjectKind.Player : SubjectKind.Object, id: target.id };
 }
 
+export function targetName(target: ActionTarget) {
+    if (target instanceof Player) return target.name;
+    return target instanceof CardObject ? target.displayName : "Stack ability";
+}
+
 function publicTarget(target: ActionTarget) {
-    if (target instanceof Player) return { ...subject(target), name: `Player ${target.id}` };
+    if (target instanceof Player) return { ...subject(target), name: target.name };
     if (!target.zone || target.zone.kind === ZoneKind.Hand || target.zone.kind === ZoneKind.Library)
         return { name: "Unknown object" };
     const name = target instanceof StackAbility ? "Stack ability" : target instanceof CardObject ? target.displayName : undefined;
@@ -92,9 +97,9 @@ export function observeGame(game: Game, viewer: Player) {
         recentPublicActions: structuredClone(game.recentPublicActions),
         viewer: viewer.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
         priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
-        chooser: game.decisionPlayer?.id, isOver: game.isOver,
+        chooser: game.hasDecisionFor(viewer) ? viewer.id : game.decisionPlayer?.id, isOver: game.isOver,
         players: game.players.map(player => ({
-            id: player.id, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
+            id: player.id, name: player.name, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
             manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
             hand: canInspect(game, viewer, player) ? player.hand.objects.map(card) : undefined,
             battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),

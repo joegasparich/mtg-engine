@@ -17,6 +17,19 @@
     <link rel="stylesheet" href="/src/index.css">
   </head>
   <body>
+    <main class="match-setup">
+      <form id="match-setup">
+        <h1>Set up a game</h1>
+        <label>Players
+          <select name="players"><option value="2">2 players</option><option value="4">4 players</option></select>
+        </label>
+        <label>Game mode
+          <select name="mode"><option value="play">Play against bots</option><option value="spectate">Bots only</option></select>
+        </label>
+        <div id="ai-settings"></div>
+        <button type="submit">Start game</button>
+      </form>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

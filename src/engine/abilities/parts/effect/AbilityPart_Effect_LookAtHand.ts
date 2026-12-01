@@ -16,7 +16,7 @@ export class AbilityPart_Effect_LookAtHand extends AbilityPart_Effect {
 
         // CR 701.20e: Only the instructed player looks, and the cards stay in their zone.
         game.requestResolutionChoice({
-            player: viewer, sourceName: this.ability.source.name, prompt: `Player ${owner.id}’s hand`,
+            player: viewer, sourceName: this.ability.source.name, prompt: `${owner.name}’s hand`,
             options: [...owner.hand.objects], count: 0, presentation: CardChoicePresentation.Look,
             lookAtOptions: true, visibility: CardChoiceVisibility.Private,
         }, () => {});

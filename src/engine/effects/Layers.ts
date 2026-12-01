@@ -246,7 +246,11 @@ export class LayerSystem {
             const before = this.state(object);
             const state = { ...before };
             for (const instruction of instructions) {
+                const previousController = state.controller;
                 instruction.operation(state, ...instruction.operands);
+                // CR 800.4a–b: Control effects granting control to a departed seat end.
+                if (layer === Layer.Control && state.controller?.lossReason !== undefined)
+                    state.controller = previousController;
                 if (state.prohibitedAbilities?.length)
                     state.abilities = state.abilities.filter(ability => !state.prohibitedAbilities.some(matches => matches(ability)));
             }

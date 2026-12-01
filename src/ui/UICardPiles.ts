@@ -208,7 +208,7 @@ export class UICardPiles {
             if (!targeter) {
                 item.append(image);
                 if (pile.zone instanceof Exile)
-                    item.append(`Owner: Player ${card.owner.id}`);
+                    item.append(`Owner: ${card.owner.name}`);
                 return item;
             }
 

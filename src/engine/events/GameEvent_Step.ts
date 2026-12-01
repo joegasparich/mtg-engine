@@ -152,7 +152,7 @@ export class GameEvent_StepStart extends GameEvent {
         this.player = player;
         this.stepIndex = stepIndex;
 
-        this.label = `Player ${this.player.id} entered step ${Step.toString(this.stepIndex)}`;
+        this.label = `${this.player ? `Player ${this.player.id}` : "Table"} entered step ${Step.toString(this.stepIndex)}`;
     }
 }
 
@@ -168,7 +168,7 @@ export class GameEvent_StepEnd extends GameEvent {
         this.player = player;
         this.stepIndex = step;
 
-        this.label = `Player ${this.player.id} exited step ${Step.toString(this.stepIndex)}`;
+        this.label = `${this.player ? `Player ${this.player.id}` : "Table"} exited step ${Step.toString(this.stepIndex)}`;
     }
 }
 

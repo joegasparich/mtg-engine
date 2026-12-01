@@ -106,6 +106,10 @@ export class BattlefieldCardGroup extends Container<UICard> {
 }
 
 export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
+    areaWidth?: number;
+    areaDepth?: number;
+    private get widthAvailable() { return this.areaWidth ?? pixi.screen.width; }
+    private get depthAvailable() { return this.areaDepth ?? pixi.screen.height / 2; }
     private handInset = CARD_HEIGHT + 30;
     private handHalfWidth = CARD_WIDTH / 2;
 
@@ -114,11 +118,11 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
     }
 
     private get rowStart() {
-        return Math.min(this.handInset + 16, pixi.screen.height * 0.36);
+        return Math.min(this.handInset + 16, this.depthAvailable * 0.72);
     }
 
     private get flankInnerX() {
-        return Math.min(this.handHalfWidth + 12, pixi.screen.width * 0.40);
+        return Math.min(this.handHalfWidth + 12, this.widthAvailable * 0.40);
     }
 
     private get flankOuterY() {
@@ -127,8 +131,8 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
     }
 
     private get dropArea() {
-        const halfWidth = pixi.screen.width / 2;
-        const front = -pixi.screen.height / 2;
+        const halfWidth = this.widthAvailable / 2;
+        const front = -this.depthAvailable;
         const back = -this.flankOuterY;
         const x = this.flankInnerX;
         const y = -this.rowStart;
@@ -171,7 +175,7 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
         if (start)
             this.toLocal(start, null, group.position);
         else
-            group.position.set(pixi.screen.width * 0.35, -200);
+            group.position.set(this.widthAvailable * 0.35, -200);
 
         if (drop) this.placeInRow(group, this.toLocal(drop).x);
         else this.updatePositions();
@@ -218,7 +222,7 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
         }
 
         // Reserve the full width of a tapped land at the screen edge.
-        const outerCenter = Math.max(0, pixi.screen.width / 2 - 16 - CARD_HEIGHT / 2);
+        const outerCenter = Math.max(0, this.widthAvailable / 2 - 16 - CARD_HEIGHT / 2);
         const auraHeight = (Math.max(...lands.map(group => group.children.length)) - 1) * AURA_TITLE_OFFSET;
         const y = -Math.max(CARD_HEIGHT / 2, this.flankOuterY + 1, this.rowStart - CARD_HEIGHT / 2 - auraHeight);
         flanks.forEach((flank, side) => {
@@ -247,8 +251,8 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
         // Only the two rows above the hand share the depth up to combat.
         const upperRows = [rows[Row.Other], rows[Row.Creatures]];
         const near = this.rowStart;
-        const depth = Math.max(1, pixi.screen.height / 2 - near - 12);
-        const width = Math.max(1, pixi.screen.width - 32);
+        const depth = Math.max(1, this.depthAvailable - near - 12);
+        const width = Math.max(1, this.widthAvailable - 32);
         const heights = upperRows.map(row => row.length
             ? CARD_HEIGHT + (Math.max(...row.map(group => group.children.length)) - 1) * AURA_TITLE_OFFSET + 12 : 0);
         const naturalDepth = heights[0] + heights[1];

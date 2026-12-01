@@ -14,7 +14,7 @@ export class AbilityPart_Trigger_StepStart extends AbilityPart_EventTrigger {
     protected subscribe(prepare: PrepareTrigger) {
         // 603.2b, 503.1a: Step-start triggers go on the stack before the first priority pass.
         return gameEventManager.onGamePerformed<GameEvent_StepStart>(GameEventType.StepStart, event => {
-            const queue = prepare(this.savePlayerAs ? { [this.savePlayerAs]: [event.player] } : {});
+            const queue = prepare(this.savePlayerAs ? { [this.savePlayerAs]: event.player ? [event.player] : [] } : {});
             queue();
         }, {
             matches: event => event.stepIndex === StepIndex[this.step]

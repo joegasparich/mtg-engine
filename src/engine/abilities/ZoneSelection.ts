@@ -60,7 +60,7 @@ export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection
     // still belongs to the previous controller. Both partitions are the same battlefield.
     const battlefieldScope = selection.zone === ZoneKind.Battlefield && selection.zoneOf;
     const scope = battlefieldScope ? resolveAbilityGrammar(battlefieldScope, ability) : undefined;
-    const zones = battlefieldScope ? game.players.map(player => player.battlefield) : getSelectionZones(ability, selection);
+    const zones = battlefieldScope ? game.remainingPlayers.map(player => player.battlefield) : getSelectionZones(ability, selection);
     return zones.flatMap(zone => zone.objects.filter(object =>
         (!selection.excludeSource || object !== ability.source)
         && (!battlefieldScope || (object instanceof Permanent && object.controller === scope))
@@ -85,8 +85,8 @@ export function getSelectionZones(ability: Ability, { zone, zoneOf }: ZoneSelect
         return [game[zone]];
 
     if (!zoneOf)
-        return game.players.map(player => player[zone]);
+        return game.remainingPlayers.map(player => player[zone]);
 
     const player = resolveAbilityGrammar(zoneOf, ability);
-    return player instanceof Player && game.players.includes(player) ? [player[zone]] : [];
+    return player instanceof Player && game.remainingPlayers.includes(player) ? [player[zone]] : [];
 }

@@ -17,17 +17,19 @@ test("each seat can keep seven and the first turn waits for both keeps", () => {
     expect(game.currentStepIndex).toBe(StepIndex.OpeningHand);
     expect(game.priorityPlayer).toBeNull();
     expect(game.advance(null)).toBe(false);
-    expect(game.currentDecision(ai)).toBeNull();
+    const botDecision = game.currentDecision(ai);
+    expect(botDecision).toBeTruthy();
     game.pendingOptionalChoice.submit(human, OptionalDecision.Decline);
     expect(game.currentDecision(human)).toBeNull();
     expect(game.currentStepIndex).toBe(StepIndex.OpeningHand);
-    game.pendingOptionalChoice.submit(ai, OptionalDecision.Decline);
+    expect(game.submitDecision(ai, botDecision.id, 0)).toBe(true);
     expect(game.currentStepIndex).toBe(StepIndex.Untap);
     expect(game.players.map(player => player.hand.objects)).toEqual(hands);
 });
 
 test("two mulligans redraw seven each time and bottom two in the chosen draw order", () => {
     const { human, ai } = openingHands();
+    game.submitDecision(ai, game.currentDecision(ai).id, 0);
     const aiHand = [...ai.hand.objects];
     const original = new Set([...human.hand.objects, ...human.library.objects].map(object => object.card));
     const shuffle = vi.spyOn(human.library, "shuffle");
@@ -50,16 +52,39 @@ test("two mulligans redraw seven each time and bottom two in the chosen draw ord
     expect(human.hand.objects).toEqual(hand.filter((_, i) => i !== 4 && i !== 2));
     expect(new Set([...human.hand.objects, ...human.library.objects].map(object => object.card))).toEqual(original);
     expect(ai.hand.objects).toEqual(aiHand);
-    expect(game.decisionPlayer).toBe(ai);
+    expect(game.currentStepIndex).toBe(StepIndex.Untap);
 });
 
 test("a seventh mulligan requires bottoming the entire hand and ends redraws", () => {
     const { human, ai } = openingHands();
+    game.submitDecision(ai, game.currentDecision(ai).id, 0);
     for (let n = 0; n < 7; n++) game.pendingOptionalChoice.submit(human, OptionalDecision.Accept);
     expect(game.pendingOptionalChoice).toBeNull();
     expect(game.pendingResolutionChoice.count).toBe(7);
     game.pendingResolutionChoice.submit(human, [...human.hand.objects]);
     expect(human.hand.objects).toHaveLength(0);
     expect(human.library.objects).toHaveLength(BASIC_DECK.length);
-    expect(game.pendingOptionalChoice.player).toBe(ai);
+    expect(game.currentStepIndex).toBe(StepIndex.Untap);
+});
+
+test("redraws wait for all declarations and both bottom choices can be outstanding", () => {
+    const { human, ai } = openingHands();
+    const humanHand = [...human.hand.objects];
+    const botHand = [...ai.hand.objects];
+    const first = game.currentDecision(human);
+    const second = game.currentDecision(ai);
+    expect(game.submitDecision(ai, first.id, 1)).toBe(false);
+    expect(game.submitDecision(ai, second.id, 1)).toBe(true);
+    expect(ai.hand.objects).toEqual(botHand);
+    expect(game.submitDecision(human, first.id, 1)).toBe(true);
+    expect([...botHand, ...humanHand].every(card => card.retired)).toBe(true);
+    expect(game.submitDecision(ai, second.id, 1)).toBe(false);
+    for (const seat of [human, ai]) expect(game.submitDecision(seat, game.currentDecision(seat).id, 0)).toBe(true);
+    const humanBottom = game.currentDecision(human);
+    const aiBottom = game.currentDecision(ai);
+    expect(game.submitDecision(ai, aiBottom.id, [2])).toBe(true);
+    expect(game.currentStepIndex).toBe(StepIndex.OpeningHand);
+    expect(game.submitDecision(human, humanBottom.id, [0])).toBe(true);
+    expect(game.players.map(seat => seat.hand.objects.length)).toEqual([6, 6]);
+    expect(game.currentStepIndex).toBe(StepIndex.Untap);
 });

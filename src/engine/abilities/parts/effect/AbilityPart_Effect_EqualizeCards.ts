@@ -22,9 +22,8 @@ export class AbilityPart_Effect_EqualizeCards extends AbilityPart_Effect {
 
     private equalizePhase(effect: OneShotEffect, phaseIndex: number) {
         const phase = this.phases[phaseIndex];
-        const active = game.currentTurnPlayerID;
         // 101.4: Turn order starts with the player whose turn it is.
-        const players = [...game.players.slice(active), ...game.players.slice(0, active)];
+        const players = game.turnOrder();
         const permanents = phase.action === "sacrifice"
             ? players.flatMap(player => player.battlefield.objects.filter(card => matchesCardPredicate(card, phase)))
             : [];

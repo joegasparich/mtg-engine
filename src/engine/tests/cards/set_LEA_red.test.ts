@@ -13,7 +13,7 @@ import type { CardObject,Permanent,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -189,6 +189,7 @@ describe("Dragon Whelp", () => {
         }
         expect(whelp.power).toBe(6);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+        if (stacked) chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(stacked ? 4 : 1);
         expect(caster.battlefield.objects).toContain(whelp);
         passPriorityRound();
@@ -658,6 +659,7 @@ describe("Raging River", () => {
         const blocker = permanent("Hill Giant", opponent);
         startMainPhase();
         declareAttackers(attacker);
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         passPriorityRound();
         game.pendingResolutionChoice.submit(opponent, []);
@@ -1524,6 +1526,7 @@ describe("Mana Flare and Manabarbs", () => {
         const giant = inHand("Hill Giant");
         new PlayerActions.PlayCard(giant).perform(caster);
         expect(lands.filter(land => land.tapped)).toHaveLength(2);
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(3);
         expect(caster.life).toBe(20);
         moveTestCard(barbs, opponent.graveyard);

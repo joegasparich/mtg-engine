@@ -76,6 +76,10 @@ export class GameEvent_ChangeCardZone extends GameEvent {
     protected get canMove() {
         // 400.1: Both players' battlefield lists represent the same zone.
         const origin = this.oldObject.zone;
+        if (this.oldObject.owner.lossReason !== undefined) return false;
+        if ((this.newZone instanceof Battlefield || this.newZone instanceof Stack)
+            && (this.options?.controller ?? this.oldObject.controller ?? this.oldObject.owner).lossReason !== undefined)
+            return false;
         const fromBattlefield = origin instanceof Battlefield;
         // CR 111.8: A departed token remains in its destination until state-based actions remove it.
         if (this.oldObject.card.kind === CardKind.Token && origin && !fromBattlefield)

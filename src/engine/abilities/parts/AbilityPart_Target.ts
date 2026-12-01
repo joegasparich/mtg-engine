@@ -1,3 +1,4 @@
+import { CombatManager } from "@engine/CombatManager";
 import type { PlayInstruction } from "@engine/CastingCost";
 import playerActionManager,{ type ActionTarget,getTargetTypeKey,TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
@@ -43,6 +44,7 @@ function usesCastingX(predicate?: CardPredicate): boolean {
 
 @RegisterAbilityPart
 export class AbilityPart_Target extends AbilityPart {
+    controlledByDefendingPlayer?: boolean;
     saveAs: string;
     validTargets: TargetTypeKeys[] = [];
     zone?: TargetZone;
@@ -73,7 +75,7 @@ export class AbilityPart_Target extends AbilityPart {
             for (const zone of this.targetZones)
                 yield* zone.objects;
         } else {
-            for (const player of game.players) {
+            for (const player of game.remainingPlayers) {
                 yield player;
                 yield* player.battlefield.objects;
             }
@@ -170,6 +172,9 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     canTarget(target: ActionTarget): boolean {
+        // CR 802.2a: The choice of target identifies the defending player.
+        if (this.controlledByDefendingPlayer && (!(target instanceof CardObject)
+            || !CombatManager.defendingPlayers.includes(target.controller))) return false;
         if (this.controlledBy) {
             const controller = resolveAbilityGrammar(this.controlledBy, this.ability);
             if (!controller || !(target instanceof CardObject) || target.controller !== controller)

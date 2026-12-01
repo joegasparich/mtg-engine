@@ -18,7 +18,7 @@ import { CardObject,Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary,BASIC_DECK,FOREST,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary,BASIC_DECK,FOREST,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -282,6 +282,7 @@ describe("Lord of the Pit", () => {
         const first = permanent("Lord of the Pit");
         const second = permanent("Lord of the Pit");
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         passPriorityRound();
         expect(caster.graveyard.objects).toHaveLength(1);
@@ -848,6 +849,7 @@ describe("Lich", () => {
         expect(game.stack.objects).toHaveLength(0);
         gameEventManager.addEvent(new GameEvent_DealDamage(lich, caster, 1));
         expect(caster.life).toBe(-1);
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
     });
 
@@ -1105,6 +1107,7 @@ describe("Paralyze", () => {
         passPriorityRound();
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         opponent.manaPool[ManaColour.B] = 4;
         passPriorityRound();
@@ -1342,6 +1345,7 @@ describe("Sengir Vampire", () => {
         ]);
         gameEventManager.performSimultaneous([first, second, vampire].map(card => new GameEvent_DestroyPermanent(card)));
         game.checkState();
+        chooseTriggerOrder();
         expect(game.stack.objects).toHaveLength(2);
         const returned = moveTestCard(caster.graveyard.objects.find(card => card.name === "Sengir Vampire"), caster.battlefield);
         passPriorityRound();

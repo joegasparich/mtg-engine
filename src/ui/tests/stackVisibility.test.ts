@@ -5,7 +5,7 @@ import { GameEvent_Advance, GameEvent_GoToStep } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game, { game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
-import { addTestCard, FOREST, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
+import { chooseTriggerOrder,addTestCard, FOREST, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
 import UICard,{ CARD_WIDTH } from "@ui/UICard";
 import * as artwork from "@ui/cardFace";
 import type UIRoot from "@ui/UIRoot";
@@ -33,6 +33,7 @@ test("the stack stays hidden through both river choices and returns only if anot
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
         new PlayerActions.DeclareAttacker(bears).perform(attacker);
         gameEventManager.addEvent(new GameEvent_Advance(attacker));
+        chooseTriggerOrder();
         expect(stack.visible).toBe(true);
 
         for (const remaining of [1, 0]) {

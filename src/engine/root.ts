@@ -1,5 +1,6 @@
 import { DecisionsPlayer,requestDecision } from "~/ai/decisionsPlayer";
 import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
+import type { createAIControls } from "@ui/decisionModelControl";
 import { PlaytestLog } from "~/ai/playtestLog";
 import { advanceGame,setHumanPlayer } from "@ui/playerInput";
 import Game,{ game } from "@engine/Game";
@@ -14,7 +15,7 @@ declare global {
     }
 }
 
-export async function startGame() {
+export async function startGame(count: 2 | 4, botsOnly: boolean, controls: ReturnType<typeof createAIControls>) {
     await initRenderer();
     Game.init();
 
@@ -25,19 +26,26 @@ export async function startGame() {
             advanceGame();
     });
 
-    const [humanDeck, aiDeck] = chooseStartingDecks();
-    const human = game.addPlayer(humanDeck);
-    const ai = game.addPlayer(aiDeck);
-
+    const botNames = ["Maya", "Felix", "Nora", "Theo"];
+    const seats = chooseStartingDecks(count).map((deck, index) =>
+        game.addPlayer(deck, botsOnly || index > 0 ? botNames.shift() : undefined));
+    const human = botsOnly ? null : seats[0];
     setHumanPlayer(human);
-    UIRoot.init();
-    uiRoot.onPlayerAdded(human);
-    uiRoot.onPlayerAdded(ai);
+    UIRoot.init(controls);
+    game.players.forEach(player => uiRoot.onPlayerAdded(player));
 
-    const { status, ...controls } = uiRoot.addAIStatus(() => opponent.retry());
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
-    const opponent = new DecisionsPlayer(game, ai.id, requestDecision, status, { ...controls, log });
-    pixi.ticker.add(() => { void opponent.tick(); });
-
-    game.startGame({ allowAutoSkip: true, mulligans: true, holdPriority: player => player === ai && hasCombatShortcutDecision(game, ai.id) });
+    const bots = new Map(seats.filter(seat => seat !== human).map(seat => {
+        const { status, ...feedback } = uiRoot.addAIStatus(seat, () => bot.retry());
+        const bot = new DecisionsPlayer(game, seat.id, requestDecision, status, {
+            previewTargets: (source, targets) => uiRoot.previewTargets(source, targets),
+            getMode: controls.getMode, getResponsesModel: controls.getResponsesModel, ...feedback, log,
+        });
+        return [seat, bot] as const;
+    }));
+    pixi.ticker.add(() => {
+        for (const bot of bots.values()) void bot.tick();
+    });
+    game.startGame({ allowAutoSkip: true, mulligans: true, startingSeat: count === 4 ? Math.floor(Math.random() * count) : 0,
+        holdPriority: player => bots.has(player) && hasCombatShortcutDecision(game, player.id) });
 }

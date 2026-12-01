@@ -3,7 +3,7 @@ import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { beforeZoneChange,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import { addTestCard,chooseEarliestTimestamps,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,chooseEarliestTimestamps,GRIZZLY_BEARS,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { StackAbility } from "@engine/GameObject";
 import { Battlefield,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
@@ -126,6 +126,7 @@ test("three simultaneous deaths resolve independently using one pre-move slate p
     ]);
     chooseEarliestTimestamps(player, watcher, land, third);
     game.checkState();
+    chooseTriggerOrder();
 
     const slates = game.stack.objects.map(object => {
         expect(object).toBeInstanceOf(StackAbility);

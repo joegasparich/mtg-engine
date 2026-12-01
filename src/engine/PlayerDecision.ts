@@ -9,9 +9,9 @@ import {
 } from "@engine/events/GameEvent_ResolutionChoice";
 import type Game from "@engine/Game";
 import { game as liveGame } from "@engine/Game";
-import { CardObject,Permanent } from "@engine/GameObject";
+import { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { canSeeCard,observeCard,subject } from "@engine/PlayerObservation";
+import { canSeeCard,observeCard,subject,targetName } from "@engine/PlayerObservation";
 import { StepIndex } from "@engine/Step";
 import { ManaUtility } from "@engine/mana";
 import { colourNames } from "~/defs";
@@ -57,7 +57,9 @@ function actionDecision(game: Game, chooser: Player) {
                     add(action instanceof PlayerAction_PlayCard ? ActionKind.Play : ActionKind.Activate,
                         action.label() ?? card.displayName, () => action.perform(actor), card.id);
                 } else if (action instanceof PlayerAction_DeclareAttacker && !CombatManager.attackingCreatures.has(action.object)) {
-                    add(ActionKind.Attack, action.label(), () => action.perform(actor), card.id, CombatManager.defendingPlayer.id);
+                    for (const defender of CombatManager.potentialAttackTargetsFor(action.object))
+                        add(ActionKind.Attack, `${action.label()} against ${defender.name}`,
+                            () => action.perform(actor, [defender]), card.id, defender.id);
                 } else if (action instanceof PlayerAction_DeclareBlocker) {
                     const assigned = CombatManager.blockingCreatures.get(action.object);
                     const limit = CombatManager.blockLimit(action.object);
@@ -75,6 +77,7 @@ function actionDecision(game: Game, chooser: Player) {
     if (game.declarationPlayer) {
         const assigned = attacking ? CombatManager.attackingCreatures.keys() : CombatManager.blockingCreatures.keys();
         for (const card of assigned) {
+            if (card.controller !== actor) continue;
             const action = attacking ? new PlayerAction_DeclareAttacker(card) : new PlayerAction_DeclareBlocker(card);
             add(ActionKind.Withdraw, `Withdraw ${card.displayName}`, () => action.withdraw(actor), card.id);
         }
@@ -123,7 +126,7 @@ function targetDecision(game: Game, request: Targeter, chooser: Player) {
         kind: DecisionKind.Targets as const, chooser: chooser.id, player: request.player.id, source: request.source.id,
         sourceName: request.source.displayName, count: request.count,
         effect: canSeeCard(game, chooser, request.source) ? request.effect : undefined,
-        options: candidates.map(target => ({ ...subject(target), label: target instanceof CardObject ? target.displayName : `Player ${target.id}` })),
+        options: candidates.map(target => ({ ...subject(target), label: targetName(target) })),
         originalTargets: request.originalTargets?.map(target => candidates.indexOf(target)),
     }, canSubmit, indices => request.onTargeted(resolve(indices), chooser), request.onCancelled);
 }

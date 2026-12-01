@@ -10,8 +10,8 @@ export type DecisionUsage = {
 // Global standard USD per million tokens, with 30-minute cache retention.
 // https://developers.openai.com/api/docs/pricing and /api/docs/guides/decisions
 const rates = {
-    [DecisionModel.Decisions]: { input: 0.10, read: 0.01, write: 0.125, output: 0 },
-    [DecisionModel.Responses]: { input: 1, read: 0.05, write: 1.25, output: 5 },
+    [DecisionModel.Luna]: { input: 0.10, read: 0.01, write: 0.125, output: 0 },
+    [DecisionModel.Sol]: { input: 2, read: 0.10, write: 2.50, output: 10 },
 };
 
 export function estimatedDecisionCostUSD(usage: DecisionUsage, model: DecisionModel) {

@@ -30,6 +30,7 @@ export enum GameRecordType {
     SpellCopied = "SpellCopied",
     DamageDealt = "DamageDealt",
     LifeGained = "LifeGained",
+    ObjectLeftGame = "ObjectLeftGame",
     PlayerLost = "PlayerLost",
     CountersPut = "CountersPut",
     CountersRemoved = "CountersRemoved",
@@ -147,6 +148,7 @@ type CountersChanged = CounterChange & (
 
 export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
     | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
+    | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone }
     | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);

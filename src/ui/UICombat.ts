@@ -27,7 +27,7 @@ const LABEL_COLOUR = 0xe7edf0;
 export class UICombat {
     private readonly overlay = new PIXI.Container();
     private readonly links = new PIXI.Container<PIXI.Graphics>();
-    private readonly blockerArrow = new PIXI.Graphics();
+    private readonly cursorArrow = new PIXI.Graphics();
     private readonly badges = new Map<Permanent, PIXI.Container>();
     private readonly attackNumbers = new Map<Permanent, number>();
     private readonly blockNumbers = new Map<Permanent, number>();
@@ -37,6 +37,9 @@ export class UICombat {
     private readonly heading = document.createElement('h2');
     private readonly status = document.createElement('p');
     private readonly instruction = document.createElement('p');
+    private readonly defenders = document.createElement("div");
+    private readonly defenderAreas: PIXI.Graphics[] = [];
+    private choosingDefender?: Permanent;
     private readonly removeBlock = document.createElement('button');
     private readonly formBand = document.createElement('button');
     private readonly cancelBand = document.createElement('button');
@@ -52,7 +55,9 @@ export class UICombat {
     private readonly legalTargets: Set<Permanent> = new Set();
     private readonly attackerSelection = new UICardSelection<Permanent>((card, selected) => {
         const kind = selected ? ActionKind.Attack : ActionKind.Withdraw;
-        actionMenu()?.options.find(action => action.kind === kind && action.source === card.id)?.select();
+        const options = actionMenu()?.options.filter(action => action.kind === kind && action.source === card.id) ?? [];
+        this.choosingDefender = options.length > 1 ? card : undefined;
+        if (options.length === 1) options[0].select();
         this.sync();
     });
 
@@ -67,7 +72,7 @@ export class UICombat {
 
     constructor(private readonly root: UIRoot) {
         this.overlay.eventMode = 'none';
-        this.overlay.addChild(this.links, this.blockerArrow);
+        this.overlay.addChild(this.links, this.cursorArrow);
         pixi.stage.addChild(this.overlay);
         pixi.ticker.add(this.positionOverlay);
 
@@ -88,7 +93,7 @@ export class UICombat {
         this.endTurn.textContent = 'End';
         this.endTurn.setAttribute('aria-label', 'End turn');
         this.endTurn.addEventListener('click', requestEndTurn);
-        this.panel.append(this.heading, this.status, this.instruction, this.removeBlock,
+        this.panel.append(this.heading, this.status, this.instruction, this.defenders, this.removeBlock,
             this.bandList, this.formBand, this.cancelBand, this.confirm, this.endTurn, this.damageForm);
         document.body.append(this.panel);
 
@@ -99,6 +104,7 @@ export class UICombat {
         });
         gameEventManager.onPerformed(GameEventType.StepEnd, this.onStepEnd);
         gameEventManager.onPerformed(GameEventType.PriorityChanged, this.sync);
+        gameEventManager.onPerformed(GameEventType.BeginBlockerDeclaration, this.sync);
         gameEventManager.records.on(GameRecordType.ZoneChanged, this.sync, { acrossGames: true });
         gameEventManager.records.on(GameRecordType.BecomesBlockedBy, this.sync, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
@@ -112,7 +118,10 @@ export class UICombat {
             if (event.key !== 'Escape')
                 return;
 
-            if (this.formingBand) {
+            if (this.choosingDefender) {
+                this.choosingDefender = undefined;
+                this.sync();
+            } else if (this.formingBand) {
                 this.cancelBandSelection();
             } else if (this.selectedBlocker) {
                 this.selectedBlocker = null;
@@ -180,6 +189,8 @@ export class UICombat {
 
     @autobind
     private onStepEnd(event: GameEvent_StepEnd) {
+        this.clearDefenderAreas();
+        this.choosingDefender = undefined;
         this.selectedBlocker = null;
         this.panel.hidden = true;
         if (event.stepIndex === StepIndex.DeclareAttackers) {
@@ -230,6 +241,24 @@ export class UICombat {
             if (!this.attackNumbers.has(attacker))
                 this.attackNumbers.set(attacker, this.attackNumbers.size + 1);
         }
+        const targets = attacking && this.choosingDefender ? options.filter(action =>
+            action.kind === ActionKind.Attack && action.source === this.choosingDefender.id) : [];
+        if (!targets.length) this.choosingDefender = undefined;
+        this.clearDefenderAreas();
+        this.defenders.hidden = !targets.length;
+        this.defenders.replaceChildren(...targets.map(action => {
+            const button = document.createElement("button");
+            const defender = game.players[action.target];
+            button.textContent = `Attack ${defender.name}`;
+            const select = () => {
+                this.choosingDefender = undefined;
+                action.select();
+                this.sync();
+            };
+            button.onclick = select;
+            this.defenderAreas.push(this.root.playerToUIPlayer.get(defender).addTargetArea(select));
+            return button;
+        }));
         this.updateCards();
 
         this.panel.hidden = !declaring && !damageChoice;
@@ -245,16 +274,17 @@ export class UICombat {
         if (!declaring)
             return;
 
-        const count = attacking ? attackers.size : [...blockers.values()].reduce((total, targets) => total + targets.size, 0);
+        const count = attacking ? attackers.size : [...blockers].reduce((total, [blocker, targets]) =>
+            total + (blocker.controller === actor ? targets.size : 0), 0);
         const noun = attacking ? 'attacker' : 'block';
         this.heading.textContent = this.formingBand ? 'Form attacking band' : Step.toString(step);
         const selection = this.formingBand ? `${this.bandSelection.count} in this band`
             : `${count} ${noun}${count === 1 ? '' : 's'} selected`;
-        this.status.textContent = `Player ${actor?.id ?? '—'} · ${selection}`;
+        this.status.textContent = `${actor?.name ?? '—'} · ${selection}`;
         this.confirm.textContent = count ? (attacking ? 'Confirm attackers' : 'Confirm blocks') : (attacking ? 'No attacks' : 'No blocks');
-        this.confirm.disabled = !options.some(action => action.kind === ActionKind.Confirm);
+        this.confirm.disabled = !!this.choosingDefender || !options.some(action => action.kind === ActionKind.Confirm);
         if (attacking) {
-            this.instruction.textContent = this.formingBand
+            this.instruction.textContent = this.choosingDefender ? `Click the player ${this.choosingDefender.displayName} should attack. Esc cancels.` : this.formingBand
                 ? 'Choose which attackers join this band. Up to one can lack banding.'
                 : this.confirm.disabled ? 'Select every creature required to attack.' : 'Select highlighted creatures to attack.';
         } else if (this.selectedBlocker) {
@@ -300,6 +330,10 @@ export class UICombat {
         }));
     }
 
+    private clearDefenderAreas() {
+        for (const area of this.defenderAreas.splice(0)) area.destroy({ children: true });
+    }
+
     private syncDamageChoice(choice?: CombatDamageChoice) {
         if (this.displayedDamageChoice === choice)
             return;
@@ -313,7 +347,7 @@ export class UICombat {
         const decision = game.currentDecision(choice.player);
         if (decision?.kind !== DecisionKind.CombatDamage) return;
         this.heading.textContent = 'Assign combat damage';
-        this.status.textContent = `Player ${choice.player.id} · ${this.combatantName(choice.source)}`;
+        this.status.textContent = `${choice.player.name} · ${this.combatantName(choice.source)}`;
         const hasDefender = choice.recipients.some(recipient => recipient instanceof Player);
         this.instruction.textContent = hasDefender
             ? `Assign ${choice.total} damage. To assign damage to the defending player, all blockers must be assigned lethal damage.`
@@ -406,7 +440,9 @@ export class UICombat {
             else if (this.eligible.has(permanent) && !role && !this.selectedBlocker && game.currentStepIndex === StepIndex.DeclareBlockers)
                 colour = ELIGIBLE_BLOCK_COLOUR;
 
-            view.setCombatDisplay(role, colour, this.root.getCardView(target));
+            const destination = role === "attack" ? this.root.playerToUIPlayer.get(attackers.get(permanent)).targetAnchor
+                : this.root.getCardView(target);
+            view.setCombatDisplay(role, colour, destination);
             shown.add(view);
         }
 
@@ -430,7 +466,7 @@ export class UICombat {
             const band = bandNumbers.get(attacker);
             const legal = this.legalTargets.has(attacker);
             const label = `${legal ? 'Block attack' : 'Attack'} ${number}${band ? ` - Band ${band}` : ''}`;
-            captions.set(attacker, { lines: [label], colour: legal ? TARGET_COLOUR : ATTACK_COLOUR });
+            captions.set(attacker, { lines: [game.players.length > 2 ? `${label} → ${attackers.get(attacker).name}` : label], colour: legal ? TARGET_COLOUR : ATTACK_COLOUR });
         }
         for (const [blocker, targets] of blockedAttackers) {
             const number = this.blockNumbers.get(blocker);
@@ -473,11 +509,11 @@ export class UICombat {
 
     @autobind
     private positionOverlay() {
-        const blockerView = this.selectedBlocker && this.legalTargets.size > 0
-            ? this.root.getCardView(this.selectedBlocker) : undefined;
-        this.blockerArrow.visible = !!blockerView?.parent;
-        if (this.blockerArrow.visible)
-            drawArrow(this.blockerArrow, blockerView.getGlobalPosition(), this.root.mousePos, targetingArrowStyle);
+        const source = this.choosingDefender ?? (this.legalTargets.size ? this.selectedBlocker : null);
+        const view = source && this.root.getCardView(source);
+        this.cursorArrow.visible = !!view?.parent;
+        if (this.cursorArrow.visible)
+            drawArrow(this.cursorArrow, view.getGlobalPosition(), this.root.mousePos, targetingArrowStyle);
 
         for (const [permanent, badge] of this.badges) {
             const view = this.root.getCardView(permanent);
@@ -486,7 +522,7 @@ export class UICombat {
                 continue;
 
             const bounds = view.art.getBounds();
-            const bottomPlayer = this.root.players[0].player === permanent.controller;
+            const bottomPlayer = this.root.playerToUIPlayer.get(permanent.controller)?.angle === 0;
             const offset = badge.height / 2;
             badge.position.set(bounds.x + bounds.width / 2, bottomPlayer ? bounds.y - offset : bounds.y + bounds.height + offset);
         }

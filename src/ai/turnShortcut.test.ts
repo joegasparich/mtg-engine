@@ -4,7 +4,7 @@ import { StepIndex } from "@engine/Step";
 import { addTestCard,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { cardData } from "~/index";
 import { DecisionsPlayer } from "./decisionsPlayer";
-import { DecisionModel,dynamicModel,type DecisionModelSelection } from "./decisionModel.mjs";
+import { AIMode } from "./decisionModel.mjs";
 import type { prepareOpenAIDecision } from "./openaiDecisions";
 import { hasCombatShortcutDecision,TurnShortcut } from "./turnShortcut";
 import { GameEvent_CheckRequiredBlock } from "@engine/events/GameEvent_CardInteractionChecks";
@@ -21,7 +21,7 @@ function act(kind: ActionKind, source?: number) {
     expect(game.submitDecision(decision.chooser, decision.id, index)).toBe(true);
 }
 
-function table(shortcut: TurnShortcut, requiredAttacker = false, selection: DecisionModelSelection = DecisionModel.Decisions) {
+function table(shortcut: TurnShortcut, requiredAttacker = false, selection: AIMode = AIMode.Decisions) {
     Game.init();
     const ai = game.addPlayer([]);
     const human = game.addPlayer([]);
@@ -39,7 +39,7 @@ function table(shortcut: TurnShortcut, requiredAttacker = false, selection: Deci
             ?? q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: chosen.value }] };
     });
-    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getModel: () => selection });
+    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getMode: () => selection });
     return { ai, human, send, controller, juggernaut };
 }
 
@@ -72,7 +72,7 @@ test.each([TurnShortcut.EndTurn, TurnShortcut.EndTurnAndSkip])("%s passes locall
     expect(send).toHaveBeenCalledTimes(expectedCalls + 1);
 });
 
-test.each([DecisionModel.Decisions, dynamicModel, DecisionModel.Responses] as const)("%s can skip just combat and still act in second main", async selection => {
+test.each([AIMode.Decisions, AIMode.Dynamic, AIMode.Responses] as const)("%s can skip just combat and still act in second main", async selection => {
     const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, selection);
     await controller.tick();
     expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.includes(TurnShortcut.SkipCombat))).toBe(false);
@@ -92,7 +92,7 @@ test.each([DecisionModel.Decisions, dynamicModel, DecisionModel.Responses] as co
 });
 
 test.each([false, true])("skipping a defending combat handles blocks locally (required block: %s)", async required => {
-    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, dynamicModel);
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, AIMode.Dynamic);
     const attacker = addTestCard(card("Grizzly Bears"), human, human.battlefield);
     game.goToStep(StepIndex.Main);
     game.goToStep(StepIndex.BeginningOfCombat);
@@ -126,7 +126,7 @@ test("skipping combat declares only compulsory attackers", async () => {
 });
 
 test("an opponent cast cancels the skip for the rest of combat", async () => {
-    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, DecisionModel.Responses);
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, AIMode.Responses);
     game.goToStep(StepIndex.BeginningOfCombat);
     await controller.tick();
     game.infiniteMana = true;
@@ -139,7 +139,7 @@ test("an opponent cast cancels the skip for the rest of combat", async () => {
     act(ActionKind.Pass);
     await controller.tick();
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.lastCall[0]).toMatchObject({ model: DecisionModel.Responses });
+    expect(send.mock.lastCall[0]).toMatchObject({ api: AIMode.Responses });
     expect(send.mock.lastCall[0].questions[0].instructions).toContain("Lightning Bolt");
     expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.includes(TurnShortcut.SkipCombat))).toBe(false);
     expect(ai.life).toBe(17);

@@ -3,14 +3,14 @@ import { type ActionTarget,getTargetTypeKey,targetCandidates,type Targeter,Targe
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
-import { subject } from "@engine/PlayerObservation";
+import { subject,targetName } from "@engine/PlayerObservation";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { autobind } from "@utility/typeUtility";
 import { drawArrow,targetingArrowStyle } from "./drawUtility";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
-import UICard,{ CARD_WIDTH } from "./UICard";
+import UICard from "./UICard";
 import { UICardSelection } from "./UICardSelection";
 import uiEventManager,{ UIEvent_CardClicked,UIEventType } from "./UIEventManager";
 import { pixi,type default as UIRoot } from "./UIRoot";
@@ -48,16 +48,12 @@ export class UITargeter {
             this.updateCardSelection();
         }
         if (request.targetType & TargetType.Player) {
-            for (const player of game.players) {
-                const area = new PIXI.Graphics().rect(-50, -50, 100, 100).fill(0xde3249);
-                area.eventMode = "static";
-                area.on("pointerup", (event: PIXI.FederatedPointerEvent) => {
-                    if (event.button === 0) this.select(player);
-                });
-                this.playerAreas.push(this.root.playerToUIPlayer.get(player).addChild(area));
+            for (const player of game.remainingPlayers) {
+                this.playerAreas.push(this.root.playerToUIPlayer.get(player).addTargetArea(() => this.select(player)));
             }
         }
-        if (request.originalTargets || request.targetType === TargetType.Player) {
+        if (request.originalTargets || request.targetType === TargetType.Player
+            || (game.players.length > 2 && request.targetType & TargetType.Player)) {
             this.controls = document.createElement("section");
             this.controls.className = "card-selection-panel";
             this.controls.setAttribute("aria-label", `Targets for ${request.source.displayName}`);
@@ -70,11 +66,7 @@ export class UITargeter {
     }
 
     layoutPreview() {
-        if (!this.preview) return;
-        const x = Math.max(CARD_WIDTH / 2 + 6, pixi.screen.width * 0.22);
-        const y = pixi.screen.height / 2;
-        this.preview.layout(x, y);
-        this.preview.position.set(x, y);
+        this.preview?.layoutTargetPreview();
     }
 
     private createArrow(target?: ActionTarget) {
@@ -82,7 +74,7 @@ export class UITargeter {
         arrow.eventMode = "none";
         arrow.onRender = () => {
             let tip: PIXI.PointData = this.root.mousePos;
-            if (target instanceof Player) tip = this.root.playerToUIPlayer.get(target)?.getGlobalPosition();
+            if (target instanceof Player) tip = this.root.playerToUIPlayer.get(target)?.targetAnchor.getGlobalPosition();
             else if (target instanceof CardObject) {
                 const view = this.root.getCardView(target);
                 tip = view?.parent ? view.getGlobalPosition() : this.root.getPileCardPosition(target);
@@ -171,13 +163,13 @@ export class UITargeter {
             control.addEventListener("click", click);
             this.controls.append(control);
         };
-        if (targetType === TargetType.Player) {
-            for (const player of game.players)
-                if (this.canSelect(player)) button(`Player ${player.id}`, () => this.select(player));
+        if (targetType & TargetType.Player) {
+            for (const player of game.remainingPlayers)
+                if (this.canSelect(player)) button(player.name, () => this.select(player));
         }
         if (originalTargets) {
             const original = originalTargets[chosen.length];
-            const name = original instanceof CardObject ? original.displayName : `Player ${original.id}`;
+            const name = targetName(original);
             button(`Keep ${name}`, () => this.select(original), this.isSelected(original));
             if (chosen.length + 1 < count) {
                 const remaining = [...chosen, ...originalTargets.slice(chosen.length)];
@@ -217,7 +209,7 @@ export class UITargeter {
         uiEventManager.off(UIEventType.CardClicked, this.onCardTargetClicked);
         this.cursorArrow.destroy();
         this.clearSelectedArrows();
-        for (const area of this.playerAreas) area.destroy();
+        for (const area of this.playerAreas) area.destroy({ children: true });
         this.preview?.destroy({ children: true });
         this.controls?.remove();
         this.onClose();

@@ -1,5 +1,5 @@
 import { DecisionKind } from "@engine/PlayerDecision";
-import { CanvasTextMetrics, Container, Point, Text } from "pixi.js";
+import { CanvasTextMetrics, Container, FederatedPointerEvent, Point, Text } from "pixi.js";
 import { PlayerActions } from "@engine/actions";
 import { CombatManager } from "@engine/CombatManager";
 import { CardChoiceVisibility, GameEvent_Advance, GameEvent_GoToStep } from "@engine/events";
@@ -10,6 +10,7 @@ import { StepIndex } from "@engine/Step";
 import { addTestCard, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
 import UIRoot, { pixi } from "@ui/UIRoot";
 import { cardData } from "~/index";
+import { UIPlayer } from "@ui/UIPlayer";
 import { UICombat } from "@ui/UICombat";
 import { UIResolutionChoice } from "@ui/UIResolutionChoice";
 import * as drawing from "@ui/drawUtility";
@@ -37,7 +38,7 @@ test("combat labels and the targeting arrow follow the current blocker selection
         blockerView.position.set(120, 80);
         const mousePos = new Point(240, 200);
         const root = { getCardView: (card: CardObject) => card === blocker ? blockerView : undefined,
-            players: [{ player: attacker }], mousePos, focusCardSelection: vi.fn() } as unknown as UIRoot;
+            playerToUIPlayer: new Map([[attacker, { angle: 0 }], [defender, { angle: 180 }]]), mousePos, focusCardSelection: vi.fn() } as unknown as UIRoot;
         const combat = new UICombat(root);
         const tick = vi.mocked(pixi.ticker.add).mock.lastCall[0];
         const draw = vi.spyOn(drawing, "drawArrow");
@@ -87,6 +88,53 @@ test("combat labels and the targeting arrow follow the current blocker selection
         expect(arrow.visible).toBe(false);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
         expect(captions()).toEqual([]);
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("selecting an attacker offers all three defenders and commits the clicked seat", () => {
+    const buttons: { textContent: string; onclick?: () => void }[] = [];
+    const element = (tag?: string) => {
+        const node = { textContent: "", append: vi.fn(), setAttribute: vi.fn(), addEventListener: vi.fn(), replaceChildren: vi.fn() };
+        if (tag === "button") buttons.push(node);
+        return node;
+    };
+    vi.stubGlobal("document", { createElement: element, body: element() });
+    vi.stubGlobal("window", { addEventListener: vi.fn() });
+    vi.spyOn(CanvasTextMetrics, "measureText").mockReturnValue({ width: 60, height: 14 } as CanvasTextMetrics);
+    try {
+        Game.init();
+        const seats = Array.from({ length: 4 }, () => game.addPlayer(Array(12).fill(GRIZZLY_BEARS)));
+        const attacker = addTestCard(cardData[GRIZZLY_BEARS], seats[0], seats[0].battlefield);
+        game.startGame();
+        const players = new Map(seats.map(seat => [seat, new UIPlayer(seat, new Point(), 0)]));
+        const cardView = Object.assign(new Container().addChild(new Container()), { art: new Container(), setCombatDisplay: vi.fn() });
+        const mousePos = new Point(340, 100);
+        const root = { playerToUIPlayer: players, getCardView: (card: CardObject) => card === attacker ? cardView : undefined,
+            mousePos, focusCardSelection: vi.fn() } as unknown as UIRoot;
+        const draw = vi.spyOn(drawing, "drawArrow");
+        const combat = new UICombat(root);
+        game.goToStep(StepIndex.DeclareAttackers);
+        combat.cardSelection.toggle(attacker);
+        expect(CombatManager.attackingCreatures.has(attacker)).toBe(false);
+        const choices = buttons.filter(button => button.textContent.startsWith("Attack Player "));
+        expect(choices.map(button => button.textContent)).toEqual(["Attack Player 1", "Attack Player 2", "Attack Player 3"]);
+        const tick = vi.mocked(pixi.ticker.add).mock.lastCall[0];
+        tick(undefined);
+        expect(draw).toHaveBeenLastCalledWith(expect.anything(), cardView.getGlobalPosition(), mousePos, drawing.targetingArrowStyle);
+        const arrow = draw.mock.lastCall[0];
+        expect(players.get(seats[0]).targetAnchor.children).toHaveLength(0);
+        const area = players.get(seats[3]).targetAnchor.children[0];
+        const click = new FederatedPointerEvent(null);
+        click.button = 0;
+        area.emit("pointerup", click);
+        tick(undefined);
+        expect(arrow.visible).toBe(false);
+        expect(seats.every(seat => !players.get(seat).targetAnchor.children.length)).toBe(true);
+        expect(cardView.setCombatDisplay).toHaveBeenLastCalledWith("attack", null, players.get(seats[3]).targetAnchor);
+        expect(CombatManager.attackingCreatures.get(attacker)).toBe(seats[3]);
     } finally {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();

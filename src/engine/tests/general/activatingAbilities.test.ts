@@ -9,7 +9,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
 import { AbilityActivator,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -390,6 +390,7 @@ test("each delayed ability remembers its own activation target without targeting
     moveTestCard(source, player.graveyard);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
     expect(game.pendingTargeter).toBeNull();
+    chooseTriggerOrder();
     expect(game.stack.objects).toHaveLength(2);
     passPriorityRound();
     passPriorityRound();

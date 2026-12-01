@@ -1,8 +1,10 @@
+import { targetCandidates,type ActionTarget } from "@engine/actions/PlayerActionManager";
+import type { CardObject } from "@engine/GameObject";
 import type Game from "@engine/Game";
-import { ActionKind,DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
+import { ActionKind,DecisionKind,type DecisionAnswer,type PlayerDecision } from "@engine/PlayerDecision";
 import { StepIndex } from "@engine/Step";
 import { prepareOpenAIDecision } from "./openaiDecisions";
-import { DecisionModel,dynamicModel,type DecisionModelSelection,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import type { DecisionUsage } from "./decisionUsage";
 import { automaticTurnAction,combatShortcutAction,isSkippingCombat,type TurnPlan,TurnShortcut } from "./turnShortcut";
 import type { PlaytestLog } from "./playtestLog";
@@ -10,21 +12,21 @@ import type { PlaytestLog } from "./playtestLog";
 type Prepared = ReturnType<typeof prepareOpenAIDecision>;
 type Send = (request: Prepared["request"]) => Promise<Parameters<Prepared["submitResponse"]>[0] & { usage?: DecisionUsage }>;
 
-function modelForDecision(game: Game, decision: PlayerDecision, selection: DecisionModelSelection, combatDeclaration: boolean, escalated: boolean) {
-    if (selection === dynamicModel) return combatDeclaration || escalated ? DecisionModel.Responses : DecisionModel.Decisions;
-    if (selection === DecisionModel.Decisions || escalated) return selection;
+function apiForDecision(game: Game, decision: PlayerDecision, selection: AIMode, combatDeclaration: boolean, escalated: boolean): DecisionAPI {
+    if (selection === AIMode.Dynamic) return combatDeclaration || escalated ? AIMode.Responses : AIMode.Decisions;
+    if (selection === AIMode.Decisions || escalated) return selection;
     const step = game.currentStepIndex;
-    if (decision.kind === DecisionKind.CombatDamage) return DecisionModel.Decisions;
+    if (decision.kind === DecisionKind.CombatDamage) return AIMode.Decisions;
     if (step === StepIndex.Main || step === StepIndex.SecondMain) return selection;
     // A cast, activation, or combat declaration ends the opening round, even if the stack is now empty.
-    if (decision.kind === DecisionKind.Actions && game.isStepStartPriority) return DecisionModel.Decisions;
+    if (decision.kind === DecisionKind.Actions && game.isStepStartPriority) return AIMode.Decisions;
     return selection;
 }
 
 export async function requestDecision(request: Prepared["request"]) {
     const response = await fetch(`${import.meta.env.BASE_URL}api/decisions`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
-        signal: AbortSignal.timeout(request.model === DecisionModel.Decisions ? 55_000 : 190_000),
+        signal: AbortSignal.timeout(request.api === AIMode.Decisions ? 55_000 : 190_000),
     });
     if (!response.headers.get("content-type")?.includes("application/json"))
         throw new Error("Start the local playtest with npm start to connect to the AI opponent.");
@@ -37,7 +39,7 @@ export class DecisionsPlayer {
     private pending = false;
     private failed = false;
     private turnPlan?: TurnPlan;
-    private escalation?: { id: number; selection: DecisionModelSelection };
+    private escalation?: { id: number; selection: AIMode };
     private scratchpad = "";
 
     private readonly history: DecisionExplanation[] = [];
@@ -45,7 +47,9 @@ export class DecisionsPlayer {
     constructor(private readonly game: Game, private readonly seat: number, private readonly send: Send,
         private readonly status: (message: string, retry: boolean) => void, private readonly options: {
             log?: PlaytestLog;
-            getModel?: () => DecisionModelSelection;
+            previewTargets?: (source: CardObject, targets: readonly ActionTarget[]) => Promise<void>;
+            getMode?: () => AIMode;
+            getResponsesModel?: () => DecisionModel;
             recordUsage?: (usage: DecisionUsage | undefined, model: DecisionModel) => void;
             onExplanation?: (entry: DecisionExplanation) => void;
             onScratchpadChange?: (notes: string) => void;
@@ -56,20 +60,39 @@ export class DecisionsPlayer {
         this.status("", false);
     }
 
+    private previewChoice(decision: PlayerDecision, answer: DecisionAnswer) {
+        if (!this.game.canSubmitDecision(this.seat, decision.id, answer)) return;
+        const preview = this.options.previewTargets;
+        if (preview && decision.kind === DecisionKind.Targets && Array.isArray(answer) && answer.length) {
+            const request = this.game.pendingTargeter;
+            const candidates = targetCandidates(request);
+            return preview(request.source, answer.map(index => candidates[index]));
+        } else if (decision.kind === DecisionKind.Actions && typeof answer === "number") {
+            const action = decision.options[answer];
+            if (preview && action.kind === ActionKind.Attack) {
+                const attacker = this.game.players.flatMap(player => player.battlefield.objects).find(card => card.id === action.source);
+                return preview(attacker, [this.game.players[action.target]]);
+            } else if (![ActionKind.Pass, ActionKind.Advance, ActionKind.Confirm].includes(action.kind)) {
+                return new Promise<void>(resolve => setTimeout(resolve, 500));
+            }
+        }
+    }
+
     // Called after the engine settles. Declaration edits may lead to a new decision without a game event.
     async tick() {
-        if (this.pending || this.failed || this.game.decisionPlayer?.id !== this.seat) return;
+        if (this.pending || this.failed) return;
         const decision = this.game.currentDecision(this.seat);
         if (!decision) return;
         this.pending = true;
         try {
-            const selection = this.options.getModel?.() ?? DecisionModel.Decisions;
+            const selection = this.options.getMode?.() ?? AIMode.Decisions;
             // Withdraw keeps Responses on the declaration after the last available creature has been assigned.
             const combatDeclaration = decision.kind === DecisionKind.Actions
                 && decision.options.some(({ kind }) => kind === ActionKind.Attack || kind === ActionKind.Block || kind === ActionKind.Withdraw);
-            const usesScratchpad = selection === DecisionModel.Responses;
+            const usesScratchpad = selection === AIMode.Responses;
             const escalated = this.escalation?.id === decision.id && this.escalation.selection === selection;
-            const model = modelForDecision(this.game, decision, selection, combatDeclaration, escalated);
+            const api = apiForDecision(this.game, decision, selection, combatDeclaration, escalated);
+            const model = api === AIMode.Decisions ? DecisionModel.Luna : this.options.getResponsesModel?.() ?? DecisionModel.Sol;
             // A shortcut chosen before switching modes cannot skip the opponent's windows in Responses.
             if (usesScratchpad && this.turnPlan?.shortcut === TurnShortcut.EndTurnAndSkip)
                 this.turnPlan = { ...this.turnPlan, shortcut: TurnShortcut.EndTurn };
@@ -78,11 +101,11 @@ export class DecisionsPlayer {
             let automatic: number | undefined;
             if (skipCombat && decision.kind === DecisionKind.Actions) {
                 automatic = combatShortcutAction(this.game, decision);
-            } else if (plan && plan.shortcut !== TurnShortcut.SkipCombat && !(combatDeclaration && selection !== DecisionModel.Decisions)) {
+            } else if (plan && plan.shortcut !== TurnShortcut.SkipCombat && !(combatDeclaration && selection !== AIMode.Decisions)) {
                 automatic = automaticTurnAction(this.game, decision, plan);
             }
             const prepared = prepareOpenAIDecision(this.game, this.seat, decision.id, {
-                model, selection, history: this.history, scratchpad: usesScratchpad ? this.scratchpad : undefined,
+                api, model, mode: selection, history: this.history, scratchpad: usesScratchpad ? this.scratchpad : undefined,
                 candidates: automatic === undefined ? undefined : [{ label: plan.shortcut, answer: automatic }],
                 skipCombat, onShortcut: next => { this.turnPlan = next; },
             });
@@ -96,8 +119,8 @@ export class DecisionsPlayer {
             let apiAnswers: Awaited<ReturnType<Send>>["answers"];
             let usage: DecisionUsage | undefined;
             if (prepared.request) {
-                const thinkingHarder = escalated || (selection === dynamicModel && model === DecisionModel.Responses);
-                this.status(thinkingHarder ? "Responses is thinking harder…" : "OpenAI is choosing…", false);
+                const thinkingHarder = escalated || (selection === AIMode.Dynamic && api === AIMode.Responses);
+                this.status(thinkingHarder ? "Responses is thinking harder…" : "Choosing…", false);
                 const response = await this.send(prepared.request);
                 usage = response?.usage;
                 this.options.recordUsage?.(usage, model);
@@ -106,7 +129,7 @@ export class DecisionsPlayer {
                 if (typeof selected === "string") {
                     const current = this.game.currentDecision(this.seat)?.id === decision.id;
                     if (current) this.escalation = { id: decision.id, selection };
-                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, model,
+                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model,
                         apiAnswers, usage, escalatedTo: current ? selected : undefined, accepted: false });
                     this.status(current ? "Responses is thinking harder…" : "", false);
                     return;
@@ -121,13 +144,10 @@ export class DecisionsPlayer {
                         prompt: "prompt" in decision ? decision.prompt : undefined, choice: selected.choice, reason: selected.reason };
                 }
             }
-            if (decision.kind === DecisionKind.Actions && typeof answer === "number") {
-                const kind = decision.options[answer].kind;
-                if (![ActionKind.Pass, ActionKind.Advance, ActionKind.Confirm].includes(kind))
-                    await new Promise(resolve => setTimeout(resolve, 500));
-            }
+            const preview = submit && this.previewChoice(decision, answer);
+            if (preview) await preview;
             const accepted = submit?.() ?? false;
-            if (accepted && usesScratchpad && model !== DecisionModel.Decisions && typeof scratchpadUpdate === "string") {
+            if (accepted && usesScratchpad && api !== AIMode.Decisions && typeof scratchpadUpdate === "string") {
                 this.scratchpad = scratchpadUpdate.trim();
                 this.options.onScratchpadChange?.(this.scratchpad);
             }
@@ -135,7 +155,7 @@ export class DecisionsPlayer {
                 this.history.push(explanation);
                 this.options.onExplanation?.(explanation);
             }
-            this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, model, apiAnswers, usage, answer, shortcut: shortcut ?? (skipCombat || automatic !== undefined ? plan.shortcut : undefined), accepted });
+            this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model, apiAnswers, usage, answer, shortcut: shortcut ?? (skipCombat || automatic !== undefined ? plan.shortcut : undefined), accepted });
             if (!accepted && this.game.currentDecision(this.seat)?.id === decision.id)
                 throw new Error("OpenAI returned an unusable choice. Retry this decision.");
             this.status("", false);

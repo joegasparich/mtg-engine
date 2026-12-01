@@ -48,9 +48,18 @@ export function startMainPhase(options?: Parameters<typeof startTestGame>[0]) {
 }
 
 export function passPriorityRound() {
-    for (let count = 0; count < game.players.length; count++) {
+    for (let count = 0; count < game.remainingPlayers.length; count++) {
         expect(game.priorityPlayer).toBeTruthy();
         gameEventManager.addEvent(new GameEvent_Advance());
+    }
+}
+
+export function chooseTriggerOrder() {
+    let choice = game.pendingOptionChoice;
+    expect(choice?.sourceName).toBe("Triggered abilities");
+    while (choice?.sourceName === "Triggered abilities") {
+        choice.submit(choice.player, 0);
+        choice = game.pendingOptionChoice;
     }
 }
 

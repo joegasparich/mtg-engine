@@ -1,10 +1,15 @@
-export enum DecisionModel {
-    Decisions = "gpt-6-luna",
-    Responses = "gpt-6.1-terra",
+export enum AIMode {
+    Decisions = "Decisions",
+    Dynamic = "Dynamic",
+    Responses = "Responses",
 }
 
-export const dynamicModel = "Dynamic";
-export type DecisionModelSelection = DecisionModel | typeof dynamicModel;
+export type DecisionAPI = AIMode.Decisions | AIMode.Responses;
+
+export enum DecisionModel {
+    Luna = "gpt-6-luna",
+    Sol = "gpt-6.2-sol",
+}
 
 export type DecisionExplanation = {
     turn: number;

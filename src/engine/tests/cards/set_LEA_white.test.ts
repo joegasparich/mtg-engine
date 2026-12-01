@@ -1265,6 +1265,16 @@ describe("Blaze of Glory", () => {
         defender = game.addPlayer([]);
     });
 
+    test("can target a creature controlled by any of the three defending players before attackers are declared", () => {
+        const seats = [attacker, defender, game.addPlayer([]), game.addPlayer([])];
+        const bears = seats.map(seat => addCard("Grizzly Bears", seat, seat.battlefield));
+        const blaze = addCard("Blaze of Glory", defender, defender.hand);
+        stockLibrary(attacker, 8);
+        startMainPhase();
+        game.goToStep(StepIndex.BeginningOfCombat);
+        expect(bears.map(card => blaze.spellTargeter.canTarget(card))).toEqual([false, true, true, true]);
+    });
+
     test("the defender can cast after attackers are declared and must block each legal attacker", () => {
         const blaze = addCard("Blaze of Glory", defender, defender.hand);
         const plains = addCard("Plains", defender, defender.battlefield);
@@ -1661,7 +1671,7 @@ describe("Island Sanctuary", () => {
 
         gameEventManager.addEvent(new GameEvent_GoToNextTurn());
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
-        expect(CombatManager.defendingPlayer).toBe(controller);
+        expect(CombatManager.defendingPlayers).toEqual([controller]);
         expect(playerActionManager.getCardActions(ground, opponent)).toHaveLength(0);
         new PlayerActions.DeclareAttacker(ground).perform(opponent);
         expect(CombatManager.attackingCreatures.has(ground)).toBe(false);

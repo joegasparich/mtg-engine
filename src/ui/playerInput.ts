@@ -4,17 +4,17 @@ import Game,{ game } from "@engine/Game";
 import { CombatManager } from "@engine/CombatManager";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 
-const humanPlayers = new WeakMap<Game, Player>();
+const humanPlayers = new WeakMap<Game, Player | null>();
 
-export function setHumanPlayer(player: Player) {
+export function setHumanPlayer(player: Player | null) {
     humanPlayers.set(game, player);
     revision = -1;
 }
 
-export function viewingPlayer() { return humanPlayers.get(game) ?? game?.decisionPlayer; }
+export function viewingPlayer() { return humanPlayers.has(game) ? humanPlayers.get(game) : game?.decisionPlayer; }
 
 export function humanHasDecision() {
-    return !!game?.decisionPlayer && viewingPlayer() === game.decisionPlayer;
+    return game?.hasDecisionFor(viewingPlayer()) ?? false;
 }
 
 function readActionMenu() {

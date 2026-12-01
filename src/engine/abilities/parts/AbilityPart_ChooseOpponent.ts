@@ -15,7 +15,7 @@ export class AbilityPart_ChooseOpponent extends AbilityPart_Effect {
         const player = ability.controller ?? ability.source.controller;
         if (!player)
             return;
-        const opponents = game.players.filter(other => other !== player);
+        const opponents = game.opponentsOf(player);
         const finish = (opponent?: Player) => {
             ability.slate[this.saveAs] = opponent ? [opponent] : [];
             if (this.outSignal)
@@ -29,7 +29,7 @@ export class AbilityPart_ChooseOpponent extends AbilityPart_Effect {
 
         const choice: OptionChoice = {
             kind: ResolutionChoiceKind.Option, player, sourceName: ability.source.name, prompt: "Choose an opponent.",
-            options: opponents.map(opponent => `Player ${opponent.id}`),
+            options: opponents.map(opponent => opponent.name),
             submit: (actor, index) => game.submitResolutionChoice(choice, actor,
                 () => Number.isInteger(index) && index >= 0 && index < opponents.length,
                 () => finish(opponents[index])),

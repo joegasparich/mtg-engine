@@ -8,7 +8,7 @@ import * as cardSymbols from "@ui/cardSymbols";
 test("each seat displays its own floating mana upright and hides its badge when the pool empties", () => {
     Game.init();
     const player = game.addPlayer([]);
-    const opponent = game.addPlayer([]);
+    const opponent = game.addPlayer([], "Maya");
     startMainPhase();
     const ctx = { setTransform: vi.fn(), clearRect: vi.fn(), beginPath: vi.fn(), roundRect: vi.fn(), fill: vi.fn(),
         fillText: vi.fn(), measureText: (text: string) => ({ width: text.length * 9 }) };
@@ -22,7 +22,7 @@ test("each seat displays its own floating mana upright and hides its badge when 
         const display = createManaPoolDisplay(player, 0);
         const opposing = createManaPoolDisplay(opponent, 180);
         const [[status], [opposingStatus]] = append.mock.calls;
-        expect(opposingStatus.setAttribute).toHaveBeenCalledWith("aria-label", "Opponent’s mana pool");
+        expect(opposingStatus.setAttribute).toHaveBeenCalledWith("aria-label", "Maya’s mana pool");
         expect(opposing.angle).toBe(-180);
         expect(display.visible).toBe(false);
         expect(display.eventMode).toBe("none");

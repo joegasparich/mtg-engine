@@ -15,7 +15,7 @@ export enum DamageKind {
 }
 
 export function canReceiveDamage(recipient: unknown): recipient is DamageRecipient {
-    return recipient instanceof Player ? game.players.includes(recipient)
+    return recipient instanceof Player ? game.remainingPlayers.includes(recipient)
         : recipient instanceof Permanent && recipient.zone instanceof Battlefield && recipient.hasType(CardType.Creature);
 }
 
@@ -38,7 +38,7 @@ export class GameEvent_DealDamage extends GameEvent {
     }
 
     getRecipientName(recipient = this.recipient): string {
-        return recipient instanceof Player ? `Player ${recipient.id}` : recipient.displayName;
+        return recipient instanceof Player ? recipient.name : recipient.displayName;
     }
 
     getAffectedPlayer(recipient = this.recipient): Player {

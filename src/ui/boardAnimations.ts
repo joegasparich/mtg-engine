@@ -1,6 +1,6 @@
 import { Container,Graphics,Point,type PointData } from "pixi.js";
-import playerActionManager from "@engine/actions/PlayerActionManager";
-import { CardObject,Permanent,StackAbility } from "@engine/GameObject";
+import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
+import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -9,9 +9,10 @@ import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import type UIRoot from "./UIRoot";
-import { CARD_HEIGHT,CARD_WIDTH,cardAppearance } from "./UICard";
+import UICard,{ CARD_HEIGHT,CARD_WIDTH,cardAppearance } from "./UICard";
 import { atPlayback,type BoardAnimation } from "./animationQueue";
 import { frameLayers,loadCardFace } from "./cardFace";
+import { drawArrow,targetingArrowStyle } from "./drawUtility";
 import { playerStatusText } from "./playerStatus";
 
 type Subject = CardObject | Player;
@@ -43,6 +44,42 @@ export class BoardAnimations {
         if (view?.parent) return view.animationOffset.getGlobalPosition();
         return this.root.stackAbilityPosition(ability) ?? this.lastPositions.get(subject)
             ?? this.root.zonePosition(subject.zone) ?? this.root.playerStatusPosition(subject.owner);
+    }
+
+    private targetPosition(target: ActionTarget) {
+        if (target instanceof Player) return this.root.playerToUIPlayer.get(target)?.targetAnchor.getGlobalPosition();
+        if (target instanceof StackAbility) return this.root.stackAbilityPosition(target);
+        if (target instanceof CardObject) return this.root.getPileCardPosition(target) ?? this.position(target);
+    }
+
+    previewTargets(source: CardObject, targets: readonly ActionTarget[]): Promise<void> {
+        return new Promise(done => {
+            this.root.animations.enqueue({ duration: 500, reducedDuration: 500, start: () => {
+                // A spell copy can choose new targets before its card enters the stack (CR 707.10c).
+                let preview: UICard;
+                if (source instanceof Spell && !source.zone && !source.retired) {
+                    preview = this.layer.addChild(new UICard(source));
+                    preview.eventMode = "none";
+                    preview.layoutTargetPreview();
+                }
+                const arrows = targets.map(() => this.layer.addChild(new Graphics()));
+                return t => {
+                    if (t === 1) {
+                        for (const arrow of arrows) arrow.destroy();
+                        preview?.destroy({ children: true });
+                        return;
+                    }
+                    const from = preview?.getGlobalPosition() ?? this.position(source);
+                    targets.forEach((target, i) => {
+                        const tip = this.targetPosition(target);
+                        if (!from || !tip) { arrows[i].clear(); return; }
+                        const start = target === source ? { x: from.x - CARD_WIDTH / 2, y: from.y } : from;
+                        drawArrow(arrows[i], start, tip, targetingArrowStyle);
+                    });
+                };
+            } });
+            this.root.animations.enqueue(atPlayback(done));
+        });
     }
 
     source(source: CardObject) {
@@ -125,7 +162,7 @@ export class BoardAnimations {
                     break;
             }
         }
-        for (const [source, targets] of attacks) animations.push(this.lunge(source, targets, 40));
+        for (const [source, targets] of attacks) animations.push(this.lunge(source, targets, targets[0] instanceof Player ? 90 : 40));
         const impacts = Array.from(hits, ([recipient, amount]) => this.impact(recipient, amount));
         for (const [source, targets] of strikes) {
             animations.push(this.lunge(source, targets, 58, true));
@@ -152,7 +189,7 @@ export class BoardAnimations {
             const view = this.root.getCardView(source);
             if (!view?.parent) return;
             const points = targets.map(target => target instanceof Player
-                ? this.root.playerToUIPlayer.get(target)?.hand.getGlobalPosition() : this.position(target)).filter(Boolean);
+                ? this.targetPosition(target) : this.position(target)).filter(Boolean);
             if (!points.length) return;
             const center = new Point();
             for (const point of points) { center.x += point.x / points.length; center.y += point.y / points.length; }

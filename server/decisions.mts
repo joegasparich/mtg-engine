@@ -1,5 +1,5 @@
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
-import { DecisionModel } from "../src/ai/decisionModel.mjs";
+import { AIMode,DecisionModel } from "../src/ai/decisionModel.mjs";
 import { responsesAnswer,responsesBody } from "./responses.mjs";
 import { latestGameWriter } from "./latestGame.mjs";
 
@@ -44,10 +44,12 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         }
         const key = getKey();
         if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
-        if (!Object.values(DecisionModel).includes(request?.model) || !Array.isArray(request.input) || request.questions?.length !== 1
+        const decisions = request?.api === AIMode.Decisions;
+        const validModel = decisions ? request.model === DecisionModel.Luna
+            : request?.api === AIMode.Responses && Object.values(DecisionModel).includes(request.model);
+        if (!validModel || !Array.isArray(request.input) || request.questions?.length !== 1
             || request.questions[0]?.type !== "choice")
             return reply(400, { error: "Expected one fixed-choice game decision." });
-        const decisions = request.model === DecisionModel.Decisions;
         const planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
         let body;
         if (decisions) {

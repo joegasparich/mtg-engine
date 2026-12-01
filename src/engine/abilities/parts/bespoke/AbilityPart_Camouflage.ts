@@ -33,8 +33,7 @@ class ChooseBlockingPiles extends GameEvent {
 
     perform(): boolean {
         const attacks = Map.groupBy([...CombatManager.attackingCreatures.keys()], attacker => CombatManager.attackingCreatures.get(attacker));
-        const active = game.currentTurnPlayer();
-        const turnOrder = [...game.players.slice(active.id + 1), ...game.players.slice(0, active.id)];
+        const turnOrder = CombatManager.defendingPlayers;
         const defenders = turnOrder.filter(player => attacks.has(player));
         const groups: { attackers: Permanent[]; piles: Permanent[][] }[] = [];
         const earlierChoices: PublicCardSelection[] = [];

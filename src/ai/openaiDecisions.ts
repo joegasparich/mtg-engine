@@ -6,7 +6,7 @@ import { SubjectKind } from "@engine/PlayerObservation";
 import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
 import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import { DecisionModel,type DecisionModelSelection,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 
@@ -31,13 +31,13 @@ function visibleObjects(view: Observation) {
 function targetLabel(option: { kind: SubjectKind; id: number; label: string }, view: Observation, objects: Map<number, VisibleObject>) {
     if (option.kind === SubjectKind.Player) {
         const player = view.players.find(player => player.id === option.id);
-        return `${option.id === view.viewer ? "Yourself" : "Opponent"} (Player ${option.id}, ${player.life} life)`;
+        return `${option.id === view.viewer ? "Yourself" : "Opponent"} (${player.name}, ${player.life} life)`;
     }
     const object = objects.get(option.id);
     if (!object) return option.label;
     const inPlay = object.zone === ZoneKind.Battlefield || object.zone === ZoneKind.Stack;
     const seat = inPlay ? object.controller : "owner" in object ? object.owner : undefined;
-    const side = seat === undefined ? "" : seat === view.viewer ? "Your " : "Opponent's ";
+    const side = seat === undefined ? "" : seat === view.viewer ? "Your " : view.players.length > 2 ? `${view.players[seat].name}’s ` : "Opponent's ";
     const stats = "power" in object && object.toughness != null ? `, ${object.power}/${object.toughness}` : "";
     const damage = "damage" in object && object.damage ? `, ${object.damage} damage marked` : "";
     return `${side}${option.label} (${object.zone} #${option.id}${stats}${damage})`;
@@ -101,7 +101,7 @@ function instructions(decision: PlayerDecision, view: Observation, objects: Map<
     if (decision.kind === DecisionKind.CombatDamage) {
         const source = objects.get(decision.source)?.name ?? `creature #${decision.source}`;
         const recipients = decision.recipients.map(r => r.kind === SubjectKind.Player
-            ? `Player ${r.id}` : objects.get(r.id)?.name ?? `object #${r.id}`);
+            ? view.players[r.id].name : objects.get(r.id)?.name ?? `object #${r.id}`);
         return `Assign ${source}'s ${decision.total} combat damage. The amounts correspond, in order, to ${recipients.join(", ")}.`;
     }
     const source = decision.sourceName;
@@ -246,10 +246,11 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         };
     });
     return {
-        model: options.model ?? DecisionModel.Decisions,
+        api: options.api ?? AIMode.Decisions,
+        model: options.model ?? DecisionModel.Luna,
         prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
         input: [{ role: "developer", content: [
-            { type: "input_text", text: strategy + (options.scratchpad === undefined
+            { type: "input_text", text: strategy + (players.length > 2 ? " This is free-for-all. Consider all remaining opponents and who each creature attacks." : "") + (options.scratchpad === undefined
                 ? " Skip opposing step starts only if you plan no play there."
                 : " Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.") },
         ] }, { role: "user", content: [
@@ -264,7 +265,8 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
 type DecisionOptions = {
     candidates?: readonly DecisionCandidate[];
     model?: DecisionModel;
-    selection?: DecisionModelSelection;
+    api?: DecisionAPI;
+    mode?: AIMode;
     scratchpad?: string;
     history?: readonly DecisionExplanation[];
     onShortcut?: (plan: TurnPlan) => void;
@@ -279,8 +281,8 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
     if (decision.kind === DecisionKind.Cards && decision.presentation === CardChoicePresentation.ChaosOrbThrow)
         throw new Error("Chaos Orb requires a physical throw result");
     const entries: MenuEntry[] = [];
-    const selection = options.selection ?? DecisionModel.Decisions;
-    const planning = selection === DecisionModel.Responses;
+    const selection = options.mode ?? AIMode.Decisions;
+    const planning = selection === AIMode.Responses;
     const shortcuts: { shortcut: TurnShortcut; answer: number }[] = [];
     if (options.onShortcut && !options.candidates && !options.skipCombat && decision.kind === DecisionKind.Actions) {
         const endAction = endTurnAction(game, decision);
@@ -293,10 +295,10 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
             if (pass >= 0) shortcuts.push({ shortcut: TurnShortcut.SkipCombat, answer: pass });
         }
     }
-    const reasoningModel = selection === DecisionModel.Decisions ? undefined : DecisionModel.Responses;
+    const allowHandoff = selection !== AIMode.Decisions;
     // Keep the same numbered game options when the reasoning model takes over a full menu.
     // During a skipped combat, settle required effect and damage choices with the first legal answer.
-    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (reasoningModel ? 1 : 0);
+    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0);
     const seen = new Set<string>();
     let examined = 0;
     for (const entry of options.candidates ?? menuCandidates(decision)) {
@@ -312,7 +314,7 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
     const request = entries.length === 1 ? null : buildRequest(game, decision, entries, options);
     const question = request?.questions[0];
     const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i]]));
-    const handoffChoice = reasoningModel && request?.model === DecisionModel.Decisions ? `${entries.length + 1}. Think harder` : undefined;
+    const handoffChoice = allowHandoff && request?.api === AIMode.Decisions ? `${entries.length + 1}. Think harder` : undefined;
     if (handoffChoice) {
         question.instructions = [
             question.instructions,
@@ -327,7 +329,7 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
         if (matches.length !== 1) return;
         const { choice, reason, scratchpad } = matches[0];
         if (typeof choice !== "string") return;
-        if (choice === handoffChoice) return reasoningModel;
+        if (choice === handoffChoice) return AIMode.Responses;
         const entry = answers.get(choice);
         if (!entry) return;
         return {

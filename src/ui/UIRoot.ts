@@ -3,14 +3,14 @@ import { setCardText } from "./cardSymbols";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
-import { TargetType } from "@engine/actions";
+import { TargetType,type ActionTarget } from "@engine/actions";
 import { CardObject,Permanent,Spell,type StackAbility } from "@engine/GameObject";
 import { canSeeCard } from "@engine/PlayerObservation";
 import { ActionKind } from "@engine/PlayerDecision";
 import { actionMenu,advanceGame,canRequestEndTurn,continueEndTurn,humanHasDecision,requestEndTurn,viewingPlayer } from "./playerInput";
 import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
-import { ResolutionChoiceKind,type GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { ResolutionChoiceKind,type GameEvent_SubmitResolutionChoice,type GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import type Player from "@engine/Player";
@@ -20,7 +20,7 @@ import { removeCustomContextMenu } from "@ui/contextMenu";
 import { createManaPoolDisplay } from "@ui/manaPool";
 import { createDecisionUsageCounter,createPlayerStatusLabel } from "@ui/playerStatus";
 import type { DecisionExplanation } from "~/ai/decisionModel.mjs";
-import { createDecisionModelControl } from "@ui/decisionModelControl";
+import type { createAIControls } from "@ui/decisionModelControl";
 import { createAutoPassControls } from "@ui/autoPassControl";
 import { createTestingCheckbox } from "@ui/testingCheckbox";
 import { UITargeter } from "@ui/UITargeter";
@@ -52,10 +52,8 @@ export async function initRenderer() {
     pixi.stage.hitArea = pixi.screen;
 }
 
-const playerRotations = [
-    0,
-    180
-];
+function bottomSeat(seat: number) { return seat === 0 || seat === 3; }
+function rightSeat(seat: number) { return seat >= 2; }
 
 export default class UIRoot extends PIXI.Container {
     showOpponentHand = false;
@@ -79,8 +77,8 @@ export default class UIRoot extends PIXI.Container {
     readonly combat: UICombat;
     private resolutionChoice?: UIResolutionChoice;
     private targetPicker?: UITargeter;
-    private readonly modelControl = createDecisionModelControl();
     private readonly selectionStatus = document.createElement('p');
+    private readonly usageCounter = createDecisionUsageCounter();
     private readonly lifeTotalsPanel = document.createElement('aside');
     private readonly revealedCards = document.createElement("div");
     private readonly cardPiles = new UICardPiles();
@@ -94,11 +92,11 @@ export default class UIRoot extends PIXI.Container {
 
     mousePos = new PIXI.Point();
 
-    static init() {
-        uiRoot = new UIRoot();
+    static init(controls: ReturnType<typeof createAIControls>) {
+        uiRoot = new UIRoot(controls);
     }
 
-    constructor() {
+    constructor(aiControls: ReturnType<typeof createAIControls>) {
         super();
 
         this.turnTint.tint = 0x8dd1c6;
@@ -117,18 +115,20 @@ export default class UIRoot extends PIXI.Container {
         this.combat = new UICombat(this);
         this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
         this.zones.set(game.stack, this.stack);
-        gameEventManager.onPerformed(GameEventType.CeaseToExist, ({ object, zone }: GameEvent_CeaseToExist) => {
+        const removeCard = ({ object, zone }: Pick<GameEvent_CeaseToExist, "object" | "zone">) => {
             const updatePile = this.cardPiles.capturePile(zone);
             this.animations.enqueue(atPlayback(() => {
                 const view = this.getCardView(object);
                 if (view) {
-                    this.zones.get(zone)?.removeCard(view);
+                    (view.battlefieldGroup?.battlefield ?? this.zones.get(zone))?.removeCard(view);
                     this.cardToUICard.delete(object.card.id);
                     view.destroy({ children: true });
                 }
                 updatePile();
             }));
-        });
+        };
+        gameEventManager.onGamePerformed<GameEvent_CeaseToExist>(GameEventType.CeaseToExist, removeCard);
+        gameEventManager.records.on(GameRecordType.ObjectLeftGame, removeCard);
         pixi.stage.addChild(this.stack, this.boardAnimations.layer);
         this.setupCardSelectionKeyboard();
 
@@ -136,21 +136,28 @@ export default class UIRoot extends PIXI.Container {
         this.lifeTotalsPanel.setAttribute('aria-label', 'Player status');
         document.body.append(this.cardPiles.addPile(game.exile, 'Exile'));
         this.revealedCards.setAttribute("role", "status");
-        this.lifeTotalsPanel.append(this.revealedCards);
+        this.lifeTotalsPanel.append(this.revealedCards, this.usageCounter.element);
         document.body.append(this.lifeTotalsPanel);
 
-        const { skipLabel, smartLabel } = createAutoPassControls(this.viewingPlayer, () => game.checkState());
+        const autoPass = this.viewingPlayer && createAutoPassControls(this.viewingPlayer, () => game.checkState());
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
         devControls.append(
             createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
                 this.syncSpecialActions();
             }),
-            this.modelControl.label,
-            smartLabel,
-            createTestingCheckbox("Show opponent’s hand (testing)", this, "showOpponentHand"),
+            ...aiControls.labels,
+            ...(autoPass ? [autoPass.smartLabel] : []),
+            createTestingCheckbox(this.viewingPlayer ? "Show opponents’ hands (testing)" : "Show bot hands (testing)", this, "showOpponentHand"),
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
+        const mode = document.createElement("button");
+        const four = game.players.length === 4;
+        mode.textContent = "New game";
+        mode.onclick = () => location.reload();
+        mode.className = "new-match";
+        devControls.append(mode);
+        document.body.classList.toggle("four-player", four);
         document.body.append(devControls);
 
         gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => this.animations.enqueue(atPlayback(() => {
@@ -175,7 +182,7 @@ export default class UIRoot extends PIXI.Container {
         })));
 
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, (event: GameEvent_RequestResolutionChoice) => {
-            if (!humanHasDecision()) return;
+            if (event.chooser !== this.viewingPlayer) return;
             const decision = game.currentDecision(event.chooser);
             if (!decision || !("choiceKind" in decision)) return;
             // Board selections use the positions reached by the preceding animations.
@@ -190,7 +197,8 @@ export default class UIRoot extends PIXI.Container {
                 this.resolutionChoice.open();
             }));
         });
-        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => {
+        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, (event: GameEvent_SubmitResolutionChoice) => {
+            if (event.chooser !== this.viewingPlayer) return;
             this.resolutionChoice?.close();
             this.resolutionChoice = undefined;
             this.selectionStatus.textContent = '';
@@ -215,7 +223,7 @@ export default class UIRoot extends PIXI.Container {
         turnInfo.append(turnLabel, currentStepLabel);
         const turnActions = document.createElement('div');
         turnActions.className = 'turn-actions';
-        turnActions.append(advanceButton, endTurnButton, skipLabel, targetPrompt);
+        if (autoPass) turnActions.append(advanceButton, endTurnButton, autoPass.skipLabel, targetPrompt);
         this.turnControls.append(turnInfo, turnActions);
         document.body.append(this.turnControls);
         pixi.ticker.add(continueEndTurn);
@@ -236,15 +244,18 @@ export default class UIRoot extends PIXI.Container {
         const syncTurnControls = () => {
             const turn = game.currentTurnPlayer();
             this.turnTint.visible = !!turn && !!game.options && !game.isOver && game.currentStepIndex >= StepIndex.Untap;
-            this.turnTint.anchor.y = turn === this.players[0]?.player ? 0 : 1;
+            this.turnTint.anchor.y = bottomSeat(turn?.id) ? 0 : 1;
+            this.turnTint.x = rightSeat(turn?.id) ? pixi.screen.width / 2 : 0;
             this.phaseLabel.text = this.turnTint.visible ? Step.toStringPhase(Step.phaseIndex(game.currentStepIndex)) : "";
             if (game.isOver) {
                 const winner = game.players.find(player => player.lossReason === undefined);
-                turnLabel.textContent = winner ? (winner.id === 0 ? "You win" : "OpenAI wins") : "Draw";
+                turnLabel.textContent = winner ? (winner === this.viewingPlayer ? "You win" : `${winner.name} wins`) : "Draw";
             } else if (game.currentStepIndex === StepIndex.OpeningHand) {
                 turnLabel.textContent = "Opening hand";
             } else if (turn) {
-                turnLabel.textContent = turn.id === 0 ? "Your turn" : "OpenAI’s turn";
+                turnLabel.textContent = turn === this.viewingPlayer ? "Your turn" : `${turn.name}’s turn`;
+            } else {
+                turnLabel.textContent = "Finishing turn";
             }
             currentStepLabel.textContent = game.isOver || game.currentStepIndex === StepIndex.OpeningHand ? "" : Step.toString(game.currentStepIndex);
             const human = humanHasDecision();
@@ -256,6 +267,12 @@ export default class UIRoot extends PIXI.Container {
         };
         gameEventManager.records.on(GameRecordType.PlayerLost, () => {
             removeCustomContextMenu();
+            if (!humanHasDecision()) {
+                this.targetPicker?.remove();
+                this.resolutionChoice?.close();
+                this.resolutionChoice = undefined;
+                document.body.classList.remove("resolving-choice");
+            }
             syncTurnControls();
         }, { acrossGames: true });
         gameEventManager.records.on(GameRecordType.TurnStarted, syncTurnControls, { acrossGames: true });
@@ -363,14 +380,13 @@ export default class UIRoot extends PIXI.Container {
         }));
     }
 
-    addAIStatus(retry: () => void) {
+    addAIStatus(seat: Player, retry: () => void) {
         const status = document.createElement("div");
         status.setAttribute("role", "status");
         const button = document.createElement("button");
-        button.textContent = "Retry AI decision";
+        button.textContent = `Retry ${seat.name}’s decision`;
         button.hidden = true;
         button.onclick = retry;
-        const counter = createDecisionUsageCounter();
         const explanations = document.createElement("details");
         explanations.hidden = true;
         const summary = document.createElement("summary");
@@ -396,21 +412,24 @@ export default class UIRoot extends PIXI.Container {
         };
         onScratchpadChange("");
         scratchpad.append(scratchpadSummary, plan);
-        this.lifeTotalsPanel.append(counter.element, explanations, scratchpad, status, button);
+        if (game.players.length > 2 || !this.viewingPlayer) {
+            const details = document.createElement("details");
+            const title = document.createElement("summary");
+            title.textContent = `${seat.name} AI`;
+            details.append(title, explanations, scratchpad);
+            this.lifeTotalsPanel.append(details, status, button);
+        } else this.lifeTotalsPanel.append(explanations, scratchpad, status, button);
         const setStatus = (message: string, failed: boolean) => {
-            status.textContent = message;
+            status.textContent = message && `${seat.name} · ${message}`;
             button.hidden = !failed;
         };
-        return { status: setStatus, recordUsage: counter.recordUsage, getModel: this.modelControl.getModel, onExplanation, onScratchpadChange };
+        return { status: setStatus, recordUsage: this.usageCounter.recordUsage, onExplanation, onScratchpadChange };
     }
 
     onPlayerAdded(player: Player) {
-        if (this.players.length >= playerRotations.length) {
-            console.log("Already at max players!!");
-            return;
-        }
-
-        const uiPlayer = new UIPlayer(player, new PIXI.Point(), playerRotations[this.players.length]);
+        const bottom = bottomSeat(player.id);
+        const four = game.players.length === 4;
+        const uiPlayer = new UIPlayer(player, new PIXI.Point(), bottom ? 0 : 180);
         pixi.stage.addChildAt(uiPlayer, pixi.stage.getChildIndex(this.cardOverlay));
         this.battlefieldLayer.attach(uiPlayer.battlefield);
         this.zones.set(player.hand, uiPlayer.hand);
@@ -421,17 +440,21 @@ export default class UIRoot extends PIXI.Container {
         this.uiPlayerToPlayer.set(uiPlayer, player);
         const status = document.createElement('div');
         status.className = 'player-status';
-        const label = createPlayerStatusLabel(player, apply => this.animations.enqueue(atPlayback(apply)));
+        const label = createPlayerStatusLabel(player, apply => {
+            if (game.dealingOpeningHands) apply();
+            else this.animations.enqueue(atPlayback(apply));
+        });
         this.statusLabels.set(player, label);
         status.append(label);
         const piles = document.createElement('div');
-        piles.className = `player-piles ${this.players.length === 1 ? 'bottom' : 'top'}`;
+        piles.className = `player-piles ${bottom ? "bottom" : "top"} ${rightSeat(player.id) ? "right-seat" : ""}`;
         piles.setAttribute('role', 'group');
-        piles.setAttribute('aria-label', `Player ${player.id}’s piles`);
-        piles.append(this.cardPiles.addPile(player.library, `Player ${player.id}’s library`),
-            this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
+        piles.setAttribute('aria-label', `${player.name}’s piles`);
+        piles.append(this.cardPiles.addPile(player.library, `${player.name}’s library`),
+            this.cardPiles.addPile(player.graveyard, `${player.name}’s graveyard`));
         document.body.append(piles);
-        this.lifeTotalsPanel.append(status);
+        if (four) piles.append(status);
+        else this.lifeTotalsPanel.append(status);
         this.layoutBoard();
     }
 
@@ -442,15 +465,13 @@ export default class UIRoot extends PIXI.Container {
     @autobind
     private layoutBoard() {
         const { width, height } = pixi.screen;
-        this.turnTint.setSize(width, height / 2);
+        const four = game.players.length === 4;
+        this.turnTint.setSize(four ? width / 2 : width, height / 2);
+        this.turnTint.x = rightSeat(game.currentTurnPlayer()?.id) ? width / 2 : 0;
         this.turnTint.y = height / 2;
         this.phaseLabel.position.set(width / 2, height / 2);
         this.phaseLabel.style.fontSize = Math.max(22, Math.min(72, width * 0.065, height * 0.09));
-        this.players.forEach((player, index) => {
-            player.position.set(pixi.screen.width / 2, index === 0 ? pixi.screen.height : 0);
-            player.handArea.y = index === 0 ? -this.turnControls.offsetHeight : 0;
-            player.hand.updatePositions();
-        });
+        for (const player of this.players) player.layoutSeat(width, height, four, this.turnControls.offsetHeight);
         this.stack.layout();
         this.targetPicker?.layoutPreview();
     }
@@ -469,6 +490,10 @@ export default class UIRoot extends PIXI.Container {
     }
 
     stackAbilityPosition(ability?: StackAbility) { return this.stack.abilityPosition(ability); }
+
+    previewTargets(source: CardObject, targets: readonly ActionTarget[]) {
+        return this.boardAnimations.previewTargets(source, targets);
+    }
 
     showCopy(copy: CardObject, appearance: CardAppearance) {
         this.stack.addCard(this.createCardView(copy, appearance));

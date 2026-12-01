@@ -9,7 +9,7 @@ import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager"
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { type Permanent,StackAbility } from "@engine/GameObject";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { chooseTriggerOrder, addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -24,6 +24,7 @@ test("each tap trigger stores its own permanent when two permanents tap simultan
     } }] }, player, player.battlefield);
     gameEventManager.performSimultaneous([new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
     game.checkState();
+    chooseTriggerOrder();
     const triggered = game.stack.objects.filter(object => object instanceof StackAbility);
     expect(triggered.map(trigger => trigger.ability.slate.TAPPED)).toEqual([[first], [second]]);
 });

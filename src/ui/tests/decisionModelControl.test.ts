@@ -1,26 +1,28 @@
-import { DecisionModel,dynamicModel } from "~/ai/decisionModel.mjs";
-import { createDecisionModelControl } from "@ui/decisionModelControl";
+import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
+import { createAIControls } from "@ui/decisionModelControl";
 
-test("the AI model defaults to Decisions and restores the selected Responses model", () => {
+test("AI mode and Responses model persist independently", () => {
     const saved = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-        getItem: (key: string) => saved.get(key), setItem: (key: string, value: string) => saved.set(key, value),
-    });
-    const select = Object.assign(new EventTarget(), { value: "", selectedIndex: 0, append: vi.fn() });
-    vi.stubGlobal("document", { createElement: (tag: string) => tag === "select" ? select : { append: vi.fn() } });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, removeItem: (key: string) => saved.delete(key), setItem: (key: string, value: string) => saved.set(key, value) });
+    const selects: (EventTarget & { value: string })[] = [];
+    vi.stubGlobal("document", { createElement: (tag: string) => {
+        const element = Object.assign(new EventTarget(), { value: "", append: vi.fn() });
+        if (tag === "select") selects.push(element);
+        return element;
+    } });
     try {
-        const control = createDecisionModelControl();
-        expect(control.getModel()).toBe(DecisionModel.Decisions);
-        expect(select.append.mock.calls.map(([option]) => option.value)).toEqual([DecisionModel.Decisions, dynamicModel, DecisionModel.Responses]);
-        expect(select.append.mock.calls.map(([option]) => option.textContent)).toEqual(["Decisions", "Dynamic", "Responses"]);
-        select.selectedIndex = 2;
-        select.dispatchEvent(new Event("change"));
-        expect(control.getModel()).toBe(DecisionModel.Responses);
-        expect(createDecisionModelControl().getModel()).toBe(DecisionModel.Responses);
-        expect(select.value).toBe(DecisionModel.Responses);
-        select.selectedIndex = 1;
-        select.dispatchEvent(new Event("change"));
-        expect(control.getModel()).toBe(dynamicModel);
-        expect(createDecisionModelControl().getModel()).toBe(dynamicModel);
+        const controls = createAIControls();
+        expect(controls.getMode()).toBe(AIMode.Decisions);
+        expect(controls.getResponsesModel()).toBe(DecisionModel.Sol);
+        selects[0].value = AIMode.Dynamic;
+        selects[1].value = DecisionModel.Luna;
+        selects.forEach(select => select.dispatchEvent(new Event("change")));
+        const restored = createAIControls();
+        expect(restored.getMode()).toBe(AIMode.Dynamic);
+        expect(restored.getResponsesModel()).toBe(DecisionModel.Luna);
+        saved.delete("mtg-engine.aiMode");
+        saved.set("mtg-engine.decisionModel", "gpt-6.1-terra");
+        expect(createAIControls().getMode()).toBe(AIMode.Responses);
+        expect(saved.has("mtg-engine.decisionModel")).toBe(false);
     } finally { vi.unstubAllGlobals(); }
 });

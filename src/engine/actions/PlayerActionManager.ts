@@ -60,7 +60,7 @@ export function getTargetTypeKey(target: ActionTarget): TargetTypeKeys {
         return TargetTypeKeys.Permanent;
     if (target instanceof Spell && target.zone === game.stack)
         return TargetTypeKeys.Spell;
-    if (target instanceof Player && game.players.includes(target))
+    if (target instanceof Player && game.remainingPlayers.includes(target))
         return TargetTypeKeys.Player;
     return TargetTypeKeys.None;
 }
@@ -159,7 +159,7 @@ class PlayerActionManager {
                 return cardActions;
 
             if (actor === game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareAttackers
-                && CombatManager.defendingPlayer && CombatManager.canAttack(object)) {
+                && CombatManager.canAttack(object)) {
                 cardActions.push(new PlayerActions.DeclareAttacker(object));
             }
 

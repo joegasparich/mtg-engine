@@ -17,7 +17,7 @@ export class GameEvent_ChangeCounters extends GameEvent {
     perform(record: AppendGameRecord): boolean {
         const { holder, kind, amount } = this;
         if (!Number.isSafeInteger(amount) || amount <= 0
-            || (holder instanceof Player ? !game.players.includes(holder) : !holder.zone || holder.retired))
+            || (holder instanceof Player ? !game.remainingPlayers.includes(holder) : !holder.zone || holder.retired))
             return false;
 
         const putting = this.operation === CounterOperation.Put;

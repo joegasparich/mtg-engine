@@ -32,7 +32,7 @@ export class UIResolutionChoice {
     constructor(private readonly root: UIRoot, private readonly choice: Choice, private readonly board?: CardResolutionChoice) {
         const heading = document.createElement("h2");
         heading.id = "resolution-choice-heading";
-        heading.textContent = `${choice.sourceName} · Player ${choice.chooser}`;
+        heading.textContent = `${choice.sourceName} · ${game.players[choice.chooser].name}`;
         this.panel.className = "card-selection-panel resolution-choice-panel";
         this.panel.setAttribute("aria-labelledby", heading.id);
         this.panel.append(heading);
@@ -153,7 +153,7 @@ export class UIResolutionChoice {
             for (const { player, cards, label } of board.visibility === CardChoiceVisibility.Public ? board.earlierChoices : []) {
                 const item = document.createElement("li");
                 const names = cards.map(card => card instanceof Permanent && card.tapped ? `${card.displayName} (tapped)` : card.displayName);
-                const heading = label ? `Player ${player.id} · ${label} ·` : `Player ${player.id} keeps`;
+                const heading = label ? `${player.name} · ${label} ·` : `${player.name} keeps`;
                 item.textContent = `${heading} ${names.join(", ") || "none"}`;
                 list.append(item);
             }
@@ -186,7 +186,7 @@ export class UIResolutionChoice {
             } else if (select) {
                 const player = entry.card?.controller ?? entry.owner;
                 const tapped = entry.card?.tapped ? ", tapped" : "";
-                content.textContent = `${entry.label} · Player ${player}, ${entry.zone ?? "left its zone"}${tapped}`;
+                content.textContent = `${entry.label} · ${game.players[player].name}, ${entry.zone ?? "left its zone"}${tapped}`;
             } else content.textContent = entry.label;
             if (select) {
                 content.addEventListener("click", () => select(index));

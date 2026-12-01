@@ -22,9 +22,7 @@ export class AbilityPart_RagingRiver extends AbilityPart_Effect {
         const { ability } = this;
         const player = ability.controller;
         // 101.4, 506.2: Defenders make their piles in turn order before the attacker chooses.
-        const defending = new Set([CombatManager.defendingPlayer, ...CombatManager.attackingCreatures.values()]);
-        const defenders = [...game.players.slice(player.id + 1), ...game.players.slice(0, player.id)]
-            .filter(opponent => defending.has(opponent));
+        const defenders = CombatManager.defendingPlayers;
         const piles = new Map<Permanent, RiverSide>();
         const earlierChoices: PublicCardSelection[] = [];
         const details = {
