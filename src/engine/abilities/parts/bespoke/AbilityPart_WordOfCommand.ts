@@ -21,7 +21,7 @@ export class AbilityPart_WordOfCommand extends AbilityPart_Effect {
         const controller = source.controller;
         const control = (spell: Spell) => game.controlPlayerDuringResolution(spell, player, controller);
         control(source);
-        new PlayerAction_PlayCard(card, { source, card, allowManaSource: land => land.hasType(CardType.Land), onCast: control })
+        new PlayerAction_PlayCard(card, { source, card, mustSpendProducedMana: true, allowManaSource: land => land.hasType(CardType.Land), onCast: control })
             .perform(player);
     }
 }

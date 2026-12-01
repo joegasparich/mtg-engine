@@ -1,3 +1,4 @@
+import { actionResult,observeResult,type ActionResult } from "@engine/ActionResult";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import type { CastingPayment,PlayInstruction } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
@@ -18,13 +19,13 @@ import { CardType } from "~/defs";
 export class Stack extends Zone<Spell | StackAbility> {
     readonly kind = ZoneKind.Stack;
     name = "Stack";
-    private currentSpell?: Spell;
-    get resolvingSpell() { return this.currentSpell; }
+    private currentObject?: Spell | StackAbility;
+    get resolvingObject() { return this.currentObject; }
     private resolutionScheduled = false;
     private completeResolution?: () => void;
     private readonly waitingTriggers: TriggeredStackAbility[] = [];
 
-    get isResolving() { return this.resolutionScheduled || !!this.completeResolution || !!this.resolvingSpell; }
+    get isResolving() { return this.resolutionScheduled || !!this.completeResolution || !!this.resolvingObject; }
 
     override onEnter(object: Spell | StackAbility) {
         super.onEnter(object);
@@ -42,52 +43,54 @@ export class Stack extends Zone<Spell | StackAbility> {
     }
 
     spellCast(caster: Player, handObject: CardObject, targets: readonly ActionTarget[] = [], chosenX = 0,
-        chosenMode?: number, payment: CastingPayment = {}, instruction?: PlayInstruction): boolean {
-        if (game.isOver || game.hasPendingPlayerInput || handObject.zone !== caster.hand || handObject.owner !== caster || handObject.hasType(CardType.Land))
+        chosenMode?: number, payment: CastingPayment = {}, instruction?: PlayInstruction): ActionResult {
+        const proposed = handObject.proposedSpell(instruction);
+        if (game.isOver || game.hasPendingPlayerInput || handObject.zone !== caster.hand || handObject.owner !== caster || proposed.hasType(CardType.Land))
             return false;
 
-        const variable = handObject.variableManaSymbols;
-        const generic = (handObject.cost?.[ManaColour.Generic] ?? 0) + variable * chosenX;
+        const variable = proposed.variableManaSymbols;
+        const generic = (proposed.cost?.[ManaColour.Generic] ?? 0) + variable * chosenX;
         if (!Number.isSafeInteger(chosenX) || chosenX < 0 || !Number.isSafeInteger(generic) || (!variable && chosenX !== 0))
             return false;
 
         // 107.3a and 601.2b–c: Validate mode and targets with this cast's announced X.
-        const legal = handObject.withCastingX(chosenX, () => {
-            if (handObject.def.spellModes ? !handObject.canChooseSpellMode(chosenMode) : chosenMode !== undefined)
+        const legal = proposed.withCastingX(chosenX, () => {
+            if (proposed.def.spellModes ? !proposed.canChooseSpellMode(chosenMode) : chosenMode !== undefined)
                 return false;
-            const targeter = handObject.getSpellTargeter(chosenMode);
+            const targeter = proposed.getSpellTargeter(chosenMode);
             return targeter ? targeter.validateTargets(targets) : targets.length === 0;
         });
         if (!legal)
             return false;
-        const cost = handObject.getCastingCost(chosenMode);
+        const cost = proposed.getCastingCost(chosenMode);
         if (cost ? !cost.options().includes(payment.card) : payment.card !== undefined)
             return false;
-        const manaCost = GameEvent_CheckManaCost.forSpell(handObject, chosenX, targets.length);
-        if (instruction && (instruction.source !== this.resolvingSpell || instruction.card !== handObject)) return false;
+        const manaCost = GameEvent_CheckManaCost.forSpell(proposed, chosenX, targets.length);
+        if (instruction && (instruction.source !== this.resolvingObject || instruction.card !== handObject)) return false;
         if (!game.infiniteMana && (instruction || payment.selectedMana)) {
-            const selection = instruction ? new ManaPaymentSelection(caster, instruction.allowManaSource, payment.card)
+            const selection = instruction ? ManaPaymentSelection.forInstruction(caster, instruction, payment.card)
                 : ManaPaymentSelection.forAutoPay(caster, payment.card);
             if (!payment.selectedMana || !selection.validate(manaCost, payment.selectedMana)) return false;
         } else if (payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster)) return false;
 
-        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, targets, chosenX, chosenMode, additionalCostCard: payment.card });
+        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, faceDown: instruction?.faceDown, targets, chosenX, chosenMode, additionalCostCard: payment.card });
         // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
-        let cast = false;
+        let cast: ActionResult = false;
         move.then(() => {
             const spell = move.newObject;
             if (!(spell instanceof Spell)) return;
             const payAdditional = () => !cost || spell.getCastingCost()?.pay(payment.card) === true;
-            if (payment.selectedMana && !game.infiniteMana)
-                cast = playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional);
-            else
-                cast = payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();
-            if (cast) {
-                // CR 601.2i: The spell becomes cast only after all costs have been paid.
-                gameEventManager.records.publish([{ type: GameRecordType.SpellCast, player: caster, spell }], []);
-                instruction?.onCast(spell);
-            } else
-                gameEventManager.performImmediate(new GameEvent_ChangeCardZone(spell, caster.hand));
+            const paid = payment.selectedMana && !game.infiniteMana
+                ? playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional)
+                : payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();
+            cast = actionResult(finish => observeResult(paid, success => {
+                if (success) {
+                    // CR 601.2i: The spell becomes cast only after all costs have been paid.
+                    gameEventManager.records.publish([{ type: GameRecordType.SpellCast, player: caster, spell }], []);
+                    instruction?.onCast(spell);
+                } else gameEventManager.performImmediate(new GameEvent_ChangeCardZone(spell, caster.hand));
+                finish(success);
+            }));
         });
         if (gameEventManager.performingEvents)
             gameEventManager.performImmediate(move);
@@ -96,9 +99,8 @@ export class Stack extends Zone<Spell | StackAbility> {
         return cast;
     }
 
-    abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[], chosenX = 0) {
-        const inputs: Ability["slate"] = { ACTIVATED_ABILITY: [ability] };
-        if (ability.variableManaSymbols) inputs.X = [chosenX];
+    abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[], inputs: Ability["slate"]) {
+        inputs.ACTIVATED_ABILITY = [ability];
         this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, inputs, targets));
     }
 
@@ -152,6 +154,7 @@ export class Stack extends Zone<Spell | StackAbility> {
                 if (top instanceof Spell)
                     this.resolveSpell(top);
                 else {
+                    this.currentObject = top;
                     top.resolve();
                     // 608.2n: The ability ceases to exist at the end of resolution.
                     this.completeResolution = () => this.onLeave(top);
@@ -182,7 +185,7 @@ export class Stack extends Zone<Spell | StackAbility> {
         if (!permanentSpell && !spell.hasType(CardType.Instant) && !spell.hasType(CardType.Sorcery))
             return;
 
-        this.currentSpell = spell;
+        this.currentObject = spell;
         if (this.resolveSpellEffects(spell) && permanentSpell) {
             this.completeResolution = () => {
                 if (spell.zone !== this)
@@ -209,7 +212,7 @@ export class Stack extends Zone<Spell | StackAbility> {
         const complete = this.completeResolution;
         if (!complete) {
             // Permanent entry can open a choice during the final zone change.
-            this.currentSpell = undefined;
+            this.currentObject = undefined;
             return false;
         }
 

@@ -2,7 +2,7 @@ import * as PIXI from "pixi.js";
 
 import { PlayerAction_DeclareAttacker,PlayerAction_DeclareBlocker } from "@engine/actions";
 import playerActionManager,{ getTargetTypeKey } from "@engine/actions/PlayerActionManager";
-import type { Characteristics } from "@engine/effects/Layers";
+import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
@@ -119,8 +119,9 @@ export default class UICard extends PIXI.Container {
     }
 
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
-        const face = object instanceof Permanent ? object.printedFace : state.definition;
-        const layers = frameLayers(face, state.colours, state.subtypes);
+        const inspect = object.faceDown && (game.isOver || (this.hovered && object.controller === uiRoot?.viewingPlayer));
+        const face = inspect ? object.card.def : object instanceof Permanent ? object.printedFace : state.definition;
+        const layers = inspect ? frameLayers(face) : frameLayers(face, state.colours, state.subtypes);
         const key = frameKey(layers);
         if (this.face !== face || this.frame !== key) {
             if (this.face !== face) {
@@ -141,7 +142,7 @@ export default class UICard extends PIXI.Container {
             });
         }
 
-        const isCopy = (object instanceof Permanent && object.isCopy) || object.card.kind === CardKind.SpellCopy;
+        const isCopy = !object.faceDown && ((object instanceof Permanent && object.isCopy) || object.card.kind === CardKind.SpellCopy);
         if (isCopy === !!this.copyIcon) return;
         if (!isCopy) {
             this.copyIcon?.destroy();
@@ -218,6 +219,10 @@ export default class UICard extends PIXI.Container {
     private updateDisplayedFace(state: Readonly<Characteristics>) {
         const image = this.printedImage;
         if (!image) return;
+        if (this.object.faceDown && this.face !== faceDownCreature) {
+            this.art.texture = image.texture;
+            return;
+        }
         // CR 120.6: Marked damage changes the displayed remaining toughness only.
         const damage = this.object instanceof Permanent ? this.object.damageTaken : 0;
         const values = faceValues(this.face, state, damage);
@@ -249,8 +254,8 @@ export default class UICard extends PIXI.Container {
                 } }));
                 this.counterLabel.text = Array.from(counters, ([kind, count]) => `${count} × ${kind}`).join("\n");
             }
-            if (this.counterLabel) this.counterLabel.visible = counters.size > 0;
         }
+        if (this.counterLabel) this.counterLabel.visible = counters.size > 0 && this.face !== faceDownCreature;
         if (this.counterLabel?.visible) {
             this.counterLabel.position.set(-this.art.width * 0.42, -this.art.height * 0.22);
             this.counterLabel.scale.set(this.art.width / CARD_WIDTH);
@@ -280,7 +285,7 @@ export default class UICard extends PIXI.Container {
         else this.reminders.hide();
 
         this.motion += (1 - this.motion) * ease;
-        const copyPreview = preview && !!this.originalFace;
+        const copyPreview = preview && !this.object.faceDown && this.face !== faceDownCreature && !!this.originalFace;
         const previewScale = copyPreview || (preview && this.reminders.reservedWidth)
             ? Math.min(1.5, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
                     / ((copyPreview ? 2 : 1) * CARD_WIDTH),

@@ -13,13 +13,16 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Island: 24,
-    "Nevinyrral's Disk": 8,
-    "Time Vault": 8,
-    Twiddle: 6,
+    Island: 16,
+    Forest: 8,
+    "Illusionary Mask": 8,
+    "Clockwork Beast": 4,
+    "Sea Serpent": 4,
+    "Grizzly Bears": 6,
+    "Merfolk of the Pearl Trident": 4,
+    Twiddle: 4,
+    Counterspell: 2,
     "Sol Ring": 4,
-    "Merfolk of the Pearl Trident": 6,
-    "Psychic Venom": 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

@@ -1,8 +1,10 @@
+import type { ActionResult } from "@engine/ActionResult";
 import type { ManaCost } from "@engine/mana";
 import { AbilityPart } from "../AbilityPart";
 
 export abstract class AbilityPart_Activate extends AbilityPart {
     outSignal = "default";
+    saveManaSpentOnXAs?: string;
 
     get variableManaSymbols() { return 0; }
     addManaCost?(total: ManaCost): void;
@@ -11,7 +13,7 @@ export abstract class AbilityPart_Activate extends AbilityPart {
         return true;
     }
 
-    payCost(): boolean {
+    payCost(): ActionResult {
         return true;
     }
 

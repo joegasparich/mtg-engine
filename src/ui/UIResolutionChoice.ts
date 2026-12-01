@@ -1,3 +1,4 @@
+import { ManaUtility } from "@engine/mana";
 import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
 import type Player from "@engine/Player";
@@ -30,6 +31,34 @@ export class UIResolutionChoice {
         if (choice.kind === ResolutionChoiceKind.Card && choice.presentation === CardChoicePresentation.ChaosOrbThrow) {
             this.orbThrow = new UIChaosOrbThrow(root, choice.source, choice.prompt, this.panel,
                 hits => choice.submit(chooser, hits.filter(card => choice.options.includes(card))));
+            return;
+        }
+        if (choice.kind === ResolutionChoiceKind.ManaSpend) {
+            const form = document.createElement("form");
+            form.className = "numeric-choice-form";
+            const prompt = document.createElement("p");
+            prompt.textContent = `Choose the ${choice.total} mana to spend on X.`;
+            const inputs = ["White", "Blue", "Black", "Red", "Green", "Colorless"].map(colour =>
+                this.addNumberInput(form, colour, choice.total));
+            const payment = () => inputs.map(input => input.valueAsNumber);
+            const update = () => {
+                const spend = payment();
+                this.confirm.disabled = !ManaUtility.isAmount(spend) || !choice.canPay(spend);
+            };
+            form.addEventListener("input", update);
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                const spend = payment();
+                if (ManaUtility.isAmount(spend)) choice.submit(chooser, spend);
+            });
+            const cancel = document.createElement("button");
+            cancel.type = "button";
+            cancel.textContent = "Cancel";
+            cancel.onclick = () => choice.submit(chooser, null);
+            this.confirm.textContent = "Pay";
+            form.append(this.confirm, cancel);
+            this.panel.append(prompt, form);
+            update();
             return;
         }
         if (choice.kind === ResolutionChoiceKind.ManaPayment) {
@@ -82,11 +111,11 @@ export class UIResolutionChoice {
             this.panel.append(cancel);
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.BasicLandType || choice.kind === ResolutionChoiceKind.Colour || choice.kind === ResolutionChoiceKind.DamagePreventionOrder
+        if (choice.kind === ResolutionChoiceKind.BasicLandType || choice.kind === ResolutionChoiceKind.Colour || choice.kind === ResolutionChoiceKind.ReplacementOrder
             || choice.kind === ResolutionChoiceKind.ManaAbility || choice.kind === ResolutionChoiceKind.Option) {
             const prompt = document.createElement("p");
             const prompts = {
-                [ResolutionChoiceKind.DamagePreventionOrder]: "Choose a damage effect to apply next.",
+                [ResolutionChoiceKind.ReplacementOrder]: "Choose the effect to apply next.",
                 [ResolutionChoiceKind.ManaAbility]: "Choose a mana ability to activate next.",
             };
             setCardText(prompt, "prompt" in choice ? choice.prompt : prompts[choice.kind]);
@@ -127,7 +156,7 @@ export class UIResolutionChoice {
             const list = document.createElement("ul");
             for (const card of choice.options) {
                 const item = document.createElement("li");
-                item.textContent = card.name;
+                item.textContent = card.displayName;
                 list.append(item);
             }
             if (!choice.options.length) prompt.textContent += " is empty.";
@@ -161,7 +190,7 @@ export class UIResolutionChoice {
                 const player = card.controller ?? card.owner;
                 const location = card.zone?.name.toLowerCase() ?? "left its zone";
                 const tapped = card instanceof Permanent && card.tapped && !card.retired ? ", tapped" : "";
-                option.textContent = `${choice.optionName?.(card) ?? card.name} · Player ${player.id}, ${location}${tapped}`;
+                option.textContent = `${choice.optionName?.(card) ?? card.displayName} · Player ${player.id}, ${location}${tapped}`;
                 option.addEventListener("click", () => select(card));
                 item.append(option);
                 list.append(item);
@@ -180,7 +209,7 @@ export class UIResolutionChoice {
             list.className = "earlier-public-choices";
             for (const { player, cards, label } of choice.earlierChoices) {
                 const item = document.createElement("li");
-                const names = cards.map(card => card instanceof Permanent && card.tapped ? `${card.name} (tapped)` : card.name);
+                const names = cards.map(card => card instanceof Permanent && card.tapped ? `${card.displayName} (tapped)` : card.displayName);
                 const heading = label ? `Player ${player.id} · ${label} ·` : `Player ${player.id} keeps`;
                 item.textContent = `${heading} ${names.join(", ") || "none"}`;
                 list.append(item);
@@ -234,7 +263,7 @@ export class UIResolutionChoice {
             ? `Redirect ${choice.total} damage from ${recipient}.`
             : `Prevent ${choice.total} damage to ${recipient}.`;
         form.append(prompt);
-        const inputs = choice.hits.map(hit => this.addNumberInput(form, `${hit.source.name} · ${hit.amount} damage`, hit.amount));
+        const inputs = choice.hits.map(hit => this.addNumberInput(form, `${hit.source.displayName} · ${hit.amount} damage`, hit.amount));
         this.status.setAttribute("role", "status");
         this.confirm.textContent = redirecting ? "Confirm redirection" : "Confirm prevention";
         const update = () => {

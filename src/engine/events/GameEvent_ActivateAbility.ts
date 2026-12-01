@@ -1,3 +1,4 @@
+import { afterSuccess,type ActionResult } from "@engine/ActionResult";
 import { type ManaAmount,ManaUtility } from "@engine/mana";
 import type { SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { type Ability,copyAbilityForResolution } from "@engine/abilities";
@@ -17,6 +18,7 @@ export enum AbilityActivationTiming {
 
 interface ActivationOptions {
     chosenX?: number;
+    spentOnX?: ManaAmount;
     timing?: AbilityActivationTiming;
     spend?: ManaAmount;
     expectedMana?: ManaAmount;
@@ -45,7 +47,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
         this.label = `Player ${player.id} activated ability of ${permanent.logName} (TODO)`;
     }
 
-    perform(record: AppendGameRecord): boolean {
+    perform(record: AppendGameRecord): ActionResult {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
         const { timing, spend, expectedMana, payment, chosenX = 0 } = this.options;
         const instructed = timing === AbilityActivationTiming.InstructedDuringResolution
@@ -66,25 +68,31 @@ export class GameEvent_ActivateAbility extends GameEvent {
                 .find(plan => plan.mana.every((n, i) => n === expectedMana[i]));
             if (!this.manaPlan) return false;
         }
-        if (!this.ability.payActivationCost(undefined, spend, payment, chosenX))
-            return false;
+        const paid = this.ability.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX);
+        return afterSuccess(paid, () => this.finishActivation(chosenX, record));
+    }
 
+    private finishActivation(chosenX: number, record: AppendGameRecord): boolean {
         if (game.priorityPlayer === this.player)
             game.notePriorityAction();
 
         // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
         record({ type: GameRecordType.AbilityActivated, ability: this.ability, player: this.player });
 
+        const inputs: Ability["slate"] = {};
+        if (this.ability.variableManaSymbols) inputs.X = [chosenX];
+        if (this.ability.manaSpentOnXKey) inputs[this.ability.manaSpentOnXKey] = [...this.options.spentOnX];
+
         // 605.3b
         if (this.ability.def.isManaAbility) {
             const occurrence = this.ability.variableManaSymbols
-                ? copyAbilityForResolution(this.ability, this.player, { X: [chosenX] }) : this.ability;
+                ? copyAbilityForResolution(this.ability, this.player, inputs) : this.ability;
             this.resolveManaAbility(occurrence, record);
             return true;
         }
 
         // Add ability to stack
-        game.stack.abilityActivated(this.player, this.ability, this.targets, chosenX);
+        game.stack.abilityActivated(this.player, this.ability, this.targets, inputs);
 
         return true;
     }

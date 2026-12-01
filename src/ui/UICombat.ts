@@ -129,7 +129,7 @@ export class UICombat {
             this.selectedBlocker = this.selectedBlocker === object ? null : object;
         } else if (this.selectedBlocker && CombatManager.attackingCreatures.has(object)) {
             if (!this.legalTargets.has(object)) {
-                this.instruction.textContent = `${this.selectedBlocker.name} can’t block ${object.name}. Choose a highlighted attacker.`;
+                this.instruction.textContent = `${this.selectedBlocker.displayName} can’t block ${object.displayName}. Choose a highlighted attacker.`;
                 return true;
             }
 
@@ -254,7 +254,7 @@ export class UICombat {
                 ? 'Choose which attackers join this band. Up to one can lack banding.'
                 : this.confirm.disabled ? 'Select every creature required to attack.' : 'Select highlighted creatures to attack.';
         } else if (this.selectedBlocker) {
-            this.instruction.textContent = `Click a highlighted attacker for ${this.selectedBlocker.name} to block. Esc cancels selection.`;
+            this.instruction.textContent = `Click a highlighted attacker for ${this.selectedBlocker.displayName} to block. Esc cancels selection.`;
         } else if (this.confirm.disabled) {
             this.instruction.textContent = 'Assign every required block before confirming.';
         } else {
@@ -283,7 +283,7 @@ export class UICombat {
         this.bandList.replaceChildren(...groups.map((group, index) => {
             const button = document.createElement('button');
             button.textContent = `Disband ${index + 1}`;
-            button.setAttribute('aria-label', `Disband ${index + 1} (${group.map(card => card.name).join(', ')})`);
+            button.setAttribute('aria-label', `Disband ${index + 1} (${group.map(card => card.displayName).join(', ')})`);
             button.addEventListener('click', () => {
                 if (CombatManager.setAttackingBands(actor, groups.filter((_, i) => i !== index))) {
                     this.sync();
@@ -353,8 +353,8 @@ export class UICombat {
 
     private combatantName(permanent: Permanent) {
         return this.attackNumbers.has(permanent)
-            ? `${permanent.name} (attack ${this.attackNumbers.get(permanent)})`
-            : `${permanent.name} (blocker ${this.blockNumbers.get(permanent)})`;
+            ? `${permanent.displayName} (attack ${this.attackNumbers.get(permanent)})`
+            : `${permanent.displayName} (blocker ${this.blockNumbers.get(permanent)})`;
     }
 
     private updateCards() {

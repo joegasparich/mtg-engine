@@ -1197,8 +1197,8 @@ describe("Rock Hydra", () => {
         playerActionManager.getCardActions(hydra, caster)[0].perform(caster);
         passPriorityRound();
         passPriorityRound();
-        const choice = game.pendingDamagePreventionChoice;
-        if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a prevention choice");
         expect(choice.player).toBe(caster);
         choice.submit(caster, choice.options.findIndex(label => label.includes("1-point shield")));
         expect(hydra).toMatchObject({ power: 1, toughness: 1, damageTaken: 0 });
@@ -1234,8 +1234,8 @@ describe("Rock Hydra", () => {
         const source = permanent("Gray Ogre", opponent);
         gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 3));
         const choose = (label: string) => {
-            const choice = game.pendingDamagePreventionChoice;
-            if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+            const choice = game.pendingReplacementChoice;
+            if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a prevention choice");
             choice.submit(caster, choice.options.findIndex(option => option.includes(label)));
         };
         choose("Remove a +1/+1 counter");
@@ -1262,8 +1262,8 @@ describe("Rock Hydra", () => {
         } finally { gameEventManager.offCheckRemovalOverride(unpreventable); }
         expect(hydra).toMatchObject({ power: 3, toughness: 3, damageTaken: 2 });
         gameEventManager.addEvent(new GameEvent_DealDamage(source, hydra, 1));
-        const choice = game.pendingDamagePreventionChoice;
-        if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder) throw new Error("Expected a prevention choice");
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a prevention choice");
         choice.submit(caster, choice.options.findIndex(label => label.includes("1-point shield")));
         expect(hydra).toMatchObject({ power: 3, damageTaken: 2 });
     });

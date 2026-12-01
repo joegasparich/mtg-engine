@@ -4,7 +4,7 @@ import type { CardObject } from "@engine/GameObject";
 import type { ManaCost } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Battlefield } from "@engine/Zone";
-import type { CardColour,CardDef,CardType } from "~/defs";
+import { type CardColour,type CardDef,CardType } from "~/defs";
 
 // CR 613.1–4. Numeric order is the order of application.
 export enum Layer {
@@ -28,6 +28,12 @@ export interface Characteristics {
     power: number;
     toughness: number;
 }
+
+// CR 708.2: These values, including the absence of a mana cost, are copiable.
+export const faceDownCreature: CardDef = {
+    name: "", types: [CardType.Creature], cost: undefined, abilities: [], power: 2, toughness: 2,
+    image_url: "", artist: "",
+};
 
 interface Instruction {
     operands: readonly unknown[];

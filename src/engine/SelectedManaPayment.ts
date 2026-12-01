@@ -1,3 +1,4 @@
+import type { PlayInstruction } from "@engine/CastingCost";
 import type { Ability } from "@engine/abilities";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
@@ -19,6 +20,12 @@ export interface SelectedManaPayment {
     special?: ManaActionUses;
     activations: readonly ManaActivation[];
     spend: ManaAmount;
+}
+
+export enum ManaSelectionMode {
+    SpendProduced,
+    Unrestricted,
+    Automatic,
 }
 
 type Source = Omit<ManaActivation, "spend"> & { cost: ManaCost; required: ManaAmount };
@@ -75,23 +82,30 @@ export class ManaPaymentSelection {
     private readonly sources: Source[];
     private readonly initial: Funds;
     constructor(private readonly player: Player, allowSource: (permanent: Permanent) => boolean, reserved?: CardObject,
-        private readonly automatic = false) {
+        private readonly mode = ManaSelectionMode.SpendProduced) {
         this.initial = { pool: [...player.manaPool], produced: empty() };
         this.sources = player.battlefield.objects.filter(p => p.controller === player && allowSource(p)).flatMap(permanent =>
             permanent.abilities.filter(ability => ability.def.isManaAbility && ability.activator === player
-                && (!automatic || ability.isFreeTap) && ability.canPayNonmanaActivationCosts() && !(permanent === reserved && ability.sacrificesSource))
+                && (!this.automatic || ability.isFreeTap) && ability.canPayNonmanaActivationCosts() && !(permanent === reserved && ability.sacrificesSource))
                 .flatMap(ability => {
                     const cost = ability.activationManaCost();
                     // Word of Command restricts only the mana from the activated ability itself.
-                    const required = automatic ? empty() : ability.getPotentialMana();
+                    const required = mode === ManaSelectionMode.SpendProduced ? ability.getPotentialMana() : empty();
                     return GameEvent_CheckTappedMana.plans(permanent, ability)
                         .map(({ mana }) => ({ permanent, ability, cost, adds: mana, required }));
                 })
                 .filter(source => source.adds.some(n => n > 0)));
     }
 
+    private get automatic() { return this.mode === ManaSelectionMode.Automatic; }
+
+    static forInstruction(player: Player, instruction: PlayInstruction, reserved?: CardObject) {
+        return new ManaPaymentSelection(player, instruction.allowManaSource, reserved,
+            instruction.mustSpendProducedMana ? ManaSelectionMode.SpendProduced : ManaSelectionMode.Unrestricted);
+    }
+
     static forAutoPay(player: Player, reserved?: CardObject) {
-        return new ManaPaymentSelection(player, permanent => permanent !== reserved, undefined, true);
+        return new ManaPaymentSelection(player, permanent => permanent !== reserved, undefined, ManaSelectionMode.Automatic);
     }
 
     static offerForAutoPay(player: Player, cost: ManaCost, sourceName: string,
@@ -163,7 +177,9 @@ export class ManaPaymentSelection {
     }
 
     choose(cost: ManaCost, sourceName: string, finish: (payment: SelectedManaPayment) => void, mayDeclineManaAbilities = false, cancel = () => {}) {
-        const actions = ManaUtility.getManaValue(cost) > 0 ? this.maximumUses() : [];
+        // CR 601.2g: A cast with no mana payment does not open a mana-ability window.
+        if (!ManaUtility.getManaValue(cost)) return finish({ activations: [], spend: empty() });
+        const actions = this.maximumUses();
         if (!actions.length) return this.chooseSources(cost, sourceName, finish, mayDeclineManaAbilities);
         // Plan optional actions without paying their costs until the player commits the payment.
         const chooseUses = (special?: ManaActionUses) => {
@@ -240,6 +256,7 @@ export class ManaPaymentSelection {
 
     validate(cost: ManaCost, payment: SelectedManaPayment): boolean {
         const { special } = payment;
+        if (!ManaUtility.getManaValue(cost) && (special || payment.activations.length)) return false;
         if (special && (!Number.isSafeInteger(special.count) || special.count <= 0 || !this.maximumUses()
             .some(use => use.action === special.action && use.count >= special.count))) return false;
         let funds = special ? this.withManaAction(special) : this.initial;

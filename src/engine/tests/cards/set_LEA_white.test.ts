@@ -181,7 +181,7 @@ describe("Guardian Angel", () => {
         game.takeSpecialAction(caster, payment);
 
         gameEventManager.addEvent(new GameEvent_DealDamage(source, caster, 2));
-        expect(game.pendingDamagePreventionChoice).toBeNull();
+        expect(game.pendingReplacementChoice).toBeNull();
         expect(caster.life).toBe(20);
         gameEventManager.addEvent(new GameEvent_DealDamage(source, caster, 1));
         expect(caster.life).toBe(19);
@@ -2637,8 +2637,8 @@ describe("Veteran Bodyguard", () => {
         passPriorityRound();
 
         for (const [source, destination] of [[attacker, otherGuard], [otherAttacker, guard]]) {
-            const choice = game.pendingDamagePreventionChoice;
-            if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+            const choice = game.pendingReplacementChoice;
+            if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
                 throw new Error("Expected a choice between Veteran Bodyguards");
             expect(choice.player).toBe(defender);
             const option = choice.options.findIndex(label => label.includes(source.logName) && label.includes(destination.logName));

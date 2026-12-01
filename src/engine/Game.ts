@@ -1,3 +1,4 @@
+import { afterSuccess } from "@engine/ActionResult";
 import type { Ability } from "@engine/abilities";
 import playerActionManager,{ Targeter } from "@engine/actions/PlayerActionManager";
 import { CardKind } from "@engine/Card";
@@ -7,7 +8,7 @@ import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { GameEvent_BeginTurn,GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
 import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCombatDamageChoice,GameEvent_SubmitCombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import {
-    type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type DamagePreventionOrderChoice,
+    type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type ReplacementOrderChoice,
     GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
@@ -74,8 +75,8 @@ export default class Game {
     }
 
     decisionMakerFor(player: Player): Player {
-        const controllers = this.resolutionControllers.get(this.stack.resolvingSpell);
-        return controllers?.get(player) ?? player;
+        const source = this.stack.resolvingObject;
+        return source instanceof Spell ? this.resolutionControllers.get(source)?.get(player) ?? player : player;
     }
 
     get pendingResolutionChoice() {
@@ -99,6 +100,9 @@ export default class Game {
     get pendingOptionChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.Option ? this.resolutionChoice : null;
     }
+    get pendingManaSpendChoice() {
+        return this.resolutionChoice?.kind === ResolutionChoiceKind.ManaSpend ? this.resolutionChoice : null;
+    }
     get pendingXChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.X ? this.resolutionChoice : null;
     }
@@ -111,9 +115,9 @@ export default class Game {
     get pendingSpellModeChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.SpellMode ? this.resolutionChoice : null;
     }
-    get pendingDamagePreventionChoice() {
+    get pendingReplacementChoice() {
         const choice = this.resolutionChoice;
-        return choice?.kind === ResolutionChoiceKind.DamagePreventionOrder
+        return choice?.kind === ResolutionChoiceKind.ReplacementOrder
             || choice?.kind === ResolutionChoiceKind.DamagePreventionAllocation ? choice : null;
     }
     get hasPendingResolutionChoice() { return this.resolutionChoice !== null; }
@@ -121,6 +125,12 @@ export default class Game {
     get hasPendingPlayerInput() { return !!(this.pendingTargeter || this.resolutionChoice || this.combatDamageChoice); }
     get isOver() { return this.players.some(player => player.lossReason !== undefined); }
     get priorityPlayer() { return this.isOver || this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priority; }
+    canActAsSorcery(player: Player) {
+        // CR 307.5: Priority, the active player's main phase, and an empty stack.
+        return this.priorityPlayer === player && this.currentTurnPlayer() === player && !this.stack.objects.length
+            && (this.currentStepIndex === StepIndex.Main || this.currentStepIndex === StepIndex.SecondMain);
+    }
+
     get canEndTurn() {
         return this.currentStepIndex === StepIndex.End && !this.stack.objects.length
             && this.priorityPlayer === this.currentTurnPlayer();
@@ -145,7 +155,7 @@ export default class Game {
             () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
                 turnOrder: () => [...game.players.slice(game.currentTurnPlayerID), ...game.players.slice(0, game.currentTurnPlayerID)],
-                chooseEffect: (player, options, resume) => game.chooseDamagePreventionEffect(player, options, resume),
+                chooseEffect: (player, options, resume) => game.chooseReplacementEffect(player, options, resume),
                 allocate: (player, hits, total, action, resume) => game.allocateDamageEffect(player, hits, total, action, resume),
             }, (player, options, next) => game.requestResolutionChoice({
                 player, options, sourceName: "Simultaneous timestamps", prompt: "Choose the object with the earliest remaining timestamp.",
@@ -155,7 +165,7 @@ export default class Game {
                         return `Card ${card.zone.objects.length - card.zone.objects.indexOf(card)} from the top`;
                     if (card.zone instanceof Hand && card.owner !== player)
                         return `Card ${card.zone.objects.indexOf(card) + 1}`;
-                    return card.name;
+                    return card.displayName;
                 },
                 ...(options.some(card => card.zone instanceof Hand || card.zone instanceof Library)
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
@@ -293,11 +303,11 @@ export default class Game {
         gameEventManager.addEvent(new GameEvent_RequestCombatDamageChoice(choice));
     }
 
-    private chooseDamagePreventionEffect(player: Player, options: readonly string[], resume: (index: number) => void) {
-        const choice: DamagePreventionOrderChoice = {
-            kind: ResolutionChoiceKind.DamagePreventionOrder,
+    private chooseReplacementEffect(player: Player, options: readonly string[], resume: (index: number) => void) {
+        const choice: ReplacementOrderChoice = {
+            kind: ResolutionChoiceKind.ReplacementOrder,
             player,
-            sourceName: "Damage effects",
+            sourceName: "Replacement effects",
             options,
             submit: (actor, index) => this.submitResolutionChoice(choice, actor,
                 () => Number.isInteger(index) && index >= 0 && index < options.length, () => resume(index)),
@@ -423,17 +433,19 @@ export default class Game {
     }
 
     takeManaPaymentAction(player: Player, action: SpecialAction) {
-        return gameEventManager.performImmediate(this.specialActionEvent(player, action, true));
+        return gameEventManager.performForPayment(this.specialActionEvent(player, action, true));
     }
 
     private specialActionEvent(player: Player, action: SpecialAction, duringPayment: boolean, payment?: SelectedManaPayment) {
         return new GameEvent_TakeSpecialAction(`Player ${player.id} · ${action.label}`, () => {
             const allowed = duringPayment ? playerActionManager.isPayingManaCost(player) && this.getManaPaymentActions(player).includes(action)
                 : this.getSpecialActions(player).includes(action);
-            if (game !== this || !allowed || !action.ability.payActivationCost(ManaCostAction.TakeSpecialAction, undefined, payment)) return false;
-            if (!duringPayment) this.notePriorityAction();
-            action.ability.resolveActivation();
-            return true;
+            if (game !== this || !allowed) return false;
+            return afterSuccess(action.ability.payActivationCost(ManaCostAction.TakeSpecialAction, undefined, payment), () => {
+                if (!duringPayment) this.notePriorityAction();
+                action.ability.resolveActivation();
+                return true;
+            });
         });
     }
 

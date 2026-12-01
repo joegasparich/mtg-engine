@@ -127,7 +127,7 @@ export class UIStack extends UIZone<PIXI.Container> {
     private update() {
         this.layout();
         const names = this.stack.objects.map(object => object instanceof Spell
-            ? (object.card.kind === CardKind.SpellCopy ? `Copy of ${object.name}` : object.name) : `${object.source.name}'s ability`);
+            ? (object.card.kind === CardKind.SpellCopy ? `Copy of ${object.displayName}` : object.displayName) : `${object.source.name}'s ability`);
         this.status.textContent = names.length ? `Stack, top first. ${names.reverse().join(", ")}.` : "";
     }
 }

@@ -134,7 +134,7 @@ export namespace ManaUtility {
 
     const symbols = ["W", "U", "B", "R", "G", "C"];
     export function formatAmount(mana: ManaAmount) {
-        return mana.map((amount, colour) => `{${symbols[colour]}}`.repeat(amount)).join("");
+        return mana.map((amount, colour) => amount > 10 ? `${amount}×{${symbols[colour]}}` : `{${symbols[colour]}}`.repeat(amount)).join("");
     }
 
     export function isExactPayment(cost: Readonly<ManaCost>, pool: ManaAmount, spend: ManaAmount) {

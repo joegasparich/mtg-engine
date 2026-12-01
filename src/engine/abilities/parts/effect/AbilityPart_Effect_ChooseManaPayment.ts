@@ -1,3 +1,4 @@
+import { observeResult } from "@engine/ActionResult";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { AbilityActivationTiming,GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
@@ -52,8 +53,11 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
             cost: payment,
             submit: (actor, decision) => {
                 currentGame.submitResolutionChoice(choice, actor, () => decision === ManaPaymentDecision.Decline
-                    || (decision === ManaPaymentDecision.Pay && playerActionManager.payManaCost(cost, player)),
-                () => signalResult(decision));
+                    || (decision === ManaPaymentDecision.Pay && playerActionManager.canAutoPayManaCost(cost, player)), () => {
+                    if (decision === ManaPaymentDecision.Decline) return signalResult(decision);
+                    observeResult(playerActionManager.payManaCost(cost, player),
+                        paid => signalResult(paid ? ManaPaymentDecision.Pay : ManaPaymentDecision.Decline));
+                });
             },
         };
         currentGame.openResolutionChoice(choice);
@@ -71,8 +75,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                 } });
             for (const action of game.getManaPaymentActions(player))
                 options.push({ label: action.label, select: () => {
-                    playerActionManager.duringManaPayment(player, () => game.takeManaPaymentAction(player, action));
-                    effect.continueResolution(next);
+                    const result = playerActionManager.duringManaPayment(player, () => game.takeManaPaymentAction(player, action));
+                    observeResult(result, () => effect.continueResolution(next));
                 } });
             for (const permanent of player.battlefield.objects) {
                 for (const ability of permanent.abilities) {

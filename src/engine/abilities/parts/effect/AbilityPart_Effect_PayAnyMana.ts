@@ -1,3 +1,4 @@
+import { observeResult } from "@engine/ActionResult";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import playerActionManager from "@engine/actions/PlayerActionManager";
@@ -45,7 +46,7 @@ export class AbilityPart_Effect_PayAnyMana extends AbilityPart_Effect {
                         const paid = payment ? ManaPaymentSelection.forAutoPay(player).validate(cost, payment)
                             && playerActionManager.paySelectedMana(player, cost, payment, () => true)
                             : playerActionManager.payManaCost(cost, player);
-                        finish(paid ? amount : 0);
+                        observeResult(paid, success => finish(success ? amount : 0));
                     }, undefined, () => finish(0)));
             },
         };

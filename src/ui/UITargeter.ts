@@ -52,7 +52,7 @@ export class UITargeter {
         if (request.originalTargets || request.targetType === TargetType.Player) {
             this.controls = document.createElement("section");
             this.controls.className = "card-selection-panel";
-            this.controls.setAttribute("aria-label", `Targets for ${request.source.name}`);
+            this.controls.setAttribute("aria-label", `Targets for ${request.source.displayName}`);
             this.updateControls();
             document.body.append(this.controls);
         }
@@ -156,7 +156,7 @@ export class UITargeter {
         const { originalTargets, source, count, targetType } = this.request;
         const chosen = [...this.selectedArrows.keys()];
         const heading = document.createElement("h2");
-        heading.textContent = count === 1 ? `Choose a target for ${source.name}` : `${source.name} · Target ${chosen.length + 1} of ${count}`;
+        heading.textContent = count === 1 ? `Choose a target for ${source.displayName}` : `${source.displayName} · Target ${chosen.length + 1} of ${count}`;
         this.controls.replaceChildren(heading);
         const button = (label: string, click: () => void, disabled = false) => {
             const control = document.createElement("button");
@@ -171,7 +171,7 @@ export class UITargeter {
         }
         if (originalTargets) {
             const original = originalTargets[chosen.length];
-            const name = original instanceof CardObject ? original.name : `Player ${original.id}`;
+            const name = original instanceof CardObject ? original.displayName : `Player ${original.id}`;
             button(`Keep ${name}`, () => this.select(original), this.isSelected(original));
             if (chosen.length + 1 < count) {
                 const remaining = [...chosen, ...originalTargets.slice(chosen.length)];

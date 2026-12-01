@@ -38,7 +38,7 @@ export class GameEvent_DealDamage extends GameEvent {
     }
 
     getRecipientName(recipient = this.recipient): string {
-        return recipient instanceof Player ? `Player ${recipient.id}` : recipient.name;
+        return recipient instanceof Player ? `Player ${recipient.id}` : recipient.displayName;
     }
 
     getAffectedPlayer(recipient = this.recipient): Player {

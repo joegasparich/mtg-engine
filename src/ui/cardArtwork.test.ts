@@ -1,10 +1,11 @@
-import { loadTextures } from "pixi.js";
+import { loadTextures,Texture } from "pixi.js";
 import gameEventManager from "@engine/events/GameEventManager";
+import { faceDownCreature } from "@engine/effects/Layers";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
-import { faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
+import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -192,4 +193,30 @@ test("the live face follows ability order and drops a removed nonkeyword ability
     ]);
     gloom.abilities = [activations];
     expect(faceValues(gloom.def, gloom.characteristics).rulesText).toBe("Activated abilities of white enchantments cost {3} more to activate.");
+});
+
+test("the public card back draws only the creature stat plate and its current power and toughness", () => {
+    const ctx = {
+        drawImage: vi.fn(), fillText: vi.fn(), measureText: () => ({ width: 10 }),
+        clearRect: vi.fn(), save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), roundRect: vi.fn(),
+        clip: vi.fn(), translate: vi.fn(), scale: vi.fn(),
+    };
+    const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement;
+    vi.stubGlobal("document", { createElement: () => canvas });
+    const textureFrom = vi.spyOn(Texture, "from").mockReturnValue(new Texture());
+    try {
+        const back = new Texture(), plate = new Texture();
+        const face = new CardFace(faceDownCreature, back, undefined, plate);
+        expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["2", "/", "2"]);
+        ctx.fillText.mockClear();
+        ctx.drawImage.mockClear();
+        face.draw(canvas, { ...face.values, power: "4", toughness: "3" });
+        expect(ctx.drawImage.mock.calls).toEqual([
+            [back.source.resource, 0, 0, 672, 936], [plate.source.resource, 507, 831, 126, 69],
+        ]);
+        expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["4", "/", "3"]);
+    } finally {
+        textureFrom.mockRestore();
+        vi.unstubAllGlobals();
+    }
 });

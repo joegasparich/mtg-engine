@@ -25,6 +25,10 @@ export class PlayerAction_PlayCard extends PlayerAction {
     perform(player: Player) {
         if (!player || !this.canPlay(player)) return;
 
+        if (this.instruction?.faceDown) {
+            this.castSpell(player, 0, []);
+            return;
+        }
         if (this.object.hasType(CardType.Land)) {
             gameEventManager.addEvent(new GameEvent_PlayLand(player, this.object, this.instruction));
             return;
@@ -111,15 +115,16 @@ export class PlayerAction_PlayCard extends PlayerAction {
     private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number) {
         if (!playerActionManager.canPayForSpell(this.object, player, x, this.instruction, targets.length))
             return;
-        const mana = GameEvent_CheckManaCost.forSpell(this.object, x, targets.length);
+        const proposed = this.object.proposedSpell(this.instruction);
+        const mana = GameEvent_CheckManaCost.forSpell(proposed, x, targets.length);
         const cast = (card?: CardObject) => {
             const commit = (selectedMana?: SelectedManaPayment) => gameEventManager.addEvent(
                 new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, mana, selectedMana }, this.instruction));
             if (this.instruction && !game.infiniteMana)
-                new ManaPaymentSelection(player, this.instruction.allowManaSource, card).choose(mana, this.object.name, commit, this.mayDeclineManaAbilities);
+                ManaPaymentSelection.forInstruction(player, this.instruction, card).choose(mana, this.instruction.faceDown ? "Face-down creature" : this.object.name, commit, this.mayDeclineManaAbilities);
             else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card);
         };
-        const cost = this.object.getCastingCost(mode);
+        const cost = proposed.getCastingCost(mode);
         if (!cost) {
             cast();
             return;

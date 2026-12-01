@@ -2,13 +2,6 @@ import { Permanent } from "@engine/GameObject";
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
-// CR 603.2e, 701.26a: Only an untapped permanent can become tapped.
-export function tapPermanent(permanent: Permanent, record: AppendGameRecord) {
-    if (permanent.tapped) return;
-    permanent.tapped = true;
-    record({ type: GameRecordType.BecomesTapped, permanent });
-}
-
 export class GameEvent_TapCard extends GameEvent {
     type = GameEventType.TapCard;
 
@@ -21,7 +14,11 @@ export class GameEvent_TapCard extends GameEvent {
         if (!this.permanent.zone)
             return false;
 
-        tapPermanent(this.permanent, record);
+        // CR 603.2e, 701.26a: Only an actual untapped-to-tapped transition applies the replacement.
+        if (!this.permanent.tapped) {
+            this.permanent.tapped = true;
+            record({ type: GameRecordType.BecomesTapped, permanent: this.permanent });
+        }
         return true;
     }
 }

@@ -8,7 +8,7 @@ import { countersOn,counterStatEffects } from "@engine/Counters";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
-import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
+import { change,faceDownCreature,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
 import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
@@ -16,7 +16,6 @@ import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager
 import { game } from "@engine/Game";
 import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
-import { StepIndex } from "@engine/Step";
 import { Battlefield,Zone } from "@engine/Zone";
 import { removeItem } from "@utility/arrayUtility";
 import { type AbilityDef,type CardColour,type CardDef,definitionColours,CardType,Keyword } from "~/defs";
@@ -49,7 +48,36 @@ export class CardObject extends GameObject {
     protected get initialController(): Player | undefined { return undefined; }
     get owner() { return this.card.owner; }
     get def() { return this.characteristics.definition; }
-    get logName() { return `${this.name} (${this.id})`; }
+    get displayName() { return this.faceDown ? `Face-down creature #${this.faceDownInfo?.id ?? this.id}` : this.name; }
+    get logName() { return this.faceDown ? this.displayName : `${this.name} (${this.id})`; }
+    faceDownInfo?: { readonly id: number; readonly description: string };
+    private readonly endFaceDownEffects = new Set<() => void>();
+    whileFaceDown(stop: () => void) { this.endFaceDownEffects.add(stop); }
+    private endFaceDown() {
+        for (const stop of this.endFaceDownEffects) stop();
+        this.endFaceDownEffects.clear();
+    }
+    private removeFaceDown?: () => void;
+    get faceDown() { return !!this.removeFaceDown; }
+    set faceDown(value: boolean) {
+        if (value === this.faceDown) return;
+        if (value) {
+            const values = this.bindDefinition(faceDownCreature);
+            this.removeFaceDown = this.addObjectEffect([change(Layer.FaceDown, () => [values] as const,
+                (state, face) => Object.assign(state, face))]);
+        } else {
+            const remove = this.removeFaceDown;
+            this.removeFaceDown = undefined;
+            this.endFaceDown();
+            remove();
+        }
+    }
+
+    // CR 708.4: Check the proposed spell with its stack characteristics while the card is still in hand.
+    proposedSpell(instruction?: PlayInstruction) {
+        if (!instruction?.faceDown) return this;
+        return new Spell(this.card, this.owner, [], 0, undefined, undefined, true);
+    }
     get resolvedDamageSource(): Permanent | undefined { return undefined; }
 
     timestamp = 0;
@@ -206,6 +234,7 @@ export class CardObject extends GameObject {
 
     retire() {
         super.retire();
+        this.endFaceDown();
         for (const ability of this.activeAbilities) ability.cleanup();
         this.activeAbilities.clear();
         gameEventManager.effects.layers.forget(this);
@@ -213,22 +242,22 @@ export class CardObject extends GameObject {
 
     canPlay(instruction?: PlayInstruction) {
         if (this.zone !== this.owner.hand || (instruction
-            ? !instruction.source || instruction.card !== this || instruction.source !== game.stack.resolvingSpell
+            ? !instruction.source || instruction.card !== this || instruction.source !== game.stack.resolvingObject
             : game.priorityPlayer !== this.owner))
             return false;
 
         // 117.1a and 116.2a: Other spells and land plays use main-phase timing.
-        if (!instruction && !this.hasType(CardType.Instant) && (this.owner !== game.currentTurnPlayer() || game.stack.objects.length
-            || (game.currentStepIndex !== StepIndex.Main && game.currentStepIndex !== StepIndex.SecondMain)))
+        if (!instruction && !this.hasType(CardType.Instant) && !game.canActAsSorcery(this.owner))
             return false;
 
-        if (this.hasType(CardType.Land))
+        const proposed = this.proposedSpell(instruction);
+        if (proposed.hasType(CardType.Land))
             return this.owner === game.currentTurnPlayer() && GameEvent_CheckLandPlayLimit.allows(this.owner);
 
-        return this.abilities.every(ability => ability.parts.every(part => part.canCast?.() ?? true))
-            && (this.def.spellModes
-                ? this.def.spellModes.some((_, mode) => this.canChooseSpellMode(mode, instruction))
-                : (this.spellTargeter?.hasLegalTargets(instruction) ?? true));
+        return proposed.abilities.every(ability => ability.parts.every(part => part.canCast?.() ?? true))
+            && (proposed.def.spellModes
+                ? proposed.def.spellModes.some((_, mode) => proposed.canChooseSpellMode(mode, instruction))
+                : (proposed.spellTargeter?.hasLegalTargets(instruction) ?? true));
     }
 
     canChooseSpellMode(mode: number, instruction?: PlayInstruction): boolean {
@@ -301,7 +330,7 @@ export class CardObject extends GameObject {
 
 export class Permanent extends CardObject {
     private copiedFace?: Readonly<CardDef>;
-    get printedFace() { return this.copiedFace ?? this.card.def; }
+    get printedFace() { return this.faceDown ? faceDownCreature : this.copiedFace ?? this.card.def; }
     get isCopy() { return this.copiedFace !== undefined; }
 
     private removeCopyEffect?: () => void;
@@ -471,8 +500,9 @@ export class Spell extends CardObject {
     override get resolvedDamageSource() { return this.resolvedPermanent; }
 
     constructor(card: Card, readonly caster: Player, targets: readonly ActionTarget[],
-        chosenX = 0, readonly chosenMode?: number, readonly additionalCostCard?: CardObject) {
+        chosenX = 0, readonly chosenMode?: number, readonly additionalCostCard?: CardObject, faceDown = false) {
         super(card, chosenMode, chosenX);
+        this.faceDown = faceDown;
         this.chosenTargets = [...targets];
         // 107.3a: X in the cost of a spell on the stack equals its announced value.
         if (this.variableManaSymbols)

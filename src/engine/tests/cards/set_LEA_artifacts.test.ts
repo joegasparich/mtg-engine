@@ -2,15 +2,20 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import Card,{ CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
+import { ReplacementResult } from "@engine/effects/ReplacementEffects";
+import { GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
+import { DamagePreventionKind } from "@engine/effects/DamagePrevention";
+import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
+import { GameEvent_RegeneratePermanent } from "@engine/events/GameEvent_RegeneratePermanent";
 import { CounterKind,CounterOperation } from "@engine/Counters";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { DamageKind,DiscardCause,GameEvent_ActivateAbility,GameEvent_ChangeCounters,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
-import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,OptionalDecision,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
-import { CardObject,type Permanent } from "@engine/GameObject";
-import { ManaColour } from "@engine/mana";
+import { CardObject,type Permanent,Spell } from "@engine/GameObject";
+import { ManaColour,type ManaAmount } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,stockLibrary,GRIZZLY_BEARS } from "@engine/tests/testData";
@@ -1063,4 +1068,235 @@ test("Time Vault can skip an extra turn, and an untapped Vault offers no choice"
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     expect(game.currentTurnPlayer()).toBe(player);
     expect(game.pendingOptionalChoice).toBeNull();
+});
+
+describe("Illusionary Mask", () => {
+    function pay(mask: Permanent, spend: ManaAmount) {
+        activate(mask);
+        game.pendingXChoice.submit(player, spend.reduce((sum, n) => sum + n, 0));
+        game.pendingManaSpendChoice?.submit(player, spend);
+    }
+
+    function maskedSpell(name: string, spend: ManaAmount) {
+        const card = inHand(name);
+        const mask = permanent("Illusionary Mask");
+        spend.forEach((amount, i) => player.manaPool[i] += amount);
+        pay(mask, spend);
+        // Destroying the source while its activation is on the stack changes neither instruction.
+        moveTestCard(mask, player.graveyard);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(player, [card]);
+        return game.stack.objects.at(-1) as Spell;
+    }
+
+    function maskedCreature(name = "Sea Serpent"): Permanent {
+        maskedSpell(name, [0, 6, 0, 0, 0, 0]);
+        passPriorityRound();
+        return player.battlefield.objects.at(-1);
+    }
+
+    test("pays chosen mana up front, chooses privately on resolution, and can decline", () => {
+        const mask = permanent("Illusionary Mask");
+        inHand("Grizzly Bears");
+        player.manaPool[ManaColour.U] = player.manaPool[ManaColour.G] = 2;
+        activate(mask);
+        game.pendingXChoice.submit(player, 2);
+        const choice = game.pendingManaSpendChoice;
+        choice.submit(player, [0, 3, 0, 0, 0, 0]);
+        expect(game.pendingManaSpendChoice).toBe(choice);
+        choice.submit(player, [0, 2, 0, 0, 0, 0]);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 2, 0]);
+        expect(mask.canActivate(mask.abilities[0], player)).toBe(false);
+        const merfolk = inHand("Merfolk of the Pearl Trident");
+        passPriorityRound();
+        expect(game.pendingResolutionChoice.visibility).toBe(CardChoiceVisibility.Private);
+        expect(game.pendingResolutionChoice.options).toEqual([merfolk]);
+        game.pendingResolutionChoice.cancel(player);
+        expect(merfolk.zone).toBe(player.hand);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("keeps an activation tax separate from X and pays a creature-spell tax on the face-down cast", () => {
+        const mask = permanent("Illusionary Mask");
+        const merfolk = inHand("Merfolk of the Pearl Trident");
+        inHand("Llanowar Elves");
+        const tax = ({ events }: EventCheck) => {
+            for (const event of events) {
+                if (!(event instanceof GameEvent_CheckManaCost)) continue;
+                if (event.action === ManaCostAction.ActivateAbility && event.source === mask)
+                    event.cost[ManaColour.Generic]++;
+                if (event.action === ManaCostAction.CastSpell && event.source.faceDown)
+                    event.cost[ManaColour.R]++;
+            }
+        };
+        gameEventManager.onCheck(tax);
+        try {
+            player.manaPool[ManaColour.U] = player.manaPool[ManaColour.G] = 1;
+            pay(mask, [0, 1, 0, 0, 0, 0]);
+            expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+            player.manaPool[ManaColour.R] = 1;
+            passPriorityRound();
+            expect(game.pendingResolutionChoice.options).toEqual([merfolk]);
+            game.pendingResolutionChoice.submit(player, [merfolk]);
+            expect(game.stack.objects.at(-1)).toMatchObject({ faceDown: true });
+            expect(player.manaPool[ManaColour.R]).toBe(0);
+        } finally { gameEventManager.offCheck(tax); }
+    });
+
+    test("zero mana can cast a creature with X in its mana cost and no fixed cost", () => {
+        const card = addTestCard({ ...definition("Clockwork Beast"), cost: "{X}" }, player, player.hand);
+        const mask = permanent("Illusionary Mask");
+        pay(mask, [0, 0, 0, 0, 0, 0]);
+        passPriorityRound();
+        game.pendingResolutionChoice.submit(player, [card]);
+        expect(game.stack.objects.at(-1)).toMatchObject({ faceDown: true, chosenX: 0 });
+    });
+
+    test("casts a counterable colourless creature and reveals a countered spell", () => {
+        const spell = maskedSpell("Sea Serpent", [0, 6, 0, 0, 0, 0]);
+        expect(spell).toBeInstanceOf(Spell);
+        expect(spell).toMatchObject({ faceDown: true, name: "", power: 2, toughness: 2, cost: undefined,
+            types: [CardType.Creature], subtypes: [], abilities: [], colours: new Set() });
+        const counter = inHand("Counterspell", opponent);
+        gameEventManager.addEvent(new GameEvent_Advance());
+        opponent.manaPool[ManaColour.U] = 2;
+        new PlayerActions.PlayCard(counter).perform(opponent);
+        game.pendingTargeter.onTargeted([spell], opponent);
+        passPriorityRound();
+        expect(player.graveyard.objects.at(-1).name).toBe("Sea Serpent");
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test.each(["tap", "regenerate", "deal damage", "receive damage"])("turns up before %s", action => {
+        const creature = maskedCreature();
+        const bolt = inHand("Lightning Bolt", opponent);
+        expect(creature.faceDown).toBe(true);
+        if (action === "tap") gameEventManager.addEvent(new GameEvent_TapCard(creature));
+        if (action === "regenerate") gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature, () => {}));
+        if (action === "deal damage") gameEventManager.addEvent(new GameEvent_DealDamage(creature, opponent, 1));
+        if (action === "receive damage") gameEventManager.addEvent(new GameEvent_DealDamage(bolt, creature, 2));
+        expect(creature.faceDown).toBe(false);
+        expect(creature.name).toBe("Sea Serpent");
+        expect(creature.tapped).toBe(action === "tap" || action === "regenerate");
+        expect(creature.damageTaken).toBe(action === "receive damage" ? 2 : 0);
+    });
+
+    test("previewing or preventing a tap keeps the creature face down, including a regeneration tap", () => {
+        const creature = maskedCreature();
+        expect(gameEventManager.checkEvent(new GameEvent_TapCard(creature))).toBe(true);
+        expect(creature.faceDown).toBe(true);
+        const preventTap = (check: EventCheck) => {
+            check.removeWhere(event => event instanceof GameEvent_TapCard && event.permanent === creature);
+        };
+        gameEventManager.onCheck(preventTap);
+        try {
+            const consumeShield = vi.fn();
+            creature.damageTaken = 1;
+            gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature, consumeShield));
+            expect(consumeShield).toHaveBeenCalledOnce();
+            expect(creature.damageTaken).toBe(0);
+            expect(creature.tapped).toBe(false);
+            expect(creature.faceDown).toBe(true);
+        } finally { gameEventManager.offCheck(preventTap); }
+    });
+
+    test.each([true, false])("the controller chooses whether Mask turns up before a tap is replaced: %s", maskFirst => {
+        const creature = maskedCreature("Air Elemental");
+        const tapped = vi.fn();
+        gameEventManager.records.onBatch(records => {
+            if (records.some(record => record.type === GameRecordType.BecomesTapped && record.permanent === creature)) tapped();
+        });
+        gameEventManager.replacements.register({
+            label: "Skip this tap",
+            matches: event => event instanceof GameEvent_TapCard && event.permanent === creature,
+            apply: () => ReplacementResult.Omit,
+        });
+        const tap = new GameEvent_TapCard(creature);
+        expect(gameEventManager.checkEvent(tap)).toBe(true);
+        expect(game.pendingReplacementChoice).toBeNull();
+        gameEventManager.addEvent(tap);
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+        const index = choice.options.findIndex(label => maskFirst ? label.startsWith("Turn ") : label === "Skip this tap");
+        choice.submit(opponent, index);
+        expect(game.pendingReplacementChoice).toBe(choice);
+        expect(creature.faceDown).toBe(true);
+        choice.submit(player, index);
+        expect(game.pendingReplacementChoice).toBeNull();
+        expect(creature.faceDown).toBe(!maskFirst);
+        expect(creature.tapped).toBe(false);
+        expect(tapped).not.toHaveBeenCalled();
+    });
+
+    test.each([true, false])("Mask rechecks combat assignment after the chosen effect: %s", maskFirst => {
+        const attacker = maskedCreature("Air Elemental");
+        CombatManager.attackingCreatures.set(attacker, opponent);
+        CombatManager.confirmBlocks();
+        gameEventManager.replacements.register({
+            label: "Skip face-down assignment",
+            matches: event => event instanceof GameEvent_CheckCombatDamageAssignment && event.source === attacker && attacker.faceDown,
+            apply: () => ReplacementResult.Omit,
+        });
+        CombatManager.assignCombatDamage();
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+        expect(opponent.life).toBe(20);
+        expect(attacker.faceDown).toBe(true);
+        choice.submit(player, choice.options.findIndex(label => maskFirst ? label.startsWith("Turn ") : label.startsWith("Skip ")));
+        expect(game.pendingReplacementChoice).toBeNull();
+        expect(attacker.faceDown).toBe(!maskFirst);
+        expect(opponent.life).toBe(maskFirst ? 16 : 20);
+    });
+
+    test("a blocked creature stays face down when its blocker leaves before assignment", () => {
+        const attacker = maskedCreature();
+        const blocker = permanent("Grizzly Bears", opponent);
+        CombatManager.attackingCreatures.set(attacker, opponent);
+        CombatManager.blockingCreatures.set(blocker, new Set([attacker]));
+        CombatManager.confirmBlocks();
+        moveTestCard(blocker, opponent.hand);
+        CombatManager.assignCombatDamage();
+        expect(attacker.faceDown).toBe(true);
+        expect(opponent.life).toBe(20);
+    });
+
+    test("Clockwork Beast skips entry counters and assigns its face-up power of zero", () => {
+        const beast = maskedCreature("Clockwork Beast");
+        expect(beast.counters.size).toBe(0);
+        expect(beast.power).toBe(2);
+        const attacker = permanent("Grizzly Bears", opponent);
+        CombatManager.attackingCreatures.set(attacker, player);
+        CombatManager.blockingCreatures.set(beast, new Set([attacker]));
+        CombatManager.confirmBlocks();
+        expect(beast.faceDown).toBe(true);
+        CombatManager.assignCombatDamage();
+        expect(attacker.damageTaken).toBe(0);
+        expect(beast.faceDown).toBe(false);
+        expect(beast.power).toBe(0);
+        expect(opponent.life).toBe(20);
+    });
+
+    test("turning face up enables protection before the incoming damage is dealt", () => {
+        maskedSpell("Black Knight", [0, 0, 2, 0, 0, 0]);
+        passPriorityRound();
+        const knight = player.battlefield.objects.at(-1);
+        gameEventManager.addEvent(new GameEvent_DealDamage(inHand("Savannah Lions", opponent), knight, 3));
+        expect(knight.faceDown).toBe(false);
+        expect(knight.damageTaken).toBe(0);
+        expect(knight.zone).toBe(player.battlefield);
+    });
+
+    test("a competing prevention effect can prevent the whole hit before the Mask applies", () => {
+        const creature = maskedCreature();
+        const bolt = inHand("Lightning Bolt", opponent);
+        const stop = gameEventManager.effects.damagePrevention.register({ kind: DamagePreventionKind.Points,
+            target: creature, amount: 3 }, { object: bolt });
+        gameEventManager.addEvent(new GameEvent_DealDamage(bolt, creature, 3));
+        const choice = game.pendingReplacementChoice;
+        if (!choice || !("options" in choice)) throw new Error("Expected replacement order choice");
+        choice.submit(player, choice.options.findIndex(label => label.includes("shield")));
+        expect(creature.faceDown).toBe(true);
+        expect(creature.damageTaken).toBe(0);
+        stop();
+    });
 });

@@ -30,6 +30,7 @@ export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((
 }
 
 type ZoneChangeOptions = {
+    faceDown?: { readonly description: string };
     controller?: Player;
     attachedTo?: CardObject;
     illegalAttachmentDestination?: Graveyard;
@@ -98,6 +99,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         const spell = this.resolvesPermanentSpell && oldObject instanceof Spell ? oldObject : undefined;
         // 110.2b: A spell's caster remains the default controller if control of the spell changed.
         const entering = new Permanent(oldObject.card, spell?.caster ?? controller);
+        entering.faceDown = spell?.faceDown ?? false;
+        entering.faceDownInfo = spell?.faceDownInfo;
         spell?.carryResolutionEffectsTo(entering);
         const entryEvents: GameEvent[] = [];
 
@@ -131,7 +134,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         // 400.7: Each zone change creates a new rules object for the same physical card.
         const controller = options?.controller ?? oldObject.controller ?? oldObject.owner;
         if (newZone instanceof Stack) {
-            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode, options.additionalCostCard);
+            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode, options.additionalCostCard, !!options.faceDown);
+            if (options.faceDown) this.newObject.faceDownInfo = { id: this.newObject.id, description: options.faceDown.description };
         } else if (newZone instanceof Battlefield) {
             const permanent = this.entering;
             if (!permanent)
@@ -171,7 +175,9 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         const destination = this.newZone;
         record(() => ({ type: GameRecordType.ZoneChanged, oldObject, oldZone: origin, before,
             newObject, newZone: destination, after: snapshotCardState(newObject), cause: this }));
-        this.label = `Card ${oldObject.logName} changed zones from ${oldZone?.name} to ${this.newZone.name}`;
+        const identity = options?.faceDown ? newObject.logName : oldObject.logName;
+        const reveal = oldObject.faceDown && !newObject.faceDown ? ` (revealed: ${oldObject.card.def.name})` : "";
+        this.label = `Card ${identity} changed zones from ${oldZone?.name} to ${destination.name}${reveal}`;
         return true;
     }
 }

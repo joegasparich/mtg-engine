@@ -1,3 +1,4 @@
+import type { ChooseReplacement } from "./ReplacementEffects";
 import type { CheckSource } from "@engine/effects/EffectSystem";
 import type { DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import type { CardObject } from "@engine/GameObject";
@@ -43,11 +44,20 @@ export type DamagePrevention =
     }
     | { kind: DamagePreventionKind.EveryHit; matches: DamageMatch };
 
-export type DamageEffect = DamagePrevention | DamageRedirection;
+export enum DamageReplacementKind {
+    BeforeDamage = "BeforeDamage",
+}
+
+export type DamageEffect = DamagePrevention | DamageRedirection | {
+    kind: DamageReplacementKind.BeforeDamage;
+    matches: DamageMatch;
+    apply(): void;
+    label: string;
+};
 
 export type DamagePreventionChoices = {
     turnOrder(): readonly Player[];
-    chooseEffect(player: Player, options: readonly string[], resume: (index: number) => void): void;
+    chooseEffect: ChooseReplacement;
     allocate(player: Player, hits: readonly GameEvent_DealDamage[], total: number, action: DamageAllocationAction,
         resume: (amounts: readonly number[]) => void): void;
 };
@@ -144,6 +154,19 @@ export class DamagePreventionSystem {
         const apply = (application: Application, player: Player, resume: () => void, competing = false): boolean => {
             const { rule, hits: eligible, capacity } = application;
             const { effect } = rule;
+            if (effect.kind === DamageReplacementKind.BeforeDamage) {
+                remaining.set(rule, 0);
+                if (consume) {
+                    effect.apply();
+                    // CR 616.1f: Turning a permanent face up can enable or remove other replacements.
+                    for (const entry of remaining.keys()) if (!this.rules.has(entry)) remaining.delete(entry);
+                    for (const entry of this.rules) {
+                        if (!remaining.has(entry)) remaining.set(entry, entry.effect.kind === DamagePreventionKind.PerPoint
+                            ? entry.effect.capacity() : entry.remaining);
+                    }
+                }
+                return true;
+            }
             const destination = "destination" in effect ? effect.destination : undefined;
             // A live selection can be empty when a pending replacement choice resumes.
             if (effect.kind === DamageRedirectionKind.EveryHit && !destination)
@@ -269,6 +292,7 @@ export class DamagePreventionSystem {
     }
 
     private matches({ effect, by }: Registration, hit: GameEvent_DealDamage, originalEvent: GameEvent_DealDamage, amount = hit.amount): boolean {
+        if (effect.kind === DamageReplacementKind.BeforeDamage) return effect.matches(hit);
         if (effect.kind === DamagePreventionKind.PerPoint)
             return hit.recipient === effect.recipient;
         // CR 609.7a: A chosen permanent spell also identifies the permanent it becomes.
@@ -335,6 +359,7 @@ export class DamagePreventionSystem {
     private describe({ rule, hits, capacity }: Application): string {
         const name = rule.by.object.name;
         const { event, amount } = hits[0];
+        if (rule.effect.kind === DamageReplacementKind.BeforeDamage) return rule.effect.label;
         if (rule.effect.kind === DamagePreventionKind.PerPoint)
             return `${name} · ${rule.effect.label}`;
         if (rule.effect.kind === DamageRedirectionKind.EveryHit || rule.effect.kind === DamageRedirectionKind.NextHit) {

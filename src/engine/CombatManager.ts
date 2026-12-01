@@ -372,38 +372,47 @@ export class CombatManager {
     }
 
     static assignCombatDamage(firstStrike = false) {
-        const blockersByAttacker = new Map<Permanent, Permanent[]>();
-        for (const attacker of CombatManager.attackingCreatures.keys())
-            blockersByAttacker.set(attacker, []);
-        for (const [blocker, attackers] of CombatManager.effectiveBlocks) {
-            for (const attacker of attackers)
-                blockersByAttacker.get(attacker).push(blocker);
-        }
-
-        const assignments = (sources: ReadonlyMap<Permanent, Iterable<Permanent>>, attacking: boolean) => {
-            const result: CombatDamageAssignment[] = [];
-            for (const [source, opponents] of sources) {
-                // 510.4: Earlier sources assign in the second step only with current double strike.
+        const assignSide = (sources: IterableIterator<Permanent>, attacking: boolean,
+            finish: (damage: GameEvent_DealDamage[]) => void) => {
+            const assignments: CombatDamageAssignment[] = [];
+            const next = () => {
+                const entry = sources.next();
+                if (entry.done) return assignDamageForSide(assignments, finish);
+                const source = entry.value;
+                // 510.4: Eligibility for this damage step is established before assignment.
                 const struckFirst = CombatManager.firstStrikeSources.has(source);
-                if (source.power <= 0 || (firstStrike ? !struckFirst : struckFirst && !source.hasKeyword(Keyword.DoubleStrike)))
-                    continue;
+                if (firstStrike ? !struckFirst : struckFirst && !source.hasKeyword(Keyword.DoubleStrike)) return next();
 
-                const creatures = [...opponents];
-                const check = new GameEvent_CheckCombatDamageAssignment(source, creatures);
-                gameEventManager.checkEvent(check);
-                const recipients: DamageRecipient[] = [...creatures];
-                // 510.1b–d, 702.19a,d: Only an attacker can assign to the defender, even if its blockers left.
-                if (attacking && (CombatManager.isUnblocked(source) || check.canAssignExcess))
-                    recipients.push(CombatManager.attackingCreatures.get(source));
-                if (recipients.length)
-                    result.push({ player: check.player, source, recipients, total: source.power });
-            }
-            return result;
+                const propose = () => {
+                    if (source.power <= 0) return;
+                    const defending = CombatManager.attackingCreatures.get(source);
+                    const blockedAttackers = CombatManager.effectiveBlocks.get(source);
+                    if (attacking ? !defending : !blockedAttackers) return;
+                    const recipients = attacking
+                        ? [...CombatManager.effectiveBlocks].filter(([, attackers]) => attackers.has(source)).map(([blocker]) => blocker)
+                        : [...blockedAttackers];
+                    const check = new GameEvent_CheckCombatDamageAssignment(source, recipients);
+                    if (!gameEventManager.checkEvent(check)) return;
+                    // 510.1b–d: An attacker can assign to the defender if unblocked or trampling.
+                    if (attacking && (CombatManager.isUnblocked(source) || check.canAssignExcess))
+                        check.defender = defending;
+                    if (check.recipients.length || check.defender) return check;
+                };
+                gameEventManager.replacements.resolve(propose, () => source.controller, check => {
+                    if (check) {
+                        const recipients: DamageRecipient[] = [...check.recipients];
+                        if (check.defender) recipients.push(check.defender);
+                        assignments.push({ player: check.player, source, recipients, total: source.power });
+                    }
+                    next();
+                });
+            };
+            next();
         };
 
         // 510.1–2: Assign attackers first, then blockers, before dealing any damage.
-        assignDamageForSide(assignments(blockersByAttacker, true), attackers => {
-            assignDamageForSide(assignments(CombatManager.effectiveBlocks, false), blockers => {
+        assignSide(CombatManager.attackingCreatures.keys(), true, attackers => {
+            assignSide(CombatManager.effectiveBlocks.keys(), false, blockers => {
                 const damage = [...attackers, ...blockers];
                 if (damage.length)
                     gameEventManager.performSimultaneous(damage);

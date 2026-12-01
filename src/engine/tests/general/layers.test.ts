@@ -1,3 +1,4 @@
+import { CopyUtility } from "@engine/CopyUtility";
 import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { AbilityPart,makeAbility } from "@engine/abilities";
@@ -559,4 +560,23 @@ test("setting a creature type replaces all creature types and preserves unrelate
     expect(target.subtypes).toEqual(["Equipment", "Wall", "Time Lord"]);
     ability.fireSignal("default");
     expect(target.subtypes).toEqual(["Equipment", "Golem"]);
+});
+
+test("face-down characteristics are copiable and later modifiers survive turning face up", () => {
+    const original = addTestCard(cardData.find(card => card.name === "Air Elemental"), player, player.battlefield);
+    original.faceDown = true;
+    expect(layers.copiable(original)).toMatchObject({ name: "", types: [CardType.Creature], subtypes: [],
+        colours: new Set(), abilities: [], power: 2, toughness: 2, cost: undefined });
+    const stop = layers.register({ select: () => [original],
+        changes: [change(Layer.ModifyPT, () => [] as const, state => { state.power += 1; })] });
+    expect(original.power).toBe(3);
+    const copy = addTestCard(bears, opponent, opponent.battlefield);
+    CopyUtility.becomeCopyOf(copy, original);
+    expect(copy).toMatchObject({ faceDown: false, name: "", power: 2, toughness: 2, cost: undefined, abilities: [] });
+    expect(copy.printedFace.image_url).toBe(bears.image_url);
+    original.faceDown = false;
+    expect(original.name).toBe("Air Elemental");
+    expect(original.hasKeyword(Keyword.Flying)).toBe(true);
+    expect(original.power).toBe(5);
+    stop();
 });

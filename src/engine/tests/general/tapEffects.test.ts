@@ -1,3 +1,6 @@
+import { PlayerActions } from "@engine/actions";
+import { ReplacementResult } from "@engine/effects/ReplacementEffects";
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { makeAbility } from "@engine/abilities";
 import { GameEvent_UntapCard } from "@engine/events/GameEvent_UntapCard";
 import { GameEvent_UntapForTurn } from "@engine/events/GameEvent_UntapForTurn";
@@ -6,7 +9,7 @@ import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager"
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { type Permanent,StackAbility } from "@engine/GameObject";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
 import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -153,4 +156,62 @@ test("independent untap choices finish before the original turn-based untap is p
     expect(game.pendingResolutionChoice).toBeNull();
     expect(performed).toHaveBeenCalledExactlyOnceWith(untap);
     expect(cards.map(card => card.tapped)).toEqual([true, false, false, true]);
+});
+
+test("simultaneous taps resolve replacement choices in turn order before publishing either tap", () => {
+    Game.init();
+    const players = [game.addPlayer([]), game.addPlayer([])];
+    startMainPhase();
+    const cards = players.map(player => addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield));
+    const batches: Permanent[][] = [];
+    gameEventManager.records.onBatch(records => {
+        const taps = records.filter(record => record.type === GameRecordType.BecomesTapped);
+        if (taps.length) batches.push(taps.map(record => record.permanent));
+    });
+    const applied: string[] = [];
+    for (const label of ["First", "Second"])
+        gameEventManager.replacements.register({
+            label, matches: event => event instanceof GameEvent_TapCard,
+            apply: () => { applied.push(label); return ReplacementResult.Continue; },
+        });
+    gameEventManager.performSimultaneous([...cards].reverse().map(card => new GameEvent_TapCard(card)));
+    for (const [i, player] of players.entries()) {
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+        expect(choice.player).toBe(player);
+        expect(cards.some(card => card.tapped)).toBe(false);
+        expect(batches).toEqual([]);
+        choice.submit(player, i);
+    }
+    expect(applied).toEqual(["First", "Second", "Second", "First"]);
+    expect(batches).toEqual([[cards[1], cards[0]]]);
+});
+
+test("casting waits for a replaced tap cost before activating the next mana source and paying for the spell", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const forest = cardData.find(card => card.name === "Forest");
+    const lands = [0, 1].map(() => addTestCard(forest, player, player.battlefield));
+    const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
+    const outcomes: GameRecordType[] = [];
+    gameEventManager.records.onBatch(records => outcomes.push(...records.map(record => record.type)));
+    for (const [label, result] of [["Apply", ReplacementResult.Continue], ["Skip", ReplacementResult.Omit]] as const)
+        gameEventManager.replacements.register({
+            label, matches: event => event instanceof GameEvent_TapCard && event.permanent === lands[0],
+            apply: () => result,
+        });
+    new PlayerActions.PlayCard(bears).perform(player);
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+    expect(lands.some(land => land.tapped)).toBe(false);
+    expect(outcomes).not.toContain(GameRecordType.AbilityActivated);
+    expect(outcomes).not.toContain(GameRecordType.SpellCast);
+    choice.submit(player, choice.options.indexOf("Skip"));
+    expect(game.pendingReplacementChoice).toBeNull();
+    expect(lands.map(land => land.tapped)).toEqual([false, true]);
+    expect(outcomes.filter(type => type === GameRecordType.AbilityActivated)).toHaveLength(2);
+    expect(outcomes.filter(type => type === GameRecordType.SpellCast)).toHaveLength(1);
+    expect(game.stack.objects.at(-1)).toMatchObject({ card: bears.card });
+    expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
 });

@@ -20,6 +20,7 @@ export class GameEvent_CheckCombatDamageAssignment extends GameEvent {
     type = GameEventType.CheckCombatDamageAssignment;
     player: Player;
     canAssignExcess = false;
+    defender?: Player;
 
     constructor(readonly source: Permanent, readonly recipients: readonly Permanent[]) {
         super();

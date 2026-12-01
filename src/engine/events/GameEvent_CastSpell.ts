@@ -1,3 +1,4 @@
+import { afterSuccess,type ActionResult } from "@engine/ActionResult";
 import type { CastingPayment,PlayInstruction } from "@engine/CastingCost";
 import type { ActionTarget } from "@engine/actions";
 import { CardObject } from "@engine/GameObject";
@@ -18,16 +19,18 @@ export class GameEvent_CastSpell extends GameEvent {
         this.caster = caster;
         this.handObject = handObject;
 
-        const variableCost = handObject.variableManaSymbols ? ` with X = ${chosenX}` : "";
-        this.label = `Player ${this.caster.id} cast ${this.handObject.logName}${variableCost}`;
+        const variableCost = !instruction?.faceDown && handObject.variableManaSymbols ? ` with X = ${chosenX}` : "";
+        this.label = `Player ${this.caster.id} cast ${instruction?.faceDown ? "a face-down creature" : this.handObject.logName}${variableCost}`;
     }
 
-    perform(): boolean {
-        if (this.handObject.owner !== this.caster || !this.handObject.withCastingX(this.chosenX, () => this.handObject.canPlay(this.instruction))
-            || !game.stack.spellCast(this.caster, this.handObject, this.targets, this.chosenX, this.chosenMode, this.payment, this.instruction))
+    perform(): ActionResult {
+        if (this.handObject.owner !== this.caster || !this.handObject.withCastingX(this.chosenX, () => this.handObject.canPlay(this.instruction)))
             return false;
 
-        if (!this.instruction) game.notePriorityAction();
-        return true;
+        const cast = game.stack.spellCast(this.caster, this.handObject, this.targets, this.chosenX, this.chosenMode, this.payment, this.instruction);
+        return afterSuccess(cast, () => {
+            if (!this.instruction) game.notePriorityAction();
+            return true;
+        });
     }
 }

@@ -66,6 +66,7 @@ export default class UIRoot extends PIXI.Container {
     private targetPicker?: UITargeter;
     private readonly selectionStatus = document.createElement('p');
     private readonly lifeTotalsPanel = document.createElement('aside');
+    private readonly revealedCards = document.createElement("div");
     private readonly manaPool = document.createElement('div');
     private readonly cardPiles = new UICardPiles();
     private readonly specialActionControls = document.createElement('div');
@@ -109,7 +110,8 @@ export default class UIRoot extends PIXI.Container {
         this.manaPool.className = 'mana-pool';
         this.manaPool.setAttribute('role', 'status');
         this.lifeTotalsPanel.append(this.cardPiles.addPile(game.exile, 'Exile'));
-        this.lifeTotalsPanel.append(this.manaPool);
+        this.revealedCards.setAttribute("role", "status");
+        this.lifeTotalsPanel.append(this.manaPool, this.revealedCards);
         document.body.append(this.lifeTotalsPanel);
 
         const devControls = document.createElement('div');
@@ -323,6 +325,12 @@ export default class UIRoot extends PIXI.Container {
         this.layoutBoard();
     }
 
+    get viewingPlayer() {
+        const player = this.resolutionChoice?.player ?? game.pendingCombatDamageChoice?.player
+            ?? game.pendingTargeter?.player ?? game.activePlayer();
+        return player && game.decisionMakerFor(player);
+    }
+
     private updateManaPool() {
         const request = game.pendingTargeter;
         const source = request?.source;
@@ -346,6 +354,12 @@ export default class UIRoot extends PIXI.Container {
     @autobind
     private onCardChangedZone(event: ZoneChanged) {
         const { oldObject, newObject } = event;
+        // CR 708.9: Reveal publicly even when the new zone is a hand or library.
+        if (oldObject.faceDown && !newObject.faceDown) {
+            const line = document.createElement("div");
+            line.textContent = `${oldObject.displayName} was ${oldObject.card.def.name}.`;
+            this.revealedCards.append(line);
+        }
         let view = this.getCardView(oldObject);
         const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(event.oldZone);
         const host = newObject instanceof Permanent ? this.getCardView(newObject.attachedTo) : undefined;

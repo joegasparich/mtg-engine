@@ -12,9 +12,9 @@ export class AbilityPart_Activate_Tap extends AbilityPart_Activate {
             && gameEventManager.checkEvent(new GameEvent_TapCard(source));
     }
 
-    payCost(): boolean {
+    payCost() {
         const { source } = this.ability;
         return source instanceof Permanent && source.canPayTapCost
-            && gameEventManager.performImmediate(new GameEvent_TapCard(source));
+            && gameEventManager.performForPayment(new GameEvent_TapCard(source));
     }
 }

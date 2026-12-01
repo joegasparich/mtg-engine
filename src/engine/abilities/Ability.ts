@@ -1,3 +1,4 @@
+import { afterSuccess,performEach,type ActionResult } from "@engine/ActionResult";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { AbilityPart } from "@engine/abilities/parts/AbilityPart";
@@ -8,7 +9,7 @@ import type { CardObject } from "@engine/GameObject";
 import gameEventManager from "@engine/events/GameEventManager";
 import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
-import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
+import { ManaPaymentSelection,ManaSelectionMode,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import type Player from "@engine/Player";
 import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
@@ -166,15 +167,32 @@ export class Ability {
         return this.activationParts.some(part => part instanceof AbilityPart_Activate_Sacrifice);
     }
 
+    get manaSpentOnXKey() {
+        return this.activationParts.find(part => part.saveManaSpentOnXAs)?.saveManaSpentOnXAs;
+    }
+
     get variableManaSymbols() {
         return this.activationParts.reduce((sum, part) => sum + part.variableManaSymbols, 0);
     }
 
-    activationManaCost(action = ManaCostAction.ActivateAbility, x = 0) {
+    activationPaymentSelection(player: Player) {
+        const reserved = this.reservedManaSource;
+        return this.manaSpentOnXKey
+            ? new ManaPaymentSelection(player, permanent => permanent !== reserved, undefined, ManaSelectionMode.Unrestricted)
+            : ManaPaymentSelection.forAutoPay(player, reserved);
+    }
+
+    activationManaCost(action = ManaCostAction.ActivateAbility, x = 0, spentOnX?: ManaAmount) {
         const total: ManaCost = [0, 0, 0, 0, 0, 0, 0];
         for (const part of this.activationParts)
             part.addManaCost?.(total);
-        return GameEvent_CheckManaCost.total(action, this.source, ManaUtility.withX(total, this.variableManaSymbols, x));
+        const cost = GameEvent_CheckManaCost.total(action, this.source, ManaUtility.withX(total, this.variableManaSymbols, x));
+        if (spentOnX) {
+            // Reserve precisely these mana types for the variable portion of the final cost.
+            cost[6] -= ManaUtility.asGeneric(spentOnX);
+            ManaUtility.addMana(cost, spentOnX);
+        }
+        return cost;
     }
 
     meetsConditions(): boolean {
@@ -193,25 +211,31 @@ export class Ability {
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0): boolean {
+    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0, spentOnX?: ManaAmount): ActionResult {
         if (!Number.isSafeInteger(x) || x < 0 || (x !== 0 && !this.variableManaSymbols)) return false;
-        const cost = this.activationManaCost(action, x);
+        if (this.manaSpentOnXKey) {
+            const total = this.activationManaCost(action, x);
+            const variable = Math.min(total[6], x * this.variableManaSymbols);
+            if (!ManaUtility.isAmount(spentOnX) || ManaUtility.asGeneric(spentOnX) !== variable) return false;
+        } else if (spentOnX) return false;
+        const cost = this.activationManaCost(action, x, spentOnX);
         if (!Number.isSafeInteger(ManaUtility.getManaValue(cost))) return false;
+        const payParts = () => performEach(this.activationParts, part => part.payCost());
         if (selected) {
             const player = this.controller ?? this.activator;
-            if (!ManaPaymentSelection.forAutoPay(player, this.reservedManaSource).validate(cost, selected)) return false;
-            return playerActionManager.paySelectedMana(player, cost, selected, () => this.activationParts.every(part => part.payCost()));
+            if (!this.activationPaymentSelection(player).validate(cost, selected)) return false;
+            return playerActionManager.paySelectedMana(player, cost, selected, payParts);
         }
         if (spend) {
             const pool = (this.controller ?? this.activator).manaPool;
-            if (!ManaUtility.isExactPayment(cost, pool, spend) || !this.activationParts.every(part => part.payCost()))
-                return false;
-            spend.forEach((n, i) => { pool[i] -= n; });
-            return true;
+            return ManaUtility.isExactPayment(cost, pool, spend) && afterSuccess(payParts(), () => {
+                spend.forEach((n, i) => { pool[i] -= n; });
+                return true;
+            });
         }
         // 602.2b and 601.2g–h: Produce mana before paying costs and spend it only if the other costs are paid.
         return playerActionManager.payManaCost(cost, this.controller ?? this.activator,
-            () => this.activationParts.every(part => part.payCost()), this.reservedManaSource);
+            payParts, this.reservedManaSource);
     }
 
     get activationSignal() {

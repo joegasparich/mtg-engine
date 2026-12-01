@@ -1,7 +1,10 @@
+import { actionResult,type ActionResult } from "@engine/ActionResult";
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
 import type { Ability } from "@engine/abilities";
+import { ReplacementEffects } from "@engine/effects/ReplacementEffects";
+import type { GameEvent_TapCard } from "./GameEvent_TapCard";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
 import { type AppendGameRecord,type GameRecord,type GameRecordBatchListener,GameRecordStream,GameRecordType,type PendingGameRecord } from "./GameRecord";
@@ -93,7 +96,7 @@ export abstract class GameEvent {
 
     captureBeforeBatch?(): void;
 
-    perform(_record: AppendGameRecord): boolean {
+    perform(_record: AppendGameRecord): ActionResult {
         return true;
     }
     then(callback: () => void) {
@@ -130,6 +133,14 @@ class GameEventManager {
     manualGraveyardOrdering = false;
     private simultaneousRecords?: { records: PendingGameRecord[]; captured: GameRecordBatchListener[] };
     readonly effects = new EffectSystem(this);
+    readonly replacements = new ReplacementEffects((player, options, resume) => {
+        const previous = this.commitPending;
+        this.commitPending = true;
+        this.choices.chooseEffect(player, options, index => {
+            this.commitPending = previous;
+            resume(index);
+        });
+    });
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
     private readonly gameListenersByType = new Map<GameEventType, Set<GameSubscription>>();
     private checkSource?: CheckSource;
@@ -161,6 +172,7 @@ class GameEventManager {
             listeners.clear();
         this.gameListenersByType.clear();
         this.records.reset();
+        this.replacements.reset();
         this.manualGraveyardOrdering = false;
         this.effects.layers.reset();
         this.effects.endContinuousEffects();
@@ -283,15 +295,29 @@ class GameEventManager {
         return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview));
     }
 
-    performImmediate(event: GameEvent): boolean {
-        if (this.gameOver?.()) return false;
+    private readonly paymentCompletions = new WeakMap<GameEvent, (success: boolean) => void>();
+
+    performForPayment(event: GameEvent): ActionResult {
+        return actionResult(finish => this.performImmediate(event, finish));
+    }
+
+    performImmediate(event: GameEvent, finish?: (success: boolean) => void): boolean {
+        if (this.gameOver?.()) {
+            finish?.(false);
+            return false;
+        }
         if (this.commitPending) {
-            this.addEvent(event);
+            if (finish) this.onResolved(() => this.performImmediate(event, finish));
+            else this.addEvent(event);
             return false;
         }
 
         const events = [event];
         const checkedEvent = this.checkForEffects(events, event);
+        if (finish) {
+            if (checkedEvent) this.paymentCompletions.set(checkedEvent, finish);
+            else finish(false);
+        }
         let performed = false;
         for (const [index, pending] of events.entries()) {
             const result = this.performEvent(pending);
@@ -425,6 +451,11 @@ class GameEventManager {
             for (const pending of results)
                 this.notifyPerformed(pending);
             performed = checkedPerformed;
+            const finish = this.paymentCompletions.get(event);
+            if (finish) {
+                this.paymentCompletions.delete(event);
+                finish(checkedPerformed);
+            }
         }, checked);
         return performed;
     }
@@ -437,6 +468,7 @@ class GameEventManager {
 
     private commitPrepared(events: GameEvent[],
         notify: (performed: GameEvent[], checkedPerformed: boolean, captured: CapturedListeners) => void, checked?: GameEvent) {
+        const omitted = new Set<GameEvent>();
         const commit = (damage?: readonly GameEvent_DealDamage[][], afterDamage: readonly (() => void)[] = []) => {
             let damageIndex = 0;
             let checkedPortions: readonly GameEvent[] = [];
@@ -453,46 +485,68 @@ class GameEventManager {
             const batch = enclosingRecords ?? { records: [], captured: [] };
             batch.captured.push(...this.records.capture(pending));
             const performed: GameEvent[] = [];
-            let checkedPerformed = false;
-            const previousBatch = this.afterBatch;
+            // CR 118.11: Replacing the action taken to pay a cost still pays that cost.
+            let checkedPerformed = omitted.has(checked);
             const layers = this.effects.layers;
-            const enclosingSimultaneous = layers.duringSimultaneousChanges;
-            if (!enclosingSimultaneous) {
-                this.afterBatch = new Set();
-                if (pending.length > 1) layers.beginSimultaneousChanges();
-            }
-            // Nested immediate actions contribute outcomes to the enclosing simultaneous event (CR 700.1).
-            if (pending.length > 1) this.simultaneousRecords = batch;
-            try {
-                // CR 603.10a: Departures share the battlefield and combat state before any action in the batch.
-                for (const event of pending) event.captureBeforeBatch?.();
-                for (const event of pending) {
-                    if (event.perform(outcome => batch.records.push(outcome))) {
-                        performed.push(event);
-                        checkedPerformed ||= event === checked || checkedPortions.includes(event);
-                    }
-                }
-            } finally {
-                this.simultaneousRecords = enclosingRecords;
-                if (!enclosingSimultaneous && pending.length > 1) layers.endSimultaneousChanges();
-                layers.changed();
-                const updates = this.afterBatch;
-                this.afterBatch = previousBatch;
-                if (!enclosingSimultaneous)
-                    updates?.forEach(update => update());
-            }
-            // CR 603.6a: All simultaneous entrants and their continuous effects are now in place.
-            const outcomes = enclosingRecords ? [] : batch.records.map(record => typeof record === "function" ? record() : record);
-            const finish = () => {
-                if (!enclosingRecords) this.records.publish(outcomes, batch.captured);
-                // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
-                for (const followUp of afterDamage)
-                    followUp();
-                notify(performed, checkedPerformed, captured);
+            const noteResult = (event: GameEvent, success: boolean) => {
+                if (!success) return;
+                performed.push(event);
+                checkedPerformed ||= event === checked || checkedPortions.includes(event);
             };
-            if (outcomes.length > 1)
-                this.orderZoneEntries(outcomes, finish);
-            else finish();
+            let index = 0;
+            const performRemaining = () => {
+                const previousBatch = this.afterBatch;
+                const previousRecords = this.simultaneousRecords;
+                const enclosingSimultaneous = layers.duringSimultaneousChanges;
+                if (!enclosingSimultaneous) {
+                    this.afterBatch = new Set();
+                    if (pending.length > 1) layers.beginSimultaneousChanges();
+                }
+                // Nested immediate actions contribute outcomes to the enclosing simultaneous event (CR 700.1).
+                if (pending.length > 1) this.simultaneousRecords = batch;
+                let deferred: Exclude<ActionResult, boolean>;
+                try {
+                    if (!index) for (const event of pending) event.captureBeforeBatch?.();
+                    while (index < pending.length) {
+                        const event = pending[index++];
+                        const result = event.perform(outcome => batch.records.push(outcome));
+                        if (typeof result !== "boolean") {
+                            deferred = result;
+                            break;
+                        }
+                        noteResult(event, result);
+                    }
+                } finally {
+                    this.simultaneousRecords = previousRecords;
+                    if (!enclosingSimultaneous && pending.length > 1) layers.endSimultaneousChanges();
+                    layers.changed();
+                    const updates = this.afterBatch;
+                    this.afterBatch = previousBatch;
+                    if (!enclosingSimultaneous) updates?.forEach(update => update());
+                }
+                if (deferred) {
+                    const event = pending[index - 1];
+                    deferred(success => {
+                        noteResult(event, success);
+                        performRemaining();
+                    });
+                } else publish();
+            };
+            const publish = () => {
+                // CR 603.6a: All simultaneous entrants and their continuous effects are now in place.
+                const outcomes = enclosingRecords ? [] : batch.records.map(record => typeof record === "function" ? record() : record);
+                const finish = () => {
+                    if (!enclosingRecords) this.records.publish(outcomes, batch.captured);
+                    // 615.5: Additional prevention effects follow the damage event, before priority or state checks.
+                    for (const followUp of afterDamage)
+                        followUp();
+                    notify(performed, checkedPerformed, captured);
+                };
+                if (outcomes.length > 1)
+                    this.orderZoneEntries(outcomes, finish);
+                else finish();
+            };
+            performRemaining();
         };
 
         const resolveDamage = () => {
@@ -509,10 +563,40 @@ class GameEventManager {
             });
         };
 
+        const replaceTaps = () => {
+            const taps = events.filter((event): event is GameEvent_TapCard => event.type === GameEventType.TapCard);
+            if (!taps.length) return resolveDamage();
+            // CR 101.4: A simultaneous batch waits for every controller's replacement choices.
+            const order = this.choices.turnOrder();
+            taps.sort((a, b) => order.indexOf(a.permanent.controller) - order.indexOf(b.permanent.controller));
+            const tapping = new Set<CardObject>();
+            this.commitPending = true;
+            const next = (index: number) => {
+                for (; index < taps.length; index++) {
+                    const tap = taps[index];
+                    const permanent = tap.permanent;
+                    if (permanent.retired || permanent.tapped || tapping.has(permanent)) continue;
+                    this.replacements.resolve(() => !permanent.retired && !permanent.tapped ? tap : undefined,
+                        () => permanent.controller, remaining => {
+                            if (remaining) tapping.add(permanent);
+                            else {
+                                omitted.add(tap);
+                                events.splice(events.indexOf(tap), 1);
+                            }
+                            next(index + 1);
+                        });
+                    return;
+                }
+                this.commitPending = false;
+                resolveDamage();
+            };
+            next(0);
+        };
+
         // CR 400.6, 707.5: Determine replacement choices before committing any simultaneous moves.
         const preparations = events.map(event => event.preparation).filter(preparation => preparation !== undefined);
         if (!preparations.length) {
-            this.orderTimestamps(events, resolveDamage);
+            this.orderTimestamps(events, replaceTaps);
             return;
         }
         if (preparations.length > 1) {
@@ -535,7 +619,7 @@ class GameEventManager {
                 return;
             }
             this.commitPending = false;
-            this.orderTimestamps(events, resolveDamage);
+            this.orderTimestamps(events, replaceTaps);
         };
         next(0);
     }

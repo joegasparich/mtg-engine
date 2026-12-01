@@ -1,5 +1,5 @@
 import { Texture } from "pixi.js";
-import type { Characteristics } from "@engine/effects/Layers";
+import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { basicLandColours,getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { loadImageFromExternalUrl } from "@utility/imageUtility";
 import { type CardColour,type CardDef,CardType,cardColours,definitionColours,type Keyword } from "~/defs";
@@ -143,7 +143,7 @@ export class CardFace {
     readonly texture: Texture;
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
-        private readonly frame: CanvasImageSource, private readonly stats: Texture, private readonly landSymbols?: Texture) {
+        private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture) {
         this.values = faceValues(def);
         this.paint(this.canvas, this.values);
         this.texture = Texture.from(this.canvas, true);
@@ -168,12 +168,28 @@ export class CardFace {
         ctx.roundRect(0, 0, WIDTH, HEIGHT, 32);
         ctx.clip();
 
+        if (this.frame) this.paintFront(ctx, values, this.frame);
+        else ctx.drawImage(this.art.source.resource, 0, 0, WIDTH, HEIGHT);
+
+        if (values.power) {
+            ctx.drawImage(this.stats.source.resource, statsPlate.x, statsPlate.y, statsPlate.width, statsPlate.height);
+            ctx.font = cardFont(CardFont.BelerenSmallCaps, 35);
+            drawLine(ctx, { x: 528, y: 840, width: 96, height: 43 }, [
+                { text: values.power, ink: values.powerInk }, { text: "/", ink: normal },
+                { text: values.toughness, ink: values.toughnessInk },
+            ], true);
+        }
+
+        ctx.restore();
+    }
+
+    private paintFront(ctx: CanvasRenderingContext2D, values: FaceValues, frame: CanvasImageSource) {
         const scale = Math.max(artWindow.width / this.art.width, artWindow.height / this.art.height);
         const sw = artWindow.width / scale;
         const sh = artWindow.height / scale;
         ctx.drawImage(this.art.source.resource, (this.art.width - sw) / 2, (this.art.height - sh) / 2, sw, sh,
             artWindow.x, artWindow.y, artWindow.width, artWindow.height);
-        ctx.drawImage(this.frame, 0, 0, WIDTH, HEIGHT);
+        ctx.drawImage(frame, 0, 0, WIDTH, HEIGHT);
 
         const cost = cardTextRuns(this.def.cost ?? "");
         const pipSize = 32;
@@ -210,18 +226,8 @@ export class CardFace {
             drawRulesText(ctx, values.rulesText, { ...rulesBox, height: rulesBox.height - (values.power ? 20 : 0) }, values.inactiveKeywords);
         }
 
-        if (values.power) {
-            ctx.drawImage(this.stats.source.resource, statsPlate.x, statsPlate.y, statsPlate.width, statsPlate.height);
-            ctx.font = cardFont(CardFont.BelerenSmallCaps, 35);
-            drawLine(ctx, { x: 528, y: 840, width: 96, height: 43 }, [
-                { text: values.power, ink: values.powerInk }, { text: "/", ink: normal },
-                { text: values.toughness, ink: values.toughnessInk },
-            ], true);
-        }
-
         ctx.font = cardFont(CardFont.BelerenSmallCaps, 19);
         drawLine(ctx, { x: 49, y: 882, width: 450, height: 28 }, [{ text: this.def.artist, ink: "#fff" }]);
-        ctx.restore();
     }
 }
 
@@ -253,17 +259,18 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
     let pending = variants.get(key);
     if (!pending) {
         const base = `${import.meta.env.BASE_URL}frames/m15/`;
+        const back = def === faceDownCreature;
         const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
         pending = Promise.all([
-            loadImageFromExternalUrl(def.image_url),
-            loadImageFromExternalUrl(base + frame + ".webp"),
+            loadImageFromExternalUrl(back ? `${import.meta.env.BASE_URL}chaos-orb/card-back.webp` : def.image_url),
+            back ? undefined : loadImageFromExternalUrl(base + frame + ".webp"),
             loadImageFromExternalUrl(base + stats + ".webp"),
             basic ? loadImageFromExternalUrl(base + "basic-mana.webp") : undefined,
             rightFrame ? loadImageFromExternalUrl(base + rightFrame + ".webp") : undefined,
             loadCardFonts(),
         ]).then(([art, left, plate, landSymbols, right]) => {
-            if (art && left && plate && (!rightFrame || right)) {
-                const background = right ? blendLandFrames(left, right) : left.source.resource;
+            if (art && (back || left) && plate && (!rightFrame || right)) {
+                const background = right ? blendLandFrames(left, right) : left?.source.resource;
                 return new CardFace(def, art, background, plate, landSymbols);
             }
             variants.delete(key);

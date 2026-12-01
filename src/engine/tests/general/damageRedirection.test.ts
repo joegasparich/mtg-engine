@@ -124,8 +124,8 @@ test("whole-hit redirection competes with prevention and rechecks shields on the
     prevent(creature, 2);
     const hit = new GameEvent_DealDamage(source, owner, 3);
     gameEventManager.addEvent(hit);
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a choice between redirection and prevention");
     expect(choice.player).toBe(owner);
     choice.submit(owner, choice.options.findIndex(label => label.includes("shield")));
@@ -259,14 +259,14 @@ test("the affected permanent's controller chooses between prevention and redirec
     redirect();
     prevent(creature);
     gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 1));
-    const choice = game.pendingDamagePreventionChoice;
-    expect(choice?.kind).toBe(ResolutionChoiceKind.DamagePreventionOrder);
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    expect(choice?.kind).toBe(ResolutionChoiceKind.ReplacementOrder);
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a damage effect choice");
     expect(choice.player).toBe(controller);
     const prevention = choice.options.findIndex(label => label.includes("shield"));
     choice.submit(owner, prevention);
-    expect(game.pendingDamagePreventionChoice).toBe(choice);
+    expect(game.pendingReplacementChoice).toBe(choice);
     choice.submit(controller, prevention);
     expect(owner.life).toBe(20);
     expect(creature.damageTaken).toBe(0);
@@ -298,7 +298,7 @@ test("the controller allocates limited redirection among simultaneous damage sou
         new GameEvent_DealDamage(source, creature, 2),
         new GameEvent_DealDamage(second, creature, 2),
     ]);
-    const choice = game.pendingDamagePreventionChoice;
+    const choice = game.pendingReplacementChoice;
     expect(choice?.kind).toBe(ResolutionChoiceKind.DamagePreventionAllocation);
     if (choice?.kind !== ResolutionChoiceKind.DamagePreventionAllocation)
         throw new Error("Expected a damage allocation choice");

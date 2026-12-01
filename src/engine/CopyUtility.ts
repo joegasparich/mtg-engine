@@ -74,7 +74,10 @@ export class CopyUtility {
         const timestamp = gameEventManager.effects.layers.nextTimestamp();
         for (const ability of copy.abilities)
             ability.grantTimestamp = () => timestamp;
-        recipient.installCopy(original.printedFace, copy, timestamp);
+        // CR 707.2: A copy of a face-down creature is face up, with the anonymous copiable values.
+        const face = original.faceDown ? { ...definition, image_url: recipient.card.def.image_url, artist: recipient.card.def.artist }
+            : original.printedFace;
+        recipient.installCopy(face, copy, timestamp);
     }
 
     static copyFromSlate(ability: Ability, recipient: Permanent, { copyFrom, modify }: CopyOptions) {

@@ -90,8 +90,8 @@ test("an all-but-one shield remains until it actually prevents damage", () => {
     });
     shield(protectedPlayer, 2);
     gameEventManager.addEvent(hit(source, 3));
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected competing prevention effects");
     choice.submit(protectedPlayer, choice.options.findIndex(option => option.includes("2-point shield")));
     expect(protectedPlayer.life).toBe(19);
@@ -172,8 +172,8 @@ test.each([1, 4])("a next-hit follow-up sees only damage left after a %i-point s
     shield(protectedPlayer, capacity);
     expect(gameEventManager.checkEvent(hit(attacker, 4))).toBe(false);
     gameEventManager.performSimultaneous([hit(attacker, 4), new GameEvent_DealDamage(attacker, opponent, 2)]);
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a prevention order choice");
     expect(prevented).not.toHaveBeenCalled();
     choice.submit(protectedPlayer, choice.options.findIndex(option => option.startsWith("Finite shield")));
@@ -203,8 +203,8 @@ test("different next-hit shield keys preserve the choice of which shield to spen
     }
 
     gameEventManager.addEvent(hit(attacker));
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a prevention order choice");
     expect(choice.options).toHaveLength(2);
     choice.submit(protectedPlayer, 1);
@@ -228,7 +228,7 @@ test("counter-based prevention shares counters across simultaneous sources and u
     const redHit = new GameEvent_DealDamage(red, creature, 2);
     expect(gameEventManager.checkEvent(redHit)).toBe(false);
     gameEventManager.performSimultaneous([redHit, new GameEvent_DealDamage(green, creature, 2)]);
-    const choice = game.pendingDamagePreventionChoice;
+    const choice = game.pendingReplacementChoice;
     if (choice?.kind !== ResolutionChoiceKind.DamagePreventionAllocation) throw new Error("Expected prevention allocation");
     expect(choice.player).toBe(opponent);
     expect(creature.counters.get(CounterKind.Corpse)).toBe(2);
@@ -257,7 +257,7 @@ test("the affected creature's controller allocates prevention before any hit com
         new GameEvent_DealDamage(green, creature, 2),
         hit(red, 1),
     ]);
-    const choice = game.pendingDamagePreventionChoice;
+    const choice = game.pendingReplacementChoice;
     if (choice?.kind !== ResolutionChoiceKind.DamagePreventionAllocation)
         throw new Error("Expected a prevention allocation");
     expect(choice.player).toBe(opponent);
@@ -268,12 +268,12 @@ test("the affected creature's controller allocates prevention before any hit com
     choice.submit(protectedPlayer, [2, 0]);
     choice.submit(opponent, [3, -1]);
     choice.submit(opponent, [1, 0]);
-    expect(game.pendingDamagePreventionChoice).toBe(choice);
+    expect(game.pendingReplacementChoice).toBe(choice);
 
     gameEventManager.addEvent(new GameEvent_DealDamage(green, opponent, 1));
     expect(observed).toEqual([]);
     choice.submit(opponent, [2, 0]);
-    expect(game.pendingDamagePreventionChoice).toBeNull();
+    expect(game.pendingReplacementChoice).toBeNull();
     expect(observed).toEqual([[green, 2, 19], [red, 2, 19], [green, 2, 19]]);
     expect(opponent.life).toBe(19);
 });
@@ -285,12 +285,12 @@ test("simultaneous prevention choices are made with the turn player first", () =
     shield(opponent, 1);
     gameEventManager.performSimultaneous([red, green].map(source => new GameEvent_DealDamage(source, opponent, 1))
         .concat([red, green].map(source => hit(source, 1))));
-    const first = game.pendingDamagePreventionChoice;
+    const first = game.pendingReplacementChoice;
     if (first?.kind !== ResolutionChoiceKind.DamagePreventionAllocation)
         throw new Error("Expected the turn player's allocation");
     expect(first.player).toBe(protectedPlayer);
     first.submit(protectedPlayer, [1, 0]);
-    const second = game.pendingDamagePreventionChoice;
+    const second = game.pendingReplacementChoice;
     if (second?.kind !== ResolutionChoiceKind.DamagePreventionAllocation)
         throw new Error("Expected the opponent's allocation");
     expect(second.player).toBe(opponent);
@@ -307,15 +307,15 @@ test.each([true, false])("the affected player can apply the Circle first: %s", c
     shield(protectedPlayer, 1);
 
     gameEventManager.addEvents([hit(attacker), hit(other, 1)]);
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a prevention order choice");
     expect(choice.player).toBe(protectedPlayer);
     expect(choice.options[0]).toContain("Circle of Protection");
     expect(choice.options[1]).toContain("Finite shield");
     expect(protectedPlayer.life).toBe(20);
     choice.submit(protectedPlayer, circleFirst ? 0 : 1);
-    expect(game.pendingDamagePreventionChoice).toBeNull();
+    expect(game.pendingReplacementChoice).toBeNull();
     expect(protectedPlayer.life).toBe(circleFirst ? 20 : 19);
 });
 
@@ -327,8 +327,8 @@ test("applying protection first saves a finite shield for damage of a different 
     }, protectedPlayer, protectedPlayer.battlefield);
     shield(creature, 1);
     gameEventManager.addEvent(new GameEvent_DealDamage(red, creature, 1));
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a prevention order choice");
     expect(choice.options[0]).toBe(`${creature.name} · prevent 1 damage from ${red.name} to ${creature.name}`);
     choice.submit(protectedPlayer, 0);
@@ -349,7 +349,7 @@ test("copies of a shield are consumed one at a time by committed positive damage
     const notify = vi.fn();
     const stopListening = gameEventManager.records.on(GameRecordType.DamageDealt, notify);
     gameEventManager.performSimultaneous([hit(attacker), hit(attacker)]);
-    expect(game.pendingDamagePreventionChoice).toBeNull();
+    expect(game.pendingReplacementChoice).toBeNull();
     expect(protectedPlayer.life).toBe(20);
     expect(notify).not.toHaveBeenCalled();
     expect(gameEventManager.performImmediate(hit(attacker))).toBe(true);
@@ -575,7 +575,7 @@ test("combat waits for prevention allocation before dealing damage and granting 
     expect(game.currentStepIndex).toBe(StepIndex.CombatDamage);
     expect(game.priorityPlayer).toBeNull();
     expect(opponent.life).toBe(20);
-    const choice = game.pendingDamagePreventionChoice;
+    const choice = game.pendingReplacementChoice;
     if (choice?.kind !== ResolutionChoiceKind.DamagePreventionAllocation)
         throw new Error("Expected a prevention allocation");
     expect(choice.player).toBe(opponent);
@@ -642,8 +642,8 @@ test("the recipient can apply event-specific prevention before a lasting shield"
     const source = addTestCard(redCreature, opponent, opponent.battlefield);
     shield(protectedPlayer, 2);
     gameEventManager.addEvent(shieldedHit(source, 2));
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a prevention order choice");
     const index = choice.options.findIndex(label => label.startsWith(source.name));
     expect(index).toBeGreaterThanOrEqual(0);
@@ -659,8 +659,8 @@ test("prevention for a single event follows its damage if redirected first", () 
         rule: { kind: DamageRedirectionKind.Points, recipient: protectedPlayer, destination: opponent, amount: 2 },
     });
     gameEventManager.addEvent(shieldedHit(source, 1));
-    const choice = game.pendingDamagePreventionChoice;
-    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
         throw new Error("Expected a redirection order choice");
     const index = choice.options.findIndex(label => label.startsWith(circle.name));
     expect(index).toBeGreaterThanOrEqual(0);

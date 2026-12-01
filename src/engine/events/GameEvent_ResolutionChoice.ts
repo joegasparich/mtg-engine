@@ -1,3 +1,4 @@
+import type { ManaAmount } from "@engine/mana";
 import type { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -48,11 +49,12 @@ export enum ResolutionChoiceKind {
     Card,
     ManaPayment,
     ManaAmountPayment,
+    ManaSpend,
     X,
     TargetCount,
     CounterCount,
     SpellMode,
-    DamagePreventionOrder,
+    ReplacementOrder,
     DamagePreventionAllocation,
     Optional,
     Colour,
@@ -159,8 +161,8 @@ export type SpellModeChoice = {
     submit(player: Player, mode: number | null): void;
 };
 
-export type DamagePreventionOrderChoice = {
-    readonly kind: ResolutionChoiceKind.DamagePreventionOrder;
+export type ReplacementOrderChoice = {
+    readonly kind: ResolutionChoiceKind.ReplacementOrder;
     readonly player: Player;
     readonly sourceName: string;
     readonly options: readonly string[];
@@ -177,8 +179,17 @@ export type DamagePreventionAllocationChoice = {
     submit(player: Player, amounts: readonly number[]): void;
 };
 
-export type DamagePreventionChoice = DamagePreventionOrderChoice | DamagePreventionAllocationChoice;
-export type ResolutionChoice = CardResolutionChoice | BasicLandTypeChoice | ColourChoice | ManaAbilityChoice | ManaPaymentChoice | ManaAmountPaymentChoice | OptionalResolutionChoice | OptionChoice | NumberResolutionChoice | SpellModeChoice | DamagePreventionChoice;
+export type ReplacementChoice = ReplacementOrderChoice | DamagePreventionAllocationChoice;
+export type ManaSpendChoice = {
+    readonly kind: ResolutionChoiceKind.ManaSpend;
+    readonly player: Player;
+    readonly sourceName: string;
+    readonly total: number;
+    canPay(spend: ManaAmount): boolean;
+    submit(actor: Player, spend: ManaAmount | null): void;
+};
+
+export type ResolutionChoice = ManaSpendChoice | CardResolutionChoice | BasicLandTypeChoice | ColourChoice | ManaAbilityChoice | ManaPaymentChoice | ManaAmountPaymentChoice | OptionalResolutionChoice | OptionChoice | NumberResolutionChoice | SpellModeChoice | ReplacementChoice;
 
 export class GameEvent_RequestResolutionChoice extends GameEvent {
     type = GameEventType.RequestResolutionChoice;

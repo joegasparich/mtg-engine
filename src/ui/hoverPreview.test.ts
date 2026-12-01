@@ -1,5 +1,5 @@
 import { Container,RenderLayer,Texture } from "pixi.js";
-import { change,Layer } from "@engine/effects/Layers";
+import { change,faceDownCreature,Layer } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
 import type { Spell } from "@engine/GameObject";
 import { addTestCard,FOREST,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
@@ -10,6 +10,7 @@ import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
 import { keywordRemindersFor } from "./keywordReminders";
 import * as artwork from "./cardFace";
+import { uiRoot } from "@ui/UIRoot";
 import UICard from "./UICard";
 
 vi.mock("@ui/UIRoot", () => ({
@@ -150,6 +151,41 @@ test("Chaoslace recolours a spell and its permanent, and an expired frame load c
         await Promise.resolve();
         expect(view.art.texture).toBe(blue.texture);
     } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("only the viewing controller can inspect a hidden face and late artwork cannot expose it", async () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    Game.init();
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    let viewer = opponent;
+    Object.defineProperty(uiRoot, "viewingPlayer", { configurable: true, get: () => viewer });
+    const art = Promise.withResolvers<artwork.CardFace>();
+    const back = { texture: new Texture(), values: artwork.faceValues(faceDownCreature) } as artwork.CardFace;
+    const load = vi.spyOn(artwork, "loadCardFace").mockImplementation(def =>
+        def === faceDownCreature ? Promise.resolve(back) : art.promise);
+    try {
+        const creature = addTestCard(cardData.find(def => def.name === "Air Elemental"), player, player.battlefield);
+        creature.faceDown = true;
+        const view = new Container().addChild(new UICard(creature));
+        view.emit("pointerover", undefined);
+        view.onRender(undefined);
+        await Promise.resolve();
+        expect(load.mock.calls.map(([def]) => def)).toEqual([faceDownCreature]);
+        expect(view.art.texture).toBe(back.texture);
+        viewer = player;
+        view.onRender(undefined);
+        expect(load.mock.lastCall[0]).toBe(creature.card.def);
+        viewer = opponent;
+        view.onRender(undefined);
+        art.resolve(Object.assign(Object.create(artwork.CardFace.prototype), { texture: Texture.WHITE }));
+        await art.promise;
+        expect(view.art.texture).toBe(back.texture);
+    } finally {
+        Reflect.deleteProperty(uiRoot, "viewingPlayer");
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
     }
