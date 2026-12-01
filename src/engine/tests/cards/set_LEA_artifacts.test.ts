@@ -966,3 +966,101 @@ test("Juggernaut must attack when able and only non-Walls can block it", () => {
     expect(CombatManager.canBlockAttacker(wall, juggernaut)).toBe(false);
     expect(CombatManager.canBlockAttacker(bear, juggernaut)).toBe(true);
 });
+
+test("Nevinyrral's Disk pays one mana and taps, then destroys all three permanent types together", () => {
+    const disk = permanent("Nevinyrral's Disk");
+    const artifactCreature = permanent("Juggernaut", opponent);
+    const enchantment = permanent("Crusade");
+    const land = permanent("Island", opponent);
+    player.manaPool[ManaColour.Colourless] = 1;
+    expect(disk.tapped).toBe(true);
+    expect(playerActionManager.getCardActions(disk, player)).toHaveLength(0);
+    gameEventManager.addEvent(new GameEvent_UntapCard(disk));
+    activate(disk, 1);
+    expect(disk.tapped).toBe(true);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+    expect(disk.zone).toBe(player.battlefield);
+    const creature = permanent("Grizzly Bears", opponent);
+    const batches: CardObject[][] = [];
+    gameEventManager.records.onBatch(records => {
+        const moves = records.flatMap(record => record.type === GameRecordType.ZoneChanged ? [record.oldObject] : []);
+        if (moves.length) batches.push(moves);
+    });
+    passPriorityRound();
+    expect(batches).toHaveLength(1);
+    expect(new Set(batches[0])).toEqual(new Set([disk, artifactCreature, enchantment, creature]));
+    expect(batches[0]).toHaveLength(4);
+    expect(opponent.battlefield.objects).toEqual([land]);
+    expect(player.battlefield.objects).toHaveLength(0);
+});
+
+test("removing Nevinyrral's Disk in response leaves its activated ability on the stack", () => {
+    const disk = permanent("Nevinyrral's Disk");
+    const ring = permanent("Sol Ring", opponent);
+    gameEventManager.addEvent(new GameEvent_UntapCard(disk));
+    player.manaPool[ManaColour.Colourless] = 1;
+    activate(disk, 1);
+    moveTestCard(disk, player.hand);
+    passPriorityRound();
+    expect(opponent.graveyard.objects[0].card).toBe(ring.card);
+    expect(player.hand.objects[0].card).toBe(disk.card);
+});
+
+test("Time Vault can decline a skip, untap by another effect, and take the extra turn it grants", () => {
+    const vault = permanent("Time Vault");
+    expect(vault.tapped).toBe(true);
+    stockLibrary(opponent);
+    stockLibrary(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.pendingOptionalChoice).toBeNull();
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    const choice = game.pendingOptionalChoice;
+    expect(choice.player).toBe(player);
+    choice.submit(opponent, OptionalDecision.Accept);
+    expect(game.pendingOptionalChoice).toBe(choice);
+    choice.submit(player, OptionalDecision.Decline);
+    expect(game.currentTurnPlayer()).toBe(player);
+    expect(vault.tapped).toBe(true);
+
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+    gameEventManager.addEvent(new GameEvent_UntapCard(vault));
+    activate(vault, 3);
+    expect(vault.tapped).toBe(true);
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Decline);
+    expect(game.currentTurnPlayer()).toBe(player);
+    expect(vault.tapped).toBe(true);
+});
+
+test("skipping a regular turn untaps only the chosen Time Vault and emits no turn-start record for its controller", () => {
+    const first = permanent("Time Vault", opponent);
+    const second = permanent("Time Vault", opponent);
+    const starts: Player[] = [];
+    gameEventManager.records.on(GameRecordType.TurnStarted, record => starts.push(record.player));
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(starts).toEqual([]);
+    expect(opponent.lastTurnStartedAt).toBe(-1);
+    game.pendingOptionalChoice.submit(opponent, OptionalDecision.Accept);
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toEqual([first, second]);
+    choice.submit(opponent, [second]);
+    expect([first.tapped, second.tapped]).toEqual([true, false]);
+    expect(starts).toEqual([player]);
+    expect(game.turnNumber).toBe(1);
+    expect(opponent.lastTurnStartedAt).toBe(-1);
+});
+
+test("Time Vault can skip an extra turn, and an untapped Vault offers no choice", () => {
+    const vault = permanent("Time Vault");
+    game.addExtraTurn(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+    expect(game.currentTurnPlayer()).toBe(opponent);
+    expect(vault.tapped).toBe(false);
+    stockLibrary(opponent);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentTurnPlayer()).toBe(player);
+    expect(game.pendingOptionalChoice).toBeNull();
+});

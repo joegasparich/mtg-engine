@@ -66,36 +66,26 @@ test("copying an unmodified copier offers its newly acquired entry replacement o
 });
 
 test("a copied entry replacement applies before observers and the copied enters trigger fires once", () => {
-    class EnterTapped extends AbilityPart {
-        replaceEntry(entering: Permanent, resume: () => void) {
-            entering.tapped = true;
-            resume();
-        }
-    }
-    AbilityParts.EnterTapped = EnterTapped;
-    try {
-        const original = addTestCard({ ...bears, abilities: [{ parts: { EnterTapped: {} } }, { parts: {
-            AbilityPart_Trigger_Enters: { type: CardType.Creature },
-            AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 },
-        } }] }, player, player.battlefield);
-        game.stack.resolveAll();
-        original.tapped = false;
-        const life = player.life;
-        const incoming = addTestCard(copier, player, player.hand);
-        const observe = vi.fn((event: ZoneChanged) => {
-            expect(event.newObject).toMatchObject({ tapped: true, name: original.name });
-        });
-        gameEventManager.records.on(GameRecordType.ZoneChanged, observe, { matches: event => event.oldObject === incoming });
-        gameEventManager.addEvent(new GameEvent_ChangeCardZone(incoming, player.battlefield));
-        game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
-        game.pendingResolutionChoice.submit(player, [original]);
-        expect(observe).toHaveBeenCalledOnce();
-        expect(game.stack.objects).toHaveLength(2);
-        game.stack.resolveAll();
-        expect(player.life).toBe(life + 2);
-    } finally {
-        delete AbilityParts.EnterTapped;
-    }
+    const original = addTestCard({ ...bears, abilities: [{ parts: { AbilityPart_EntersTapped: {} } }, { parts: {
+        AbilityPart_Trigger_Enters: { type: CardType.Creature },
+        AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 },
+    } }] }, player, player.battlefield);
+    game.stack.resolveAll();
+    original.tapped = false;
+    const life = player.life;
+    const incoming = addTestCard(copier, player, player.hand);
+    const observe = vi.fn((event: ZoneChanged) => {
+        expect(event.newObject).toMatchObject({ tapped: true, name: original.name });
+    });
+    gameEventManager.records.on(GameRecordType.ZoneChanged, observe, { matches: event => event.oldObject === incoming });
+    gameEventManager.addEvent(new GameEvent_ChangeCardZone(incoming, player.battlefield));
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+    game.pendingResolutionChoice.submit(player, [original]);
+    expect(observe).toHaveBeenCalledOnce();
+    expect(gameEventManager.records.thisTurn(GameRecordType.BecomesTapped)).toEqual([]);
+    expect(game.stack.objects).toHaveLength(2);
+    game.stack.resolveAll();
+    expect(player.life).toBe(life + 2);
 });
 
 test("simultaneous entrants' controllers choose in turn order while other events wait", () => {

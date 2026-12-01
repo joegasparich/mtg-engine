@@ -17,6 +17,7 @@ export enum GameEventType {
     GoToNextPhase,
     GoToNextTurn,
     AddExtraTurn,
+    BeginTurn,
     TurnStart,
     CheckStep,
     StepStart,

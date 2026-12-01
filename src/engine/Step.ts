@@ -98,6 +98,7 @@ export class CleanupStep implements Step {
 }
 
 export enum StepIndex {
+    BetweenTurns = -1,
     Untap,
     Upkeep,
     Draw,
@@ -158,6 +159,7 @@ export namespace Step {
 
     export function toString(stepIndex: StepIndex): string {
         switch (stepIndex) {
+            case StepIndex.BetweenTurns: return "Between turns";
             case StepIndex.Untap: return "Untap";
             case StepIndex.Upkeep: return "Upkeep";
             case StepIndex.Draw: return "Draw";

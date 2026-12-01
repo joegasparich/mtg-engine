@@ -5144,6 +5144,30 @@
         ]
     },
     {
+        "name": "Nevinyrral's Disk",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/2/12926dc8-8e6f-4a47-a12b-4d674189615a.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            { "rulesText": "This artifact enters tapped.", "parts": { "AbilityPart_EntersTapped": {} } },
+            {
+                "rulesText": "{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
+                "activateString": "{1}, {T}: Destroy all artifacts, creatures, and enchantments",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_SelectObjects": {
+                        "zone": "battlefield",
+                        "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Creature" }, { "cardType": "Enchantment" }] },
+                        "saveAs": "PERMANENTS", "outSignal": "DESTROY"
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "PERMANENTS" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Obsianus Golem",
         "image_url": "https://cards.scryfall.io/art_crop/front/4/c/4c8e9f5c-deba-4443-bf9d-fb2be75c5418.jpg",
         "artist": "Jesper Myrfors",
@@ -5227,6 +5251,29 @@
                     "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
                     "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
                 }
+            }
+        ]
+    },
+    {
+        "name": "Time Vault",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/0/902441dc-c976-4c92-b897-6376eaa0fe38.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [
+            { "rulesText": "This artifact enters tapped.", "parts": { "AbilityPart_EntersTapped": {} } },
+            {
+                "rulesText": "This artifact doesn't untap during your untap step.",
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+            },
+            {
+                "rulesText": "If you would begin your turn while this artifact is tapped, you may skip that turn instead. If you do, untap this artifact.",
+                "parts": { "AbilityPart_TimeVault": {} }
+            },
+            {
+                "rulesText": "{T}: Take an extra turn after this one.",
+                "activateString": "{T}: Take an extra turn after this one",
+                "parts": { "AbilityPart_Activate_Tap": {}, "AbilityPart_Effect_AddExtraTurn": { "player": "CONTROLLER" } }
             }
         ]
     },

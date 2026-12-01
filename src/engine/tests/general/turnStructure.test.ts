@@ -1,6 +1,7 @@
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_AddExtraTurn,GameEvent_Advance,GameEvent_ChangeCardZone,GameEvent_DrawCard,GameEvent_GoToNextPhase,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepEnd,GameEvent_StepStart } from "@engine/events";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { GameEvent_AddExtraTurn,GameEvent_Advance,GameEvent_BeginTurn,GameEvent_ChangeCardZone,GameEvent_DrawCard,GameEvent_GainLife,GameEvent_GoToNextPhase,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepEnd,GameEvent_StepStart } from "@engine/events";
+import gameEventManager,{ type EventCheck,GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
@@ -123,6 +124,40 @@ test("newest extra turns happen first, including turns added during an extra tur
         expect(game.currentTurnPlayer()).toBe(expected);
         expect(game.currentStepIndex).toBe(StepIndex.Untap);
     }
+});
+
+test("actions from consecutive skipped turns occur in the first turn actually taken", () => {
+    const second = game.addPlayer(BASIC_DECK);
+    const third = game.addPlayer(BASIC_DECK);
+    class SkipTurn extends GameEvent {
+        constructor(readonly turn: GameEvent_BeginTurn) { super(); }
+        perform() {
+            this.turn.skip(new GameEvent_GainLife(this.turn.player, 1));
+            return false;
+        }
+    }
+    const skip = (check: EventCheck) => {
+        for (const event of check.events) {
+            if (event instanceof GameEvent_BeginTurn && event.player !== third)
+                check.replace(event, new SkipTurn(event));
+        }
+    };
+    const activeDuringGain: Player[] = [];
+    gameEventManager.records.on(GameRecordType.LifeGained, () => activeDuringGain.push(game.currentTurnPlayer()));
+    const steps: Player[] = [];
+    gameEventManager.onGamePerformed(GameEventType.StepStart, (event: GameEvent_StepStart) => steps.push(event.player));
+
+    gameEventManager.onCheck(skip);
+    try {
+        startTestGame({ openingHandSize: 0 });
+    } finally {
+        gameEventManager.offCheck(skip);
+    }
+    expect(activeDuringGain).toEqual([third, third]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.LifeGained).map(record => record.player)).toEqual([player, second]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.TurnStarted).map(record => record.player)).toEqual([third]);
+    expect(steps).toEqual([third]);
+    expect(game.players.map(p => p.lastTurnStartedAt)).toEqual([-1, -1, 0]);
 });
 
 test("a step-start trigger can pass the turn player to its effect", () => {

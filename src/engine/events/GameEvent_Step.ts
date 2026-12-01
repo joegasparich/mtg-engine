@@ -99,6 +99,22 @@ export class GameEvent_AddExtraTurn extends GameEvent {
     }
 }
 
+// 614.10: A replacement may skip the proposed turn before any turn-start outcome occurs.
+export class GameEvent_BeginTurn extends GameEvent {
+    type = GameEventType.BeginTurn;
+    label = "";
+
+    constructor(readonly player: Player, readonly begin: () => void,
+        readonly skip: (firstAction?: GameEvent) => void) {
+        super();
+    }
+
+    perform(): boolean {
+        this.begin();
+        return true;
+    }
+}
+
 export class GameEvent_TurnStart extends GameEvent {
     type = GameEventType.TurnStart;
     label = "Next turn";

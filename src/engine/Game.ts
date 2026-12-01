@@ -4,7 +4,7 @@ import { CardKind } from "@engine/Card";
 import { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CopySpell";
 import { CombatManager } from "@engine/CombatManager";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
-import { GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
+import { GameEvent_BeginTurn,GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
 import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCombatDamageChoice,GameEvent_SubmitCombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import {
     type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type DamagePreventionOrderChoice,
@@ -363,11 +363,7 @@ export default class Game {
         this.regularTurnPlayerID = 0;
         this.extraTurns.length = 0;
         this.turnNumber = 0;
-        this.currentStepIndex = 0;
-
-        this.startTurn();
-
-        this.startStep();
+        this.requestTurn(this.players[0], 0, []);
         this.autoAdvance = this.options.allowAutoSkip;
         this.checkState();
     }
@@ -499,12 +495,16 @@ export default class Game {
         this.passes = 0;
         this.autoAdvance = doAutoSkip;
         this.endStep(this.currentStepIndex);
-        this.advanceStepIndex(skipEmptyCombat);
-        this.startStep();
+        this.startNextStep(skipEmptyCombat);
         return true;
     }
 
-    private advanceStepIndex(skipEmptyCombat = false) {
+    private startNextStep(skipEmptyCombat = false) {
+        if (this.currentStepIndex === StepIndex.Cleanup) {
+            this.requestNextTurn(this.turnNumber + 1, []);
+            return;
+        }
+
         // 508.8: Without attackers, go straight from declare attackers to end of combat.
         if (skipEmptyCombat && this.currentStepIndex === StepIndex.DeclareAttackers
             && !CombatManager.declaredAnyAttackers && !CombatManager.attackingCreatures.size) {
@@ -517,29 +517,39 @@ export default class Game {
             this.currentStepIndex++;
         }
 
-        if (this.currentStepIndex > StepIndex.Cleanup)
-        {
-            // 500.7: The most recently created extra turn comes first. Regular turn order then resumes.
-            const extraTurn = this.extraTurns.pop();
-            if (!extraTurn)
-                this.regularTurnPlayerID = (this.regularTurnPlayerID + 1) % this.players.length;
-            this.currentTurnPlayerID = extraTurn?.id ?? this.regularTurnPlayerID;
-            this.turnNumber++;
-            this.currentStepIndex = StepIndex.Untap;
+        this.startStep();
+    }
 
-            this.startTurn();
-        }
+    private requestNextTurn(number: number, firstActions: GameEvent[]) {
+        // 500.7: The newest extra turn comes first and doesn't advance regular turn order.
+        const extra = this.extraTurns.pop();
+        if (!extra)
+            this.regularTurnPlayerID = (this.regularTurnPlayerID + 1) % this.players.length;
+        this.requestTurn(extra ?? this.players[this.regularTurnPlayerID], number, firstActions);
+    }
+
+    private requestTurn(player: Player, number: number, firstActions: GameEvent[]) {
+        this.currentStepIndex = StepIndex.BetweenTurns;
+        gameEventManager.addEvent(new GameEvent_BeginTurn(player, () => {
+            this.currentTurnPlayerID = player.id;
+            this.turnNumber = number;
+            gameEventManager.records.startTurn();
+            player.lastTurnStartedAt = number;
+            // 614.10b: Actions following skipped turns happen first in the next turn actually taken.
+            gameEventManager.addEvents(firstActions);
+            gameEventManager.continueResolution(() => {
+                this.currentStepIndex = StepIndex.Untap;
+                gameEventManager.performImmediate(new GameEvent_TurnStart(player));
+                this.startStep();
+            });
+        }, action => {
+            if (action) firstActions.push(action);
+            this.requestNextTurn(number, firstActions);
+        }));
     }
 
     addExtraTurn(player: Player) {
         this.extraTurns.push(player);
-    }
-
-    private startTurn() {
-        gameEventManager.records.startTurn();
-        const player = this.currentTurnPlayer();
-        player.lastTurnStartedAt = this.turnNumber;
-        gameEventManager.addEvent(new GameEvent_TurnStart(player));
     }
 
     skipToNextTurn(): boolean {
@@ -587,9 +597,11 @@ export default class Game {
     }
     private startStep() {
         // 103.8a, 614.10: Skip a step before its turn-based actions or step-start triggers.
-        while ((this.currentStepIndex === StepIndex.Draw && this.turnNumber === 0 && this.players.length === 2)
-            || !gameEventManager.checkEvent(new GameEvent_CheckStep(this.currentTurnPlayer(), this.currentStepIndex)))
-            this.advanceStepIndex();
+        if ((this.currentStepIndex === StepIndex.Draw && this.turnNumber === 0 && this.players.length === 2)
+            || !gameEventManager.checkEvent(new GameEvent_CheckStep(this.currentTurnPlayer(), this.currentStepIndex))) {
+            this.startNextStep();
+            return;
+        }
 
         const index = this.currentStepIndex;
         const player = this.currentTurnPlayer();
