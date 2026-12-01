@@ -60,14 +60,14 @@ test("the playability highlight counts each untapped land once", () => {
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
 
     const pool = player.manaPool;
-    expect(playerActionManager.cardActionsForUI.has(bears)).toBe(false);
+    expect(playerActionManager.getAvailableActions(player).has(bears)).toBe(false);
     expect(playerActionManager.getCardActions(bears, player)).toHaveLength(0);
     expect(player.manaPool).toBe(pool);
     expect(pool).toEqual([0, 0, 0, 0, 0, 0]);
 
     const secondForest = addTestCard(cardData[FOREST], player, player.battlefield);
 
-    const [action] = playerActionManager.cardActionsForUI.get(bears);
+    const [action] = playerActionManager.getAvailableActions(player).get(bears);
     action.perform(player);
     passPriorityRound();
     expect(player.battlefield.objects.map(object => object.card)).toContain(bears.card);
@@ -107,11 +107,10 @@ test("infinite mana enables spells without spending mana or tapping lands, and c
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const another = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     expect(game.infiniteMana).toBe(false);
-    expect(playerActionManager.cardActionsForUI.has(bears)).toBe(false);
+    expect(playerActionManager.getAvailableActions(player).has(bears)).toBe(false);
 
     game.infiniteMana = true;
-    playerActionManager.refreshCardActionsForUI();
-    expect(playerActionManager.cardActionsForUI.has(bears)).toBe(true);
+    expect(playerActionManager.getAvailableActions(player).has(bears)).toBe(true);
     player.manaPool[ManaColour.R] = 1;
     new PlayerActions.PlayCard(bears).perform(player);
     passPriorityRound();
@@ -121,8 +120,7 @@ test("infinite mana enables spells without spending mana or tapping lands, and c
 
     game.infiniteMana = false;
     player.manaPool[ManaColour.R] = 0;
-    playerActionManager.refreshCardActionsForUI();
-    expect(playerActionManager.cardActionsForUI.has(another)).toBe(false);
+    expect(playerActionManager.getAvailableActions(player).has(another)).toBe(false);
     new PlayerActions.PlayCard(another).perform(player);
     expect(another.zone).toBe(player.hand);
 });

@@ -1,13 +1,14 @@
 import { ManaUtility } from "@engine/mana";
 import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
-import type Player from "@engine/Player";
+import { game } from "@engine/Game";
+import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
-import { type NumberResolutionChoice,CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { UICardSelection } from "@ui/UICardSelection";
 import type UIRoot from "@ui/UIRoot";
-import { colourNames } from "~/defs";
+type Choice = Extract<PlayerDecision, { choiceKind: ResolutionChoiceKind }>;
 
 export class UIResolutionChoice {
     private readonly panel = document.createElement("section");
@@ -20,20 +21,24 @@ export class UIResolutionChoice {
 
     get player() { return this.choice.player; }
 
-    constructor(private readonly root: UIRoot, private readonly choice: ResolutionChoice, private readonly chooser: Player) {
+    labelFor(card: CardObject) {
+        if (this.choice.kind === DecisionKind.Cards) return this.choice.options[this.board.options.indexOf(card)]?.label;
+    }
+
+    constructor(private readonly root: UIRoot, private readonly choice: Choice, private readonly board?: CardResolutionChoice) {
         const heading = document.createElement("h2");
         heading.id = "resolution-choice-heading";
-        heading.textContent = `${choice.sourceName} · Player ${this.chooser.id}`;
+        heading.textContent = `${choice.sourceName} · Player ${choice.chooser}`;
         this.panel.className = "card-selection-panel resolution-choice-panel";
         this.panel.setAttribute("aria-labelledby", heading.id);
         this.panel.append(heading);
 
-        if (choice.kind === ResolutionChoiceKind.Card && choice.presentation === CardChoicePresentation.ChaosOrbThrow) {
-            this.orbThrow = new UIChaosOrbThrow(root, choice.source, choice.prompt, this.panel,
-                hits => choice.submit(chooser, hits.filter(card => choice.options.includes(card))));
+        if (choice.kind === DecisionKind.Cards && board?.presentation === CardChoicePresentation.ChaosOrbThrow) {
+            this.orbThrow = new UIChaosOrbThrow(root, board.source, choice.prompt, this.panel,
+                hits => this.selectCards(hits.filter(card => board.options.includes(card))));
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.ManaSpend) {
+        if (choice.kind === DecisionKind.ManaSpend) {
             const form = document.createElement("form");
             form.className = "numeric-choice-form";
             const prompt = document.createElement("p");
@@ -43,107 +48,57 @@ export class UIResolutionChoice {
             const payment = () => inputs.map(input => input.valueAsNumber);
             const update = () => {
                 const spend = payment();
-                this.confirm.disabled = !ManaUtility.isAmount(spend) || !choice.canPay(spend);
+                this.confirm.disabled = !ManaUtility.isAmount(spend) || !game.canSubmitDecision(choice.chooser, choice.id, spend);
             };
             form.addEventListener("input", update);
             form.addEventListener("submit", event => {
                 event.preventDefault();
                 const spend = payment();
-                if (ManaUtility.isAmount(spend)) choice.submit(chooser, spend);
+                if (ManaUtility.isAmount(spend)) this.submit(spend);
             });
             const cancel = document.createElement("button");
             cancel.type = "button";
             cancel.textContent = "Cancel";
-            cancel.onclick = () => choice.submit(chooser, null);
+            cancel.onclick = () => this.submit(null);
             this.confirm.textContent = "Pay";
             form.append(this.confirm, cancel);
             this.panel.append(prompt, form);
             update();
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.ManaPayment) {
-            const decline = document.createElement("button");
-            setCardText(this.confirm, `Pay ${choice.cost}`);
-            decline.textContent = "Decline";
-            this.confirm.addEventListener("click", () => choice.submit(this.chooser, ManaPaymentDecision.Pay));
-            decline.addEventListener("click", () => choice.submit(this.chooser, ManaPaymentDecision.Decline));
-            this.panel.append(this.confirm, decline);
-            return;
-        }
-        if (choice.kind === ResolutionChoiceKind.Optional) {
+        if (choice.kind === DecisionKind.Options) {
             const prompt = document.createElement("p");
-            const accept = document.createElement("button");
-            setCardText(prompt, choice.prompt);
-            setCardText(this.confirm, choice.declineLabel);
-            setCardText(accept, choice.acceptLabel);
-            this.confirm.addEventListener("click", () => choice.submit(this.chooser, OptionalDecision.Decline));
-            accept.addEventListener("click", () => choice.submit(this.chooser, OptionalDecision.Accept));
-            this.panel.append(prompt, this.confirm, accept);
-            return;
-        }
-        if (choice.kind === ResolutionChoiceKind.CounterCount || choice.kind === ResolutionChoiceKind.X || choice.kind === ResolutionChoiceKind.TargetCount || choice.kind === ResolutionChoiceKind.ManaAmountPayment) {
-            this.addNumberForm(choice);
-            return;
-        }
-        if (choice.kind === ResolutionChoiceKind.SpellMode) {
-            const prompt = document.createElement("p");
-            prompt.textContent = "Choose one mode.";
-            const list = this.optionsList = document.createElement("ul");
-            list.className = "resolution-card-options";
-            choice.options.forEach(({ text, enabled }, mode) => {
-                const item = document.createElement("li");
-                const option = document.createElement("button");
-                setCardText(option, text);
-                option.disabled = !enabled;
-                option.addEventListener("click", () => choice.submit(this.chooser, mode));
-                item.append(option);
-                list.append(item);
-            });
-            this.panel.append(prompt, list);
-            if (choice.required) return;
-            const cancel = document.createElement("button");
-            cancel.textContent = "Cancel";
-            cancel.addEventListener("click", () => choice.submit(this.chooser, null));
-            this.panel.addEventListener("keydown", event => {
-                if (event.key === "Escape")
-                    choice.submit(this.chooser, null);
-            });
-            this.panel.append(cancel);
-            return;
-        }
-        if (choice.kind === ResolutionChoiceKind.BasicLandType || choice.kind === ResolutionChoiceKind.Colour || choice.kind === ResolutionChoiceKind.ReplacementOrder
-            || choice.kind === ResolutionChoiceKind.ManaAbility || choice.kind === ResolutionChoiceKind.Option) {
-            const prompt = document.createElement("p");
-            const prompts = {
+            const fallback: Partial<Record<ResolutionChoiceKind, string>> = {
                 [ResolutionChoiceKind.ReplacementOrder]: "Choose the effect to apply next.",
                 [ResolutionChoiceKind.ManaAbility]: "Choose a mana ability to activate next.",
+                [ResolutionChoiceKind.SpellMode]: "Choose one mode.",
             };
-            setCardText(prompt, "prompt" in choice ? choice.prompt : prompts[choice.kind]);
+            setCardText(prompt, choice.prompt ?? fallback[choice.choiceKind] ?? "");
             const list = this.optionsList = document.createElement("ul");
             list.className = "resolution-card-options";
-            let options: { label: string; select: () => void }[];
-            switch (choice.kind) {
-                case ResolutionChoiceKind.Colour:
-                    options = choice.options.map(colour => ({ label: colourNames[colour], select: () => choice.submit(this.chooser, colour) }));
-                    break;
-                case ResolutionChoiceKind.BasicLandType:
-                    options = choice.options.map(type => ({ label: type, select: () => choice.submit(this.chooser, type) }));
-                    break;
-                default:
-                    options = choice.options.map((label, index) => ({ label, select: () => choice.submit(this.chooser, index) }));
-            }
-            for (const { label, select } of options) {
+            choice.options.forEach((label, index) => {
                 const item = document.createElement("li");
                 const option = document.createElement("button");
                 setCardText(option, label);
-                option.addEventListener("click", select);
+                option.addEventListener("click", () => this.submit(index));
                 item.append(option);
                 list.append(item);
-            }
+            });
             this.panel.append(prompt, list);
+            if (choice.cancellable) {
+                const cancel = document.createElement("button");
+                cancel.textContent = "Cancel";
+                cancel.onclick = () => this.submit(null);
+                this.panel.append(cancel);
+                this.panel.addEventListener("keydown", event => { if (event.key === "Escape") this.submit(null); });
+            }
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.DamagePreventionAllocation) {
+        if (choice.kind === DecisionKind.Number) {
+            this.addNumberForm(choice);
+            return;
+        }
+        if (choice.kind === DecisionKind.DamageAllocation) {
             this.addDamageAllocationForm(choice);
             return;
         }
@@ -156,42 +111,41 @@ export class UIResolutionChoice {
             const list = document.createElement("ul");
             for (const card of choice.options) {
                 const item = document.createElement("li");
-                item.textContent = card.displayName;
+                item.textContent = card.label;
                 list.append(item);
             }
             if (!choice.options.length) prompt.textContent += " is empty.";
             this.confirm.textContent = "Done";
-            this.confirm.addEventListener("click", () => choice.submit(this.chooser, []));
+            this.confirm.addEventListener("click", () => this.submit([]));
             this.panel.append(list, this.confirm);
             return;
         }
 
-        if (choice.cancel) {
+        if (choice.cancellable) {
             const cancel = document.createElement("button");
             cancel.textContent = "Cancel";
-            cancel.addEventListener("click", () => choice.cancel(this.chooser));
+            cancel.addEventListener("click", () => this.submit(null));
             this.panel.append(cancel);
         }
         if (choice.presentation === CardChoicePresentation.SingleCardOnBoard || choice.presentation === CardChoicePresentation.SingleCardList) {
-            const select = (card: CardObject) => choice.submit(this.chooser, [card]);
+            const select = (card: CardObject) => this.selectCards([card]);
             this.cardSelection = new UICardSelection((card, selected) => {
                 if (selected)
                     select(card);
-                this.cardSelection.setCards(choice.options);
-            }, choice.count);
-            this.cardSelection.setCards(choice.options);
+                this.cardSelection.setCards(board.options);
+            }, choice.max);
+            this.cardSelection.setCards(board.options);
             if (choice.presentation === CardChoicePresentation.SingleCardOnBoard) return;
 
             const list = this.optionsList = document.createElement("ul");
             list.className = "resolution-card-options";
-            for (const card of choice.options) {
+            for (const [index, entry] of choice.options.entries()) {
                 const item = document.createElement("li");
                 const option = document.createElement("button");
-                const player = card.controller ?? card.owner;
-                const location = card.zone?.name.toLowerCase() ?? "left its zone";
-                const tapped = card instanceof Permanent && card.tapped && !card.retired ? ", tapped" : "";
-                option.textContent = `${choice.optionName?.(card) ?? card.displayName} · Player ${player.id}, ${location}${tapped}`;
-                option.addEventListener("click", () => select(card));
+                const player = entry.card?.controller ?? entry.owner;
+                const tapped = entry.card?.tapped ? ", tapped" : "";
+                option.textContent = `${entry.label} · Player ${player}, ${entry.zone ?? "left its zone"}${tapped}`;
+                option.addEventListener("click", () => this.submit([index]));
                 item.append(option);
                 list.append(item);
             }
@@ -199,15 +153,15 @@ export class UIResolutionChoice {
             return;
         }
 
-        this.cardSelection = new UICardSelection(() => this.update(), choice.count);
-        this.cardSelection.setCards(choice.options);
+        this.cardSelection = new UICardSelection(() => this.update(), choice.max);
+        this.cardSelection.setCards(board.options);
         this.status.setAttribute("role", "status");
         this.panel.append(this.status);
 
         if (choice.visibility === CardChoiceVisibility.Public && choice.earlierChoices.length) {
             const list = document.createElement("ul");
             list.className = "earlier-public-choices";
-            for (const { player, cards, label } of choice.earlierChoices) {
+            for (const { player, cards, label } of board.visibility === CardChoiceVisibility.Public ? board.earlierChoices : []) {
                 const item = document.createElement("li");
                 const names = cards.map(card => card instanceof Permanent && card.tapped ? `${card.displayName} (tapped)` : card.displayName);
                 const heading = label ? `Player ${player.id} · ${label} ·` : `Player ${player.id} keeps`;
@@ -218,42 +172,45 @@ export class UIResolutionChoice {
         }
 
         this.confirm.textContent = "Confirm selection";
-        this.confirm.addEventListener("click", () => choice.submit(this.chooser, this.cardSelection.selection));
+        this.confirm.addEventListener("click", () => this.selectCards(this.cardSelection.selection));
         this.panel.append(this.confirm);
         this.update();
     }
 
-    private addNumberForm(choice: NumberResolutionChoice | ManaAmountPaymentChoice) {
+    private addNumberForm(choice: Extract<Choice, { kind: DecisionKind.Number }>) {
         const form = document.createElement("form");
         form.className = "numeric-choice-form";
-        const labels = {
+        const labels: Partial<Record<ResolutionChoiceKind, string>> = {
             [ResolutionChoiceKind.CounterCount]: `Counters to put on (0–${choice.max})`,
             [ResolutionChoiceKind.X]: "Value of X",
             [ResolutionChoiceKind.TargetCount]: `Number of targets (0–${choice.max})`,
             [ResolutionChoiceKind.ManaAmountPayment]: "Mana to pay",
         };
-        const input = this.addNumberInput(form, labels[choice.kind], choice.max);
-        this.confirm.textContent = choice.kind === ResolutionChoiceKind.ManaAmountPayment ? "Confirm payment" : "Continue";
-        if (choice.kind !== ResolutionChoiceKind.ManaAmountPayment && !choice.required) {
+        const input = this.addNumberInput(form, labels[choice.choiceKind], choice.max);
+        this.confirm.textContent = choice.choiceKind === ResolutionChoiceKind.ManaAmountPayment ? "Confirm payment" : "Continue";
+        if (choice.cancellable) {
             const cancel = document.createElement("button");
             cancel.type = "button";
             cancel.textContent = "Cancel";
-            cancel.addEventListener("click", () => choice.submit(this.chooser, null));
+            cancel.addEventListener("click", () => this.submit(null));
             form.addEventListener("keydown", event => {
                 if (event.key === "Escape")
-                    choice.submit(this.chooser, null);
+                    this.submit(null);
             });
             form.append(cancel);
         }
         form.addEventListener("submit", event => {
             event.preventDefault();
-            choice.submit(this.chooser, input.valueAsNumber);
+            this.submit(input.valueAsNumber);
         });
+        const update = () => { this.confirm.disabled = !game.canSubmitDecision(choice.chooser, choice.id, input.valueAsNumber); };
+        input.addEventListener("input", update);
+        update();
         form.append(this.confirm);
         this.panel.append(form);
     }
 
-    private addDamageAllocationForm(choice: DamagePreventionAllocationChoice) {
+    private addDamageAllocationForm(choice: Extract<Choice, { kind: DecisionKind.DamageAllocation }>) {
         const form = document.createElement("form");
         form.className = "numeric-choice-form";
         const prompt = document.createElement("p");
@@ -263,7 +220,7 @@ export class UIResolutionChoice {
             ? `Redirect ${choice.total} damage from ${recipient}.`
             : `Prevent ${choice.total} damage to ${recipient}.`;
         form.append(prompt);
-        const inputs = choice.hits.map(hit => this.addNumberInput(form, `${hit.source.displayName} · ${hit.amount} damage`, hit.amount));
+        const inputs = choice.hits.map(hit => this.addNumberInput(form, `${hit.sourceName} · ${hit.max} damage`, hit.max));
         this.status.setAttribute("role", "status");
         this.confirm.textContent = redirecting ? "Confirm redirection" : "Confirm prevention";
         const update = () => {
@@ -274,7 +231,7 @@ export class UIResolutionChoice {
         form.addEventListener("input", update);
         form.addEventListener("submit", event => {
             event.preventDefault();
-            choice.submit(this.chooser, inputs.map(input => input.valueAsNumber));
+            this.submit(inputs.map(input => input.valueAsNumber));
         });
         form.append(this.status, this.confirm);
         this.panel.append(form);
@@ -295,6 +252,14 @@ export class UIResolutionChoice {
         return input;
     }
 
+    private submit(answer: number | number[] | null) {
+        game.submitDecision(this.choice.chooser, this.choice.id, answer);
+    }
+
+    private selectCards(cards: readonly CardObject[]) {
+        this.submit(cards.map(card => this.board.options.indexOf(card)));
+    }
+
     close() {
         this.orbThrow?.close();
         this.panel.remove();
@@ -303,8 +268,7 @@ export class UIResolutionChoice {
     open() {
         document.body.append(this.panel);
         if (this.orbThrow) return this.orbThrow.focus();
-        if (this.choice.kind === ResolutionChoiceKind.ManaPayment || this.choice.kind === ResolutionChoiceKind.Optional
-            || (this.choice.kind === ResolutionChoiceKind.Card && this.choice.presentation === CardChoicePresentation.Look))
+        if (this.choice.kind === DecisionKind.Cards && this.choice.presentation === CardChoicePresentation.Look)
             this.confirm.focus();
         else if (this.firstInput) {
             this.firstInput.focus();
@@ -316,10 +280,10 @@ export class UIResolutionChoice {
     }
 
     private update() {
-        if (this.choice.kind === ResolutionChoiceKind.Card) {
-            this.status.textContent = `${this.cardSelection.count} of ${this.choice.count} selected`;
-            this.confirm.disabled = this.cardSelection.count < (this.choice.minCount ?? this.choice.count);
-            this.choice.preview?.(this.cardSelection.selection);
+        if (this.choice.kind === DecisionKind.Cards) {
+            this.status.textContent = `${this.cardSelection.count} of ${this.choice.max} selected`;
+            this.confirm.disabled = this.cardSelection.count < (this.choice.min);
+            this.board?.preview?.(this.cardSelection.selection);
         }
     }
 }

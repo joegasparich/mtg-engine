@@ -1,3 +1,4 @@
+import gameEventManager from "@engine/events/GameEventManager";
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { Permanent } from "@engine/GameObject";
@@ -16,11 +17,14 @@ export class PlayerAction_DeclareAttacker extends PlayerAction<Permanent> {
         if (!defender || !this.canEdit(player) || !CombatManager.canAttack(this.object, defender))
             return;
 
+        gameEventManager.revision++;
         CombatManager.attackingCreatures.set(this.object, defender);
     }
 
     withdraw(player: Player): boolean {
-        return this.canEdit(player) && CombatManager.removeFromCombat(this.object);
+        if (!this.canEdit(player) || !CombatManager.removeFromCombat(this.object)) return false;
+        gameEventManager.revision++;
+        return true;
     }
 
     private canEdit(player: Player) {

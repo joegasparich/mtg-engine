@@ -1,0 +1,69 @@
+import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
+
+// The playtest server owns the credential. Only a local browser can use this relay.
+export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch): Connect.NextHandleFunction {
+    return async (req, res, next) => {
+        if (req.url?.split("?")[0] !== "/api/decisions") return next();
+        const reply = (status: number, data: unknown) => {
+            res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+            res.end(JSON.stringify(data));
+        };
+        const address = req.socket.remoteAddress;
+        const localHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host ?? "");
+        if (!localHost || (address !== "127.0.0.1" && address !== "::1" && address !== "::ffff:127.0.0.1"))
+            return reply(403, { error: "Open the playtest on localhost to use the Decisions API." });
+        const origin = req.headers.origin;
+        if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`)
+            return reply(403, { error: "Invalid request origin." });
+        if (req.method !== "POST") return reply(405, { error: "Use POST." });
+        if (req.headers["content-type"]?.split(";")[0] !== "application/json")
+            return reply(415, { error: "Expected a JSON decision request." });
+
+        const key = getKey();
+        if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
+        let request;
+        try {
+            const chunks: Buffer[] = [];
+            let length = 0;
+            for await (const chunk of req) {
+                length += chunk.length;
+                if (length > 2_000_000) return reply(413, { error: "Decision payload is too large." });
+                chunks.push(chunk);
+            }
+            request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        } catch {
+            return reply(400, { error: "Invalid decision payload." });
+        }
+        if (request?.model !== "gpt-6-luna" || !Array.isArray(request.input) || request.questions?.length !== 1
+            || request.questions[0]?.type !== "choice")
+            return reply(400, { error: "Expected one fixed-choice game decision." });
+        try {
+            const response = await send("https://api.openai.com/v1/decisions", {
+                method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ model: request.model, input: request.input, questions: request.questions }),
+                signal: AbortSignal.timeout(45_000),
+            });
+            if (!response.ok) {
+                const reason = response.status === 401 || response.status === 403 ? "Check the API key and model access."
+                    : response.status === 429 ? "Check your quota or retry in a moment." : "Retry the decision.";
+                return reply(response.status, { error: `OpenAI returned HTTP ${response.status}. ${reason}` });
+            }
+            const result = await response.json();
+            return reply(200, { answers: result.answers });
+        } catch {
+            return reply(502, { error: "The playtest server could not reach the OpenAI Decisions API. Retry the decision." });
+        }
+    };
+}
+
+export function decisionsPlugin(): Plugin {
+    let config: ResolvedConfig;
+    const middleware = decisionsMiddleware(() =>
+        process.env.OPENAI_API_KEY || loadEnv(config.mode, config.envDir || config.root, "OPENAI_API_KEY").OPENAI_API_KEY);
+    return {
+        name: "mtg-decisions",
+        configResolved(resolved) { config = resolved; },
+        configureServer(server) { server.middlewares.use(middleware); },
+        configurePreviewServer(server) { server.middlewares.use(middleware); },
+    };
+}

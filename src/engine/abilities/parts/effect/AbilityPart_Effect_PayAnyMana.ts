@@ -38,10 +38,12 @@ export class AbilityPart_Effect_PayAnyMana extends AbilityPart_Effect {
         const choice: ManaAmountPaymentChoice = {
             kind: ResolutionChoiceKind.ManaAmountPayment, player, max,
             sourceName: this.ability.source.name,
+            canChoose: amount => Number.isSafeInteger(amount) && amount >= 0 && amount <= max
+                && playerActionManager.canFundManaCost([0, 0, 0, 0, 0, 0, amount], player),
             submit: (actor, amount) => {
                 const cost: ManaCost = [0, 0, 0, 0, 0, 0, amount];
                 currentGame.submitResolutionChoice(choice, actor,
-                    () => Number.isSafeInteger(amount) && amount >= 0 && amount <= max && playerActionManager.canFundManaCost(cost, player),
+                    () => choice.canChoose(amount),
                     () => ManaPaymentSelection.offerForAutoPay(player, cost, this.ability.source.name, payment => {
                         const paid = payment ? ManaPaymentSelection.forAutoPay(player).validate(cost, payment)
                             && playerActionManager.paySelectedMana(player, cost, payment, () => true)

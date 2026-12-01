@@ -14,7 +14,7 @@ import { uiRoot } from "@ui/UIRoot";
 import UICard from "@ui/UICard";
 
 vi.mock("@ui/UIRoot", () => ({
-    pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer() },
+    pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
 }));
 vi.mock("@utility/imageUtility", () => ({ loadImageFromExternalUrl: async (): Promise<undefined> => undefined }));
 
@@ -34,6 +34,7 @@ test.each([0, 180])("the %i degree side previews upright and restores the card a
     try {
         Game.init();
         const player = game.addPlayer([]);
+        startMainPhase();
         const side = new Container();
         side.angle = angle;
         const card = side.addChild(new UICard(addTestCard(cardData[FOREST], player, player.hand)));
@@ -162,7 +163,7 @@ test("only the viewing controller can inspect a hidden face and late artwork can
     const player = game.addPlayer([]);
     const opponent = game.addPlayer([]);
     let viewer = opponent;
-    Object.defineProperty(uiRoot, "viewingPlayer", { configurable: true, get: () => viewer });
+    const perspective = vi.spyOn(uiRoot, "viewingPlayer", "get").mockImplementation(() => viewer);
     const art = Promise.withResolvers<artwork.CardFace>();
     const back = { texture: new Texture(), values: artwork.faceValues(faceDownCreature) } as artwork.CardFace;
     const load = vi.spyOn(artwork, "loadCardFace").mockImplementation(def =>
@@ -185,7 +186,7 @@ test("only the viewing controller can inspect a hidden face and late artwork can
         await art.promise;
         expect(view.art.texture).toBe(back.texture);
     } finally {
-        Reflect.deleteProperty(uiRoot, "viewingPlayer");
+        perspective.mockRestore();
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
     }

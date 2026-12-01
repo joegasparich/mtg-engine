@@ -99,3 +99,21 @@ After each `onResolved`, `continueResolution`, or `onIdle` callback, the loop st
 | **Browser UI** | `UIRoot` reacts to engine events and coordinates card views, targeting, and choice dialogs. `UICombat` renders declarations and gathers damage assignments. `UIEventManager` carries frontend interactions such as card clicks. [UI root](src/ui/UIRoot.ts) · [Combat UI](src/ui/UICombat.ts) · [UI events](src/ui/UIEventManager.ts) |
 | **Card data and artwork** | The local JSON catalogs supply mechanics, Oracle text, illustrator credits, and Scryfall art crops. The shared [card face renderer](src/ui/cardFace.ts) layers the art, modern frame, and current characteristics for the battlefield, previews, and piles. The Scryfall service provides card and set metadata lookups. [Card catalog](src/index.ts) · [Card view](src/ui/UICard.ts) · [Scryfall service](src/scryfallService.ts) |
 | **Build and tests** | Vite runs the browser app and production build. Vitest covers general engine behavior and individual cards. `npm run check` runs TypeScript, ESLint, and the test suite. [Engine tests](src/engine/tests) · [Package scripts](package.json) |
+
+## Headless players
+
+After `Game.init()`, add the players and call `game.startGame()`. A match driver reads `game.currentDecision()` to find the chooser. Give each controller its seat number, `game.observe(seat)`, and `game.currentDecision(seat)`. Both payloads are detached data and can be sent as JSON. The scoped decision is null when another seat is choosing or the game has ended. The observation includes current looking permissions. A controller can remember previously revealed information in its own history.
+
+Submit with `game.submitDecision(seat, decision.id, answer)`. A successful answer returns true. Rejected answers preserve the pending decision. Use `game.canSubmitDecision(seat, decision.id, answer)` to check a proposed combination without acting. Indices refer to the options in that specific decision. IDs identify game objects across decisions for their lifetime in a zone. Player IDs and object IDs occupy separate namespaces.
+
+| Decision | Answer |
+|---|---|
+| Actions or named options | Zero-based option index. Passing and confirming combat are explicit options. |
+| Targets or card selection | Ordered array of option indices. An empty array acknowledges a look or selects zero cards when permitted. |
+| Number | Integer within the displayed bounds that passes the decision validator. |
+| Mana spend | Six amounts in white, blue, black, red, green, colorless order. |
+| Combat damage or damage prevention/redirection | One amount per recipient or hit, in displayed order. |
+| Attacking bands | During an action decision with band candidates, `{ bands: [[objectId, ...], ...] }` replaces the proposed grouping. |
+| Cancel | JSON `null` when the decision is cancellable. |
+
+The OpenAI adapter prepares a fixed-choice question and a seat-filtered JSON input. Call `prepareOpenAIDecision(game, seat, decision.id)`, send its `request` to `POST /v1/decisions` from the host, then pass the result to `submitResponse`. A single candidate can be applied locally with `submitOnlyChoice()`. The adapter generates bounded candidate sets for card selections, targets, and allocations. Callers can also supply a shortlist of `{ label, answer }` candidates as the fourth argument. The adapter checks legality before offering them and the engine rechecks the returned answer against its decision ID. Chaos Orb continues to obtain its hit list from the throw simulation. [OpenAI adapter](src/ai/openaiDecisions.ts) · [Decisions API](https://developers.openai.com/api/docs/guides/decisions)

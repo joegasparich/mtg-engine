@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite';
+import { decisionsPlugin } from './server/decisions.mts';
 import { aliases } from './vite.aliases.mts';
 
 export default defineConfig({
     base: './',
+    plugins: [decisionsPlugin()],
     resolve: { alias: aliases },
     build: {
         sourcemap: true,

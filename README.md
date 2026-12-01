@@ -10,14 +10,14 @@ For frame sources and instructions on adding special card layouts, see [Card ren
 
 Use Node 24 (`nvm use`); the minimum supported version is Node 22.17.
 
-Install dependencies with `npm ci`, then run `npm start` and open the local URL it prints.
+Install dependencies with `npm ci`. To play against OpenAI, set `OPENAI_API_KEY` in the project’s `.env.local` or export it in the shell that starts Vite. Run `npm start` and open the local URL it prints. You play the bottom seat (Player 0). The Decisions API plays the top seat (Player 1) using its own view of the game. Forced moves resolve locally. If a request fails, the game pauses at that decision and shows a retry button.
 
 - `npm run check`: type checking, lint, and all tests.
 - `npm test`: tests in watch mode.
 - `npm run build`: create a production build in `dist/`.
 - `npm run preview`: serve the production build locally.
 
-Deploy the contents of `dist/` to any static web host. Card artwork loads from Scryfall and requires an internet connection.
+The local Vite development and preview servers provide the credentialed `POST /api/decisions` route. A separately hosted build needs a server for that route to play against OpenAI. Card artwork loads from Scryfall.
 
 To set breakpoints in VS Code, start the dev server and select **Debug browser app**. **Debug tests** runs Vitest under the debugger.
 

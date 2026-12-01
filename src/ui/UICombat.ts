@@ -1,11 +1,10 @@
 import { GameRecordType } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
-import { PlayerAction_DeclareAttacker,PlayerAction_DeclareBlocker } from "@engine/actions";
-import playerActionManager from "@engine/actions/PlayerActionManager";
+import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
+import { actionMenu,advanceGame,humanHasDecision } from "./playerInput";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { CombatManager } from "@engine/CombatManager";
-import { GameEvent_Advance } from "@engine/events";
 import type { CombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
@@ -49,17 +48,13 @@ export class UICombat {
     private readonly eligible: Set<Permanent> = new Set();
     private readonly legalTargets: Set<Permanent> = new Set();
     private readonly attackerSelection = new UICardSelection<Permanent>((card, selected) => {
-        const action = new PlayerAction_DeclareAttacker(card);
-        const actor = game.activePlayer();
-        if (selected)
-            action.perform(actor);
-        else
-            action.withdraw(actor);
+        const kind = selected ? ActionKind.Attack : ActionKind.Withdraw;
+        actionMenu()?.options.find(action => action.kind === kind && action.source === card.id)?.select();
         this.sync();
     });
 
     get cardSelection() {
-        if (game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareAttackers && !game.hasPendingPlayerInput)
+        if (humanHasDecision() && game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareAttackers && !game.hasPendingPlayerInput)
             return this.formingBand ? this.bandSelection : this.attackerSelection;
     }
 
@@ -85,7 +80,7 @@ export class UICombat {
         this.formBand.addEventListener('click', this.editBand);
         this.bandList.className = 'combat-band-list';
         this.damageForm.className = 'combat-damage-form';
-        this.confirm.addEventListener('click', () => gameEventManager.addEvent(new GameEvent_Advance()));
+        this.confirm.addEventListener('click', advanceGame);
         this.panel.append(this.heading, this.status, this.instruction, this.removeBlock,
             this.bandList, this.formBand, this.cancelBand, this.confirm, this.damageForm);
         document.body.append(this.panel);
@@ -124,7 +119,6 @@ export class UICombat {
             || game.currentStepIndex !== StepIndex.DeclareBlockers)
             return false;
 
-        const actor = game.activePlayer();
         if (this.eligible.has(object)) {
             this.selectedBlocker = this.selectedBlocker === object ? null : object;
         } else if (this.selectedBlocker && CombatManager.attackingCreatures.has(object)) {
@@ -133,7 +127,7 @@ export class UICombat {
                 return true;
             }
 
-            new PlayerAction_DeclareBlocker(this.selectedBlocker).perform(actor, [object]);
+            actionMenu()?.options.find(action => action.kind === ActionKind.Block && action.source === this.selectedBlocker.id && action.target === object.id)?.select();
             this.selectedBlocker = null;
         } else {
             return false;
@@ -148,7 +142,7 @@ export class UICombat {
         if (!this.selectedBlocker)
             return;
 
-        new PlayerAction_DeclareBlocker(this.selectedBlocker).withdraw(game.activePlayer());
+        actionMenu()?.options.find(action => action.kind === ActionKind.Withdraw && action.source === this.selectedBlocker.id)?.select();
         this.selectedBlocker = null;
         this.sync();
     }
@@ -157,8 +151,10 @@ export class UICombat {
     private editBand() {
         if (this.formingBand) {
             const groups = CombatManager.attackingBands.map(band => [...band]);
-            if (!CombatManager.setAttackingBands(game.activePlayer(), [...groups, this.bandSelection.selection]))
-                return;
+            const bandDecision = actionMenu()?.bands;
+            const ids = [...groups, this.bandSelection.selection].map(group => group.map(card => card.id));
+            if (!bandDecision?.canSubmit(ids)) return;
+            bandDecision.submit(ids);
         }
 
         this.formingBand = !this.formingBand;
@@ -194,33 +190,33 @@ export class UICombat {
     @autobind
     private sync() {
         const step = game.currentStepIndex;
-        const declaring = !!game.declarationPlayer;
+        const declaring = humanHasDecision() && !!game.declarationPlayer;
         const attacking = declaring && step === StepIndex.DeclareAttackers;
         const actor = game.activePlayer();
-        const damageChoice = game.pendingCombatDamageChoice;
+        const damageChoice = humanHasDecision() ? game.pendingCombatDamageChoice : null;
         const attackers = CombatManager.attackingCreatures;
         const blockers = CombatManager.blockingCreatures;
 
         this.eligible.clear();
         this.legalTargets.clear();
-        if (declaring && actor) {
-            for (const permanent of actor.battlefield.objects) {
-                const actions = playerActionManager.getCardActions(permanent, actor);
-                if (actions.some(action => action instanceof (attacking ? PlayerAction_DeclareAttacker : PlayerAction_DeclareBlocker)))
-                    this.eligible.add(permanent);
-            }
-        }
+        const menu = declaring && actor ? actionMenu() : undefined;
+        const options = menu?.options ?? [];
+        const editable = new Set(options.filter(action => action.kind === ActionKind.Withdraw
+            || action.kind === (attacking ? ActionKind.Attack : ActionKind.Block)).map(action => action.source));
+        for (const card of actor?.battlefield.objects ?? [])
+            if (editable.has(card.id)) this.eligible.add(card);
         if (!this.eligible.has(this.selectedBlocker))
             this.selectedBlocker = null;
 
         if (attacking) {
             this.attackerSelection.setCards(new Set([...this.eligible, ...attackers.keys()]), attackers.keys());
-            this.syncBandControls();
+            this.syncBandControls(menu?.bands);
         }
 
         if (this.selectedBlocker) {
-            for (const attacker of CombatManager.potentialBlockTargetsFor(this.selectedBlocker))
-                this.legalTargets.add(attacker);
+            const targets = new Set(options.filter(action => action.kind === ActionKind.Block && action.source === this.selectedBlocker.id)
+                .map(action => action.target));
+            for (const attacker of attackers.keys()) if (targets.has(attacker.id)) this.legalTargets.add(attacker);
         }
 
         for (const attacker of attackers.keys()) {
@@ -248,7 +244,7 @@ export class UICombat {
             : `${count} ${noun}${count === 1 ? '' : 's'} selected`;
         this.status.textContent = `Player ${actor?.id ?? '—'} · ${selection}`;
         this.confirm.textContent = count ? (attacking ? 'Confirm attackers' : 'Confirm blocks') : (attacking ? 'No attacks' : 'No blocks');
-        this.confirm.disabled = attacking ? !CombatManager.canConfirmAttackers() : !CombatManager.canConfirmBlocks();
+        this.confirm.disabled = !options.some(action => action.kind === ActionKind.Confirm);
         if (attacking) {
             this.instruction.textContent = this.formingBand
                 ? 'Choose which attackers join this band. Up to one can lack banding.'
@@ -262,13 +258,12 @@ export class UICombat {
         }
     }
 
-    private syncBandControls() {
-        const actor = game.activePlayer();
+    private syncBandControls(decision: ReturnType<typeof actionMenu>["bands"]) {
         const bands = CombatManager.attackingBands;
         const groups = bands.map(band => [...band]);
         const members = new Set(groups.flat());
         const available = [...CombatManager.attackingCreatures.keys()].filter(attacker => !members.has(attacker));
-        const canFormBand = (members: readonly Permanent[]) => CombatManager.canSetAttackingBands(actor, [...groups, members]);
+        const canFormBand = (members: readonly Permanent[]) => decision?.canSubmit([...groups, members].map(group => group.map(card => card.id)));
 
         this.formBand.textContent = this.formingBand ? 'Create band' : 'Form band';
         if (this.formingBand) {
@@ -285,7 +280,10 @@ export class UICombat {
             button.textContent = `Disband ${index + 1}`;
             button.setAttribute('aria-label', `Disband ${index + 1} (${group.map(card => card.displayName).join(', ')})`);
             button.addEventListener('click', () => {
-                if (CombatManager.setAttackingBands(actor, groups.filter((_, i) => i !== index))) {
+                const current = actionMenu()?.bands;
+                const remaining = groups.filter((_, i) => i !== index).map(group => group.map(card => card.id));
+                if (current?.canSubmit(remaining)) {
+                    current.submit(remaining);
                     this.sync();
                     this.root.focusCardSelection();
                 }
@@ -304,6 +302,8 @@ export class UICombat {
         if (!choice)
             return;
 
+        const decision = game.currentDecision(choice.player);
+        if (decision?.kind !== DecisionKind.CombatDamage) return;
         this.heading.textContent = 'Assign combat damage';
         this.status.textContent = `Player ${choice.player.id} · ${this.combatantName(choice.source)}`;
         const hasDefender = choice.recipients.some(recipient => recipient instanceof Player);
@@ -337,7 +337,7 @@ export class UICombat {
             const amounts = inputs.map(input => input.valueAsNumber);
             const assigned = amounts.reduce((total, amount) => total + (amount || 0), 0);
             progress.textContent = `${assigned} of ${choice.total} assigned`;
-            submit.disabled = !choice.canAssign(amounts);
+            submit.disabled = !game.canSubmitDecision(decision.chooser, decision.id, amounts);
         };
         for (const input of inputs)
             input.addEventListener('input', update);
@@ -345,7 +345,7 @@ export class UICombat {
         this.damageForm.onsubmit = event => {
             event.preventDefault();
             if (!submit.disabled)
-                choice.submit(choice.player, inputs.map(input => input.valueAsNumber));
+                game.submitDecision(decision.chooser, decision.id, inputs.map(input => input.valueAsNumber));
         };
         update();
         inputs[0].focus();

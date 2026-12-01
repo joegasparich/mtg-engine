@@ -256,7 +256,8 @@ test.each([false, true])("only the starting player's first draw step is skipped 
 test("turn and phase controls wait for a pending target choice", () => {
     game.addPlayer(BASIC_DECK);
     game.startGame({allowAutoSkip: true});
-    playerActionManager.startTargeting(player.hand.objects[0], [TargetTypeKeys.Player], 1, () => true, vi.fn());
+    playerActionManager.startTargeting(player.hand.objects[0], [TargetTypeKeys.Player], 1, () => true, vi.fn(), undefined,
+        { player, candidates: () => game.players, canSelectTarget: () => true });
 
     gameEventManager.addEvent(new GameEvent_GoToNextStep());
     gameEventManager.addEvent(new GameEvent_GoToNextPhase());
@@ -303,7 +304,7 @@ test("auto-skip finishes the next player's draw before entering their main phase
     expect(game.currentTurnPlayer()).toBe(opponent);
     expect(game.currentStepIndex).toBe(StepIndex.Main);
     const handObject = opponent.hand.objects.find(object => object.card === forest.card);
-    expect(playerActionManager.cardActionsForUI.has(handObject)).toBe(true);
+    expect(playerActionManager.getAvailableActions(opponent).has(handObject)).toBe(true);
 });
 
 test("auto-skip sees lands untap before checking the next player's spells", () => {
@@ -326,7 +327,7 @@ test("auto-skip sees lands untap before checking the next player's spells", () =
 
     expect(game.currentTurnPlayer()).toBe(opponent);
     expect(game.currentStepIndex).toBe(StepIndex.Main);
-    expect(playerActionManager.cardActionsForUI.has(goblin)).toBe(true);
+    expect(playerActionManager.getAvailableActions(opponent).has(goblin)).toBe(true);
 });
 
 test.each([false, true])("empty turns pause in both main phases and at end of turn with dev auto-pass %s", autoPassPriority => {

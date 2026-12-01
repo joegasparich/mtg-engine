@@ -32,7 +32,7 @@ export class AbilityPart_Effect_ReorderTopCards extends AbilityPart_Effect {
             }
             game.requestResolutionChoice({
                 player: chooser, sourceName: ability.source.name, options: remaining, count: 1,
-                visibility: CardChoiceVisibility.Private, presentation: CardChoicePresentation.SingleCardList,
+                lookAtOptions: true, visibility: CardChoiceVisibility.Private, presentation: CardChoicePresentation.SingleCardList,
                 prompt: ordered.length ? "Choose the next card in draw order." : "Choose the card to put on top of the library.",
             }, ([card]) => {
                 ordered.push(card);

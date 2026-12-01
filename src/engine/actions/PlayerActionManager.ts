@@ -47,9 +47,10 @@ export type Targeter = {
     validateTargets: (targets: ActionTarget[]) => boolean;
     onTargeted: (targets: ActionTarget[], actor?: Player) => void;
     onCancelled?: () => void;
-    player?: Player;
+    player: Player;
     required?: boolean;
-    canSelectTarget?: (target: ActionTarget) => boolean;
+    candidates: () => Iterable<ActionTarget>;
+    canSelectTarget: (target: ActionTarget) => boolean;
 }
 
 export function getTargetTypeKey(target: ActionTarget): TargetTypeKeys {
@@ -63,28 +64,20 @@ export function getTargetTypeKey(target: ActionTarget): TargetTypeKeys {
     return TargetTypeKeys.None;
 }
 
+export function targetCandidates(request: Targeter): ActionTarget[] {
+    const eligible = [...request.candidates()].filter(request.canSelectTarget);
+    // CR 707.10c: An inherited target can stay even after it becomes illegal.
+    return [...new Set([...eligible, ...request.originalTargets ?? []])];
+}
+
 class PlayerActionManager {
     // 605.3a: While autopay taps mana sources, this player may activate mana abilities even during resolution.
     private manaPaymentPlayer?: Player;
 
-    // TODO: Maybe move to UI file
-    public cardActionsForUI = new Map<CardObject, PlayerAction[]>();
-
     constructor() {
-        // Perf Warning: This might end up being too intensive, might need to cache
-        gameEventManager.onPerformed(GameEventType.All, (event) => {
-            if (game?.pendingTargeter?.source.retired && game.pendingTargeter.onCancelled)
-                game.pendingTargeter.onCancelled();
-            else if (event.isAction)
-                this.refreshCardActionsForUI();
+        gameEventManager.onPerformed(GameEventType.All, () => {
+            if (game?.pendingTargeter?.source.retired) game.pendingTargeter.onCancelled?.();
         });
-    }
-
-    public refreshCardActionsForUI() {
-        const player = game.activePlayer();
-        this.cardActionsForUI = player && !game.hasPendingPlayerInput
-            ? this.getAvailableActions(player)
-            : new Map();
     }
 
     getAvailableActions(actor: Player, ignoreManaAbilities = false): Map<CardObject, PlayerAction[]> {
@@ -246,35 +239,34 @@ class PlayerActionManager {
 
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,
                    validateTargets: (targets: ActionTarget[]) => boolean,
-                   onTargeted: (targets: ActionTarget[]) => void, zone?: TargetZone,
-                   options?: Pick<Targeter, "player" | "required" | "canSelectTarget" | "originalTargets">) {
+                   onTargeted: (targets: ActionTarget[]) => void, zone: TargetZone | undefined,
+                   options: Pick<Targeter, "player" | "candidates" | "required" | "canSelectTarget" | "originalTargets">) {
         if (game.hasPendingPlayerInput)
             return;
 
         const targetType = targetTypes.reduce((a, b) => a | TargetTypesMap[b], TargetType.None);
 
+        const { player } = options;
         const targeter: Targeter = {
-            ...options,
+            ...options, player,
             source,
             targetType,
             zone,
             count,
             validateTargets,
-            onTargeted: (targets, actor = game.decisionMakerFor(options?.player)) => {
-                if (game.pendingTargeter !== targeter || actor !== game.decisionMakerFor(options?.player) || !validateTargets(targets))
+            onTargeted: (targets, actor = game.decisionMakerFor(player)) => {
+                if (game.pendingTargeter !== targeter || actor !== game.decisionMakerFor(player) || !validateTargets(targets))
                     return;
 
                 game.pendingTargeter = null;
-                this.refreshCardActionsForUI();
                 onTargeted(targets);
                 game.checkState();
             },
-            onCancelled: options?.required ? undefined : () => {
+            onCancelled: options.required ? undefined : () => {
                 if (game.pendingTargeter !== targeter)
                     return;
 
                 game.pendingTargeter = null;
-                this.refreshCardActionsForUI();
                 game.checkState();
             },
         };

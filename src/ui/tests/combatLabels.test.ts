@@ -1,3 +1,4 @@
+import { DecisionKind } from "@engine/PlayerDecision";
 import { CanvasTextMetrics, Container, Text } from "pixi.js";
 import { PlayerActions } from "@engine/actions";
 import { CombatManager } from "@engine/CombatManager";
@@ -49,7 +50,9 @@ test("combat capsules show labels from the combat state, including changes while
             preview: assign,
         }, assign);
         const choice = game.pendingResolutionChoice;
-        const picker = new UIResolutionChoice(root, choice, attacker);
+        const decision = game.currentDecision(attacker);
+        if (decision?.kind !== DecisionKind.Cards) throw new Error("Expected card decision");
+        const picker = new UIResolutionChoice(root, decision, choice);
         expect(captions()).toEqual(["Attack 1\nAvailable", "First label"]);
         picker.cardSelection.toggle(bears);
         expect(captions()).toEqual(["Attack 1\nSelected", "First label"]);

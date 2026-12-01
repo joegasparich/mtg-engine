@@ -47,7 +47,6 @@ class UIEventManager {
     }
 
     fire(event: UIEvent) {
-        console.log(`%cUIEvent: ${event.label}`, "color: yellow;");
         this.listeners.get(event.type)?.forEach(listener => listener(event));
     }
 }

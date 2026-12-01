@@ -161,6 +161,7 @@ class GameEventManager {
 
     startGame(gameOver: () => boolean, settle: () => boolean, waitingForChoice: () => boolean, advanceWhileIdle: () => boolean,
         damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp, orderZone: OrderZone) {
+        this.revision++;
         for (const listeners of this.gameListenersByType.values())
             listeners.clear();
         this.gameListenersByType.clear();
@@ -267,6 +268,8 @@ class GameEventManager {
     }
 
     activeEvents: GameEvent[] = [];
+    // Selection handles issued before a committed event belong to the previous decision.
+    revision = 0;
     performingEvents: boolean;
 
     addEvent(event: GameEvent) {
@@ -754,13 +757,16 @@ class GameEventManager {
     }
 
     private notifyPerformed(event: GameEvent, gameListeners = this.getGameListeners(event)) {
+        this.revision++;
         for (const listener of gameListeners)
             listener(event);
 
         this.eventPerformedListenersByType.get(event.type)?.forEach(listener => listener(event));
         this.eventPerformedListenersByType.get(GameEventType.All)?.forEach(listener => listener(event));
 
-        console.log(`%cGameEvent: ${event.label}`, "color: cyan;");
+        // Action labels can identify cards drawn or moved between hidden zones.
+        if (event.type === GameEventType.Log)
+            console.log(`%cGameEvent: ${event.label}`, "color: cyan;");
         event.callback?.();
     }
 }

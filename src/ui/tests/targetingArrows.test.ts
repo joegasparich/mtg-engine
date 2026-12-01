@@ -1,5 +1,5 @@
 import { Container,FederatedPointerEvent,Graphics,Point } from "pixi.js";
-import { TargetType } from "@engine/actions";
+import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { cardData } from "~/index";
@@ -27,10 +27,10 @@ test("targeting keeps an arrow on every selected card and player while the curso
     const root = { getCardView: (card: typeof creature) => card === creature ? cardView : source, playerToUIPlayer: players, mousePos } as UIRoot;
     const submit = vi.fn();
     const draw = vi.spyOn(drawing, "drawArrow");
-    const picker = new UITargeter(root, {
-        source: addTestCard(cardData[GRIZZLY_BEARS], caster, caster.hand), targetType: TargetType.Permanent | TargetType.Player, count: 3,
-        validateTargets: targets => targets.length === 3, canSelectTarget: () => true, onTargeted: submit, player: caster,
-    }, () => {});
+    playerActionManager.startTargeting(addTestCard(cardData[GRIZZLY_BEARS], caster, caster.hand),
+        [TargetTypeKeys.Permanent, TargetTypeKeys.Player], 3, targets => targets.length === 3, submit,
+        undefined, { player: caster, candidates: () => [caster, opponent, creature], canSelectTarget: () => true });
+    const picker = new UITargeter(root, game.pendingTargeter, () => {});
     const clickPlayer = (area: Graphics) => {
         const event = new FederatedPointerEvent(null);
         event.button = 0;
@@ -57,7 +57,7 @@ test("targeting keeps an arrow on every selected card and player while the curso
         expect(endpoints()).toEqual([[240, 180], [200, 0]]);
         picker.cardSelection.toggle(creature);
         clickPlayer(picker.playerAreas[0]);
-        expect(submit).toHaveBeenCalledWith([opponent, creature, caster], caster);
+        expect(submit).toHaveBeenCalledWith([opponent, creature, caster]);
         expect(endpoints()).toEqual([]);
     } finally {
         if (!submit.mock.calls.length) picker.remove();

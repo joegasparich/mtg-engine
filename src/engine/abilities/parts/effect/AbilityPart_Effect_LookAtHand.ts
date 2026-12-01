@@ -18,7 +18,7 @@ export class AbilityPart_Effect_LookAtHand extends AbilityPart_Effect {
         game.requestResolutionChoice({
             player: viewer, sourceName: this.ability.source.name, prompt: `Player ${owner.id}’s hand`,
             options: [...owner.hand.objects], count: 0, presentation: CardChoicePresentation.Look,
-            visibility: CardChoiceVisibility.Private,
+            lookAtOptions: true, visibility: CardChoiceVisibility.Private,
         }, () => {});
     }
 }

@@ -1,0 +1,78 @@
+import { CombatManager } from "@engine/CombatManager";
+import type Game from "@engine/Game";
+import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
+import Player from "@engine/Player";
+import type { ActionTarget } from "@engine/actions/PlayerActionManager";
+import { ZoneKind } from "@engine/Zone";
+import { Step } from "@engine/Step";
+import { spellModeText } from "~/rulesWords";
+
+export enum SubjectKind { Player = "player", Object = "object" }
+
+export function subject(target: ActionTarget) {
+    return { kind: target instanceof Player ? SubjectKind.Player : SubjectKind.Object, id: target.id };
+}
+
+// CR 400.2, 402.3, 708.5 and 724.4: Looking permissions depend on the viewer.
+export function canInspect(game: Game, viewer: Player | null, player: Player | undefined) {
+    return !!viewer && !!player && (viewer === player || game.decisionMakerFor(player) === viewer);
+}
+
+// CR 401.2, 402.3: A private look grants access only to the specified objects.
+export function canSeeCard(game: Game, viewer: Player | null, card: CardObject, zone = card.zone?.kind) {
+    if (zone !== ZoneKind.Hand && zone !== ZoneKind.Library) return true;
+    if (zone === ZoneKind.Hand && canInspect(game, viewer, card.owner)) return true;
+    const look = game.pendingResolutionChoice;
+    return !!look?.lookAtOptions && canInspect(game, viewer, look.player) && look.options.includes(card);
+}
+
+export function observeCard(game: Game, viewer: Player, card: CardObject) {
+    if (!canSeeCard(game, viewer, card)) return;
+    const state = card.characteristics;
+    const permanent = card instanceof Permanent ? card : undefined;
+    const spell = card instanceof Spell ? card : undefined;
+    return {
+        id: card.id, name: card.displayName, owner: card.owner.id, controller: state.controller?.id,
+        zone: card.zone?.kind, kind: card.card.kind, faceDown: card.faceDown,
+        faceDownDescription: card.faceDown ? card.faceDownInfo?.description : undefined,
+        inspectedName: card.faceDown && (game.isOver || canInspect(game, viewer, card.controller)) ? card.card.def.name : undefined,
+        types: [...state.types], subtypes: [...state.subtypes], colours: [...state.colours],
+        printedManaCost: state.definition.cost, manaCost: state.cost && [...state.cost], power: state.power, toughness: state.toughness,
+        rules: state.abilities.map(ability => ability.getRulesText(state.wordReplacements)).filter(Boolean),
+        modes: state.definition.spellModes?.map(mode => spellModeText(mode, state.wordReplacements)),
+        keywords: state.abilities.flatMap(ability => ability.def.keyword ? [ability.def.keyword] : []),
+        counters: Object.fromEntries(card.counters), tapped: permanent?.tapped, damage: permanent?.damageTaken,
+        attachedTo: permanent?.attachedTo?.id, controlledSinceTurnStart: permanent?.controlledSinceTurnStart,
+        chosenX: spell?.chosenX, chosenMode: spell?.chosenMode, targets: spell?.targets.map(subject),
+    };
+}
+
+export function observeGame(game: Game, viewer: Player) {
+    if (!game.players.includes(viewer)) throw new Error("Observer must be a player in this game");
+    const card = (object: CardObject) => observeCard(game, viewer, object);
+    const stackEntry = (object: Spell | StackAbility) => object instanceof StackAbility
+        ? { id: object.id, source: object.source.id, name: object.source.displayName, controller: object.controller.id,
+            rules: object.ability.getRulesText(), targets: object.targets.map(subject), zone: ZoneKind.Stack }
+        : card(object);
+    const look = game.pendingResolutionChoice;
+    const looking = look?.lookAtOptions && canInspect(game, viewer, look.player) ? look.options : [];
+    return {
+        lookingAt: looking.map(card),
+        viewer: viewer.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
+        priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
+        chooser: game.decisionPlayer?.id, isOver: game.isOver,
+        players: game.players.map(player => ({
+            id: player.id, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
+            manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
+            hand: canInspect(game, viewer, player) ? player.hand.objects.map(card) : undefined,
+            battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),
+        })),
+        exile: game.exile.objects.map(card), stack: game.stack.objects.map(stackEntry),
+        resolving: game.stack.resolvingObject && stackEntry(game.stack.resolvingObject),
+        attackers: Array.from(CombatManager.attackingCreatures, ([attacker, defender]) =>
+            ({ attacker: attacker.id, defender: defender.id, blocked: CombatManager.isBlocked(attacker) })),
+        blocks: Array.from(CombatManager.blockRelationships(), ([blocker, attacker]) => ({ blocker: blocker.id, attacker: attacker.id })),
+        bands: CombatManager.attackingBands.map(band => Array.from(band, member => member.id)),
+        combatLabels: Array.from(CombatManager.labels, group => Array.from(group, ([object, label]) => ({ id: object.id, label }))).flat(),
+    };
+}

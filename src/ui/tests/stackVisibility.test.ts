@@ -11,7 +11,7 @@ import type UIRoot from "@ui/UIRoot";
 import { cardData } from "~/index";
 import { UIStack } from "@ui/UIStack";
 
-vi.mock("@ui/UIRoot", () => ({ pixi: { screen: { width: 900, height: 700 } } }));
+vi.mock("@ui/UIRoot", () => ({ uiRoot: { get viewingPlayer() { return game.players[0]; } }, pixi: { screen: { width: 900, height: 700 } } }));
 
 test("the stack stays hidden through both river choices and returns only if another object remains", () => {
     vi.stubGlobal("document", {

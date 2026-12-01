@@ -26,6 +26,7 @@ export enum CardChoiceVisibility {
 }
 
 type CardChoiceDetails = {
+    readonly lookAtOptions?: boolean;
     readonly cancellable?: boolean;
     readonly player: Player;
     readonly sourceName: string;
@@ -100,6 +101,7 @@ export type ColourChoice = {
 
 export type CardResolutionChoice = CardChoice & {
     readonly kind: ResolutionChoiceKind.Card;
+    canChoose(cards: readonly CardObject[]): boolean;
     cancel?(player: Player): void;
     submit(player: Player, cards: readonly CardObject[]): void;
 };
@@ -122,6 +124,7 @@ export type ManaAmountPaymentChoice = {
     readonly player: Player;
     readonly sourceName: string;
     readonly max: number;
+    canChoose(value: number): boolean;
     submit(player: Player, amount: number): void;
 };
 
@@ -148,6 +151,7 @@ export type NumberResolutionChoice = {
     readonly player: Player;
     readonly sourceName: string;
     readonly max: number;
+    canChoose(value: number): boolean;
     submit(player: Player, value: number | null): void;
 } & ({ readonly kind: ResolutionChoiceKind.X } | { readonly kind: ResolutionChoiceKind.TargetCount }
     | { readonly kind: ResolutionChoiceKind.CounterCount });
@@ -176,6 +180,7 @@ export type DamagePreventionAllocationChoice = {
     readonly hits: readonly GameEvent_DealDamage[];
     readonly total: number;
     readonly action: DamageAllocationAction;
+    canAssign(amounts: readonly number[]): boolean;
     submit(player: Player, amounts: readonly number[]): void;
 };
 

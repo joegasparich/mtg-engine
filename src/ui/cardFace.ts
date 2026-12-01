@@ -9,6 +9,12 @@ import { type Box,displayRulesText,drawRulesText } from "./cardRulesText";
 import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
 import { CardFont,cardFont,loadCardFonts } from "./cardFonts";
 
+// Standard Magic back with transparent corners, from Scryfall.
+const cardBackUrl = `${import.meta.env.BASE_URL}chaos-orb/card-back.webp`;
+export function loadCardBack() {
+    return loadImageFromExternalUrl(cardBackUrl);
+}
+
 const WIDTH = 672;
 const HEIGHT = 936;
 // Printed field bounds from Card Conjurer's regular M15 and M15 token packs at 672 × 936.
@@ -286,7 +292,7 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
         const back = def === faceDownCreature;
         const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
         pending = Promise.all([
-            loadImageFromExternalUrl(back ? `${import.meta.env.BASE_URL}chaos-orb/card-back.webp` : def.image_url),
+            back ? loadCardBack() : loadImageFromExternalUrl(def.image_url),
             back ? undefined : loadImageFromExternalUrl(frameBase + frame + ".webp"),
             loadImageFromExternalUrl(base + stats + ".webp"),
             basic ? loadImageFromExternalUrl(base + "basic-mana.webp") : undefined,

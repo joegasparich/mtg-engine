@@ -1,17 +1,17 @@
 import * as PIXI from "pixi.js";
 
-import { PlayerAction_DeclareAttacker,PlayerAction_DeclareBlocker } from "@engine/actions";
-import playerActionManager,{ getTargetTypeKey } from "@engine/actions/PlayerActionManager";
+import { canInspect,canSeeCard } from "@engine/PlayerObservation";
+import { ActionKind } from "@engine/PlayerDecision";
+import { actionMenu } from "./playerInput";
 import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
-import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { Hand } from "@engine/Zone";
 import { UIKeywordReminders } from "./UIKeywordReminders";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
-import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCardFace,sameFace } from "@ui/cardFace";
+import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCardBack,loadCardFace,sameFace } from "@ui/cardFace";
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
@@ -25,10 +25,10 @@ const ATTACK_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
 // Capture the public face at the outcome, before another instruction can change this object.
-export function cardAppearance(object: CardObject) {
+export function cardAppearance(object: CardObject, zone = object.zone?.kind) {
     const state = object.characteristics;
     const permanent = object instanceof Permanent ? object : undefined;
-    return { state, faceDown: object.faceDown, face: permanent?.printedFace ?? state.definition,
+    return { state, zone, faceDown: object.faceDown, face: permanent?.printedFace ?? state.definition,
         tapped: permanent?.tapped ?? false, damage: permanent?.damageTaken ?? 0, counters: object.counters };
 }
 export type CardAppearance = ReturnType<typeof cardAppearance>;
@@ -46,6 +46,7 @@ export default class UICard extends PIXI.Container {
     private readonly artwork = new PIXI.Container();
     private readonly reminders = new UIKeywordReminders();
     private readonly halo = new PIXI.Sprite();
+    private showingBack = false;
     private face?: Readonly<CardDef>;
     private frame?: string;
     private stopWatchingPermanent?: () => void;
@@ -197,8 +198,34 @@ export default class UICard extends PIXI.Container {
         };
     }
 
+    private get concealed() {
+        return !canSeeCard(game, uiRoot?.viewingPlayer, this.object, this.appearance.zone);
+    }
+
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
-        const inspect = this.appearance.faceDown && !uiRoot?.animations?.busy && (game.isOver || (this.hovered && object.controller === uiRoot?.viewingPlayer));
+        if (this.concealed) {
+            if (!this.showingBack) {
+                this.showingBack = true;
+                this.leaveZone();
+                this.face = undefined;
+                this.printedImage = undefined;
+                this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
+                this.liveTexture?.destroy(true);
+                this.liveTexture = undefined;
+                this.copyIcon?.destroy();
+                this.originalFace?.destroy();
+                this.copyIcon = undefined;
+                this.originalFace = undefined;
+                void loadCardBack().then(texture => {
+                    if (texture && this.showingBack && !this.destroyed)
+                        this.art.texture = this.halo.texture = texture;
+                });
+            }
+            return;
+        }
+        this.showingBack = false;
+        const inspect = this.appearance.faceDown && !uiRoot?.animations?.busy &&
+            (game.isOver || (this.hovered && canInspect(game, uiRoot?.viewingPlayer, object.controller)));
         const face = inspect ? object.card.def : this.appearance.face;
         const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
         const key = frameKey(layers);
@@ -260,7 +287,7 @@ export default class UICard extends PIXI.Container {
     }
 
     private setHovered(hovered: boolean) {
-        if (hovered && this.battlefieldGroup?.dragging)
+        if (hovered && (this.concealed || this.battlefieldGroup?.dragging))
             return;
 
         this.hovered = hovered;
@@ -283,6 +310,7 @@ export default class UICard extends PIXI.Container {
 
     freezeForBoardChoice() {
         this.leaveZone();
+        this.updateFace(this.object, this.appearance.state);
         const render = this.onRender;
         this.onRender = null;
         this.art.width = CARD_WIDTH;
@@ -334,7 +362,7 @@ export default class UICard extends PIXI.Container {
                 this.counterLabel.text = Array.from(counters, ([kind, count]) => `${count} × ${kind}`).join("\n");
             }
         }
-        if (this.counterLabel) this.counterLabel.visible = counters.size > 0 && this.face !== faceDownCreature;
+        if (this.counterLabel) this.counterLabel.visible = !this.showingBack && counters.size > 0 && this.face !== faceDownCreature;
         if (this.counterLabel?.visible) {
             this.counterLabel.position.set(-this.art.width * 0.42, -this.art.height * 0.22);
             this.counterLabel.scale.set(this.art.width / CARD_WIDTH);
@@ -343,7 +371,7 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private render() {
-        if (!uiRoot?.animations?.busy) this.appearance = cardAppearance(this.object);
+        if (!this.object.retired && !uiRoot?.animations?.busy) this.appearance = cardAppearance(this.object);
         const characteristics = this.appearance.state;
         this.updateFace(this.object, characteristics);
         const ease = 0.18;
@@ -359,7 +387,7 @@ export default class UICard extends PIXI.Container {
         }
         if (!this.turning && !this.travelling) this.angle += ((dragging && !group ? 0 : restingAngle) - this.angle) * ease;
 
-        const preview = this.hovered && !uiRoot?.animations?.busy && !dragging && this.object.zone !== game.stack;
+        const preview = !this.showingBack && this.hovered && !uiRoot?.animations?.busy && !dragging && this.object.zone !== game.stack;
         const lifted = preview && this.object.zone instanceof Hand;
         if (preview) this.reminders.update(characteristics);
         else this.reminders.hide();
@@ -427,7 +455,7 @@ export default class UICard extends PIXI.Container {
 
         const selection = uiRoot.cardSelection;
         const state = selection?.stateFor(this.object);
-        const hasAction = playerActionManager.cardActionsForUI.get(this.object)?.length > 0;
+        const hasAction = actionMenu()?.sources.has(this.object.id);
         const normalHighlight = this.combatColour === undefined ? (hasAction ? 0xffffff : null) : this.combatColour;
         let highlight = normalHighlight;
         if (selection) {
@@ -490,7 +518,7 @@ export default class UICard extends PIXI.Container {
             if (Math.hypot(dx, dy) < DRAG_THRESHOLD)
                 return;
 
-            if (game.hasPendingPlayerInput) {
+            if (this.concealed || game.hasPendingPlayerInput) {
                 this.cancelPress();
                 return;
             }
@@ -516,7 +544,8 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private onMouseDown(event: PIXI.FederatedPointerEvent) {
-        if (event.button !== 0 || this.press || this.travelling || this.object.retired)
+        if (event.button !== 0 || this.press || this.travelling || this.object.retired
+            || (this.concealed && !uiRoot.cardSelection?.stateFor(this.object)))
             return;
 
         this.press = { pointerId: event.pointerId, origin: event.global.clone(), dragging: false };
@@ -567,7 +596,7 @@ export default class UICard extends PIXI.Container {
 
         this.cancelPress();
         if (!dragging) {
-            if (releasedOnCard) {
+            if (releasedOnCard && (!this.concealed || uiRoot.cardSelection?.stateFor(this.object))) {
                 this.setHovered(event.pointerType !== 'touch');
                 uiRoot.handleCardClick(this.object);
             }
@@ -581,14 +610,13 @@ export default class UICard extends PIXI.Container {
             return;
 
         if (this.object.zone instanceof Hand) {
-            const action = playerActionManager.getCardActions(this.object, controller)
-                .find(action => action instanceof PlayerAction_PlayCard);
+            const action = actionMenu()?.options.find(action => action.kind === ActionKind.Play && action.source === this.object.id);
             if (!action)
                 return;
 
             this.parent.toLocal(drop, null, this.position);
             this.battlefieldDrop = drop;
-            action.perform(controller);
+            action.select();
             if (this.object.zone instanceof Hand)
                 this.battlefieldDrop = undefined;
         }
@@ -602,33 +630,12 @@ export default class UICard extends PIXI.Container {
     @autobind
     private onMouseUp(event: PIXI.FederatedPointerEvent) {
         this.finishPress(event, true);
-        if (event.button !== 2)
+        if (event.button !== 2 || this.concealed)
             return;
 
-        const player = game.activePlayer();
-        const actions = playerActionManager.getCardActions(this.object, player)
-            .filter(action => !(action instanceof PlayerAction_DeclareAttacker || action instanceof PlayerAction_DeclareBlocker));
-        if (actions.length === 0)
-            return;
-
-        const turn = game.turnNumber;
-        const step = game.currentStepIndex;
-        const source = this.object;
-        const isCurrentStep = () => this.object === source && game.turnNumber === turn && game.currentStepIndex === step && game.activePlayer() === player;
-
-        showCustomContextMenu(event.global, actions.map(action => action.label()), index => {
-            if (!isCurrentStep())
-                return;
-
-            const action = actions[index];
-            if (!action.targets?.length) {
-                action.perform(player);
-                return;
-            }
-
-            playerActionManager.startTargeting(source, action.targets.map(getTargetTypeKey), 1,
-                targets => targets.length === 1 && action.targets.includes(targets[0]),
-                targets => { if (isCurrentStep()) action.perform(player, targets); }, undefined, { player });
-        }, event);
+        const actions = actionMenu()?.options.filter(action => action.source === this.object.id
+            && (action.kind === ActionKind.Play || action.kind === ActionKind.Activate));
+        if (actions?.length)
+            showCustomContextMenu(event.global, actions.map(action => action.label), index => actions[index].select(), event);
     }
 }

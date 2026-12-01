@@ -4,12 +4,10 @@ import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
 import { BattlefieldCardGroup } from "@ui/UIBattlefield";
 import type UIRoot from "@ui/UIRoot";
 import { pixi } from "@ui/UIRoot";
-import { loadImageFromExternalUrl } from "@utility/imageUtility";
+import { loadCardBack } from "@ui/cardFace";
 import { flightPose,meterPosition,planThrow } from "./flight";
 import { footprint,touchedCards } from "./landing";
 
-// Standard Magic back, with transparent corners: https://backs.scryfall.io/normal/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg
-const cardBackUrl = `${import.meta.env.BASE_URL}chaos-orb/card-back.webp`;
 const flightMS = 1450;
 
 const anglePassMS = 2200;
@@ -67,7 +65,7 @@ export class UIChaosOrbThrow {
             if (event.repeat) event.preventDefault();
         });
         panel.append(this.status, this.button);
-        void loadImageFromExternalUrl(cardBackUrl).then(texture => { this.back = texture; });
+        void loadCardBack().then(texture => { this.back = texture; });
         this.updateMeter();
         pixi.ticker.add(this.tick);
     }

@@ -1,7 +1,9 @@
 import * as PIXI from "pixi.js";
-import { type ActionTarget,getTargetTypeKey,type Targeter,TargetType,TargetTypesMap } from "@engine/actions";
+import { type ActionTarget,getTargetTypeKey,targetCandidates,type Targeter,TargetType,TargetTypesMap } from "@engine/actions";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
+import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
+import { subject } from "@engine/PlayerObservation";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
@@ -23,7 +25,12 @@ export class UITargeter {
     readonly playerAreas: PIXI.Graphics[] = [];
     private readonly controls?: HTMLElement;
 
+    private readonly decision: Extract<PlayerDecision, { kind: DecisionKind.Targets }>;
+
     constructor(private readonly root: UIRoot, readonly request: Targeter, private readonly onClose: () => void) {
+        const decision = game.currentDecision();
+        if (decision?.kind !== DecisionKind.Targets || request !== game.pendingTargeter) throw new Error("Expected the current target request");
+        this.decision = decision;
         const source = root.getCardView(request.source);
         if (source?.parent) this.source = source;
         else {
@@ -107,8 +114,7 @@ export class UITargeter {
 
     private updateCardSelection() {
         if (!this.cardSelection) return;
-        const cards = [...game.players.flatMap(player => player.battlefield.objects),
-            ...game.stack.objects.filter(object => object instanceof CardObject)];
+        const cards = targetCandidates(this.request).filter(target => target instanceof CardObject);
         this.cardSelection.setCards(cards.filter(card => this.canSelect(card)),
             [...this.selectedArrows.keys()].filter(target => target instanceof CardObject));
     }
@@ -117,7 +123,7 @@ export class UITargeter {
 
     canSelect(target: ActionTarget): boolean {
         return this.isSelected(target) || target === this.request.originalTargets?.[this.selectedArrows.size]
-            || (this.request.canSelectTarget?.(target) ?? this.request.validateTargets([target]));
+            || this.request.canSelectTarget(target);
     }
 
     select(target: ActionTarget) {
@@ -183,15 +189,19 @@ export class UITargeter {
     }
 
     private finish(targets: ActionTarget[]) {
-        if (!this.request.validateTargets(targets)) return;
+        const indices = targets.map(target => {
+            const ref = subject(target);
+            return this.decision.options.findIndex(option => option.kind === ref.kind && option.id === ref.id);
+        });
+        if (!game.canSubmitDecision(this.decision.chooser, this.decision.id, indices)) return;
         this.remove();
-        this.request.onTargeted(targets, game.decisionMakerFor(this.request.player));
+        game.submitDecision(this.decision.chooser, this.decision.id, indices);
     }
 
     cancel() {
         if (!this.request.onCancelled) return;
         this.remove();
-        this.request.onCancelled();
+        game.submitDecision(this.decision.chooser, this.decision.id, null);
     }
 
     private clearSelectedArrows() {

@@ -97,6 +97,7 @@ export class CombatManager {
         if (!CombatManager.canSetAttackingBands(player, groups))
             return false;
 
+        gameEventManager.revision++;
         CombatManager.bands = groups.map(group => new Set(group));
         return true;
     }
@@ -168,6 +169,7 @@ export class CombatManager {
         } else if (assigned.size >= limit) {
             return;
         }
+        gameEventManager.revision++;
         assigned.add(attacker);
         CombatManager.blockingCreatures.set(blocker, assigned);
     }

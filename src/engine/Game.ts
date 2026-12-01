@@ -24,6 +24,9 @@ import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
 import { Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 
+import { observeGame } from "@engine/PlayerObservation";
+import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
+
 class GameOptions {
     allowAutoSkip = false;
 }
@@ -50,7 +53,12 @@ export default class Game {
     private readonly extraTurns: Player[] = [];
     turnNumber = 0;
     currentStepIndex = 0;
-    infiniteMana = false;
+    private unlimitedMana = false;
+    get infiniteMana() { return this.unlimitedMana; }
+    set infiniteMana(value: boolean) {
+        if (value !== this.unlimitedMana) gameEventManager.revision++;
+        this.unlimitedMana = value;
+    }
     autoPassPriority = false;
     pendingTargeter: Targeter | null = null;
     private priority: Player | null = null;
@@ -76,6 +84,53 @@ export default class Game {
     decisionMakerFor(player: Player): Player {
         const source = this.stack.resolvingObject;
         return source instanceof Spell ? this.resolutionControllers.get(source)?.get(player) ?? player : player;
+    }
+
+    get decisionPlayer(): Player | null {
+        if (this.isOver) return null;
+        const owner = this.resolutionChoice?.player ?? this.pendingTargeter?.player;
+        if (owner) return this.decisionMakerFor(owner);
+        if (this.combatDamageChoice) return this.combatDamageChoice.player;
+        if (this.stack.isResolving || !this.options) return null;
+        return this.activePlayer() ?? (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.Cleanup
+            ? this.currentTurnPlayer() : null);
+    }
+
+    observe(viewer: Player | number) {
+        if (this !== game) throw new Error("Game is no longer active");
+        return observeGame(this, typeof viewer === "number" ? this.players[viewer] : viewer);
+    }
+
+    private issued?: { key: object | number; chooser: Player; id: number; input: ReturnType<typeof playerDecision> };
+
+    private decisionFor(viewer: Player | number) {
+        const chooser = this.decisionPlayer;
+        if (game !== this || !chooser || (viewer !== chooser && viewer !== chooser.id)) return null;
+        const key = this.resolutionChoice ?? this.pendingTargeter ?? this.combatDamageChoice ?? gameEventManager.revision;
+        if (this.issued?.key !== key || this.issued.chooser !== chooser) {
+            this.issued = { key, chooser, id: ++nextDecisionId, input: playerDecision(this, chooser, this.resolutionChoice) };
+        }
+        return this.issued;
+    }
+
+    // Omit viewer for a trusted match driver. A seat only receives its own decisions.
+    currentDecision(viewer: Player | number = this.decisionPlayer): PlayerDecision | null {
+        const issued = this.decisionFor(viewer);
+        return issued ? { ...structuredClone(issued.input.view), id: issued.id } : null;
+    }
+
+    canSubmitDecision(viewer: Player | number, id: number, answer: unknown): boolean {
+        const issued = this.decisionFor(viewer);
+        return !!issued && issued.id === id && !!issued.input.command(answer);
+    }
+
+    submitDecision(viewer: Player | number, id: number, answer: unknown): boolean {
+        const issued = this.decisionFor(viewer);
+        if (!issued || issued.id !== id) return false;
+        const command = issued.input.command(answer);
+        if (!command) return false;
+        command();
+        return this.decisionFor(viewer)?.id !== id;
     }
 
     get pendingResolutionChoice() {
@@ -191,7 +246,7 @@ export default class Game {
             }
             this.requestResolutionChoice({
                 player, options: remaining, count: 1, presentation: CardChoicePresentation.SingleCardList,
-                ...(library ? { sourceName: "Library order", prompt: "Choose the next card in draw order.", visibility: CardChoiceVisibility.Private }
+                ...(library ? { lookAtOptions: true, sourceName: "Library order", prompt: "Choose the next card in draw order.", visibility: CardChoiceVisibility.Private }
                     : { sourceName: "Graveyard order", prompt: "Choose the lowest of the remaining cards in your graveyard.",
                         visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => {
@@ -214,24 +269,23 @@ export default class Game {
             cancel: details.cancellable
                 ? actor => this.submitResolutionChoice(choice, actor, () => true, () => {})
                 : undefined,
+            canChoose: selected => selected.length >= (choice.minCount ?? choice.count) && selected.length <= choice.count
+                && new Set(selected).size === selected.length && selected.every(card => optionZones.has(card)
+                    && (isStillEligible ? isStillEligible(card) : !!card.zone && optionZones.get(card) === card.zone)),
             submit: (player, cards) => {
                 const selected = [...cards];
-                this.submitResolutionChoice(choice, player, () => selected.length >= (choice.minCount ?? choice.count)
-                    && selected.length <= choice.count
-                    && new Set(selected).size === selected.length
-                    && selected.every(card => optionZones.has(card) && (isStillEligible
-                        ? isStillEligible(card)
-                        : !!card.zone && optionZones.get(card) === card.zone)), () => resume(selected));
+                this.submitResolutionChoice(choice, player, () => choice.canChoose(selected), () => resume(selected));
             },
         };
         this.openResolutionChoice(choice);
     }
 
-    requestNumberChoice(details: Omit<NumberResolutionChoice, "submit">, resume: (value: number) => void,
+    requestNumberChoice(details: Omit<NumberResolutionChoice, "submit" | "canChoose">, resume: (value: number) => void,
         legal: (value: number) => boolean = () => true) {
         const choice: NumberResolutionChoice = { ...details,
+            canChoose: value => Number.isSafeInteger(value) && value >= 0 && value <= details.max && legal(value),
             submit: (actor, value) => this.submitResolutionChoice(choice, actor,
-                () => value === null ? !choice.required : Number.isSafeInteger(value) && value >= 0 && value <= choice.max && legal(value),
+                () => value === null ? !choice.required : choice.canChoose(value),
                 () => { if (value !== null) resume(value); }),
         };
         this.openResolutionChoice(choice);
@@ -322,12 +376,12 @@ export default class Game {
             hits,
             total,
             action,
+            canAssign: amounts => amounts.length === hits.length
+                && amounts.every((amount, i) => Number.isSafeInteger(amount) && amount >= 0 && amount <= hits[i].amount)
+                && amounts.reduce((sum, amount) => sum + amount, 0) === total,
             submit: (actor, amounts) => {
                 const selection = [...amounts];
-                this.submitResolutionChoice(choice, actor,
-                    () => selection.length === hits.length
-                        && selection.every((amount, i) => Number.isSafeInteger(amount) && amount >= 0 && amount <= hits[i].amount)
-                        && selection.reduce((sum, amount) => sum + amount, 0) === total,
+                this.submitResolutionChoice(choice, actor, () => choice.canAssign(selection),
                     () => resume(selection));
             },
         };
@@ -698,4 +752,5 @@ export default class Game {
     }
 }
 
+let nextDecisionId = 0;
 export let game: Game;
