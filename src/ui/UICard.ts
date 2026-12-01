@@ -287,7 +287,6 @@ export default class UICard extends PIXI.Container {
             return;
         const host = uiRoot.getCardView(permanent.attachedTo)?.battlefieldGroup;
         if (host && host !== group) {
-            group.battlefield.removeCard(this);
             host.addCard(this);
         } else if (group.permanent === this && permanent.zone !== group.battlefield.zone) {
             uiRoot.playerToUIPlayer.get(permanent.controller)?.battlefield.takeGroup(group);

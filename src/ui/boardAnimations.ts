@@ -6,6 +6,8 @@ import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { type DamageRecipient,DamageKind } from "@engine/events/GameEvent_DealDamage";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
+import type { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
+import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import type UIRoot from "./UIRoot";
 import { CARD_HEIGHT,CARD_WIDTH,cardAppearance } from "./UICard";
 import { atPlayback,type BoardAnimation } from "./animationQueue";
@@ -23,6 +25,14 @@ export class BoardAnimations {
 
     constructor(private readonly root: UIRoot) {
         this.layer.eventMode = "none";
+        // A reanimated host may still be in its graveyard in the visual timeline.
+        gameEventManager.onGamePerformed<GameEvent_AttachPermanent>(GameEventType.AttachPermanent, ({ permanent, target }) => {
+            root.animations.enqueue(atPlayback(() => {
+                const attachment = root.getCardView(permanent);
+                const host = root.getCardView(target)?.battlefieldGroup;
+                if (attachment?.battlefieldGroup && host) host.addCard(attachment);
+            }));
+        });
     }
 
     remember(object: CardObject, position: Point) { this.lastPositions.set(object, position); }

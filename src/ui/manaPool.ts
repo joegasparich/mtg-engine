@@ -9,16 +9,17 @@ const gap = 3;
 const height = iconSize + 8;
 const font = "600 17px system-ui, sans-serif";
 
-export function createManaPoolDisplay(player: Player) {
+export function createManaPoolDisplay(player: Player, seatAngle: number) {
     const source = new CanvasSource({ width: 1, height, resolution: window.devicePixelRatio || 1 });
     const display = new Sprite(new Texture({ source, dynamic: true }));
-    display.anchor.set(0.5, 1);
+    display.angle = -seatAngle;
+    display.anchor.set(0.5, seatAngle === 0 ? 1 : 0);
     display.y = -232;
     display.eventMode = "none";
     const status = document.createElement("div");
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
-    status.setAttribute("aria-label", "Your mana pool");
+    status.setAttribute("aria-label", seatAngle === 0 ? "Your mana pool" : "Opponent’s mana pool");
     document.body.append(status);
 
     let previous: string;

@@ -2,18 +2,63 @@ import { Container,Point,Rectangle } from "pixi.js";
 import Game,{ game } from "@engine/Game";
 import { change,Layer } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
-import { addTestCard,startMainPhase } from "@engine/tests/testData";
+import { GameRecordType } from "@engine/events/GameRecord";
+import { addTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
 import { CardType } from "~/defs";
 import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
 import { UIPlayer } from "@ui/UIPlayer";
-import { pixi } from "@ui/UIRoot";
+import { pixi,uiRoot } from "@ui/UIRoot";
+import { AnimationQueue } from "@ui/animationQueue";
+import { BoardAnimations } from "@ui/boardAnimations";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { stage: new Container(), screen: new Rectangle(0, 0, 1000, 800) },
-    uiRoot: { getCardView: (): undefined => undefined, get viewingPlayer() { return game.decisionPlayer; } },
+    uiRoot: { getCardView: vi.fn(), get viewingPlayer() { return game.decisionPlayer; } },
 }));
 vi.mock("@utility/imageUtility", () => ({ loadImageFromExternalUrl: async (): Promise<undefined> => undefined }));
+
+test("Animate Dead joins the returned creature's group after its battlefield arrival plays", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const spell = addTestCard(cardData.find(def => def.name === "Animate Dead"), player, player.hand);
+    const bears = addTestCard(cardData.find(def => def.name === "Grizzly Bears"), opponent, opponent.graveyard);
+    expect(game.stack.spellCast(player, spell, [bears])).toBe(true);
+    passPriorityRound();
+    const [aura] = player.battlefield.objects;
+    const board = new UIPlayer(player, new Point(500, 800), 0).battlefield;
+    const auraView = new UICard(aura);
+    board.addCard(auraView);
+    const originalGroup = auraView.battlefieldGroup;
+    const views = [auraView];
+    const queue = new AnimationQueue(() => false);
+    Object.assign(uiRoot, { animations: queue });
+    vi.mocked(uiRoot.getCardView).mockImplementation(object => views.find(view => view.object === object));
+    new BoardAnimations(uiRoot);
+    // Keep the graveyard return queued until after the engine has already attached the Aura.
+    queue.enqueue({ duration: 100, start: () => () => {} });
+    gameEventManager.records.on(GameRecordType.ZoneChanged, ({ newObject }) => {
+        queue.enqueue({ duration: 250, start: () => {
+            const view = new UICard(newObject);
+            views.push(view);
+            board.addCard(view);
+            return view.moveIntoPlace();
+        } });
+    });
+    passPriorityRound();
+    expect(aura.attachedTo?.card).toBe(bears.card);
+    expect(views).toHaveLength(1);
+    queue.advance(100);
+    expect(auraView.parent).toBe(originalGroup);
+    queue.finish();
+    const host = views[1].battlefieldGroup;
+    expect(host.children).toEqual([auraView, views[1]]);
+    expect(auraView.y).toBeLessThan(views[1].y);
+    expect(originalGroup.destroyed).toBe(true);
+    vi.mocked(uiRoot.getCardView).mockReset();
+});
 
 test.each([0, 180])("the %i-degree battlefield fills five lands on each screen side before alternating", angle => {
     Game.init();

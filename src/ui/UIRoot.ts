@@ -416,7 +416,7 @@ export default class UIRoot extends PIXI.Container {
         this.zones.set(player.hand, uiPlayer.hand);
         this.zones.set(player.battlefield, uiPlayer.battlefield);
         this.players.push(uiPlayer);
-        if (this.players.length === 1) uiPlayer.handArea.addChildAt(createManaPoolDisplay(player), 0);
+        uiPlayer.handArea.addChildAt(createManaPoolDisplay(player, uiPlayer.angle), 0);
         this.playerToUIPlayer.set(player, uiPlayer);
         this.uiPlayerToPlayer.set(uiPlayer, player);
         const status = document.createElement('div');

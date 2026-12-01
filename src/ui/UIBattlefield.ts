@@ -39,6 +39,8 @@ export class BattlefieldCardGroup extends Container<UICard> {
     }
 
     addCard(view: UICard) {
+        if (view.battlefieldGroup === this) return;
+        view.battlefieldGroup?.battlefield.removeCard(view);
         view.battlefieldGroup = this;
         this.addChildAt(view, 0);
         this.layoutAuras();
