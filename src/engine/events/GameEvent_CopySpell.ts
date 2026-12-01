@@ -1,7 +1,7 @@
 import Card,{ CardKind } from "@engine/Card";
 import { CopyUtility } from "@engine/CopyUtility";
 import { game } from "@engine/Game";
-import { type CardObject,Spell } from "@engine/GameObject";
+import { Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { type CardDef,CardType } from "~/defs";
 import { GameEvent,GameEventType } from "./GameEventManager";
@@ -26,23 +26,6 @@ export class GameEvent_CopySpell extends GameEvent {
         // 707.10c: Put the copy directly on the stack with its final targets.
         game.stack.onEnter(this.copy);
         record({ type: GameRecordType.SpellCopied, original: this.original, copy: this.copy });
-        return true;
-    }
-}
-
-export class GameEvent_CeaseToExist extends GameEvent {
-    type = GameEventType.CeaseToExist;
-    readonly zone = this.object.zone;
-
-    constructor(readonly object: CardObject) {
-        super();
-        this.label = `The copy of ${object.name} ceased to exist`;
-    }
-
-    perform() {
-        if (this.object.card.kind !== CardKind.SpellCopy || !this.zone || this.zone === game.stack || this.object.zone !== this.zone)
-            return false;
-        this.zone.onLeave(this.object);
         return true;
     }
 }

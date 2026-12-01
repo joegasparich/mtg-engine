@@ -1,6 +1,7 @@
 import type { AbilityPart } from "@engine/abilities/parts/AbilityPart";
 import { type CardState,snapshotCardState } from "@engine/CardState";
 import type { ActionTarget } from "@engine/actions";
+import { CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { CardObject,Permanent,Spell } from "@engine/GameObject";
@@ -75,6 +76,9 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         // 400.1: Both players' battlefield lists represent the same zone.
         const origin = this.oldObject.zone;
         const fromBattlefield = origin instanceof Battlefield;
+        // CR 111.8: A departed token remains in its destination until state-based actions remove it.
+        if (this.oldObject.card.kind === CardKind.Token && origin && !fromBattlefield)
+            return false;
         const stillInOrigin = origin === this.oldZone || (fromBattlefield && this.oldZone instanceof Battlefield);
         return !this.oldObject.retired && stillInOrigin && origin !== this.newZone
             && (!(this.newZone instanceof Stack) || !!this.options?.targets)

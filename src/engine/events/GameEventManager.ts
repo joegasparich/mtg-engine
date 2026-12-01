@@ -30,6 +30,7 @@ export enum GameEventType {
     PriorityChanged,
     CastSpell,
     CopySpell,
+    CreateToken,
     CeaseToExist,
     StackAbilityChanged,
     ChangeCardZone,

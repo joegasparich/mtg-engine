@@ -5264,6 +5264,22 @@
         }]
     },
     {
+        "name": "The Hive",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/4/544a7138-eae8-4ff9-9e17-680bfa717183.jpg",
+        "artist": "Sandra Everingham",
+        "types": ["Artifact"],
+        "cost": "{5}",
+        "abilities": [{
+            "rulesText": "{5}, {T}: Create a 1/1 colorless Insect artifact creature token with flying named Wasp.",
+            "activateString": "{5}, {T}: Create a Wasp",
+            "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{5}" },
+                "AbilityPart_Activate_Tap": {},
+                "AbilityPart_Effect_CreateToken": { "token": "Wasp" }
+            }
+        }]
+    },
+    {
         "name": "Throne of Bone",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/2/a2931ae0-7836-4000-b9ec-f2029ebf5d96.jpg",
         "artist": "Anson Maddocks",

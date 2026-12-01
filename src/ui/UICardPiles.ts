@@ -166,7 +166,7 @@ export class UICardPiles {
             item.addEventListener("pointerleave", () => {
                 if (this.hoveredImage === image) this.hideReminders();
             });
-            loadCardFace(def, frameLayers(def, state.colours)).then(face => {
+            loadCardFace(def, frameLayers(def, state, card.card.kind)).then(face => {
                 if (face && image.isConnected)
                     face.draw(image, values);
             });

@@ -6,7 +6,7 @@ import { TargetType } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_Advance } from "@engine/events";
-import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CopySpell";
+import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";

@@ -1368,3 +1368,50 @@ describe("Sunglasses of Urza", () => {
         expect(game.pendingResolutionChoice.options).toContain(goblins);
     });
 });
+
+test("The Hive spends five mana and taps to create a distinct flying Wasp on each resolution", () => {
+    const hive = permanent("The Hive");
+    player.manaPool[ManaColour.Colourless] = 4;
+    activate(hive);
+    expect(hive.tapped).toBe(false);
+    expect(game.stack.objects).toHaveLength(0);
+
+    player.manaPool[ManaColour.Colourless] = 10;
+    activate(hive);
+    expect(hive.tapped).toBe(true);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(5);
+    activate(hive);
+    expect(game.stack.objects).toHaveLength(1);
+    expect(player.battlefield.objects).toEqual([hive]);
+
+    passPriorityRound();
+    const first = player.battlefield.objects[1];
+    expect(first.card.kind).toBe(CardKind.Token);
+    expect(first).toMatchObject({ name: "Wasp", power: 1, toughness: 1, cost: undefined, tapped: false,
+        types: [CardType.Artifact, CardType.Creature], subtypes: ["Insect"], controlledSinceTurnStart: false });
+    expect(first.colours.size).toBe(0);
+    expect(first.hasKeyword(Keyword.Flying)).toBe(true);
+
+    gameEventManager.addEvent(new GameEvent_UntapCard(hive));
+    activate(hive);
+    passPriorityRound();
+    const second = player.battlefield.objects[2];
+    expect(second.card).not.toBe(first.card);
+    expect(second.card.def).toBe(first.card.def);
+    expect(second.abilities[0]).not.toBe(first.abilities[0]);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+});
+
+test("The Hive's activator owns and controls the Wasp even after losing the source", () => {
+    const hive = permanent("The Hive", opponent);
+    hive.controller = player;
+    player.manaPool[ManaColour.Colourless] = 5;
+    activate(hive);
+    hive.controller = opponent;
+    moveTestCard(hive, opponent.graveyard);
+    passPriorityRound();
+    const [wasp] = player.battlefield.objects;
+    expect(wasp.name).toBe("Wasp");
+    expect(wasp.owner).toBe(player);
+    expect(wasp.controller).toBe(player);
+});

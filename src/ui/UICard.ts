@@ -121,7 +121,7 @@ export default class UICard extends PIXI.Container {
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
         const inspect = object.faceDown && (game.isOver || (this.hovered && object.controller === uiRoot?.viewingPlayer));
         const face = inspect ? object.card.def : object instanceof Permanent ? object.printedFace : state.definition;
-        const layers = inspect ? frameLayers(face) : frameLayers(face, state.colours, state.subtypes);
+        const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
         const key = frameKey(layers);
         if (this.face !== face || this.frame !== key) {
             if (this.face !== face) {
@@ -161,7 +161,7 @@ export default class UICard extends PIXI.Container {
         original.anchor.set(0.5);
         original.visible = false;
         original.eventMode = "none";
-        loadCardFace(object.card.def).then(image => {
+        loadCardFace(object.card.def, frameLayers(object.card.def, undefined, object.card.kind)).then(image => {
             if (image && !original.destroyed)
                 original.texture = image.texture;
         });

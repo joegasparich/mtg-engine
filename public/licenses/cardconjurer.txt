@@ -1,6 +1,9 @@
 Modern M15 frames and power/toughness plates from Card Conjurer
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/m15/regular
 
+Modern M15 token frames from the same Card Conjurer revision
+https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/token/m15/regular
+
 The original PNG layers were resized and encoded as WebP.
 The five coloured basic land symbols are combined in WUBRG order in basic-mana.webp.
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/m15/basics

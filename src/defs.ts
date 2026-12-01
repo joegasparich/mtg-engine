@@ -4,9 +4,12 @@ import type { NumericComparison } from "@engine/abilities/NumericComparison";
 
 type ClassName = string;
 
+type ArtBounds = { x: number; y: number; width: number; height: number };
+
 export interface CardDef {
     name: string,
     image_url: string,
+    artCrop?: { regular: ArtBounds; token?: ArtBounds },
     artist: string,
     flavorText?: string,
     powerToughnessText?: string,

@@ -20,7 +20,7 @@ vi.mock("@utility/imageUtility", () => ({ loadImageFromExternalUrl: async (): Pr
 
 test("copies of the same printed card share face loads only when their frames match", async () => {
     const air = cardData.find(card => card.name === "Air Elemental");
-    const red = artwork.frameLayers(air, new Set(["R"]));
+    const red = artwork.frameLayers(air, { colours: new Set(["R"]) });
     const printed = artwork.loadCardFace(air);
     const recoloured = artwork.loadCardFace(air, red);
     expect(recoloured).not.toBe(printed);

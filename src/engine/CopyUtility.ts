@@ -75,7 +75,7 @@ export class CopyUtility {
         for (const ability of copy.abilities)
             ability.grantTimestamp = () => timestamp;
         // CR 707.2: A copy of a face-down creature is face up, with the anonymous copiable values.
-        const face = original.faceDown ? { ...definition, image_url: recipient.card.def.image_url, artist: recipient.card.def.artist }
+        const face = original.faceDown ? { ...definition, image_url: recipient.card.def.image_url, artCrop: recipient.card.def.artCrop, artist: recipient.card.def.artist }
             : original.printedFace;
         recipient.installCopy(face, copy, timestamp);
     }

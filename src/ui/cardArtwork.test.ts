@@ -1,3 +1,4 @@
+import { CardKind } from "@engine/Card";
 import { loadTextures,Texture } from "pixi.js";
 import gameEventManager from "@engine/events/GameEventManager";
 import { faceDownCreature } from "@engine/effects/Layers";
@@ -7,7 +8,7 @@ import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
 import { BasicLandType,CardType,Keyword } from "~/defs";
-import { cardData } from "~/index";
+import { cardData,tokenDefinitions } from "~/index";
 import { WordKind } from "~/rulesWords";
 
 test("Pixi recognizes the artwork URL for every card", () => {
@@ -16,6 +17,7 @@ test("Pixi recognizes the artwork URL for every card", () => {
 });
 
 test.each([
+    ["The Hive", "544a7138-eae8-4ff9-9e17-680bfa717183"],
     ["Circle of Protection: Black", "fa47b4cd-8da4-4544-b011-ba92b7009203"],
     ["Circle of Protection: Red", "b3dd94c5-42f6-4148-be6e-2a3a4226cc0e"],
     ["Crusade", "057986c7-20c0-4157-b4df-beae4ef5c66d"],
@@ -100,11 +102,11 @@ test("frames follow the card's colour, including the white frame for both Circle
 
 test("live colours select the matching frame and stat plate for lands, multicolour and colourless cards", () => {
     const island = cardData.find(card => card.name === "Island");
-    expect(frameLayers(island, new Set(["R"]))).toEqual({ frame: "lr", stats: "m15PTR" });
-    expect(frameLayers(island, new Set())).toEqual({ frame: "lu", stats: "m15PTU" });
+    expect(frameLayers(island, { colours: new Set(["R"]) })).toEqual({ frame: "lr", stats: "m15PTR" });
+    expect(frameLayers(island, { colours: new Set() })).toEqual({ frame: "lu", stats: "m15PTU" });
     const bears = cardData.find(card => card.name === "Grizzly Bears");
-    expect(frameLayers(bears, new Set(["U", "R"]))).toEqual({ frame: "m15FrameM", stats: "m15PTM" });
-    expect(frameLayers(bears, new Set())).toEqual({ frame: "m15FrameA", stats: "m15PTA" });
+    expect(frameLayers(bears, { colours: new Set(["U", "R"]) })).toEqual({ frame: "m15FrameM", stats: "m15PTM" });
+    expect(frameLayers(bears, { colours: new Set() })).toEqual({ frame: "m15FrameA", stats: "m15PTA" });
 });
 
 test("card faces show keyword names, abilities and mana symbols without reminder or flavour text", () => {
@@ -131,7 +133,7 @@ test("a dual land shows its two frame colours and updates both the frame and man
     expect(frameLayers(bayou)).toEqual({ frame: "lb", rightFrame: "lg", stats: "m15PTC" });
 
     const subtypes = ["Swamp"];
-    const changed = frameLayers(bayou, new Set(), subtypes);
+    const changed = frameLayers(bayou, { colours: new Set(), subtypes });
     expect(changed).toEqual({ frame: "lb", stats: "m15PTB" });
     expect(frameKey(changed)).not.toBe(frameKey(frameLayers(bayou)));
     Game.init();
@@ -195,7 +197,7 @@ test("the live face follows ability order and drops a removed nonkeyword ability
     expect(faceValues(gloom.def, gloom.characteristics).rulesText).toBe("Activated abilities of white enchantments cost {3} more to activate.");
 });
 
-test("the public card back draws only the creature stat plate and its current power and toughness", () => {
+function mockFaceCanvas() {
     const ctx = {
         drawImage: vi.fn(), fillText: vi.fn(), measureText: () => ({ width: 10 }),
         clearRect: vi.fn(), save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), roundRect: vi.fn(),
@@ -204,6 +206,11 @@ test("the public card back draws only the creature stat plate and its current po
     const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement;
     vi.stubGlobal("document", { createElement: () => canvas });
     const textureFrom = vi.spyOn(Texture, "from").mockReturnValue(new Texture());
+    return { ctx, canvas, restore: () => { textureFrom.mockRestore(); vi.unstubAllGlobals(); } };
+}
+
+test("the public card back draws only the creature stat plate and its current power and toughness", () => {
+    const { ctx, canvas, restore } = mockFaceCanvas();
     try {
         const back = new Texture(), plate = new Texture();
         const face = new CardFace(faceDownCreature, back, undefined, plate);
@@ -216,7 +223,29 @@ test("the public card back draws only the creature stat plate and its current po
         ]);
         expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["4", "/", "3"]);
     } finally {
-        textureFrom.mockRestore();
-        vi.unstubAllGlobals();
+        restore();
+    }
+});
+
+test("Wasp uses its T30A art and token frame while copies on physical cards use the regular frame", () => {
+    const wasp = tokenDefinitions.Wasp;
+    expect(cardData).not.toContain(wasp);
+    expect(wasp.image_url).toBe("https://cards.scryfall.io/art_crop/front/0/9/09921372-126f-4c81-b6d8-ea50b1d0eb44.jpg");
+    const token = frameLayers(wasp, undefined, CardKind.Token);
+    expect(token).toEqual({ token: true, frame: "a", stats: "m15PTA" });
+    expect(frameKey(token)).not.toBe(frameKey(frameLayers(wasp)));
+    expect(frameLayers(wasp, { colours: new Set(["U"]) }, CardKind.Token)).toEqual({ token: true, frame: "u", stats: "m15PTU" });
+    const { ctx, canvas, restore } = mockFaceCanvas();
+    try {
+        const frame = {} as CanvasImageSource;
+        const face = new CardFace(wasp, new Texture(), frame, new Texture(), undefined, token.token);
+        const text = () => ctx.fillText.mock.calls.map(([word]) => word);
+        expect(text()).toEqual(["Wasp", "Token ", "Artifact", " Creature", " — Insect", "Flying", "Sandra Everingham", "1", "/", "1"]);
+        expect(ctx.drawImage.mock.calls[0].slice(-4)).toEqual([51, 116, 571, 483]);
+        ctx.fillText.mockClear();
+        face.draw(canvas, { ...face.values, toughness: "2" });
+        expect(text().slice(-3)).toEqual(["1", "/", "2"]);
+    } finally {
+        restore();
     }
 });

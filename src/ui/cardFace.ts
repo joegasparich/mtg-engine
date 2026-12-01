@@ -1,3 +1,4 @@
+import { CardKind } from "@engine/Card";
 import { Texture } from "pixi.js";
 import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { basicLandColours,getBasicLandMana } from "@engine/abilities/BasicLandMana";
@@ -10,20 +11,35 @@ import { CardFont,cardFont,loadCardFonts } from "./cardFonts";
 
 const WIDTH = 672;
 const HEIGHT = 936;
-// Coordinates of the art opening and printed fields on Card Conjurer's regular M15 frame.
-const artWindow = { x: 53, y: 104, width: 566, height: 417 };
-const nameBar = { x: 57, y: 47, width: 558, height: 46 };
-const typeBar = { x: 57, y: 531, width: 558, height: 43 };
-const rulesBox = { x: 62, y: 600, width: 548, height: 246 };
+// Printed field bounds from Card Conjurer's regular M15 and M15 token packs at 672 × 936.
+const regularLayout = {
+    artWindow: { x: 53, y: 104, width: 566, height: 417 },
+    nameBar: { x: 57, y: 47, width: 558, height: 46 },
+    typeBar: { x: 57, y: 531, width: 558, height: 43 },
+    rulesBox: { x: 62, y: 600, width: 548, height: 246 },
+};
+const tokenLayout = {
+    artWindow: { x: 51, y: 116, width: 571, height: 483 },
+    nameBar: { x: 57, y: 49, width: 558, height: 51 },
+    typeBar: { x: 57, y: 608, width: 558, height: 51 },
+    rulesBox: { x: 58, y: 669, width: 556, height: 192 },
+};
 const statsPlate = { x: 507, y: 831, width: 126, height: 69 };
 const normal = "#211b17";
 const green = "#155c32";
 const red = "#962326";
 
-export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet<CardColour>, subtypes: readonly string[] = def.subtypes ?? []) {
-    const colours = currentColours ? [...currentColours] : definitionColours(def);
+type FrameState = { colours: ReadonlySet<CardColour>; subtypes?: readonly string[] };
+
+export function frameLayers(def: Readonly<CardDef>, state?: FrameState, kind = CardKind.Card) {
+    const colours = state ? [...state.colours] : definitionColours(def);
+    const style = colours.length > 1 ? "M" : colours[0] ?? "A";
+    if (kind === CardKind.Token && def !== faceDownCreature) {
+        const land = !colours.length && def.types.includes(CardType.Land);
+        return { token: true, frame: land ? "l" : style.toLowerCase(), stats: `m15PT${land ? "C" : style}` };
+    }
     if (def.types.includes(CardType.Land) && colours.length <= 1) {
-        const lands = subtypes.filter(isBasicLandType);
+        const lands = (state?.subtypes ?? def.subtypes ?? []).filter(isBasicLandType);
         if (!colours.length && lands.length === 2) {
             const [left, right] = lands.map(type => `l${basicLandColours[type].toLowerCase()}`);
             return { frame: left, rightFrame: right, stats: "m15PTC" };
@@ -31,11 +47,11 @@ export function frameLayers(def: Readonly<CardDef>, currentColours?: ReadonlySet
         const colour = colours[0] ?? (lands.length === 1 ? basicLandColours[lands[0]] : undefined);
         return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}` };
     }
-    const style = colours.length > 1 ? "M" : colours[0] ?? "A";
     return { frame: `m15Frame${style}`, stats: `m15PT${style}` };
 }
 
 export function frameKey(layers: ReturnType<typeof frameLayers>) {
+    if (layers.token) return `token-m15/${layers.frame}`;
     return layers.rightFrame ? `${layers.frame}/${layers.rightFrame}` : layers.frame;
 }
 
@@ -143,7 +159,8 @@ export class CardFace {
     readonly texture: Texture;
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
-        private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture) {
+        private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture,
+        private readonly token = false) {
         this.values = faceValues(def);
         this.paint(this.canvas, this.values);
         this.texture = Texture.from(this.canvas, true);
@@ -184,10 +201,14 @@ export class CardFace {
     }
 
     private paintFront(ctx: CanvasRenderingContext2D, values: FaceValues, frame: CanvasImageSource) {
-        const scale = Math.max(artWindow.width / this.art.width, artWindow.height / this.art.height);
+        const { artWindow, nameBar, typeBar, rulesBox } = this.token ? tokenLayout : regularLayout;
+        const crop = this.token ? this.def.artCrop?.token ?? this.def.artCrop?.regular : this.def.artCrop?.regular;
+        const width = crop?.width ?? this.art.width;
+        const height = crop?.height ?? this.art.height;
+        const scale = Math.max(artWindow.width / width, artWindow.height / height);
         const sw = artWindow.width / scale;
         const sh = artWindow.height / scale;
-        ctx.drawImage(this.art.source.resource, (this.art.width - sw) / 2, (this.art.height - sh) / 2, sw, sh,
+        ctx.drawImage(this.art.source.resource, (crop?.x ?? 0) + (width - sw) / 2, (crop?.y ?? 0) + (height - sh) / 2, sw, sh,
             artWindow.x, artWindow.y, artWindow.width, artWindow.height);
         ctx.drawImage(frame, 0, 0, WIDTH, HEIGHT);
 
@@ -195,8 +216,9 @@ export class CardFace {
         const pipSize = 32;
         const pipSpacing = 34;
         const costX = nameBar.x + nameBar.width - cost.length * pipSpacing;
-        ctx.font = cardFont(CardFont.Beleren, 36);
-        drawLine(ctx, { ...nameBar, width: costX - nameBar.x - 5 }, [{ text: values.name, ink: normal }]);
+        ctx.font = cardFont(this.token ? CardFont.BelerenSmallCaps : CardFont.Beleren, 36);
+        drawLine(ctx, { ...nameBar, width: costX - nameBar.x - (cost.length ? 5 : 0) },
+            [{ text: values.name, ink: this.token ? "#fde367" : normal }], this.token);
         cost.forEach((pip, i) => {
             if (pip.symbol) drawCardSymbol(ctx, pip.symbol, costX + i * pipSpacing, 53, pipSize, SymbolPlacement.ManaCost);
             else drawLine(ctx, { x: costX + i * pipSpacing, y: nameBar.y, width: pipSize, height: nameBar.height },
@@ -205,6 +227,7 @@ export class CardFace {
 
         const changed = "#1749bf";
         const typeParts: { text: string; ink: string }[] = [];
+        if (this.token) typeParts.push({ text: "Token ", ink: normal });
         if (values.basic)
             typeParts.push({ text: "Basic ", ink: normal });
         values.types.forEach((word, i) => typeParts.push({
@@ -259,11 +282,12 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
     let pending = variants.get(key);
     if (!pending) {
         const base = `${import.meta.env.BASE_URL}frames/m15/`;
+        const frameBase = layers.token ? `${import.meta.env.BASE_URL}frames/token-m15/` : base;
         const back = def === faceDownCreature;
         const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
         pending = Promise.all([
             loadImageFromExternalUrl(back ? `${import.meta.env.BASE_URL}chaos-orb/card-back.webp` : def.image_url),
-            back ? undefined : loadImageFromExternalUrl(base + frame + ".webp"),
+            back ? undefined : loadImageFromExternalUrl(frameBase + frame + ".webp"),
             loadImageFromExternalUrl(base + stats + ".webp"),
             basic ? loadImageFromExternalUrl(base + "basic-mana.webp") : undefined,
             rightFrame ? loadImageFromExternalUrl(base + rightFrame + ".webp") : undefined,
@@ -271,7 +295,7 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
         ]).then(([art, left, plate, landSymbols, right]) => {
             if (art && (back || left) && plate && (!rightFrame || right)) {
                 const background = right ? blendLandFrames(left, right) : left?.source.resource;
-                return new CardFace(def, art, background, plate, landSymbols);
+                return new CardFace(def, art, background, plate, landSymbols, layers.token);
             }
             variants.delete(key);
         });
