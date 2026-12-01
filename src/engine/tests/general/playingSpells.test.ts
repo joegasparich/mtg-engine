@@ -707,6 +707,7 @@ test("an additional sacrifice cost requires an eligible permanent and can be can
         second.cancel(player);
         expect(playerActionManager.getCardActions(spell, player)).toEqual([]);
         expect(game.stack.spellCast(player, spell, [], 0, undefined, { card: ours })).toBe(false);
+        expect(gameEventManager.records.thisTurn(GameRecordType.SpellCast)).toHaveLength(0);
         expect(swamp.tapped).toBe(false);
         expect(ours.zone).toBe(player.battlefield);
     } finally {
@@ -724,10 +725,16 @@ test("a creature's death trigger from a casting cost goes above the spell", () =
     } }] }, player, player.battlefield);
     const pay = vi.fn(() => expect(game.stack.objects[0]).toMatchObject({ card: spell.card }));
     gameEventManager.records.on(GameRecordType.ZoneChanged, pay, { matches: event => event.oldObject === creature });
+    const cast = vi.fn(() => {
+        expect(pay).toHaveBeenCalledOnce();
+        expect(player.manaPool[ManaColour.B]).toBe(0);
+    });
+    gameEventManager.records.on(GameRecordType.SpellCast, cast);
     player.manaPool[ManaColour.B] = 1;
     new PlayerActions.PlayCard(spell).perform(player);
     game.pendingResolutionChoice.submit(player, [creature]);
     expect(pay).toHaveBeenCalledOnce();
+    expect(cast).toHaveBeenCalledExactlyOnceWith({ type: GameRecordType.SpellCast, player, spell: game.stack.objects[0] });
     expect(game.stack.objects).toMatchObject([{ card: spell.card }, { source: creature }]);
     passPriorityRound();
     expect(player.life).toBe(21);

@@ -4132,6 +4132,24 @@
         ]
     },
     {
+        "name": "Natural Selection",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/8/a8917dc8-01c0-4e72-9310-c4d501775411.jpg",
+        "artist": "Mark Poole",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [{
+            "rulesText": "Look at the top three cards of target player's library, then put them back in any order. You may have that player shuffle.",
+            "parts": {
+                "AbilityPart_Target": { "saveAs": "PLAYER", "validTargets": ["Player"] },
+                "AbilityPart_Effect_ReorderTopCards": { "inSignal": "SPELL_RESOLVE", "player": "PLAYER", "count": 3, "outSignal": "MAY_SHUFFLE" },
+                "AbilityPart_Choice": { "inSignal": "MAY_SHUFFLE", "prompt": "Have the targeted player shuffle their library?", "options": [
+                    { "label": "Keep this order" },
+                    { "label": "Shuffle", "effect": { "AbilityPart_Effect_ShuffleLibrary": { "playersFrom": "PLAYER" } } }
+                ] }
+            }
+        }]
+    },
+    {
         "name": "Regrowth",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/a/badc73ec-3728-4246-90c7-5f4eb7051ed5.jpg",
         "artist": "Dameon Willich",
@@ -4275,6 +4293,27 @@
         ]
     },
     {
+        "name": "Verduran Enchantress",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/f/9f87178b-1221-4d7a-a7a5-20d7f01b8089.jpg",
+        "artist": "Kev Brockschmidt",
+        "flavorText": "Some say magic was first practiced by women, who have always felt strong ties to the land.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Druid"],
+        "cost": "{1}{G}{G}",
+        "power": 0,
+        "toughness": 2,
+        "abilities": [{
+            "rulesText": "Whenever you cast an enchantment spell, you may draw a card.",
+            "parts": {
+                "AbilityPart_Trigger_SpellCast": { "player": "THIS.controller", "predicate": { "cardType": "Enchantment" } },
+                "AbilityPart_Choice": { "prompt": "Draw a card?", "options": [
+                    { "label": "Draw a card", "effect": { "AbilityPart_Effect_DrawCards": { "playersFrom": "CONTROLLER" } } },
+                    { "label": "Decline" }
+                ] }
+            }
+        }]
+    },
+    {
         "name": "Wall of Brambles",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/f/af2a4558-db6e-41b2-aff6-b164d93282a0.jpg",
         "artist": "Anson Maddocks",
@@ -4377,6 +4416,21 @@
                     "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
                 }
             }
+        ]
+    },
+    {
+        "name": "Wild Growth",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/d/fd896dfa-66c0-4327-8e5b-489bbe350c95.jpg",
+        "artist": "Mark Poole",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{G}",
+        "abilities": [
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "Whenever enchanted land is tapped for mana, its controller adds an additional {G}.", "isManaAbility": true, "parts": {
+                "AbilityPart_Trigger_TappedForMana": { "subject": "THIS.attachedTo" },
+                "AbilityPart_Effect_AddMana": { "target": "THIS.attachedTo.controller", "mana": "{G}" }
+            } }
         ]
     },
     {

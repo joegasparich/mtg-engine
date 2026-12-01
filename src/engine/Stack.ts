@@ -5,6 +5,7 @@ import { Ability,HardcodedSignals } from "@engine/abilities";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
 import { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { ManaPaymentSelection } from "@engine/SelectedManaPayment";
@@ -81,8 +82,11 @@ export class Stack extends Zone<Spell | StackAbility> {
                 cast = playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional);
             else
                 cast = payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();
-            if (cast) instruction?.onCast(spell);
-            else
+            if (cast) {
+                // CR 601.2i: The spell becomes cast only after all costs have been paid.
+                gameEventManager.records.publish([{ type: GameRecordType.SpellCast, player: caster, spell }], []);
+                instruction?.onCast(spell);
+            } else
                 gameEventManager.performImmediate(new GameEvent_ChangeCardZone(spell, caster.hand));
         });
         if (gameEventManager.performingEvents)

@@ -1,6 +1,6 @@
 import { change,Layer } from "@engine/effects/Layers";
 import { GameEvent_CopySpell } from "@engine/events/GameEvent_CopySpell";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Spell } from "@engine/GameObject";
@@ -23,12 +23,12 @@ test("a copy uses the original additional-cost payment, and its controller never
     const sacrifice = addTestCard(def("Sacrifice"), caster, caster.hand);
     expect(game.stack.spellCast(caster, sacrifice, [], 0, undefined, { card: ogre })).toBe(true);
     const [original] = game.stack.objects as Spell[];
-    const cast = vi.fn();
-    gameEventManager.onGamePerformed(GameEventType.CastSpell, cast);
     const event = new GameEvent_CopySpell(original, copier);
     gameEventManager.addEvent(event);
 
-    expect(cast).not.toHaveBeenCalled();
+    expect(gameEventManager.records.thisTurn(GameRecordType.SpellCast)).toEqual([
+        { type: GameRecordType.SpellCast, player: caster, spell: original },
+    ]);
     expect(gameEventManager.records.thisTurn(GameRecordType.SpellCopied)).toEqual([
         { type: GameRecordType.SpellCopied, original, copy: event.copy },
     ]);

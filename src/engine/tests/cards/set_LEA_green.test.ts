@@ -3,7 +3,7 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
-import { DamageKind,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType,OptionalDecision } from "@engine/events";
+import { DamageKind,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard,GameRecordType,OptionalDecision } from "@engine/events";
 import { ManaPaymentDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -40,9 +40,142 @@ function enchant(name: string, target: Permanent) {
     return caster.battlefield.objects.find(object => object.card === aura.card);
 }
 
+describe("Natural Selection", () => {
+    test("the caster orders an opponent's top three, then decides whether that opponent shuffles", () => {
+        startMainPhase();
+        const [bottom, third, second, first] = stockLibrary(opponent, 4);
+        const shuffle = vi.spyOn(opponent.library, "shuffle");
+        const ownShuffle = vi.spyOn(caster.library, "shuffle");
+        const spell = inHand("Natural Selection");
+        expect(game.stack.spellCast(caster, spell, [permanent("Forest")])).toBe(false);
+        expect(game.stack.spellCast(caster, spell, [opponent])).toBe(true);
+        passPriorityRound();
+        expect(game.pendingResolutionChoice.player).toBe(caster);
+        game.pendingResolutionChoice.submit(caster, [second]);
+        game.pendingResolutionChoice.submit(caster, [third]);
+        expect(opponent.library.objects).toEqual([bottom, first, third, second]);
+        const choice = game.pendingOptionChoice;
+        expect(choice.player).toBe(caster);
+        choice.submit(opponent, 1);
+        expect(shuffle).not.toHaveBeenCalled();
+        choice.submit(caster, 1);
+        expect(shuffle).toHaveBeenCalledTimes(1);
+        expect(ownShuffle).not.toHaveBeenCalled();
+        expect(caster.graveyard.objects.at(-1)?.card).toBe(spell.card);
+    });
+
+    test.each([0, 1, 2])("can target its caster with %i cards left in the library", count => {
+        startMainPhase();
+        const cards = stockLibrary(caster, count);
+        const shuffle = vi.spyOn(caster.library, "shuffle");
+        expect(game.stack.spellCast(caster, inHand("Natural Selection"), [caster])).toBe(true);
+        passPriorityRound();
+        if (count > 0) {
+            expect(game.pendingResolutionChoice.options).toEqual([...cards].reverse());
+            game.pendingResolutionChoice.submit(caster, [cards[0]]);
+            expect(caster.library.getTopCard()).toBe(cards[0]);
+        }
+        const choice = game.pendingOptionChoice;
+        expect(choice.options).toEqual(["Keep this order", "Shuffle"]);
+        choice.submit(caster, count === 0 ? 1 : 0);
+        expect(shuffle).toHaveBeenCalledTimes(count === 0 ? 1 : 0);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+});
+
 function activate(source: Permanent) {
     playerActionManager.getCardActions(source, caster)[0].perform(caster);
 }
+
+describe("Verduran Enchantress", () => {
+    test("the optional draw resolves even after the enchantment is countered and the Enchantress leaves", () => {
+        startMainPhase();
+        const enchantress = permanent("Verduran Enchantress");
+        const [top] = stockLibrary(caster);
+        const aura = inHand("Instill Energy");
+        expect(game.stack.spellCast(caster, aura, [enchantress])).toBe(true);
+        expect(game.stack.objects).toMatchObject([{ card: aura.card }, { source: enchantress }]);
+        expect(game.pendingOptionChoice).toBeNull();
+
+        expect(game.stack.spellCast(opponent, inHand("Counterspell", opponent), [game.stack.objects[0]])).toBe(true);
+        passPriorityRound();
+        expect(caster.graveyard.objects.at(-1)?.card).toBe(aura.card);
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(enchantress));
+        passPriorityRound();
+        const choice = game.pendingOptionChoice;
+        expect(choice).toMatchObject({ player: caster, options: ["Draw a card", "Decline"] });
+        choice.submit(opponent, 0);
+        expect(game.pendingOptionChoice).toBe(choice);
+        choice.submit(caster, 0);
+        expect(caster.hand.objects.map(card => card.card)).toEqual([top.card]);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("each Enchantress offers its own draw for a single enchantment spell", () => {
+        startMainPhase();
+        permanent("Verduran Enchantress");
+        permanent("Verduran Enchantress");
+        stockLibrary(caster, 2);
+        const enchantment = inHand("Fastbond");
+        expect(game.stack.spellCast(caster, enchantment)).toBe(true);
+        expect(game.stack.objects).toHaveLength(3);
+        passPriorityRound();
+        game.pendingOptionChoice.submit(caster, 1);
+        expect(caster.hand.objects).toHaveLength(0);
+        passPriorityRound();
+        game.pendingOptionChoice.submit(caster, 0);
+        expect(caster.hand.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.battlefield.objects.at(-1)?.card).toBe(enchantment.card);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("ignores other spell types, opponents' casts, and enchantments put directly onto the battlefield", () => {
+        startMainPhase();
+        permanent("Verduran Enchantress");
+        permanent("Fastbond");
+        expect(game.stack.spellCast(caster, inHand("Grizzly Bears"))).toBe(true);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(game.stack.spellCast(opponent, inHand("Fastbond", opponent))).toBe(true);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(game.stack.objects).toHaveLength(0);
+    });
+});
+
+describe("Wild Growth", () => {
+    test("enchanting an opponent's land gives its controller the extra green immediately", () => {
+        startMainPhase();
+        const island = permanent("Island", opponent);
+        const growth = inHand("Wild Growth");
+        expect(game.stack.spellCast(caster, growth, [permanent("Grizzly Bears")])).toBe(false);
+        expect(game.stack.spellCast(caster, growth, [island])).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        playerActionManager.getCardActions(island, opponent)[0].perform(opponent);
+        expect(opponent.manaPool).toEqual([0, 1, 0, 0, 1, 0]);
+        expect(caster.manaPool[ManaColour.G]).toBe(0);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("autopay counts one green per attached copy, and a nonmana tap produces none", () => {
+        startMainPhase();
+        const mountain = permanent("Mountain");
+        const enchantress = inHand("Verduran Enchantress");
+        enchant("Wild Growth", mountain);
+        expect(playerActionManager.canPayForSpell(enchantress, caster)).toBe(false);
+        enchant("Wild Growth", mountain);
+        gameEventManager.addEvent(new GameEvent_TapCard(mountain));
+        expect(caster.manaPool[ManaColour.G]).toBe(0);
+        gameEventManager.addEvent(new GameEvent_UntapCard(mountain));
+        expect(playerActionManager.canPayForSpell(enchantress, caster)).toBe(true);
+        new PlayerActions.PlayCard(enchantress).perform(caster);
+        expect(mountain.tapped).toBe(true);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(game.stack.objects).toMatchObject([{ card: enchantress.card }]);
+    });
+});
 
 test("Berserk uses power at resolution and destroys a creature that attacks later that turn", () => {
     const bear = permanent("Grizzly Bears");

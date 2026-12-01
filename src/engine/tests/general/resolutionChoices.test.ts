@@ -56,6 +56,32 @@ test("a board choice accepts distinct eligible cards within the requested range"
     expect(accept).toHaveBeenCalledExactlyOnceWith([cards[1]]);
 });
 
+test("reordering top cards privately offers only the remaining cards and commits the chosen draw order", () => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const source = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_Effect_ReorderTopCards: { player: "THIS.controller", count: 3 },
+    } }] }, player, player.battlefield);
+    const [bottom, third, second, first] = stockLibrary(player, 4);
+    source.abilities[0].fireSignal("default");
+    const choice = game.pendingResolutionChoice;
+    expect(choice.visibility).toBe(CardChoiceVisibility.Private);
+    expect(choice.options).toEqual([first, second, third]);
+    choice.submit(opponent, [third]);
+    choice.submit(player, [bottom]);
+    expect(game.pendingResolutionChoice).toBe(choice);
+    choice.submit(player, [third]);
+    const next = game.pendingResolutionChoice;
+    expect(next.options).toEqual([first, second]);
+    next.submit(player, [third]);
+    expect(game.pendingResolutionChoice).toBe(next);
+    expect(player.library.getTopCard()).toBe(first);
+    next.submit(player, [first]);
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(player.library.objects).toEqual([bottom, second, first, third]);
+});
+
 test("random discards choose distinct cards and move them together without reordering the remaining hand", () => {
     const player = game.addPlayer([]);
     const source = addTestCard({ ...bears, abilities: [{ parts: {

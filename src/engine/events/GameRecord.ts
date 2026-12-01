@@ -14,6 +14,7 @@ import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 
 export enum GameRecordType {
     LandPlayed = "LandPlayed",
+    SpellCast = "SpellCast",
     TurnStarted = "TurnStarted",
     AbilityActivated = "AbilityActivated",
     Attacks = "Attacks",
@@ -72,6 +73,12 @@ interface SpellCopied {
     readonly copy: Spell;
 }
 
+interface SpellCast {
+    readonly type: GameRecordType.SpellCast;
+    readonly player: Player;
+    readonly spell: Spell;
+}
+
 interface TappedForMana {
     readonly type: GameRecordType.TappedForMana;
     readonly permanent: Permanent;
@@ -121,7 +128,7 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+export type GameRecord = LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCast | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

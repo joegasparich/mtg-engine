@@ -1,5 +1,6 @@
 import { makeAbility } from "@engine/abilities";
 import { GameEvent_AddMana } from "@engine/events/GameEvent_AddMana";
+import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import type { GameEvent_LoseMana } from "@engine/events/GameEvent_LoseMana";
@@ -166,6 +167,28 @@ test("tapped-for-mana records the combined output of one activation after replac
     } finally {
         gameEventManager.offCheck(replace);
     }
+});
+
+test("a tapped-for-mana subject filters the payment preview and the resulting trigger", () => {
+    const first = addTestCard(cardData[FOREST], caster, caster.battlefield);
+    const second = addTestCard(cardData[FOREST], caster, caster.battlefield);
+    const source = addTestCard({ ...cardData[FOREST], types: [CardType.Enchantment], subtypes: [], abilities: [{
+        isManaAbility: true, parts: {
+            AbilityPart_Trigger_TappedForMana: { subject: "LAND", playerAs: "PLAYER" },
+            AbilityPart_Effect_AddMana: { target: "PLAYER", mana: "{B}" },
+        },
+    }] }, caster, caster.battlefield);
+    const ability = source.abilities[0];
+    const previewBlack = (land: typeof first) =>
+        GameEvent_CheckTappedMana.plans(land, land.abilities[0])[0].mana[ManaColour.B];
+    ability.slate.LAND = [first];
+    expect([previewBlack(first), previewBlack(second)]).toEqual([1, 0]);
+    ability.slate.LAND = [second];
+    expect([previewBlack(first), previewBlack(second)]).toEqual([0, 1]);
+    gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, first, first.abilities[0]));
+    expect(caster.manaPool[ManaColour.B]).toBe(0);
+    gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, second, second.abilities[0]));
+    expect(caster.manaPool[ManaColour.B]).toBe(1);
 });
 
 test("the tap symbol and positive mana production are both required", () => {
