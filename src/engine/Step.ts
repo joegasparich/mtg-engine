@@ -1,6 +1,6 @@
 import { CombatManager } from "@engine/CombatManager";
 import Player from "@engine/Player";
-import { GameEvent_Cleanup,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
+import { GameEvent_BeginBlockerDeclaration,GameEvent_Cleanup,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 
 interface Step {
@@ -45,8 +45,9 @@ export class DeclareAttackersStep implements Step {
 }
 
 export class DeclareBlockersStep implements Step {
-    declarationPlayer(): Player | null {
-        return CombatManager.defendingPlayer;
+    onStart() {
+        const defender = CombatManager.defendingPlayer;
+        if (defender) gameEventManager.performImmediate(new GameEvent_BeginBlockerDeclaration(defender));
     }
 
     canConfirm(): boolean {

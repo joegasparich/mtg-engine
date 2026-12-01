@@ -185,13 +185,18 @@ export class CombatManager {
             if (assigned && (assigned.size > limit || [...assigned].some(attacker => !legal.includes(attacker))))
                 return false;
 
-            const required = legal.filter(attacker => {
+            // CR 509.1c: Each requirement counts, even when several require the same block.
+            const requirements: number[] = [];
+            let satisfied = 0;
+            for (const attacker of legal) {
                 const check = new GameEvent_CheckRequiredBlock(blocker, attacker);
                 gameEventManager.checkEvent(check);
-                return check.required;
-            });
-            // 509.1c: Satisfy as many requirements as restrictions allow.
-            if (required.filter(attacker => assigned?.has(attacker)).length < Math.min(limit, required.length))
+                if (check.requirements) requirements.push(check.requirements);
+                if (assigned?.has(attacker)) satisfied += check.requirements;
+            }
+            const maximum = requirements.sort((a, b) => b - a).slice(0, limit)
+                .reduce((sum, count) => sum + count, 0);
+            if (satisfied < maximum)
                 return false;
         }
         return true;

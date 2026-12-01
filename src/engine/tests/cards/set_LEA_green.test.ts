@@ -1,6 +1,7 @@
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
 import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep } from "@engine/events";
 import { ManaPaymentDecision } from "@engine/events/GameEvent_ResolutionChoice";
@@ -10,7 +11,7 @@ import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
+import { addTestCard,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -407,4 +408,181 @@ test("Magical Hack changes the Liege's Forest count and future activations", () 
     passPriorityRound();
     expect(island.subtypes).toEqual([BasicLandType.Island]);
     expect(liege.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+});
+
+function declareAttackers(...attackers: Permanent[]) {
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of attackers)
+        new PlayerActions.DeclareAttacker(attacker).perform(caster, [opponent]);
+    gameEventManager.addEvent(new GameEvent_Advance(caster));
+}
+
+test.each(["Cockatrice", "Thicket Basilisk"])("%s destroys the attacker it blocked even after dying in combat", name => {
+    const source = permanent(name, opponent);
+    const attacker = permanent("Craw Wurm");
+    startMainPhase();
+    declareAttackers(attacker);
+    passPriorityRound();
+    new PlayerActions.DeclareBlocker(source).perform(opponent, [attacker]);
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    expect(opponent.graveyard.objects.map(card => card.card)).toContain(source.card);
+    expect(caster.battlefield.objects).toContain(attacker);
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    expect(caster.graveyard.objects.map(card => card.card)).toContain(attacker.card);
+});
+
+test.each(["Cockatrice", "Thicket Basilisk"])("%s ignores Walls and remembers the original non-Wall blocker", name => {
+    const source = permanent(name);
+    const wall = permanent("Wall of Air", opponent);
+    const spider = permanent("Giant Spider", opponent);
+    startMainPhase();
+    declareAttackers(source);
+    passPriorityRound();
+    for (const blocker of [wall, spider])
+        new PlayerActions.DeclareBlocker(blocker).perform(opponent, [source]);
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    const returned = moveTestCard(moveTestCard(spider, opponent.hand), opponent.battlefield);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    expect(opponent.battlefield.objects).toEqual(expect.arrayContaining([wall, returned]));
+});
+
+test("Lure requires every able blocker and respects flying, reach, and tapped creatures", () => {
+    const flyer = permanent("Cockatrice");
+    const bear = permanent("Grizzly Bears", opponent);
+    const spider = permanent("Giant Spider", opponent);
+    const birds = permanent("Birds of Paradise", opponent);
+    const tapped = permanent("Air Elemental", opponent);
+    startMainPhase();
+    tapped.tapped = true;
+    enchant("Lure", flyer);
+    declareAttackers(flyer);
+    passPriorityRound();
+    expect(CombatManager.canBlockAttacker(bear, flyer)).toBe(false);
+    expect(CombatManager.canConfirmBlocks()).toBe(false);
+    new PlayerActions.DeclareBlocker(spider).perform(opponent, [flyer]);
+    expect(CombatManager.canConfirmBlocks()).toBe(false);
+    new PlayerActions.DeclareBlocker(birds).perform(opponent, [flyer]);
+    expect(CombatManager.canConfirmBlocks()).toBe(true);
+});
+
+test("overlapping Lures require the block that satisfies the most abilities", () => {
+    const first = permanent("Grizzly Bears");
+    const second = permanent("Grizzly Bears");
+    const blocker = permanent("Giant Spider", opponent);
+    startMainPhase();
+    enchant("Lure", first);
+    enchant("Lure", second);
+    const secondLure = enchant("Lure", first);
+    declareAttackers(first, second);
+    passPriorityRound();
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [second]);
+    expect(CombatManager.canConfirmBlocks()).toBe(false);
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [first]);
+    expect(CombatManager.canConfirmBlocks()).toBe(true);
+    moveTestCard(secondLure, caster.graveyard);
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [second]);
+    expect(CombatManager.canConfirmBlocks()).toBe(true);
+});
+
+test("Camouflage replaces the declaration once, randomizes completed piles, and checks each block", () => {
+    const flyer = permanent("Birds of Paradise");
+    const ground = permanent("Grizzly Bears");
+    const bear = permanent("Grizzly Bears", opponent);
+    const elves = permanent("Llanowar Elves", opponent);
+    const spider = permanent("Giant Spider", opponent);
+    const giant = permanent("Two-Headed Giant of Foriys", opponent);
+    startMainPhase();
+    declareAttackers(flyer, ground);
+    for (let i = 0; i < 2; i++) {
+        expect(game.stack.spellCast(caster, inHand("Camouflage"))).toBe(true);
+        passPriorityRound();
+    }
+    expect(game.pendingResolutionChoice).toBeNull();
+    passPriorityRound();
+    expect(game.declarationPlayer).toBeNull();
+    expect(game.priorityPlayer).toBeNull();
+    const first = game.pendingResolutionChoice;
+    expect(first.player).toBe(opponent);
+    first.submit(caster, [bear]);
+    expect(game.pendingResolutionChoice).toBe(first);
+    first.submit(opponent, [bear, giant]);
+    const second = game.pendingResolutionChoice;
+    expect(second.options).not.toContain(bear);
+    expect(second.options).toContain(giant);
+    expect([...CombatManager.blockRelationships()]).toEqual([]);
+    // A zero draw swaps the two attackers. Only the spider can block the flyer.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    try {
+        second.submit(opponent, [spider, giant, elves]);
+        expect(random).toHaveBeenCalled();
+    } finally { random.mockRestore(); }
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(game.priorityPlayer).toBe(caster);
+    expect([...CombatManager.blockRelationships()]).toEqual([[bear, ground], [giant, ground], [spider, flyer]]);
+});
+
+test("Camouflage can leave an attacker with Lure unblocked and expires at cleanup", () => {
+    const bear = permanent("Grizzly Bears");
+    const spider = permanent("Giant Spider", opponent);
+    const forest = permanent("Forest");
+    startMainPhase();
+    stockLibrary(opponent);
+    enchant("Lure", bear);
+    const spell = inHand("Camouflage");
+    expect(spell.canPlay()).toBe(false);
+    declareAttackers(bear);
+    expect(spell.canPlay()).toBe(true);
+    new PlayerActions.PlayCard(spell).perform(caster);
+    expect(forest.tapped).toBe(true);
+    passPriorityRound();
+    passPriorityRound();
+    game.pendingResolutionChoice.submit(opponent, []);
+    expect(CombatManager.isUnblocked(bear)).toBe(true);
+    expect(game.declarationPlayer).toBeNull();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    expect(opponent.life).toBe(18);
+    new PlayerActions.DeclareAttacker(spider).perform(opponent, [caster]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(game.declarationPlayer).toBe(caster);
+});
+
+test("Camouflage can't be cast by the defending player during the attacker's turn", () => {
+    const attacker = permanent("Grizzly Bears");
+    startMainPhase();
+    declareAttackers(attacker);
+    gameEventManager.addEvent(new GameEvent_Advance(caster));
+    expect(game.priorityPlayer).toBe(opponent);
+    expect(inHand("Camouflage", opponent).canPlay()).toBe(false);
+});
+
+test("Camouflage allows a giant to block two Basilisks and fires both blocking triggers", () => {
+    const attackers = [permanent("Thicket Basilisk"), permanent("Thicket Basilisk")];
+    const giant = permanent("Two-Headed Giant of Foriys", opponent);
+    startMainPhase();
+    declareAttackers(...attackers);
+    expect(game.stack.spellCast(caster, inHand("Camouflage"))).toBe(true);
+    passPriorityRound();
+    passPriorityRound();
+    game.pendingResolutionChoice.submit(opponent, [giant]);
+    game.pendingResolutionChoice.submit(opponent, [giant]);
+    expect(CombatManager.blockingCreatures.get(giant)).toEqual(new Set(attackers));
+    expect(game.stack.objects).toHaveLength(2);
+    for (const basilisk of attackers) moveTestCard(basilisk, caster.hand);
+    passPriorityRound();
+    passPriorityRound();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    expect(game.stack.objects).toHaveLength(2);
+    passPriorityRound();
+    expect(opponent.graveyard.objects.map(object => object.card)).toContain(giant.card);
+    passPriorityRound();
+    expect(game.stack.objects).toHaveLength(0);
 });

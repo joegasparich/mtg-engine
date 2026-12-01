@@ -69,7 +69,7 @@ export class GameEvent_CheckRequiredAttack extends GameEvent {
 export class GameEvent_CheckRequiredBlock extends GameEvent {
     type = GameEventType.CheckRequiredBlock;
     label = "";
-    required = false;
+    requirements = 0;
 
     constructor(readonly blocker: Permanent, readonly attacker: Permanent) {
         super();

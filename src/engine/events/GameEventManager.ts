@@ -36,6 +36,7 @@ export enum GameEventType {
     DrawCard,
     DestroyPermanent,
     DeclareAttacker,
+    BeginBlockerDeclaration,
     DeclareBlocker,
     CheckBlockLimit,
     CheckManaCost,

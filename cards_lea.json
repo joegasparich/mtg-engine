@@ -141,7 +141,7 @@
                         "grant": {
                             "parts": {
                                 "AbilityPart_BlockAdditionalCreatures": { "count": "Any" },
-                                "AbilityPart_BlockEachAttacker": {}
+                                "AbilityPart_RequireBlock": { "continuous": true, "blocker": "THIS" }
                             }
                         }
                     }
@@ -3662,6 +3662,41 @@
         ]
     },
     {
+        "name": "Camouflage",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/8/3838c2a3-7fab-4976-9c1b-2891aee24e52.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [
+            { "rulesText": "Cast this spell only during your declare attackers step.", "parts": {
+                "AbilityPart_CastDuringSteps": { "steps": ["DeclareAttackers"], "turn": "Yours" }
+            } },
+            { "rulesText": "This turn, instead of declaring blockers, each defending player chooses any number of creatures they control and divides them into a number of piles equal to the number of attacking creatures for whom that player is the defending player. Creatures those players control that can block additional creatures may likewise be put into additional piles. Assign each pile to a different one of those attacking creatures at random. Each creature in a pile that can block the creature that pile is assigned to does so.", "parts": {
+                "AbilityPart_Camouflage": { "inSignal": "SPELL_RESOLVE" }
+            } }
+        ]
+    },
+    {
+        "name": "Cockatrice",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/c/9cd91814-6177-4a3d-a1c1-a3be7d7c7957.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Creature"],
+        "subtypes": ["Cockatrice"],
+        "cost": "{3}{G}{G}",
+        "power": 2,
+        "toughness": 4,
+        "abilities": [
+            { "keyword": "flying" },
+            { "rulesText": "Whenever this creature blocks or becomes blocked by a non-Wall creature, destroy that creature at end of combat.", "parts": {
+                "AbilityPart_Trigger_BlocksOrBecomesBlockedBy": { "predicate": { "noneOf": [{ "cardSubtype": "Wall" }] }, "saveAs": "CREATURE" },
+                "AbilityPart_Effect_CreateDelayedAbility": { "passValues": ["CREATURE"], "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "EndOfCombat" },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "CREATURE" }
+                } } }
+            } }
+        ]
+    },
+    {
         "name": "Craw Wurm",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/f/bfed1a95-bd67-4e16-a781-81866028af2f.jpg",
         "artist": "Daniel Gelon",
@@ -3971,6 +4006,20 @@
         ]
     },
     {
+        "name": "Lure",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/a/2a87b26e-0431-42e9-b44f-94ba8546111a.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{G}{G}",
+        "abilities": [
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "All creatures able to block enchanted creature do so.", "parts": {
+                "AbilityPart_RequireBlock": { "continuous": true, "attacker": "THIS.attachedTo" }
+            } }
+        ]
+    },
+    {
         "name": "Regrowth",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/a/badc73ec-3728-4246-90c7-5f4eb7051ed5.jpg",
         "artist": "Dameon Willich",
@@ -4035,6 +4084,26 @@
                     "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "PLAYER", "amount": "X" }
                 }
             }
+        ]
+    },
+    {
+        "name": "Thicket Basilisk",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/9/e92cce01-b3bd-4307-aae5-9a7c8fa386ab.jpg",
+        "artist": "Dan Frazier",
+        "flavorText": "Moss-covered statues littered the area, a macabre monument to the Basilisk's power.",
+        "types": ["Creature"],
+        "subtypes": ["Basilisk"],
+        "cost": "{3}{G}{G}",
+        "power": 2,
+        "toughness": 4,
+        "abilities": [
+            { "rulesText": "Whenever this creature blocks or becomes blocked by a non-Wall creature, destroy that creature at end of combat.", "parts": {
+                "AbilityPart_Trigger_BlocksOrBecomesBlockedBy": { "predicate": { "noneOf": [{ "cardSubtype": "Wall" }] }, "saveAs": "CREATURE" },
+                "AbilityPart_Effect_CreateDelayedAbility": { "passValues": ["CREATURE"], "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "EndOfCombat" },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "CREATURE" }
+                } } }
+            } }
         ]
     },
     {

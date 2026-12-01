@@ -886,3 +886,28 @@ test("confirmation enforces legal required attacks and records only confirmed at
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     expect(required.attackedThisTurn || vigilant.attackedThisTurn).toBe(false);
 });
+
+test("additional blocking capacity maximizes requirements and permits equally good assignments", () => {
+    const attacks = [2, 1, 1, 0].map(requirements => addTestCard({
+        ...cardData[GRIZZLY_BEARS],
+        abilities: Array.from({ length: requirements }, () => ({
+            parts: { AbilityPart_RequireBlock: { continuous: true, attacker: "THIS" } },
+        })),
+    }, playerA, playerA.battlefield));
+    const blocker = addTestCard({
+        ...cardData[GRIZZLY_BEARS], abilities: [{ parts: { AbilityPart_BlockAdditionalCreatures: { count: 1 } } }],
+    }, playerB, playerB.battlefield);
+    game.startGame();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of attacks)
+        new PlayerActions.DeclareAttacker(attacker).perform(playerA, [playerB]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+
+    const block = new PlayerActions.DeclareBlocker(blocker);
+    for (const [first, second, legal] of [[1, 2, false], [0, 3, false], [0, 1, true], [0, 2, true]] as const) {
+        block.withdraw(playerB);
+        block.perform(playerB, [attacks[first]]);
+        block.perform(playerB, [attacks[second]]);
+        expect(CombatManager.canConfirmBlocks()).toBe(legal);
+    }
+});

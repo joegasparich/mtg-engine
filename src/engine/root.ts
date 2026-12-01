@@ -14,17 +14,17 @@ declare global {
 
 const playtestDeck = Object.entries({
     Forest: 16,
-    Island: 4,
-    "Tropical Island": 4,
-    "Aspect of Wolf": 4,
-    "Gaea's Liege": 4,
-    "Living Lands": 4,
+    Mountain: 4,
+    Taiga: 4,
+    Camouflage: 4,
+    Cockatrice: 4,
+    Lure: 4,
+    "Thicket Basilisk": 4,
     "Grizzly Bears": 4,
-    "Llanowar Elves": 4,
     "Birds of Paradise": 4,
-    "Ley Druid": 4,
-    "Giant Growth": 4,
-    Unsummon: 4,
+    "Giant Spider": 4,
+    "Wall of Ice": 4,
+    "Two-Headed Giant of Foriys": 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)
