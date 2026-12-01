@@ -1,3 +1,4 @@
+import type Player from "@engine/Player";
 import type { Ability } from "@engine/abilities/Ability";
 import { type DamageEffect,DamagePreventionSystem } from "@engine/effects/DamagePrevention";
 import type gameEventManager from "@engine/events/GameEventManager";
@@ -14,10 +15,27 @@ export interface EventCheck {
     readonly events: readonly GameEvent[];
     readonly committing: boolean;
     add(event: GameEvent): void;
+    // Rewrite the proposal synchronously, e.g. to collect overlapping untap restrictions.
     replace(event: GameEvent, replacement: GameEvent): void;
     removeWhere(predicate: (event: GameEvent) => boolean): boolean;
 }
 
+export interface ReplacementOptions {
+    player: Player;
+    label: string;
+    onApply?: () => void;
+    confirm?: (resume: (accepted: boolean) => void) => void;
+}
+
+export interface ReplacementCheck {
+    readonly event: GameEvent;
+    // Pass the same event to continue after onApply, or undefined to omit it.
+    replace(replacement: GameEvent | undefined, options: ReplacementOptions): void;
+}
+
+type ReplacementListener = (check: ReplacementCheck) => void;
+export type ChooseReplacement = (player: Player, options: readonly string[], resume: (index: number) => void) => void;
+type ReplacementOffer = ReplacementOptions & { result?: GameEvent };
 export type CheckListener = (check: EventCheck) => void;
 export type CheckSource = { readonly object: CardObject; readonly keyword?: Keyword; readonly ability?: Ability };
 export type CheckRemovalOverride = (event: GameEvent, source: CheckSource, replacement?: GameEvent) => boolean;
@@ -32,6 +50,10 @@ type EventCheckOptions = {
     readonly beforeCommit?: boolean;
     readonly references?: () => readonly CardObject[];
 };
+
+export type CheckRegistration =
+    | ({ check: CheckListener; playerOrdered?: never } & EventCheckOptions)
+    | { playerOrdered: ReplacementListener; check?: never; beforeCommit?: never; references?: () => readonly CardObject[] };
 
 export enum ContinuousEffectKind {
     EventCheck,
@@ -53,7 +75,7 @@ type AbilityGrantEffect = {
     recipients: Recipients;
 };
 export type ContinuousEffect =
-    | ({ kind: ContinuousEffectKind.EventCheck; check: CheckListener } & EventCheckOptions)
+    | ({ kind: ContinuousEffectKind.EventCheck } & CheckRegistration)
     | { kind: ContinuousEffectKind.CheckOverride; allow: CheckRemovalOverride }
     | { kind: ContinuousEffectKind.Layered; effect: LayerEffect; timestamp?: number }
     | AbilityGrantEffect
@@ -86,12 +108,12 @@ export class OneShotEffect {
 
 export class EffectSystem {
     readonly damagePrevention = new DamagePreventionSystem((hit, source, replacement) => this.canRemove(hit, source, replacement));
-    private readonly eventChecks = new Map<CheckListener, EventCheckOptions & { source?: CheckSource }>();
+    private readonly eventChecks = new Map<CheckListener | ReplacementListener, CheckRegistration & { source?: CheckSource }>();
     private readonly checkOverrides = new Set<CheckRemovalOverride>();
     private readonly activeContinuousEffects = new Set<() => void>();
     readonly layers = new LayerSystem(callback => this.events.afterSimultaneousChanges(callback));
 
-    constructor(private readonly events: EventDispatcher) {}
+    constructor(private readonly events: EventDispatcher, private readonly choose: ChooseReplacement) {}
 
     resolveOneShot(ability: Ability, apply: (effect: OneShotEffect) => void) {
         apply(new OneShotEffect(ability, this.events));
@@ -122,8 +144,7 @@ export class EffectSystem {
     private applyContinuous(ability: Ability, effect: ContinuousEffect): () => void {
         switch (effect.kind) {
             case ContinuousEffectKind.EventCheck:
-                this.onCheck(effect.check, { object: ability.source, keyword: ability.def.keyword, ability }, effect);
-                return () => this.offCheck(effect.check);
+                return this.onCheck(effect, { object: ability.source, keyword: ability.def.keyword, ability });
             case ContinuousEffectKind.CheckOverride:
                 this.onCheckRemovalOverride(effect.allow);
                 return () => this.offCheckRemovalOverride(effect.allow);
@@ -144,12 +165,14 @@ export class EffectSystem {
         }
     }
 
-    onCheck(check: CheckListener, source?: CheckSource, { beforeCommit, references }: EventCheckOptions = {}) {
-        if (!this.eventChecks.has(check))
-            this.eventChecks.set(check, { source, beforeCommit, references });
+    onCheck(check: CheckListener | CheckRegistration, source?: CheckSource) {
+        const registration = typeof check === "function" ? { check } : check;
+        const listener = registration.playerOrdered ?? registration.check;
+        if (!this.eventChecks.has(listener)) this.eventChecks.set(listener, { ...registration, source });
+        return () => this.eventChecks.delete(listener);
     }
 
-    offCheck(check: CheckListener) {
+    offCheck(check: CheckListener | ReplacementListener) {
         this.eventChecks.delete(check);
     }
 
@@ -163,11 +186,11 @@ export class EffectSystem {
 
     checkEvents(events: GameEvent[], checkedEvent?: GameEvent, phase = EventCheckPhase.Proposal): GameEvent | undefined {
         const beforeCommit = phase !== EventCheckPhase.Proposal;
-        for (const [check, registration] of this.eventChecks) {
-            if (!!registration.beforeCommit !== beforeCommit)
+        for (const registration of this.eventChecks.values()) {
+            if (!registration.check || !!registration.beforeCommit !== beforeCommit)
                 continue;
 
-            const { source } = registration;
+            const { source, check } = registration;
             check({
                 events,
                 committing: phase === EventCheckPhase.Commit,
@@ -190,6 +213,64 @@ export class EffectSystem {
             });
         }
         return events.includes(checkedEvent) ? checkedEvent : undefined;
+    }
+
+    private replacementOptions(event: GameEvent, used?: ReadonlySet<ReplacementListener>) {
+        const options = new Map<ReplacementListener, ReplacementOffer>();
+        for (const registration of this.eventChecks.values()) {
+            const { playerOrdered, source } = registration;
+            if (!playerOrdered || used?.has(playerOrdered)) continue;
+            playerOrdered({ event, replace: (result, option) => {
+                if (this.canRemove(event, source, result)) options.set(playerOrdered, { ...option, result });
+            } });
+        }
+        return options;
+    }
+
+    replacementPlayer(event: GameEvent): Player | undefined {
+        return this.replacementOptions(event).values().next().value?.player;
+    }
+
+    // CR 614.5, 616.1f: Each effect gets one opportunity for this event. Discover
+    // applicable effects again after the player applies or declines one.
+    resolveReplacements(propose: () => GameEvent | undefined, checkSubstitute: (event: GameEvent) => GameEvent | undefined,
+        finish: (event?: GameEvent) => void) {
+        const used = new Set<ReplacementListener>();
+        const next = () => {
+            const event = propose();
+            if (!event) return finish();
+            const options = this.replacementOptions(event, used);
+            if (!options.size) return finish(event);
+            const apply = (listener: ReplacementListener, current: GameEvent, option: ReplacementOffer) => {
+                used.add(listener);
+                const resolve = (accepted: boolean) => {
+                    if (accepted) {
+                        option.onApply?.();
+                        const result = option.result;
+                        if (!result) return finish();
+                        if (result !== current) {
+                            result.effect ??= current.effect;
+                            const checked = checkSubstitute(result);
+                            propose = () => checked;
+                        }
+                    }
+                    next();
+                };
+                if (option.confirm) option.confirm(resolve);
+                else resolve(true);
+            };
+            const [[first, option]] = options;
+            if (options.size === 1) return apply(first, event, option);
+            const listeners = [...options.keys()];
+            this.choose(option.player, [...options.values()].map(value => value.label), index => {
+                const current = propose();
+                const listener = listeners[index];
+                const live = current && this.replacementOptions(current, used).get(listener);
+                if (live && live.player === option.player) apply(listener, current, live);
+                else next();
+            });
+        };
+        next();
     }
 
     private canRemove(event: GameEvent, source?: CheckSource, replacement?: GameEvent): boolean {

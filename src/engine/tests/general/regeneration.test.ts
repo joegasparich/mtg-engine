@@ -1,3 +1,4 @@
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
@@ -43,6 +44,9 @@ test("previews leave shields available and simultaneous destruction attempts spe
     expect(creature.tapped).toBe(false);
     expect(regenerated).not.toHaveBeenCalled();
     gameEventManager.performSimultaneous([new GameEvent_DestroyPermanent(creature), new GameEvent_DestroyPermanent(creature)]);
+    const order = game.pendingReplacementChoice;
+    if (order?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected replacement order");
+    order.submit(player, 1);
     expect(creature.zone).toBe(player.battlefield);
     expect(regenerated).toHaveBeenCalledTimes(2);
     expect(destroyed).not.toHaveBeenCalled();

@@ -16,12 +16,10 @@ export class AbilityPart_Camouflage extends AbilityPart_Effect {
         const sourceName = this.ability.source.name;
         gameEventManager.startContinuousUntilEndOfTurn(this.ability, {
             kind: ContinuousEffectKind.EventCheck,
-            beforeCommit: true,
-            check: check => {
-                for (const event of check.events) {
-                    if (event instanceof GameEvent_BeginBlockerDeclaration)
-                        check.replace(event, new ChooseBlockingPiles(sourceName));
-                }
+            playerOrdered: check => {
+                const event = check.event;
+                if (event instanceof GameEvent_BeginBlockerDeclaration)
+                    check.replace(new ChooseBlockingPiles(sourceName), { player: event.defender, label: sourceName });
             },
         });
     }

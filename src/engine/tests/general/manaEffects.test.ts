@@ -153,19 +153,18 @@ test("tapped-for-mana records the combined output of one activation after replac
             { target: "THIS.controller", mana: "{C}{C}" },
         ],
     } }] }, caster, caster.battlefield);
-    const replace = (check: EventCheck) => {
-        for (const event of check.events)
-            if (event instanceof GameEvent_AddMana && event.mana[ManaColour.R])
-                check.replace(event, new GameEvent_AddMana(caster, [1, 0, 0, 0, 0, 0]));
-    };
-    gameEventManager.onCheck(replace);
+    const stop = gameEventManager.onCheck({ playerOrdered: check => {
+        const event = check.event;
+        if (event instanceof GameEvent_AddMana && event.mana[ManaColour.R])
+            check.replace(new GameEvent_AddMana(caster, [1, 0, 0, 0, 0, 0]), { player: caster, label: "Add white mana" });
+    } });
     try {
         gameEventManager.addEvent(new GameEvent_ActivateAbility(caster, land, land.abilities[0]));
         const taps = gameEventManager.records.thisTurn(GameRecordType.TappedForMana);
         expect(taps).toHaveLength(1);
         expect(taps[0]).toMatchObject({ permanent: land, player: caster, mana: [1, 0, 0, 0, 0, 2] });
     } finally {
-        gameEventManager.offCheck(replace);
+        stop();
     }
 });
 

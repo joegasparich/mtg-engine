@@ -1,6 +1,7 @@
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Card from "@engine/Card";
-import { GameEvent_DrawCard,GameEvent_RegeneratePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { GameEvent_DrawCard,GameEvent_GainLife,GameEvent_RegeneratePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { GameEvent_DeclareAttacker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { Permanent } from "@engine/GameObject";
 import gameEventManager,{ type CheckSource,type EventCheck,type GameEvent,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
@@ -15,7 +16,7 @@ test("becomes-tapped listeners observe only actual tap transitions", () => {
     const creature = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const other = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
     const tap = new GameEvent_TapCard(creature);
-    const regenerate = new GameEvent_RegeneratePermanent(other, vi.fn());
+    const regenerate = new GameEvent_RegeneratePermanent(other);
     const listener = vi.fn();
     const batch = vi.fn();
     gameEventManager.records.onBatch(batch);
@@ -27,7 +28,7 @@ test("becomes-tapped listeners observe only actual tap transitions", () => {
     expect(listener.mock.calls).toEqual([[firstTap], [secondTap]]);
     expect(batch).toHaveBeenCalledExactlyOnceWith([firstTap, secondTap]);
 
-    gameEventManager.addEvent(new GameEvent_RegeneratePermanent(other, vi.fn()));
+    gameEventManager.addEvent(new GameEvent_RegeneratePermanent(other));
     expect(listener).toHaveBeenCalledTimes(2);
     gameEventManager.addEvent(new GameEvent_UntapCard(creature));
     const retap = new GameEvent_TapCard(creature);
@@ -242,5 +243,97 @@ test.each(["before", "after"])("overrides only the named check with a veto regis
         gameEventManager.offCheck(veto);
         gameEventManager.offCheck(defender);
         gameEventManager.offCheckRemovalOverride(override);
+    }
+});
+
+test.each([true, false])("rechecks a substituted event for its new affected player and never reapplies the same effect: %s", applyFirst => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    const original = new GameEvent_GainLife(player, 1);
+    const applied: string[] = [];
+    const stops = [
+        gameEventManager.onCheck({ playerOrdered: check => {
+            if (check.event instanceof GameEvent_GainLife)
+                check.replace(new GameEvent_GainLife(opponent, 3), {
+                    player: check.event.player, label: "Change recipient", onApply: () => applied.push("change"),
+                });
+        } }),
+        gameEventManager.onCheck({ playerOrdered: check => {
+            if (check.event === original) check.replace(undefined, { player, label: "Skip gain" });
+        } }),
+        ...["Double", "Triple"].map((label, index) => gameEventManager.onCheck({ playerOrdered: check => {
+            const event = check.event;
+            if (event instanceof GameEvent_GainLife && event.player === opponent)
+                check.replace(new GameEvent_GainLife(opponent, event.amount * (index + 2)),
+                    { player: opponent, label, onApply: () => applied.push(label) });
+        } })),
+    ];
+    try {
+        expect(gameEventManager.checkEvent(original)).toBe(true);
+        expect(game.pendingReplacementChoice).toBeNull();
+        gameEventManager.addEvent(original);
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected replacement order");
+        expect(choice.player).toBe(player);
+        choice.submit(player, choice.options.indexOf(applyFirst ? "Change recipient" : "Skip gain"));
+        if (applyFirst) {
+            const next = game.pendingReplacementChoice;
+            if (next?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected replacement order");
+            expect(next.player).toBe(opponent);
+            expect(next.options).toEqual(["Double", "Triple"]);
+            expect(opponent.life).toBe(20);
+            next.submit(opponent, 1);
+        }
+        expect(game.pendingReplacementChoice).toBeNull();
+        expect(player.life).toBe(20);
+        expect(opponent.life).toBe(applyFirst ? 38 : 20);
+        expect(applied).toEqual(applyFirst ? ["change", "Triple", "Double"] : []);
+    } finally {
+        stops.forEach(stop => stop());
+    }
+});
+
+test("a replacement event goes through ordinary checks before committing", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const original = new GameEvent_GainLife(player, 1);
+    const substitute = new GameEvent_DrawCard(player);
+    const extra = new GameEvent_GainLife(player, 4);
+    const stopReplacement = gameEventManager.onCheck({ playerOrdered: check => {
+        if (check.event === original) check.replace(substitute, { player, label: "Draw a card" });
+    } });
+    const stopCheck = gameEventManager.onCheck(check => {
+        if (check.removeWhere(event => event === substitute)) check.add(extra);
+    });
+    try {
+        gameEventManager.addEvent(original);
+        expect(player.life).toBe(24);
+        expect(player.attemptedDrawFromEmptyLibrary).toBe(false);
+    } finally {
+        stopCheck();
+        stopReplacement();
+    }
+});
+
+test("one replacement can enable another for a different event in the same batch", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const first = new GameEvent_GainLife(player, 2);
+    const second = new GameEvent_GainLife(player, 5);
+    let enabled = false;
+    const stopFirst = gameEventManager.onCheck({ playerOrdered: check => {
+        if (check.event === first && enabled) check.replace(undefined, { player, label: "Skip the gain" });
+    } });
+    const stopSecond = gameEventManager.onCheck({ playerOrdered: check => {
+        if (check.event === second)
+            check.replace(second, { player, label: "Apply effect", onApply: () => { enabled = true; } });
+    } });
+    try {
+        gameEventManager.performSimultaneous([first, second]);
+        expect(player.life).toBe(25);
+    } finally {
+        stopFirst();
+        stopSecond();
     }
 });

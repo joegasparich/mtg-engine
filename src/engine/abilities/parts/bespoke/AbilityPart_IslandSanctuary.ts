@@ -5,7 +5,7 @@ import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/Effe
 import { GameEvent_DeclareAttacker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
 import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
-import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import type Player from "@engine/Player";
@@ -15,42 +15,26 @@ import { type BasicLandType,Keyword } from "~/defs";
 @RegisterAbilityPart
 export class AbilityPart_IslandSanctuary extends AbilityPart_ContinuousEffect {
     landType: BasicLandType;
-    private readonly declinedDraws = new WeakSet<GameEvent_DrawCard>();
 
     protected getContinuousEffect(): ContinuousEffect {
         return {
             kind: ContinuousEffectKind.EventCheck,
-            beforeCommit: true,
-            check: check => {
-                const controller = this.ability.source.controller;
-                if (!check.committing || game.currentStepIndex !== StepIndex.Draw || game.currentTurnPlayer() !== controller)
-                    return;
-
-                // 121.6, 614.1b: Offer to replace each draw, including draws from spells and abilities.
-                for (const event of check.events) {
-                    if (event instanceof GameEvent_DrawCard && event.player === controller && !this.declinedDraws.has(event))
-                        check.replace(event, new OfferToSkipDraw(() => this.offerToSkipDraw(event)));
-                }
+            playerOrdered: check => {
+                const draw = check.event;
+                const player = this.ability.source.controller;
+                if (!(draw instanceof GameEvent_DrawCard) || draw.player !== player
+                    || game.currentStepIndex !== StepIndex.Draw || game.currentTurnPlayer() !== player) return;
+                // CR 121.6: Each individual draw can be replaced.
+                check.replace(undefined, {
+                    player, label: `Skip the draw with ${this.ability.source.logName}`,
+                    confirm: resume => game.requestOptionalChoice({
+                        player, sourceName: this.ability.source.name, prompt: "Skip this draw to restrict who can attack you until your next turn?",
+                        acceptLabel: "Skip draw", declineLabel: "Draw card",
+                    }, decision => resume(decision === OptionalDecision.Accept)),
+                    onApply: () => this.restrictAttacks(player),
+                });
             },
         };
-    }
-
-    private offerToSkipDraw(draw: GameEvent_DrawCard) {
-        game.requestOptionalChoice({
-            player: draw.player,
-            sourceName: this.ability.source.name,
-            prompt: "Skip this draw to restrict who can attack you until your next turn?",
-            acceptLabel: "Skip draw",
-            declineLabel: "Draw card",
-        }, decision => {
-            if (decision === OptionalDecision.Accept) {
-                this.restrictAttacks(draw.player);
-            } else {
-                // Other copies can still apply to this draw. This copy has already been declined.
-                this.declinedDraws.add(draw);
-                gameEventManager.performImmediate(draw);
-            }
-        });
     }
 
     private restrictAttacks(player: Player) {
@@ -66,20 +50,5 @@ export class AbilityPart_IslandSanctuary extends AbilityPart_ContinuousEffect {
             stop();
             end();
         }, { matches: record => record.player === player });
-    }
-}
-
-class OfferToSkipDraw extends GameEvent {
-    type = GameEventType.Log;
-    label = "Offer to skip a draw";
-
-    constructor(private readonly offer: () => void) {
-        super();
-    }
-
-    perform(): boolean {
-        this.offer();
-        // Announce the choice and any actual draw through their own events.
-        return false;
     }
 }

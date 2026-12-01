@@ -1685,6 +1685,9 @@ describe("Island Sanctuary", () => {
             moveTestCard(card, controller.graveyard);
 
         startDrawStep();
+        const order = game.pendingReplacementChoice;
+        if (order?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected replacement order");
+        order.submit(controller, 1);
         const first = game.pendingOptionalChoice;
         first.submit(controller, OptionalDecision.Decline);
         expect(game.pendingOptionalChoice).toBeTruthy();
@@ -2754,20 +2757,17 @@ describe("Wrath of God", () => {
 
     test("allows a replacement that returns a creature to hand instead of destroying it", () => {
         const creature = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
-        const returnToHand = (check: EventCheck) => {
-            for (const event of check.events) {
-                if (event instanceof GameEvent_DestroyPermanent && event.permanent === creature)
-                    check.replace(event, new GameEvent_ChangeCardZone(creature, opponent.hand));
-            }
-        };
-        gameEventManager.withCheckSource({ object: creature }, () => gameEventManager.onCheck(returnToHand));
+        const stop = gameEventManager.withCheckSource({ object: creature }, () => gameEventManager.onCheck({ playerOrdered: check => {
+            if (check.event instanceof GameEvent_DestroyPermanent && check.event.permanent === creature)
+                check.replace(new GameEvent_ChangeCardZone(creature, opponent.hand), { player: opponent, label: "Return to hand" });
+        } }));
         try {
             expect(game.stack.spellCast(caster, spell)).toBe(true);
             passPriorityRound();
             expect(opponent.hand.objects.map(object => object.card)).toContain(creature.card);
             expect(opponent.graveyard.objects).toHaveLength(0);
         } finally {
-            gameEventManager.offCheck(returnToHand);
+            stop();
         }
     });
 });

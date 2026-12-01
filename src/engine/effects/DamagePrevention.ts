@@ -1,5 +1,4 @@
-import type { ChooseReplacement } from "./ReplacementEffects";
-import type { CheckSource } from "@engine/effects/EffectSystem";
+import type { CheckSource,ChooseReplacement } from "@engine/effects/EffectSystem";
 import type { DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";

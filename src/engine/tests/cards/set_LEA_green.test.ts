@@ -1,3 +1,4 @@
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
@@ -862,6 +863,9 @@ test("Camouflage replaces the declaration once, randomizes completed piles, and 
     passPriorityRound();
     expect(game.declarationPlayer).toBeNull();
     expect(game.priorityPlayer).toBeNull();
+    const order = game.pendingReplacementChoice;
+    if (order?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected replacement order");
+    order.submit(opponent, 1);
     const first = game.pendingResolutionChoice;
     expect(first.player).toBe(opponent);
     first.submit(caster, [bear]);

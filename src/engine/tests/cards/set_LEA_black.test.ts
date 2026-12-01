@@ -1,3 +1,4 @@
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
@@ -792,6 +793,9 @@ describe("Lich", () => {
         const salve = inHand("Healing Salve");
         expect(game.stack.spellCast(caster, salve, [caster], 0, 0)).toBe(true);
         passPriorityRound();
+        const choice = game.pendingReplacementChoice;
+        if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+        choice.submit(caster, 1);
         expect(caster.hand.objects).toHaveLength(3);
         expect(caster.library.objects).toHaveLength(1);
         expect(caster.life).toBe(0);

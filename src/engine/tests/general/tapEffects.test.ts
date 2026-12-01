@@ -1,5 +1,5 @@
 import { PlayerActions } from "@engine/actions";
-import { ReplacementResult } from "@engine/effects/ReplacementEffects";
+import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { makeAbility } from "@engine/abilities";
 import { GameEvent_UntapCard } from "@engine/events/GameEvent_UntapCard";
@@ -170,9 +170,11 @@ test("simultaneous taps resolve replacement choices in turn order before publish
     });
     const applied: string[] = [];
     for (const label of ["First", "Second"])
-        gameEventManager.replacements.register({
-            label, matches: event => event instanceof GameEvent_TapCard,
-            apply: () => { applied.push(label); return ReplacementResult.Continue; },
+        gameEventManager.effects.startContinuous(makeAbility({ parts: {} }, cards[0]), {
+            kind: ContinuousEffectKind.EventCheck, playerOrdered: check => {
+                if (check.event instanceof GameEvent_TapCard)
+                    check.replace(check.event, { player: check.event.permanent.controller, label, onApply: () => applied.push(label) });
+            },
         });
     gameEventManager.performSimultaneous([...cards].reverse().map(card => new GameEvent_TapCard(card)));
     for (const [i, player] of players.entries()) {
@@ -196,10 +198,12 @@ test("casting waits for a replaced tap cost before activating the next mana sour
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const outcomes: GameRecordType[] = [];
     gameEventManager.records.onBatch(records => outcomes.push(...records.map(record => record.type)));
-    for (const [label, result] of [["Apply", ReplacementResult.Continue], ["Skip", ReplacementResult.Omit]] as const)
-        gameEventManager.replacements.register({
-            label, matches: event => event instanceof GameEvent_TapCard && event.permanent === lands[0],
-            apply: () => result,
+    for (const label of ["Apply", "Skip"])
+        gameEventManager.effects.startContinuous(lands[0].abilities[0], {
+            kind: ContinuousEffectKind.EventCheck, playerOrdered: check => {
+                if (check.event instanceof GameEvent_TapCard && check.event.permanent === lands[0])
+                    check.replace(label === "Skip" ? undefined : check.event, { player, label });
+            },
         });
     new PlayerActions.PlayCard(bears).perform(player);
     const choice = game.pendingReplacementChoice;

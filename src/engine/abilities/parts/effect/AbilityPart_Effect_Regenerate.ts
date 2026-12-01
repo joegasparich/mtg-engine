@@ -19,19 +19,13 @@ export class AbilityPart_Effect_Regenerate extends AbilityPart_Effect {
         // 614.8 and 701.19a: Replace the next destruction of this permanent this turn.
         const end = gameEventManager.effects.startContinuous(this.ability, {
             kind: ContinuousEffectKind.EventCheck,
-            beforeCommit: true,
-            check: check => {
-                if (!(recipient.zone instanceof Battlefield))
-                    return;
-
-                const destruction = check.events.find(event => event instanceof GameEvent_DestroyPermanent
-                    && event.permanent === recipient && event.oldZone === recipient.zone);
-                if (!destruction)
-                    return;
-
-                const replacement = new GameEvent_RegeneratePermanent(recipient, endShield);
+            playerOrdered: check => {
+                const destruction = check.event;
+                if (!(destruction instanceof GameEvent_DestroyPermanent) || destruction.permanent !== recipient
+                    || !(recipient.zone instanceof Battlefield) || destruction.oldZone !== recipient.zone) return;
+                const replacement = new GameEvent_RegeneratePermanent(recipient);
                 replacement.effect = effect;
-                check.replace(destruction, replacement);
+                check.replace(replacement, { player: recipient.controller, label: `Regenerate with ${this.ability.source.logName}`, onApply: endShield });
             },
         });
         // 514.2: An unused shield expires during cleanup.

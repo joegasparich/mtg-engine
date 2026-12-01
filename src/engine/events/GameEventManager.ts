@@ -3,14 +3,13 @@ import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
 import type { Ability } from "@engine/abilities";
-import { ReplacementEffects } from "@engine/effects/ReplacementEffects";
 import type { GameEvent_TapCard } from "./GameEvent_TapCard";
 import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
-import { type CheckListener,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
+import { type CheckListener,type CheckRegistration,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
 import { type AppendGameRecord,type GameRecord,type GameRecordBatchListener,GameRecordStream,GameRecordType,type PendingGameRecord } from "./GameRecord";
 import type { GameEvent_DealDamage } from "./GameEvent_DealDamage";
 
-export type { CheckSource,EventCheck } from "@engine/effects/EffectSystem";
+export type { CheckSource,EventCheck,ReplacementCheck } from "@engine/effects/EffectSystem";
 
 export enum GameEventType {
     All,
@@ -132,15 +131,7 @@ class GameEventManager {
     readonly records = new GameRecordStream();
     manualGraveyardOrdering = false;
     private simultaneousRecords?: { records: PendingGameRecord[]; captured: GameRecordBatchListener[] };
-    readonly effects = new EffectSystem(this);
-    readonly replacements = new ReplacementEffects((player, options, resume) => {
-        const previous = this.commitPending;
-        this.commitPending = true;
-        this.choices.chooseEffect(player, options, index => {
-            this.commitPending = previous;
-            resume(index);
-        });
-    });
+    readonly effects = new EffectSystem(this, (player, options, resume) => this.choices.chooseEffect(player, options, resume));
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
     private readonly gameListenersByType = new Map<GameEventType, Set<GameSubscription>>();
     private checkSource?: CheckSource;
@@ -172,7 +163,6 @@ class GameEventManager {
             listeners.clear();
         this.gameListenersByType.clear();
         this.records.reset();
-        this.replacements.reset();
         this.manualGraveyardOrdering = false;
         this.effects.layers.reset();
         this.effects.endContinuousEffects();
@@ -242,19 +232,19 @@ class GameEventManager {
         return cancel;
     }
 
-    onCheck(listener: CheckListener) {
-        this.effects.onCheck(listener, this.checkSource);
+    onCheck(listener: CheckListener | CheckRegistration) {
+        return this.effects.onCheck(listener, this.checkSource);
     }
 
     offCheck(listener: CheckListener) {
         this.effects.offCheck(listener);
     }
 
-    withCheckSource(source: CheckSource, register: () => void) {
+    withCheckSource<T>(source: CheckSource, register: () => T) {
         const previousSource = this.checkSource;
         this.checkSource = source;
         try {
-            register();
+            return register();
         } finally {
             this.checkSource = previousSource;
         }
@@ -467,7 +457,7 @@ class GameEventManager {
     }
 
     private commitPrepared(events: GameEvent[],
-        notify: (performed: GameEvent[], checkedPerformed: boolean, captured: CapturedListeners) => void, checked?: GameEvent) {
+        notify: (performed: GameEvent[], checkedPerformed: boolean, captured: CapturedListeners) => void, checked?: GameEvent, replacementsResolved = false) {
         const omitted = new Set<GameEvent>();
         const commit = (damage?: readonly GameEvent_DealDamage[][], afterDamage: readonly (() => void)[] = []) => {
             let damageIndex = 0;
@@ -563,65 +553,112 @@ class GameEventManager {
             });
         };
 
-        const replaceTaps = () => {
-            const taps = events.filter((event): event is GameEvent_TapCard => event.type === GameEventType.TapCard);
-            if (!taps.length) return resolveDamage();
-            // CR 101.4: A simultaneous batch waits for every controller's replacement choices.
-            const order = this.choices.turnOrder();
-            taps.sort((a, b) => order.indexOf(a.permanent.controller) - order.indexOf(b.permanent.controller));
-            const tapping = new Set<CardObject>();
+        // CR 400.6, 707.5: Determine replacement choices before committing any simultaneous moves.
+        const prepare = () => {
+            const preparations = events.map(event => event.preparation).filter(preparation => preparation !== undefined);
+            if (!preparations.length) {
+                this.orderTimestamps(events, resolveDamage);
+                return;
+            }
+            if (preparations.length > 1) {
+                // 101.4, 616.1: The active player makes simultaneous choices first.
+                const players = this.choices.turnOrder();
+                preparations.sort((a, b) => players.indexOf(a.player) - players.indexOf(b.player));
+            }
             this.commitPending = true;
             const next = (index: number) => {
-                for (; index < taps.length; index++) {
-                    const tap = taps[index];
-                    const permanent = tap.permanent;
-                    if (permanent.retired || permanent.tapped || tapping.has(permanent)) continue;
-                    this.replacements.resolve(() => !permanent.retired && !permanent.tapped ? tap : undefined,
-                        () => permanent.controller, remaining => {
-                            if (remaining) tapping.add(permanent);
-                            else {
-                                omitted.add(tap);
-                                events.splice(events.indexOf(tap), 1);
-                            }
-                            next(index + 1);
-                        });
+                if (index < preparations.length) {
+                    preparations[index].prepare(entryEvents => {
+                        // 122.6, 614.1c: Entry instructions such as counter placement commit in the zone-change batch.
+                        if (entryEvents.length) {
+                            this.checkForEffects(entryEvents);
+                            this.effects.checkEvents(entryEvents, undefined, EventCheckPhase.Commit);
+                            this.replaceBatch(entryEvents, () => {}, () => {
+                                events.push(...entryEvents);
+                                next(index + 1);
+                            });
+                        } else next(index + 1);
+                    });
                     return;
                 }
                 this.commitPending = false;
-                resolveDamage();
+                this.orderTimestamps(events, resolveDamage);
             };
             next(0);
         };
-
-        // CR 400.6, 707.5: Determine replacement choices before committing any simultaneous moves.
-        const preparations = events.map(event => event.preparation).filter(preparation => preparation !== undefined);
-        if (!preparations.length) {
-            this.orderTimestamps(events, replaceTaps);
-            return;
-        }
-        if (preparations.length > 1) {
-            // 101.4, 616.1: The active player makes simultaneous choices first.
-            const players = this.choices.turnOrder();
-            preparations.sort((a, b) => players.indexOf(a.player) - players.indexOf(b.player));
-        }
-        this.commitPending = true;
-        const next = (index: number) => {
-            if (index < preparations.length) {
-                preparations[index].prepare(entryEvents => {
-                    // 122.6, 614.1c: Entry instructions such as counter placement commit in the zone-change batch.
-                    if (entryEvents.length) {
-                        this.checkForEffects(entryEvents);
-                        this.effects.checkEvents(entryEvents, undefined, EventCheckPhase.Commit);
-                        events.push(...entryEvents);
-                    }
-                    next(index + 1);
-                });
-                return;
+        if (replacementsResolved) return prepare();
+        this.replaceBatch(events, (original, result) => {
+            if (original === checked) {
+                if (result) checked = result;
+                else omitted.add(original);
             }
-            this.commitPending = false;
-            this.orderTimestamps(events, replaceTaps);
+        }, prepare);
+    }
+
+    private checkSubstitute(event: GameEvent, added: GameEvent[]) {
+        const events = [event];
+        const proposed = this.checkForEffects(events, event);
+        const checked = this.effects.checkEvents(events, proposed, EventCheckPhase.Commit);
+        added.push(...events.filter(item => item !== checked));
+        return checked;
+    }
+
+    // Combat assignment is a query. An effect can replace it with an ordinary action.
+    resolveQuery<T extends GameEvent>(propose: () => T | undefined, queryType: abstract new (...args: never[]) => T,
+        finish: (result?: T) => void) {
+        const previous = this.commitPending;
+        this.commitPending = true;
+        const added: GameEvent[] = [];
+        this.effects.resolveReplacements(propose, event => this.checkSubstitute(event, added), result => {
+            this.commitPending = previous;
+            const query = result instanceof queryType ? result : undefined;
+            this.replaceBatch(added, () => {}, () => {
+                if (result && !query) added.unshift(result);
+                if (!added.length) return finish(query);
+                this.commitPrepared(added, (performed, _, captured) => {
+                    this.notifySimultaneous(performed, captured);
+                    finish(query);
+                }, undefined, true);
+            });
+        });
+    }
+
+    private replaceBatch(events: GameEvent[], replaced: (original: GameEvent, result?: GameEvent) => void, finish: () => void) {
+        const previous = this.commitPending;
+        const pending = [...events];
+        const tapping = new Set<CardObject>();
+        const eligible = (event: GameEvent) => {
+            if (event.type !== GameEventType.TapCard) return true;
+            const { permanent } = event as GameEvent_TapCard;
+            return !permanent.retired && !permanent.tapped && !tapping.has(permanent);
         };
-        next(0);
+        const next = () => {
+            // CR 101.4, 616.1f: A chosen effect can enable replacements for other
+            // simultaneous events. Commit the results in the original batch order.
+            const candidates = pending.filter(eligible).map(original => ({ original, player: this.effects.replacementPlayer(original) }));
+            const order = this.choices.turnOrder();
+            const first = candidates.filter(option => option.player)
+                .sort((a, b) => order.indexOf(a.player) - order.indexOf(b.player))[0];
+            if (!first) {
+                this.commitPending = previous;
+                return finish();
+            }
+            this.commitPending = true;
+            const { original } = first;
+            pending.splice(pending.indexOf(original), 1);
+            const added: GameEvent[] = [];
+            this.effects.resolveReplacements(() => eligible(original) ? original : undefined,
+                event => this.checkSubstitute(event, added), result => {
+                    if (result?.type === GameEventType.TapCard) tapping.add((result as GameEvent_TapCard).permanent);
+                    if (original !== result || added.length) {
+                        events.splice(events.indexOf(original), 1, ...(result ? [result] : []), ...added);
+                        pending.push(...added);
+                        replaced(original, result);
+                    }
+                    next();
+                });
+        };
+        next();
     }
 
     private orderZoneEntries(records: readonly GameRecord[], finish: () => void) {

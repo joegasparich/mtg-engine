@@ -398,7 +398,7 @@ export class CombatManager {
                         check.defender = defending;
                     if (check.recipients.length || check.defender) return check;
                 };
-                gameEventManager.replacements.resolve(propose, () => source.controller, check => {
+                gameEventManager.resolveQuery(propose, GameEvent_CheckCombatDamageAssignment, check => {
                     if (check) {
                         const recipients: DamageRecipient[] = [...check.recipients];
                         if (check.defender) recipients.push(check.defender);

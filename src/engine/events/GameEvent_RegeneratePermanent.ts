@@ -7,7 +7,7 @@ import { GameEvent_TapCard } from "./GameEvent_TapCard";
 export class GameEvent_RegeneratePermanent extends GameEvent {
     type = GameEventType.RegeneratePermanent;
 
-    constructor(readonly permanent: Permanent, private readonly consumeShield: () => void) {
+    constructor(readonly permanent: Permanent) {
         super();
         this.label = `Permanent ${permanent.logName} regenerated`;
     }
@@ -26,7 +26,6 @@ export class GameEvent_RegeneratePermanent extends GameEvent {
         // 701.19a and 506.4: Clear damage, tap, and remove it from combat as the replacement.
         this.permanent.damageTaken = 0;
         CombatManager.removeFromCombat(this.permanent);
-        this.consumeShield();
         return true;
     }
 }

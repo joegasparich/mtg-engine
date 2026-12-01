@@ -2,7 +2,8 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import Card,{ CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
-import { ReplacementResult } from "@engine/effects/ReplacementEffects";
+import { makeAbility } from "@engine/abilities";
+import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
 import { DamagePreventionKind } from "@engine/effects/DamagePrevention";
 import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
@@ -1047,10 +1048,11 @@ test("skipping a regular turn untaps only the chosen Time Vault and emits no tur
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
     expect(starts).toEqual([]);
     expect(opponent.lastTurnStartedAt).toBe(-1);
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected a replacement choice");
+    expect(choice.options).toEqual([`Untap ${first.logName}`, `Untap ${second.logName}`]);
+    choice.submit(opponent, 1);
     game.pendingOptionalChoice.submit(opponent, OptionalDecision.Accept);
-    const choice = game.pendingResolutionChoice;
-    expect(choice.options).toEqual([first, second]);
-    choice.submit(opponent, [second]);
     expect([first.tapped, second.tapped]).toEqual([true, false]);
     expect(starts).toEqual([player]);
     expect(game.turnNumber).toBe(1);
@@ -1172,7 +1174,7 @@ describe("Illusionary Mask", () => {
         const bolt = inHand("Lightning Bolt", opponent);
         expect(creature.faceDown).toBe(true);
         if (action === "tap") gameEventManager.addEvent(new GameEvent_TapCard(creature));
-        if (action === "regenerate") gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature, () => {}));
+        if (action === "regenerate") gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature));
         if (action === "deal damage") gameEventManager.addEvent(new GameEvent_DealDamage(creature, opponent, 1));
         if (action === "receive damage") gameEventManager.addEvent(new GameEvent_DealDamage(bolt, creature, 2));
         expect(creature.faceDown).toBe(false);
@@ -1190,10 +1192,8 @@ describe("Illusionary Mask", () => {
         };
         gameEventManager.onCheck(preventTap);
         try {
-            const consumeShield = vi.fn();
             creature.damageTaken = 1;
-            gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature, consumeShield));
-            expect(consumeShield).toHaveBeenCalledOnce();
+            gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature));
             expect(creature.damageTaken).toBe(0);
             expect(creature.tapped).toBe(false);
             expect(creature.faceDown).toBe(true);
@@ -1206,10 +1206,11 @@ describe("Illusionary Mask", () => {
         gameEventManager.records.onBatch(records => {
             if (records.some(record => record.type === GameRecordType.BecomesTapped && record.permanent === creature)) tapped();
         });
-        gameEventManager.replacements.register({
-            label: "Skip this tap",
-            matches: event => event instanceof GameEvent_TapCard && event.permanent === creature,
-            apply: () => ReplacementResult.Omit,
+        gameEventManager.effects.startContinuous(makeAbility({ parts: {} }, creature), {
+            kind: ContinuousEffectKind.EventCheck, playerOrdered: check => {
+                if (check.event instanceof GameEvent_TapCard && check.event.permanent === creature)
+                    check.replace(undefined, { player, label: "Skip this tap" });
+            },
         });
         const tap = new GameEvent_TapCard(creature);
         expect(gameEventManager.checkEvent(tap)).toBe(true);
@@ -1232,10 +1233,11 @@ describe("Illusionary Mask", () => {
         const attacker = maskedCreature("Air Elemental");
         CombatManager.attackingCreatures.set(attacker, opponent);
         CombatManager.confirmBlocks();
-        gameEventManager.replacements.register({
-            label: "Skip face-down assignment",
-            matches: event => event instanceof GameEvent_CheckCombatDamageAssignment && event.source === attacker && attacker.faceDown,
-            apply: () => ReplacementResult.Omit,
+        gameEventManager.effects.startContinuous(makeAbility({ parts: {} }, attacker), {
+            kind: ContinuousEffectKind.EventCheck, playerOrdered: check => {
+                if (check.event instanceof GameEvent_CheckCombatDamageAssignment && check.event.source === attacker && attacker.faceDown)
+                    check.replace(undefined, { player, label: "Skip face-down assignment" });
+            },
         });
         CombatManager.assignCombatDamage();
         const choice = game.pendingReplacementChoice;

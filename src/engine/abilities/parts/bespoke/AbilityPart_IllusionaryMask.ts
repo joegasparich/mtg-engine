@@ -4,7 +4,6 @@ import { DamageReplacementKind } from "@engine/effects/DamagePrevention";
 import { GameEvent_CheckCombatDamageAssignment } from "@engine/events/GameEvent_CombatDamageChoice";
 import { GameEvent_TapCard } from "@engine/events/GameEvent_TapCard";
 import { CardChoicePresentation,CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
-import { ReplacementResult } from "@engine/effects/ReplacementEffects";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
@@ -54,13 +53,12 @@ export class AbilityPart_IllusionaryMask extends AbilityPart_Effect {
             permanent.faceDown = false;
         };
         const label = `Turn ${permanent.displayName} face up`;
-        const stopActions = gameEventManager.replacements.register({
-            label,
-            matches: event => (event instanceof GameEvent_TapCard && event.permanent === permanent)
-                || (event instanceof GameEvent_CheckCombatDamageAssignment && event.source === permanent),
-            apply: () => {
-                turnFaceUp();
-                return ReplacementResult.Continue;
+        const stopActions = gameEventManager.effects.startContinuous(this.ability, {
+            kind: ContinuousEffectKind.EventCheck, playerOrdered: check => {
+                const { event } = check;
+                if ((event instanceof GameEvent_TapCard && event.permanent === permanent)
+                    || (event instanceof GameEvent_CheckCombatDamageAssignment && event.source === permanent))
+                    check.replace(event, { player: permanent.controller, label, onApply: turnFaceUp });
             },
         });
         const stopDamage = gameEventManager.effects.startContinuous(this.ability, { kind: ContinuousEffectKind.DamageEffect, rule: {

@@ -1,6 +1,6 @@
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { GameEvent_AddExtraTurn,GameEvent_Advance,GameEvent_BeginTurn,GameEvent_ChangeCardZone,GameEvent_DrawCard,GameEvent_GainLife,GameEvent_GoToNextPhase,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepEnd,GameEvent_StepStart } from "@engine/events";
-import gameEventManager,{ type EventCheck,GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { StackAbility } from "@engine/GameObject";
@@ -136,22 +136,20 @@ test("actions from consecutive skipped turns occur in the first turn actually ta
             return false;
         }
     }
-    const skip = (check: EventCheck) => {
-        for (const event of check.events) {
-            if (event instanceof GameEvent_BeginTurn && event.player !== third)
-                check.replace(event, new SkipTurn(event));
-        }
-    };
+    const stop = gameEventManager.onCheck({ playerOrdered: check => {
+        const event = check.event;
+        if (event instanceof GameEvent_BeginTurn && event.player !== third)
+            check.replace(new SkipTurn(event), { player: event.player, label: "Skip turn" });
+    } });
     const activeDuringGain: Player[] = [];
     gameEventManager.records.on(GameRecordType.LifeGained, () => activeDuringGain.push(game.currentTurnPlayer()));
     const steps: Player[] = [];
     gameEventManager.onGamePerformed(GameEventType.StepStart, (event: GameEvent_StepStart) => steps.push(event.player));
 
-    gameEventManager.onCheck(skip);
     try {
         startTestGame({ openingHandSize: 0 });
     } finally {
-        gameEventManager.offCheck(skip);
+        stop();
     }
     expect(activeDuringGain).toEqual([third, third]);
     expect(gameEventManager.records.thisTurn(GameRecordType.LifeGained).map(record => record.player)).toEqual([player, second]);

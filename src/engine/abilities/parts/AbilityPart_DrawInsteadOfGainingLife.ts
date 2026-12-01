@@ -9,13 +9,11 @@ export class AbilityPart_DrawInsteadOfGainingLife extends AbilityPart_Continuous
     protected getContinuousEffect(): ContinuousEffect {
         return {
             kind: ContinuousEffectKind.EventCheck,
-            beforeCommit: true,
-            check: check => {
-                // CR 614.6: Once replaced, the gain no longer exists for another copy to replace.
-                for (const event of check.events) {
-                    if (event instanceof GameEvent_GainLife && event.canGainLife && event.player === this.ability.source.controller)
-                        check.replace(event, new GameEvent_DrawCards(event.player, event.amount));
-                }
+            playerOrdered: check => {
+                const event = check.event;
+                if (event instanceof GameEvent_GainLife && event.canGainLife && event.player === this.ability.source.controller)
+                    check.replace(new GameEvent_DrawCards(event.player, event.amount),
+                        { player: event.player, label: `Draw ${event.amount} cards with ${this.ability.source.logName}` });
             },
         };
     }
