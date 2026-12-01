@@ -1,17 +1,21 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { DiscardCause,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { CombatManager } from "@engine/CombatManager";
+import { CounterKind,CounterOperation } from "@engine/Counters";
+import { replaceRulesWord } from "@engine/effects/TextChanges";
+import { DiscardCause,GameEvent_ActivateAbility,GameEvent_ChangeCounters,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
-import gameEventManager from "@engine/events/GameEventManager";
+import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
-import { Keyword } from "~/defs";
+import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,stockLibrary,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { BasicLandType,Keyword,type CardColour,cardColours,CardType } from "~/defs";
 import { cardData } from "~/index";
+import { WordKind } from "~/rulesWords";
 
 let player: Player;
 let opponent: Player;
@@ -457,4 +461,280 @@ test("Library of Leng can redirect a random discard but never a cost", () => {
     gameEventManager.addEvent(new GameEvent_DiscardCard(player, remaining, DiscardCause.Cost));
     expect(game.hasPendingResolutionChoice).toBe(false);
     expect(player.graveyard.objects.at(-1).card).toBe(remaining.card);
+});
+
+test("Clockwork Beast loses one counter for attacking or blocking, even after removal from combat", () => {
+    const attacker = permanent("Clockwork Beast");
+    const blocker = permanent("Clockwork Beast", opponent);
+    const idle = permanent("Clockwork Beast");
+    expect([attacker.power, attacker.toughness]).toEqual([7, 4]);
+    CombatManager.attackingPlayer = player;
+    CombatManager.attackingCreatures.set(attacker, opponent);
+    CombatManager.confirmAttackers();
+    CombatManager.blockingCreatures.set(blocker, new Set([attacker]));
+    CombatManager.confirmBlocks();
+    CombatManager.removeFromCombat(blocker);
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.EndOfCombat));
+    expect(game.stack.objects).toHaveLength(2);
+    passPriorityRound();
+    passPriorityRound();
+    expect([attacker.power, blocker.power, idle.power]).toEqual([6, 6, 7]);
+    CombatManager.reset();
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.EndOfCombat));
+    expect(game.stack.objects).toHaveLength(0);
+});
+
+test("Clockwork Beast pays X at activation and chooses how many counters to replace on resolution", () => {
+    const beast = permanent("Clockwork Beast");
+    const change = (operation: CounterOperation, amount: number) => gameEventManager.addEvent(
+        new GameEvent_ChangeCounters(beast, CounterKind.PlusOnePlusZero, operation, amount));
+    change(CounterOperation.Remove, 4);
+    activate(beast, 2);
+    expect(game.pendingXChoice).toBeNull();
+    stockLibrary(opponent);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    activate(beast, 2);
+    expect(game.pendingXChoice).toBeNull();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+    player.manaPool[ManaColour.Colourless] = 5;
+    activate(beast, 2);
+    const first = game.pendingXChoice;
+    expect(first.max).toBe(5);
+    first.submit(player, 6);
+    first.submit(opponent, 3);
+    expect(game.pendingXChoice).toBe(first);
+    first.submit(player, null);
+    expect(beast.tapped).toBe(false);
+
+    activate(beast, 2);
+    game.pendingXChoice.submit(player, 4);
+    expect([beast.tapped, player.manaPool[ManaColour.Colourless], beast.power]).toEqual([true, 1, 3]);
+    change(CounterOperation.Put, 2);
+    passPriorityRound();
+    const count = game.pendingCounterCountChoice;
+    expect(count.max).toBe(2);
+    count.submit(player, 3);
+    expect(game.pendingCounterCountChoice).toBe(count);
+    count.submit(player, 1);
+    expect([beast.power, beast.toughness]).toEqual([6, 4]);
+    beast.tapped = false;
+    activate(beast, 2);
+    game.pendingXChoice.submit(player, 0);
+    passPriorityRound();
+    expect(game.pendingCounterCountChoice).toBeNull();
+    expect(beast.power).toBe(6);
+});
+
+test("Cyclopean Tomb changes a non-Swamp until its last mire counter is gone, even after a bounce", () => {
+    const tomb = permanent("Cyclopean Tomb");
+    const land = permanent("Taiga", opponent);
+    const swamp = permanent("Swamp");
+    player.manaPool[ManaColour.Colourless] = 2;
+    activate(tomb);
+    expect(game.pendingTargeter).toBeNull();
+    game.currentStepIndex = StepIndex.Upkeep;
+    activate(tomb);
+    game.pendingTargeter.onTargeted([swamp]);
+    expect(tomb.tapped).toBe(false);
+    game.pendingTargeter.onTargeted([land]);
+    expect([tomb.tapped, player.manaPool[ManaColour.Colourless]]).toEqual([true, 0]);
+    moveTestCard(tomb, player.hand);
+    passPriorityRound();
+    expect(land.subtypes).toEqual([BasicLandType.Swamp]);
+    expect(land.abilities.map(a => a.activateString)).toEqual([expect.stringContaining("{B}")]);
+    const change = (operation: CounterOperation) => gameEventManager.addEvent(
+        new GameEvent_ChangeCounters(land, CounterKind.Mire, operation, 1));
+    change(CounterOperation.Put);
+    change(CounterOperation.Remove);
+    expect(land.subtypes).toEqual([BasicLandType.Swamp]);
+    change(CounterOperation.Remove);
+    change(CounterOperation.Put);
+    expect(land.subtypes).toEqual([BasicLandType.Mountain, BasicLandType.Forest]);
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(0);
+});
+
+test("Cyclopean Tomb uses its changed land-type word for both targeting and resolution", () => {
+    const tomb = permanent("Cyclopean Tomb");
+    const swamp = permanent("Swamp");
+    const island = permanent("Island");
+    const end = gameEventManager.effects.layers.register({ select: () => [tomb],
+        changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: BasicLandType.Island })] });
+    game.currentStepIndex = StepIndex.Upkeep;
+    player.manaPool[ManaColour.Colourless] = 2;
+    activate(tomb);
+    expect(game.pendingTargeter.validateTargets([island])).toBe(false);
+    game.pendingTargeter.onTargeted([swamp]);
+    end();
+    passPriorityRound();
+    expect(swamp.subtypes).toEqual([BasicLandType.Island]);
+    expect(swamp.counters.get(CounterKind.Mire)).toBe(1);
+});
+
+test("Cyclopean Tomb's last controller clears one marked land per upkeep for the rest of the game", () => {
+    const tomb = permanent("Cyclopean Tomb");
+    const other = permanent("Cyclopean Tomb");
+    const forest = permanent("Forest");
+    const island = permanent("Island", opponent);
+    const mountain = permanent("Mountain");
+    game.currentStepIndex = StepIndex.Upkeep;
+    const mark = (source: Permanent, land: Permanent) => {
+        source.tapped = false;
+        player.manaPool[ManaColour.Colourless] = 2;
+        activate(source);
+        game.pendingTargeter.onTargeted([land]);
+        passPriorityRound();
+    };
+    mark(tomb, forest);
+    mark(tomb, island);
+    mark(other, mountain);
+    gameEventManager.addEvent(new GameEvent_ChangeCounters(forest, CounterKind.Mire, CounterOperation.Put, 2));
+    tomb.controller = opponent;
+    moveTestCard(tomb, player.graveyard);
+    passPriorityRound();
+    expect(forest.subtypes).toEqual([BasicLandType.Swamp]);
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(0);
+    const upkeep = () => {
+        gameEventManager.addEvent(new GameEvent_StepStart(opponent, StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+    };
+    upkeep();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.player).toBe(opponent);
+    expect(new Set(choice.options)).toEqual(new Set([island, forest]));
+    choice.submit(opponent, [forest]);
+    expect(forest.counters.has(CounterKind.Mire)).toBe(false);
+    expect(forest.subtypes).toEqual([BasicLandType.Forest]);
+    gameEventManager.addEvent(new GameEvent_ChangeCounters(forest, CounterKind.Mire, CounterOperation.Put, 1));
+    upkeep();
+    expect(island.subtypes).toEqual([BasicLandType.Island]);
+    upkeep();
+    expect([forest, mountain].map(land => land.counters.get(CounterKind.Mire))).toEqual([1, 1]);
+});
+
+test("a prevented mire counter placement cannot mark a land for later cleanup", () => {
+    game.currentStepIndex = StepIndex.Upkeep;
+    const tomb = permanent("Cyclopean Tomb");
+    const land = permanent("Forest");
+    const prevent = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_ChangeCounters
+        && event.kind === CounterKind.Mire && event.operation === CounterOperation.Put);
+    player.manaPool[ManaColour.Colourless] = 2;
+    activate(tomb);
+    game.pendingTargeter.onTargeted([land]);
+    gameEventManager.onCheck(prevent);
+    try { passPriorityRound(); }
+    finally { gameEventManager.offCheck(prevent); }
+    expect(land.subtypes).toEqual([BasicLandType.Forest]);
+    gameEventManager.addEvent(new GameEvent_ChangeCounters(land, CounterKind.Mire, CounterOperation.Put, 1));
+    moveTestCard(tomb, player.graveyard);
+    passPriorityRound();
+    gameEventManager.addEvent(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    expect(land.counters.get(CounterKind.Mire)).toBe(1);
+    expect(land.subtypes).toEqual([BasicLandType.Forest]);
+});
+
+describe("Black Lotus", () => {
+    const lotus = cardData.find(card => card.name === "Black Lotus");
+
+    test.each(cardColours)("casts for zero and can immediately tap and sacrifice for three %s mana", colour => {
+        const card = addTestCard(lotus, player, player.hand);
+        const [cast] = playerActionManager.getCardActions(card, player);
+        cast.perform(player);
+        passPriorityRound();
+        const [artifact] = player.battlefield.objects;
+        expect(artifact).toMatchObject({ card: card.card, types: [CardType.Artifact], tapped: false });
+        const [activate] = playerActionManager.getCardActions(artifact, player);
+        activate.perform(player);
+
+        expect(artifact.tapped).toBe(true);
+        expect(player.graveyard.objects.map(object => object.card)).toEqual([card.card]);
+        expect(game.stack.objects).toHaveLength(0);
+        const choice = game.pendingColourChoice;
+        expect(choice.player).toBe(player);
+        choice.submit(opponent, colour);
+        choice.submit(player, "C" as CardColour);
+        expect(game.pendingColourChoice).toBe(choice);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+
+        choice.submit(player, colour);
+        choice.submit(player, colour);
+        expect(game.pendingColourChoice).toBeNull();
+        expect(player.manaPool[ManaColour[colour]]).toBe(3);
+        expect(player.manaPool.reduce((total, amount) => total + amount, 0)).toBe(3);
+    });
+
+    test("the controller chooses and spends the mana while the sacrificed card goes to its owner", () => {
+        const artifact = addTestCard(lotus, opponent, player.battlefield);
+        artifact.controller = player;
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
+        expect(playerActionManager.getCardActions(bears, player)).toHaveLength(0);
+        artifact.tapped = true;
+        expect(playerActionManager.getCardActions(artifact, player)).toHaveLength(0);
+        artifact.tapped = false;
+        playerActionManager.getCardActions(artifact, player)[0].perform(player);
+        expect(game.pendingColourChoice.player).toBe(player);
+        game.pendingColourChoice.submit(player, "G");
+        expect(opponent.graveyard.objects.map(object => object.card)).toEqual([artifact.card]);
+        expect(opponent.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        playerActionManager.getCardActions(bears, player)[0].perform(player);
+        expect(player.manaPool[ManaColour.G]).toBe(1);
+        passPriorityRound();
+        expect(player.battlefield.objects.map(object => object.card)).toEqual([bears.card]);
+    });
+
+    test("a prohibited sacrifice leaves Lotus untapped and produces no mana", () => {
+        const artifact = addTestCard(lotus, player, player.battlefield);
+        const preventSacrifice = (check: EventCheck) => check.removeWhere(event =>
+            event instanceof GameEvent_SacrificePermanent && event.permanent === artifact);
+        gameEventManager.onCheck(preventSacrifice);
+        try {
+            expect(playerActionManager.getCardActions(artifact, player)).toHaveLength(0);
+            gameEventManager.addEvent(new GameEvent_ActivateAbility(player, artifact, artifact.abilities[0]));
+            expect(artifact.tapped).toBe(false);
+            expect(artifact.zone).toBe(player.battlefield);
+            expect(game.pendingColourChoice).toBeNull();
+            expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        } finally {
+            gameEventManager.offCheck(preventSacrifice);
+        }
+    });
+});
+
+describe("Celestial Prism", () => {
+    const prism = cardData.find(card => card.name === "Celestial Prism");
+
+    test("casts for three generic mana", () => {
+        const card = addTestCard(prism, player, player.hand);
+        player.manaPool[ManaColour.Colourless] = 2;
+        expect(playerActionManager.getCardActions(card, player)).toHaveLength(0);
+        player.manaPool[ManaColour.G] = 1;
+        playerActionManager.getCardActions(card, player)[0].perform(player);
+        passPriorityRound();
+        expect(player.battlefield.objects[0]).toMatchObject({ card: card.card, types: [CardType.Artifact], tapped: false });
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+    });
+
+    test.each(cardColours)("pays two and taps to add one %s mana", colour => {
+        const artifact = addTestCard(prism, player, player.battlefield);
+        player.manaPool[ManaColour.U] = 1;
+        expect(playerActionManager.getCardActions(artifact, player)).toHaveLength(0);
+        player.manaPool[ManaColour.R] = 1;
+        playerActionManager.getCardActions(artifact, player)[0].perform(player);
+
+        expect(artifact.tapped).toBe(true);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(game.pendingColourChoice.player).toBe(player);
+        game.pendingColourChoice.submit(player, colour);
+        expect(player.manaPool[ManaColour[colour]]).toBe(1);
+        expect(player.manaPool.reduce((sum, amount) => sum + amount, 0)).toBe(1);
+        expect(artifact.zone).toBe(player.battlefield);
+
+        player.manaPool[ManaColour.Colourless] = 2;
+        expect(playerActionManager.getCardActions(artifact, player)).toHaveLength(0);
+    });
 });

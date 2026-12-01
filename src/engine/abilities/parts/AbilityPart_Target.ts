@@ -6,7 +6,7 @@ import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { selectPlayers } from "@engine/abilities/PlayerSelection";
 import { getSelectionZones } from "@engine/abilities/ZoneSelection";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
-import { type AnnouncedNumberChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { CardObject,Spell } from "@engine/GameObject";
@@ -117,14 +117,8 @@ export class AbilityPart_Target extends AbilityPart {
             choose(0);
             return;
         }
-        const currentGame = game;
-        const choice: AnnouncedNumberChoice = {
-            kind: ResolutionChoiceKind.TargetCount, player, sourceName: source.name, required, max,
-            submit: (actor, count) => currentGame.submitResolutionChoice(choice, actor,
-                () => count === null ? !required : Number.isSafeInteger(count) && count >= 0 && count <= max && canPayForCount(count),
-                () => { if (count !== null) choose(count); }),
-        };
-        currentGame.openResolutionChoice(choice);
+        game.requestNumberChoice({ kind: ResolutionChoiceKind.TargetCount, player, sourceName: source.name, required, max },
+            choose, canPayForCount);
     }
 
     hasLegalTargets(instruction?: PlayInstruction): boolean {

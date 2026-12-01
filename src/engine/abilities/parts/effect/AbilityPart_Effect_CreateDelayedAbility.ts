@@ -6,9 +6,10 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 @RegisterAbilityPart
 export class AbilityPart_Effect_CreateDelayedAbility extends AbilityPart_Effect {
     delayedAbility: AbilityDef;
+    recurring = false;
     passValues?: readonly string[];
 
     perform() {
-        createDelayedAbility(this.ability, this.delayedAbility, this.passValues);
+        createDelayedAbility(this.ability, this.delayedAbility, this.passValues, this.recurring);
     }
 }

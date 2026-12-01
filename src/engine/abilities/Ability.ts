@@ -166,11 +166,15 @@ export class Ability {
         return this.activationParts.some(part => part instanceof AbilityPart_Activate_Sacrifice);
     }
 
-    activationManaCost(action = ManaCostAction.ActivateAbility) {
+    get variableManaSymbols() {
+        return this.activationParts.reduce((sum, part) => sum + part.variableManaSymbols, 0);
+    }
+
+    activationManaCost(action = ManaCostAction.ActivateAbility, x = 0) {
         const total: ManaCost = [0, 0, 0, 0, 0, 0, 0];
         for (const part of this.activationParts)
             part.addManaCost?.(total);
-        return GameEvent_CheckManaCost.total(action, this.source, total);
+        return GameEvent_CheckManaCost.total(action, this.source, ManaUtility.withX(total, this.variableManaSymbols, x));
     }
 
     meetsConditions(): boolean {
@@ -189,22 +193,24 @@ export class Ability {
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment): boolean {
+    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0): boolean {
+        if (!Number.isSafeInteger(x) || x < 0 || (x !== 0 && !this.variableManaSymbols)) return false;
+        const cost = this.activationManaCost(action, x);
+        if (!Number.isSafeInteger(ManaUtility.getManaValue(cost))) return false;
         if (selected) {
             const player = this.controller ?? this.activator;
-            const cost = this.activationManaCost(action);
             if (!ManaPaymentSelection.forAutoPay(player, this.reservedManaSource).validate(cost, selected)) return false;
             return playerActionManager.paySelectedMana(player, cost, selected, () => this.activationParts.every(part => part.payCost()));
         }
         if (spend) {
             const pool = (this.controller ?? this.activator).manaPool;
-            if (!ManaUtility.isExactPayment(this.activationManaCost(action), pool, spend) || !this.activationParts.every(part => part.payCost()))
+            if (!ManaUtility.isExactPayment(cost, pool, spend) || !this.activationParts.every(part => part.payCost()))
                 return false;
             spend.forEach((n, i) => { pool[i] -= n; });
             return true;
         }
         // 602.2b and 601.2g–h: Produce mana before paying costs and spend it only if the other costs are paid.
-        return playerActionManager.payManaCost(this.activationManaCost(action), this.controller ?? this.activator,
+        return playerActionManager.payManaCost(cost, this.controller ?? this.activator,
             () => this.activationParts.every(part => part.payCost()), this.reservedManaSource);
     }
 

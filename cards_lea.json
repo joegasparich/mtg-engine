@@ -4545,6 +4545,34 @@
         ]
     },
     {
+        "name": "Clockwork Beast",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/7/27f916a2-0ace-44b5-99dc-72979af34db9.jpg",
+        "artist": "Drew Tucker",
+        "types": ["Artifact", "Creature"],
+        "subtypes": ["Beast"],
+        "cost": "{6}",
+        "power": 0,
+        "toughness": 4,
+        "abilities": [
+            { "rulesText": "This creature enters with seven +1/+0 counters on it.", "parts": {
+                "AbilityPart_EntersWithCounters": { "kind": "+1/+0", "amount": 7 }
+            } },
+            { "rulesText": "At end of combat, if this creature attacked or blocked this combat, remove a +1/+0 counter from it.", "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "EndOfCombat" },
+                "AbilityPart_AttackedOrBlockedThisCombat": {},
+                "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+0", "operation": "Remove" }
+            } },
+            { "rulesText": "{X}, {T}: Put up to X +1/+0 counters on this creature. This ability can't cause the total number of +1/+0 counters on this creature to be greater than seven. Activate only during your upkeep.",
+              "activateString": "{X}, {T}: Put up to X +1/+0 counters on Clockwork Beast", "parts": {
+                "AbilityPart_Activate_DuringSteps": { "steps": ["Upkeep"], "turn": "Yours" },
+                "AbilityPart_Activate_Mana": { "cost": "{X}" },
+                "AbilityPart_Activate_Tap": {},
+                "AbilityPart_ChooseCounterAmount": { "recipient": "THIS", "kind": "+1/+0", "upTo": "X", "maxTotal": 7, "saveAs": "COUNT", "outSignal": "CHOSEN" },
+                "AbilityPart_Effect_ChangeCounters": { "inSignal": "CHOSEN", "recipient": "THIS", "kind": "+1/+0", "amount": "COUNT" }
+            } }
+        ]
+    },
+    {
         "name": "Conservator",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/7/c7824e2a-4eff-4f72-9216-0db30a4f4252.jpg",
         "artist": "Amy Weber",
@@ -4593,6 +4621,30 @@
                     "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
                 }
             }
+        ]
+    },
+    {
+        "name": "Cyclopean Tomb",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/9/894c5cf2-8ae2-427a-bcbc-67df0bdfee9d.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            { "rulesText": "{2}, {T}: Put a mire counter on target non-{land:Swamp} land. That land is {land:Swamp:article} for as long as it has a mire counter on it. Activate only during your upkeep.",
+              "activateString": "{2}, {T}: Put a mire counter on target non-{land:Swamp} land", "parts": {
+                "AbilityPart_Activate_DuringSteps": { "steps": ["Upkeep"], "turn": "Yours" },
+                "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                "AbilityPart_Activate_Tap": {},
+                "AbilityPart_Target": { "zone": "battlefield", "saveAs": "LAND", "predicate": { "cardType": "Land", "noneOf": [{ "cardSubtype": "Swamp" }] } },
+                "AbilityPart_CyclopeanTomb": {}
+            } },
+            { "rulesText": "When this artifact is put into a graveyard from the battlefield, at the beginning of each of your upkeeps for the rest of the game, remove all mire counters from a land that a mire counter was put onto with this artifact but that a mire counter has not been removed from with this artifact.", "parts": {
+                "AbilityPart_Trigger_Dies": {},
+                "AbilityPart_Effect_CreateDelayedAbility": { "recurring": true, "delayedAbility": { "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "CONTROLLER" },
+                    "AbilityPart_CyclopeanTomb": {}
+                } } }
+            } }
         ]
     },
     {

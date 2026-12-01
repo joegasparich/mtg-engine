@@ -4,6 +4,7 @@ import { AbilityPart } from "../AbilityPart";
 export abstract class AbilityPart_Activate extends AbilityPart {
     outSignal = "default";
 
+    get variableManaSymbols() { return 0; }
     addManaCost?(total: ManaCost): void;
 
     canActivate(): boolean {

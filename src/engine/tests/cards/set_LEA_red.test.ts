@@ -77,8 +77,8 @@ describe("Disintegrate", () => {
         caster.manaPool[ManaColour.R] = 1;
         caster.manaPool[ManaColour.G] = 3;
         new PlayerActions.PlayCard(inHand("Disintegrate")).perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(3);
-        game.pendingSpellXChoice.submit(caster, 3);
+        expect(game.pendingXChoice.max).toBe(3);
+        game.pendingXChoice.submit(caster, 3);
         expect(game.pendingTargeter.validateTargets([permanent("Mountain")])).toBe(false);
         game.pendingTargeter.onTargeted([opponent]);
         passPriorityRound();
@@ -337,8 +337,8 @@ describe("Earthquake", () => {
         caster.manaPool[ManaColour.R] = 1;
         caster.manaPool[ManaColour.G] = 2;
         new PlayerActions.PlayCard(inHand("Earthquake")).perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(2);
-        game.pendingSpellXChoice.submit(caster, 2);
+        expect(game.pendingXChoice.max).toBe(2);
+        game.pendingXChoice.submit(caster, 2);
         expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
         expect(game.stack.spellCast(opponent, inHand("Jump", opponent), [jumping])).toBe(true);
         passPriorityRound();
@@ -366,7 +366,7 @@ describe("Fireball", () => {
         const mountain = permanent("Mountain");
         caster.manaPool[ManaColour.G] = 7;
         new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
-        game.pendingSpellXChoice.submit(caster, 5);
+        game.pendingXChoice.submit(caster, 5);
         const counts = game.pendingTargetCountChoice;
         expect(counts.max).toBe(3);
         counts.submit(caster, 4);
@@ -401,7 +401,7 @@ describe("Fireball", () => {
         caster.manaPool[ManaColour.R] = 4;
         const fireball = inHand("Fireball");
         new PlayerActions.PlayCard(fireball).perform(caster);
-        game.pendingSpellXChoice.submit(caster, 3);
+        game.pendingXChoice.submit(caster, 3);
         game.pendingTargetCountChoice.submit(caster, 0);
         expect(caster.manaPool[ManaColour.R]).toBe(0);
         expect(game.stack.objects[0]).toMatchObject({ chosenX: 3, targets: [] });
@@ -413,7 +413,7 @@ describe("Fireball", () => {
     test.each([0, 1])("two targets with X of %i take no damage", x => {
         caster.manaPool[ManaColour.R] = x + 2;
         new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
-        game.pendingSpellXChoice.submit(caster, x);
+        game.pendingXChoice.submit(caster, x);
         game.pendingTargetCountChoice.submit(caster, 2);
         game.pendingTargeter.onTargeted([caster, opponent]);
         expect(caster.manaPool[ManaColour.R]).toBe(0);
@@ -424,7 +424,7 @@ describe("Fireball", () => {
     test("one target takes all of X at the base cost", () => {
         caster.manaPool[ManaColour.R] = 4;
         new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
-        game.pendingSpellXChoice.submit(caster, 3);
+        game.pendingXChoice.submit(caster, 3);
         expect(game.pendingTargetCountChoice.max).toBe(1);
         game.pendingTargetCountChoice.submit(caster, 1);
         game.pendingTargeter.onTargeted([opponent]);
@@ -1157,8 +1157,8 @@ describe("Rock Hydra", () => {
         caster.manaPool[ManaColour.R] = 2;
         caster.manaPool[ManaColour.Colourless] = x;
         new PlayerActions.PlayCard(card).perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(x);
-        game.pendingSpellXChoice.submit(caster, x);
+        expect(game.pendingXChoice.max).toBe(x);
+        game.pendingXChoice.submit(caster, x);
         passPriorityRound();
         expect(caster.manaPool.every(amount => amount === 0)).toBe(true);
         return caster.battlefield.objects.find(object => object.card === card.card);
@@ -1568,7 +1568,7 @@ describe("Mana Flare and Manabarbs", () => {
         permanent("Mountain");
         permanent("Mountain");
         new PlayerActions.PlayCard(inHand("Fireball")).perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(3);
+        expect(game.pendingXChoice.max).toBe(3);
     });
 
     test("Manabarbs also damages its controller, and a departed Flare stops adding mana", () => {

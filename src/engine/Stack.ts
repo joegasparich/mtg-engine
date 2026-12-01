@@ -96,8 +96,10 @@ export class Stack extends Zone<Spell | StackAbility> {
         return cast;
     }
 
-    abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[]) {
-        this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, { ACTIVATED_ABILITY: [ability] }, targets));
+    abilityActivated(caster: Player, ability: Ability, targets: readonly ActionTarget[], chosenX = 0) {
+        const inputs: Ability["slate"] = { ACTIVATED_ABILITY: [ability] };
+        if (ability.variableManaSymbols) inputs.X = [chosenX];
+        this.onEnter(new StackAbility(caster, ability.source, ability, ability.activationSignal, inputs, targets));
     }
 
     abilityTriggered(controller: Player, ability: Ability, signal: string, inputs: Ability["slate"] = {}) {

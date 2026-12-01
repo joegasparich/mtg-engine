@@ -129,15 +129,15 @@ test("announces the mode before X and preserves each spell's mode until it resol
     expect(game.stack.spellCast(player, first, [], 0, 2)).toBe(false);
 
     new PlayerActions.PlayCard(first).perform(player);
-    expect(game.pendingSpellXChoice).toBeNull();
+    expect(game.pendingXChoice).toBeNull();
     game.pendingSpellModeChoice.submit(player, 1);
     expect(game.pendingTargeter).toBeNull();
-    game.pendingSpellXChoice.submit(player, 1);
+    game.pendingXChoice.submit(player, 1);
     game.pendingTargeter.onTargeted([other]);
 
     new PlayerActions.PlayCard(second).perform(player);
     game.pendingSpellModeChoice.submit(player, 0);
-    game.pendingSpellXChoice.submit(player, 0);
+    game.pendingXChoice.submit(player, 0);
     expect(game.pendingTargeter).toBeNull();
     expect(game.stack.objects).toMatchObject([
         { card: first.card, chosenMode: 1, chosenX: 1, targets: [other] },
@@ -159,17 +159,17 @@ test("announces a safe affordable X, with cancellation before mana is paid", () 
     player.manaPool[ManaColour.R] = 5;
     const action = new PlayerActions.PlayCard(spell);
     action.perform(player);
-    expect(game.pendingSpellXChoice).toBeNull();
+    expect(game.pendingXChoice).toBeNull();
     expect(playerActionManager.getCardActions(spell, player)).toEqual([]);
 
     player.manaPool[ManaColour.U] = 1;
     action.perform(player);
-    const first = game.pendingSpellXChoice;
+    const first = game.pendingXChoice;
     expect(first.max).toBe(2);
     first.submit(other, 2);
     for (const invalid of [-1, 1.5, 3, Infinity, NaN])
         first.submit(player, invalid);
-    expect(game.pendingSpellXChoice).toBe(first);
+    expect(game.pendingXChoice).toBe(first);
 
     first.submit(player, null);
     expect(spell.zone).toBe(player.hand);
@@ -179,12 +179,12 @@ test("announces a safe affordable X, with cancellation before mana is paid", () 
     expect(player.manaPool[ManaColour.R]).toBe(5);
 
     action.perform(player);
-    const second = game.pendingSpellXChoice;
+    const second = game.pendingXChoice;
     first.submit(player, 2);
-    expect(game.pendingSpellXChoice).toBe(second);
+    expect(game.pendingXChoice).toBe(second);
     player.manaPool[ManaColour.R] = 4;
     second.submit(player, 2);
-    expect(game.pendingSpellXChoice).toBe(second);
+    expect(game.pendingXChoice).toBe(second);
     second.submit(player, 1);
     expect(game.stack.objects.at(-1)).toMatchObject({ card: spell.card, chosenX: 1, cost: [0, 1, 0, 0, 0, 0, 3] });
     expect(player.manaPool[ManaColour.R]).toBe(1);
@@ -202,16 +202,16 @@ test("a spending restriction applies to every X without changing the spell's man
     player.manaPool[ManaColour.G] = 4;
     const action = new PlayerActions.PlayCard(spell);
     action.perform(player);
-    expect(game.pendingSpellXChoice.max).toBe(1);
-    game.pendingSpellXChoice.submit(player, null);
+    expect(game.pendingXChoice.max).toBe(1);
+    game.pendingXChoice.submit(player, null);
 
     player.manaPool[ManaColour.R] = 6;
     action.perform(player);
-    const choice = game.pendingSpellXChoice;
+    const choice = game.pendingXChoice;
     expect(choice.max).toBe(2);
     player.manaPool[ManaColour.G] = 3;
     choice.submit(player, 2);
-    expect(game.pendingSpellXChoice).toBe(choice);
+    expect(game.pendingXChoice).toBe(choice);
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
     choice.submit(player, 2);
     expect(forest.tapped).toBe(true);
@@ -253,9 +253,9 @@ test("an X-dependent alternative must be affordable and match X before casting a
     expect(playerActionManager.getCardActions(source, player)).toHaveLength(0);
     player.manaPool[ManaColour.U] = 3;
     playerActionManager.getCardActions(source, player)[0].perform(player);
-    const choice = game.pendingSpellXChoice;
+    const choice = game.pendingXChoice;
     choice.submit(player, 1);
-    expect(game.pendingSpellXChoice).toBe(choice);
+    expect(game.pendingXChoice).toBe(choice);
     expect(game.pendingTargeter).toBeNull();
     expect(player.manaPool[ManaColour.U]).toBe(3);
     choice.submit(player, 2);
@@ -266,7 +266,7 @@ test("an X-dependent alternative must be affordable and match X before casting a
     expect(player.manaPool[ManaColour.U]).toBe(3);
 
     playerActionManager.getCardActions(source, player)[0].perform(player);
-    game.pendingSpellXChoice.submit(player, 2);
+    game.pendingXChoice.submit(player, 2);
     game.pendingTargeter.onTargeted([target]);
 
     target.cost = [0, 0, 0, 0, 1, 0, 0];
@@ -312,7 +312,7 @@ test("cancelling targets after announcing X leaves the spell and mana available"
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
     player.manaPool[ManaColour.R] = 1;
     new PlayerActions.PlayCard(spell).perform(player);
-    game.pendingSpellXChoice.submit(player, 1);
+    game.pendingXChoice.submit(player, 1);
     expect(game.pendingTargeter.validateTargets([other])).toBe(true);
     game.pendingTargeter.onCancelled();
     expect(spell.zone).toBe(player.hand);

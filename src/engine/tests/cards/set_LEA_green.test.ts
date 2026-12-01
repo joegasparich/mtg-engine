@@ -982,14 +982,14 @@ describe("Channel", () => {
         const [cast] = playerActionManager.getCardActions(quake, caster);
         const [channel] = game.getSpecialActions(caster);
         cast.perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(5);
-        game.pendingSpellXChoice.submit(caster, 2);
+        expect(game.pendingXChoice.max).toBe(5);
+        game.pendingXChoice.submit(caster, 2);
         pick(caster, channel.label);
         pick(caster, "Cancel payment");
         expect(quake.zone).toBe(caster.hand);
         expect(caster.life).toBe(5);
         cast.perform(caster);
-        game.pendingSpellXChoice.submit(caster, 2);
+        game.pendingXChoice.submit(caster, 2);
         pick(caster, channel.label);
         pick(caster, channel.label);
         pick(caster, "Continue to payment");

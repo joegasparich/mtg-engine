@@ -3,7 +3,7 @@ import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedM
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import playerActionManager,{ ActionTarget } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CastSpell,GameEvent_PlayLand } from "@engine/events";
-import { type AnnouncedNumberChoice,CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
@@ -81,22 +81,11 @@ export class PlayerAction_PlayCard extends PlayerAction {
             return;
 
         // 601.2b–c: Announce X before choosing targets.
-        const currentGame = game;
-        const choice: AnnouncedNumberChoice = {
-            kind: ResolutionChoiceKind.SpellX, required: !!this.instruction,
-            player,
-            sourceName: this.object.name,
-            max,
-            submit: (actor, x) => currentGame.submitResolutionChoice(choice, actor,
-                () => x === null ? !this.instruction : (Number.isSafeInteger(x) && x >= 0 && x <= max
-                    && playerActionManager.canPayForSpell(this.object, player, x, this.instruction)
-                    && this.object.withCastingX(x, () => this.object.getSpellTargeter(mode)?.hasLegalTargets() ?? true)),
-                () => {
-                    if (x !== null && this.canPlay(player, mode))
-                        this.chooseTargets(player, x, mode);
-                }),
-        };
-        currentGame.openResolutionChoice(choice);
+        game.requestNumberChoice({ kind: ResolutionChoiceKind.X, required: !!this.instruction,
+            player, sourceName: this.object.name, max }, x => {
+            if (this.canPlay(player, mode)) this.chooseTargets(player, x, mode);
+        }, x => playerActionManager.canPayForSpell(this.object, player, x, this.instruction)
+            && this.object.withCastingX(x, () => this.object.getSpellTargeter(mode)?.hasLegalTargets() ?? true));
     }
 
     private chooseTargets(player: Player, x: number, mode?: number) {

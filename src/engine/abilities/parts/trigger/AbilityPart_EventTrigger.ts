@@ -27,7 +27,7 @@ export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
         this.stopListening = undefined;
     }
 
-    listen(delayedController?: Player) {
+    listen(delayedController?: Player, recurring = false) {
         const { ability } = this;
         let consumed = false;
         const stop = this.subscribe(inputs => {
@@ -35,7 +35,7 @@ export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
             const trigger = TriggeredStackAbility.create(controller, ability, this.outSignal, inputs);
             return () => {
                 if (consumed) return;
-                if (delayedController) {
+                if (delayedController && !recurring) {
                     // 603.7b: Consume the one-shot registration at the specified event.
                     consumed = true;
                     stop();

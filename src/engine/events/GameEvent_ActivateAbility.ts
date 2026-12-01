@@ -1,6 +1,6 @@
 import { type ManaAmount,ManaUtility } from "@engine/mana";
 import type { SelectedManaPayment } from "@engine/SelectedManaPayment";
-import { Ability } from "@engine/abilities";
+import { type Ability,copyAbilityForResolution } from "@engine/abilities";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { Permanent } from "@engine/GameObject";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
@@ -16,6 +16,7 @@ export enum AbilityActivationTiming {
 }
 
 interface ActivationOptions {
+    chosenX?: number;
     timing?: AbilityActivationTiming;
     spend?: ManaAmount;
     expectedMana?: ManaAmount;
@@ -46,7 +47,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
     perform(record: AppendGameRecord): boolean {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
-        const { timing, spend, expectedMana, payment } = this.options;
+        const { timing, spend, expectedMana, payment, chosenX = 0 } = this.options;
         const instructed = timing === AbilityActivationTiming.InstructedDuringResolution
             && !!this.effect && game.stack.isResolving && !game.hasPendingPlayerInput;
         const allowManaWithoutPriority = instructed || playerActionManager.isPayingManaCost(this.player);
@@ -65,7 +66,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
                 .find(plan => plan.mana.every((n, i) => n === expectedMana[i]));
             if (!this.manaPlan) return false;
         }
-        if (!this.ability.payActivationCost(undefined, spend, payment))
+        if (!this.ability.payActivationCost(undefined, spend, payment, chosenX))
             return false;
 
         if (game.priorityPlayer === this.player)
@@ -76,29 +77,31 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
         // 605.3b
         if (this.ability.def.isManaAbility) {
-            this.resolveManaAbility(record);
+            const occurrence = this.ability.variableManaSymbols
+                ? copyAbilityForResolution(this.ability, this.player, { X: [chosenX] }) : this.ability;
+            this.resolveManaAbility(occurrence, record);
             return true;
         }
 
         // Add ability to stack
-        game.stack.abilityActivated(this.player, this.ability, this.targets);
+        game.stack.abilityActivated(this.player, this.ability, this.targets, chosenX);
 
         return true;
     }
 
-    private resolveManaAbility(record: AppendGameRecord) {
-        if (!this.ability.tapsSource) return this.ability.resolveActivation();
+    private resolveManaAbility(ability: Ability, record: AppendGameRecord) {
+        if (!ability.tapsSource) return ability.resolveActivation();
 
         // CR 106.12a: Count the mana actually produced by this activation, after replacements.
         const mana: ManaAmount = [0, 0, 0, 0, 0, 0];
         const stop = gameEventManager.onGamePerformed<GameEvent_AddMana>(GameEventType.AddMana,
-            event => ManaUtility.addMana(mana, event.mana), { matches: event => event.effect?.ability === this.ability });
+            event => ManaUtility.addMana(mana, event.mana), { matches: event => event.effect?.ability === ability });
         const finish = (recordOutcome: (outcome: GameRecord) => void) => {
             stop();
             if (mana.some(n => n > 0))
                 recordOutcome({ type: GameRecordType.TappedForMana, permanent: this.permanent, player: this.player, mana, cause: this });
         };
-        if (gameEventManager.resolveInstructions(() => this.ability.resolveActivation(),
+        if (gameEventManager.resolveInstructions(() => ability.resolveActivation(),
             () => finish(outcome => gameEventManager.records.publish([outcome], []))))
             finish(record);
     }

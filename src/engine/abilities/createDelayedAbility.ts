@@ -4,7 +4,7 @@ import { AbilityPart_EventTrigger } from "@engine/abilities/parts/trigger/Abilit
 import { AbilityPart_Trigger } from "@engine/abilities/parts/trigger/AbilityPart_Trigger";
 import type { AbilityDef } from "~/defs";
 
-export function createDelayedAbility(creator: Ability, definition: AbilityDef, passValues?: readonly string[]) {
+export function createDelayedAbility(creator: Ability, definition: AbilityDef, passValues?: readonly string[], recurring = false) {
     // 603.7a,d–e: Capture the source and controller as the creating spell or ability resolves.
     const { source, wordReplacements } = creator;
     const controller = creator.controller ?? source.controller ?? source.owner;
@@ -17,5 +17,5 @@ export function createDelayedAbility(creator: Ability, definition: AbilityDef, p
         throw new Error("A delayed ability requires one event trigger");
 
     // The game event subscription outlives the source and is discarded on game reset.
-    triggers[0].listen(controller);
+    triggers[0].listen(controller, recurring);
 }

@@ -397,3 +397,28 @@ test("each delayed ability remembers its own activation target without targeting
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
     expect(game.stack.objects).toHaveLength(0);
 });
+
+test.each([false, true])("an activated ability pays every X and retains its announced value (mana ability = %s)", isManaAbility => {
+    startMainPhase();
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ isManaAbility, parts: {
+        AbilityPart_Activate_Mana: { cost: "{X}{X}" },
+        AbilityPart_Effect_AddMana: { target: "CONTROLLER", mana: "{R}", amount: "X" },
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    player.manaPool[ManaColour.Colourless] = 8;
+    for (const x of [-1, 2.5, Infinity, Number.MAX_SAFE_INTEGER, 5])
+        expect(gameEventManager.performImmediate(new GameEvent_ActivateAbility(player, source, ability, [], { chosenX: x }))).toBe(false);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(8);
+    for (const x of [3, 1]) {
+        new PlayerActions.ActivateAbility(source, ability).perform(player);
+        game.pendingXChoice.submit(player, x);
+    }
+    expect(game.stack.objects).toHaveLength(isManaAbility ? 0 : 2);
+    if (!isManaAbility) {
+        passPriorityRound();
+        expect(player.manaPool[ManaColour.R]).toBe(1);
+        passPriorityRound();
+    }
+    expect(player.manaPool[ManaColour.R]).toBe(4);
+    expect(ability.slate.X).toBeUndefined();
+});

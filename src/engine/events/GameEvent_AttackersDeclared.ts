@@ -1,3 +1,4 @@
+import { CombatManager } from "@engine/CombatManager";
 import { game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -16,7 +17,7 @@ export class GameEvent_AttackersDeclared extends GameEvent {
         // 508.1k–m: Only the creatures in the completed declaration have attacked.
         for (const [attacker, defender] of this.attacks) {
             attacker.lastAttackedTurn = game.turnNumber;
-            record({ type: GameRecordType.Attacks, attacker, defender });
+            record({ type: GameRecordType.Attacks, attacker, defender, combatNumber: CombatManager.combatNumber });
         }
         return true;
     }

@@ -164,21 +164,24 @@ class PlayerActionManager {
     }
 
     public maxAffordableX(object: CardObject, actor: Player, instruction?: PlayInstruction): number {
-        const fixedCost = GameEvent_CheckManaCost.forSpell(object);
+        const selection = instruction ? new ManaPaymentSelection(actor, instruction.allowManaSource) : ManaPaymentSelection.forAutoPay(actor);
+        return this.maxAffordableVariablePayment(selection, object.variableManaSymbols, x => GameEvent_CheckManaCost.forSpell(object, x), object.xPaymentColour);
+    }
+
+    maxAffordableVariablePayment(selection: ManaPaymentSelection, symbols: number, costForX: (x: number) => ManaCost, colour = ManaColour.Generic) {
+        const fixedCost = costForX(0);
         const fixedValue = ManaUtility.getManaValue(fixedCost);
         if (game.infiniteMana)
-            return Math.floor((Number.MAX_SAFE_INTEGER - fixedValue) / object.variableManaSymbols);
-        const selection = instruction ? new ManaPaymentSelection(actor, instruction.allowManaSource) : ManaPaymentSelection.forAutoPay(actor);
+            return Math.floor((Number.MAX_SAFE_INTEGER - fixedValue) / symbols);
         const { byType, total } = selection.upperManaBound();
         if (total < fixedValue || !ManaUtility.canPay(fixedCost, byType))
             return -1;
 
         let budget = total - fixedValue;
-        const colour = object.xPaymentColour;
         if (colour !== ManaColour.Generic)
             budget = Math.min(budget, byType[colour] - fixedCost[colour]);
-        let max = Math.floor(budget / object.variableManaSymbols);
-        while (max >= 0 && !selection.canPay(GameEvent_CheckManaCost.forSpell(object, max))) max--;
+        let max = Math.floor(budget / symbols);
+        while (max >= 0 && !selection.canPay(costForX(max))) max--;
         return max;
     }
 

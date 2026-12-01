@@ -1,7 +1,7 @@
 import { setCardText } from "./cardSymbols";
 import type Player from "@engine/Player";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
-import { type AnnouncedNumberChoice,CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { type NumberResolutionChoice,CardChoicePresentation,CardChoiceVisibility,type DamagePreventionAllocationChoice,type ManaAmountPaymentChoice,ManaPaymentDecision,OptionalDecision,type ResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { UICardSelection } from "@ui/UICardSelection";
 import type UIRoot from "@ui/UIRoot";
@@ -45,7 +45,7 @@ export class UIResolutionChoice {
             this.panel.append(prompt, this.confirm, accept);
             return;
         }
-        if (choice.kind === ResolutionChoiceKind.SpellX || choice.kind === ResolutionChoiceKind.TargetCount || choice.kind === ResolutionChoiceKind.ManaAmountPayment) {
+        if (choice.kind === ResolutionChoiceKind.CounterCount || choice.kind === ResolutionChoiceKind.X || choice.kind === ResolutionChoiceKind.TargetCount || choice.kind === ResolutionChoiceKind.ManaAmountPayment) {
             this.addNumberForm(choice);
             return;
         }
@@ -187,11 +187,12 @@ export class UIResolutionChoice {
         this.update();
     }
 
-    private addNumberForm(choice: AnnouncedNumberChoice | ManaAmountPaymentChoice) {
+    private addNumberForm(choice: NumberResolutionChoice | ManaAmountPaymentChoice) {
         const form = document.createElement("form");
         form.className = "numeric-choice-form";
         const labels = {
-            [ResolutionChoiceKind.SpellX]: "Value of X",
+            [ResolutionChoiceKind.CounterCount]: `Counters to put on (0–${choice.max})`,
+            [ResolutionChoiceKind.X]: "Value of X",
             [ResolutionChoiceKind.TargetCount]: `Number of targets (0–${choice.max})`,
             [ResolutionChoiceKind.ManaAmountPayment]: "Mana to pay",
         };

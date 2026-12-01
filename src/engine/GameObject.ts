@@ -4,7 +4,7 @@ import type Card from "@engine/Card";
 import { Ability,copyAbilityForResolution,makeAbility } from "@engine/abilities";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import type { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
-import { countersOn,counterStatEffect } from "@engine/Counters";
+import { countersOn,counterStatEffects } from "@engine/Counters";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
@@ -56,8 +56,8 @@ export class CardObject extends GameObject {
     private readonly localEffects = new Set<TimedEffect & { followsResolution?: boolean }>();
     get counters() { return countersOn(this); }
     get objectEffects(): Iterable<TimedEffect> {
-        const counters = counterStatEffect(this);
-        return counters ? [...this.localEffects, counters] : this.localEffects;
+        const counters = counterStatEffects(this);
+        return counters ? [...this.localEffects, ...counters] : this.localEffects;
     }
     private readonly printed: Characteristics;
     protected copiedValues?: Characteristics;

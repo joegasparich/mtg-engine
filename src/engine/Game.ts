@@ -7,7 +7,7 @@ import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
 import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCombatDamageChoice,GameEvent_SubmitCombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import {
-    type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type DamagePreventionOrderChoice,
+    type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type DamagePreventionOrderChoice,
     GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
@@ -99,8 +99,11 @@ export default class Game {
     get pendingOptionChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.Option ? this.resolutionChoice : null;
     }
-    get pendingSpellXChoice() {
-        return this.resolutionChoice?.kind === ResolutionChoiceKind.SpellX ? this.resolutionChoice : null;
+    get pendingXChoice() {
+        return this.resolutionChoice?.kind === ResolutionChoiceKind.X ? this.resolutionChoice : null;
+    }
+    get pendingCounterCountChoice() {
+        return this.resolutionChoice?.kind === ResolutionChoiceKind.CounterCount ? this.resolutionChoice : null;
     }
     get pendingTargetCountChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.TargetCount ? this.resolutionChoice : null;
@@ -212,6 +215,16 @@ export default class Game {
                         ? isStillEligible(card)
                         : !!card.zone && optionZones.get(card) === card.zone)), () => resume(selected));
             },
+        };
+        this.openResolutionChoice(choice);
+    }
+
+    requestNumberChoice(details: Omit<NumberResolutionChoice, "submit">, resume: (value: number) => void,
+        legal: (value: number) => boolean = () => true) {
+        const choice: NumberResolutionChoice = { ...details,
+            submit: (actor, value) => this.submitResolutionChoice(choice, actor,
+                () => value === null ? !choice.required : Number.isSafeInteger(value) && value >= 0 && value <= choice.max && legal(value),
+                () => { if (value !== null) resume(value); }),
         };
         this.openResolutionChoice(choice);
     }

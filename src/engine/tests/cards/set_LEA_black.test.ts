@@ -6,14 +6,18 @@ import { CopyUtility } from "@engine/CopyUtility";
 import { CombatManager } from "@engine/CombatManager";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { CounterKind } from "@engine/Counters";
-import { CardChoicePresentation,CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,GameRecordType } from "@engine/events";
-import gameEventManager from "@engine/events/GameEventManager";
+import { ZoneKind } from "@engine/Zone";
+import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
+import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
+import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
+import { CardChoicePresentation,CardChoiceVisibility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GainLife,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard,GameLossReason,ManaPaymentDecision,GameRecordType,GameEvent_ChangeCardZone,OptionalDecision } from "@engine/events";
+import gameEventManager,{ type EventCheck,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import { CardObject,Spell } from "@engine/GameObject";
+import { CardObject,Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary,BASIC_DECK,FOREST,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 import { WordKind } from "~/rulesWords";
@@ -97,8 +101,8 @@ describe("Gloom", () => {
         expect(playerActionManager.getCardActions(angel, opponent)).toEqual([]);
         moveTestCard(first, caster.graveyard);
         playerActionManager.getCardActions(angel, opponent)[0].perform(opponent);
-        expect(game.pendingSpellXChoice.max).toBe(2);
-        game.pendingSpellXChoice.submit(opponent, 2);
+        expect(game.pendingXChoice.max).toBe(2);
+        game.pendingXChoice.submit(opponent, 2);
         game.pendingTargeter.onTargeted([opponent]);
         expect(opponent.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
         const angelSpell = game.stack.objects.at(-1);
@@ -153,8 +157,8 @@ describe("Howl from Beyond", () => {
         caster.manaPool[ManaColour.G] = x;
         const howl = inHand("Howl from Beyond");
         playerActionManager.getCardActions(howl, caster)[0].perform(caster);
-        expect(game.pendingSpellXChoice.max).toBe(x);
-        game.pendingSpellXChoice.submit(caster, x);
+        expect(game.pendingXChoice.max).toBe(x);
+        game.pendingXChoice.submit(caster, x);
         expect(game.pendingTargeter.validateTargets([opponent])).toBe(false);
         expect(game.pendingTargeter.validateTargets([swamp])).toBe(false);
         game.pendingTargeter.onTargeted([bears]);
@@ -381,7 +385,7 @@ describe("Mind Twist", () => {
         caster.manaPool[ManaColour.B] = 1;
         caster.manaPool[ManaColour.G] = x;
         new PlayerActions.PlayCard(twist).perform(caster);
-        game.pendingSpellXChoice.submit(caster, x);
+        game.pendingXChoice.submit(caster, x);
         expect(game.pendingTargeter.validateTargets([caster])).toBe(true);
         expect(game.pendingTargeter.validateTargets([permanent("Swamp")])).toBe(false);
         game.pendingTargeter.onTargeted([opponent]);
@@ -1482,11 +1486,11 @@ describe("Word of Command", () => {
         opponent.manaPool[ManaColour.B] = 3;
         command();
         game.pendingResolutionChoice.submit(caster, [howl]);
-        const x = game.pendingSpellXChoice;
+        const x = game.pendingXChoice;
         expect(x.max).toBe(2);
         x.submit(opponent, 2);
         x.submit(caster, null);
-        expect(game.pendingSpellXChoice).toBe(x);
+        expect(game.pendingXChoice).toBe(x);
         x.submit(caster, 2);
         const targeter = game.pendingTargeter;
         expect(targeter.onCancelled).toBeUndefined();
@@ -1503,7 +1507,7 @@ describe("Word of Command", () => {
         opponent.manaPool[ManaColour.R] = 4;
         command();
         game.pendingResolutionChoice.submit(caster, [fireball]);
-        game.pendingSpellXChoice.submit(caster, 2);
+        game.pendingXChoice.submit(caster, 2);
         const count = game.pendingTargetCountChoice;
         count.submit(opponent, 1);
         count.submit(caster, null);
@@ -1577,7 +1581,7 @@ describe("Word of Command", () => {
         opponent.manaPool[ManaColour.U] = 2;
         command();
         game.pendingResolutionChoice.submit(caster, [sink]);
-        game.pendingSpellXChoice.submit(caster, 1);
+        game.pendingXChoice.submit(caster, 1);
         game.pendingTargeter.onTargeted([target], caster);
         passPriorityRound();
         const payment = game.pendingOptionChoice;
@@ -1635,5 +1639,236 @@ describe("Word of Command", () => {
         expect(game.stack.objects).toHaveLength(0);
         expect(opponent.battlefield.objects).toHaveLength(1);
         expect(game.priorityPlayer).toBe(caster);
+    });
+});
+
+describe("Drain Life", () => {
+    const def = cardData.find(card => card.name === "Drain Life");
+    let card: CardObject;
+
+    beforeEach(() => {
+        startMainPhase();
+        card = addTestCard(def, caster, caster.hand);
+    });
+
+    test("spends only black on X and caps the gain at the player's life before damage", () => {
+        caster.manaPool[ManaColour.B] = 5;
+        caster.manaPool[ManaColour.G] = 3;
+        opponent.life = 2;
+        new PlayerActions.PlayCard(card).perform(caster);
+        const choice = game.pendingXChoice;
+        expect(choice.max).toBe(4);
+        choice.submit(caster, 5);
+        expect(game.pendingXChoice).toBe(choice);
+        choice.submit(caster, 4);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 2, 0]);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([22, -2]);
+    });
+
+    test("uses the creature's full toughness despite existing damage", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        gameEventManager.addEvent(new GameEvent_DealDamage(bears, bears, 1));
+        expect(game.stack.spellCast(caster, card, [bears], 5)).toBe(true);
+        passPriorityRound();
+        expect(caster.life).toBe(22);
+        expect(opponent.graveyard.objects[0].card).toBe(bears.card);
+    });
+
+    test.each([[0, 0, 0], [5, 2, 3], [5, 5, 0]])("X=%i with %i damage prevented gains %i life", (x, shield, dealt) => {
+        if (shield)
+            gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+                kind: ContinuousEffectKind.DamageEffect,
+                rule: { kind: DamagePreventionKind.Points, target: opponent, amount: shield },
+            });
+        expect(game.stack.spellCast(caster, card, [opponent], x)).toBe(true);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([20 + dealt, 20 - dealt]);
+    });
+
+    test("counts both portions of a partially redirected hit after prevention", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+            kind: ContinuousEffectKind.DamageEffect,
+            rule: { kind: DamageRedirectionKind.Points, recipient: opponent, destination: bears, amount: 2 },
+        });
+        gameEventManager.startContinuousUntilEndOfTurn(card.abilities[0], {
+            kind: ContinuousEffectKind.DamageEffect,
+            rule: { kind: DamagePreventionKind.Points, target: bears, amount: 1 },
+        });
+        expect(game.stack.spellCast(caster, card, [opponent], 4)).toBe(true);
+        passPriorityRound();
+        expect([caster.life, opponent.life, bears.damageTaken]).toEqual([23, 18, 1]);
+    });
+
+    test("gains no life if the target leaves before resolution", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        expect(game.stack.spellCast(caster, card, [bears], 3)).toBe(true);
+        moveTestCard(bears, opponent.hand);
+        passPriorityRound();
+        expect(caster.life).toBe(20);
+    });
+});
+
+describe("Animate Dead", () => {
+    const def = cardData.find(card => card.name === "Animate Dead");
+    let spell: CardObject;
+
+    beforeEach(() => {
+        Game.init();
+        caster = game.addPlayer(BASIC_DECK);
+        opponent = game.addPlayer(BASIC_DECK);
+        startMainPhase();
+        spell = addTestCard(def, caster, caster.hand);
+    });
+
+    function resolveAura(target: CardObject) {
+        expect(game.stack.spellCast(caster, spell, [target])).toBe(true);
+        passPriorityRound();
+        const aura = caster.battlefield.objects.find(object => object.card === spell.card);
+        expect(aura?.attachedTo).toBe(target);
+        expect(game.stack.objects).toHaveLength(1);
+        expect(game.stack.objects[0]).toBeInstanceOf(StackAbility);
+        return aura;
+    }
+
+    test("casts for {1}{B} targeting either graveyard, then returns only the enchanted creature", () => {
+        const own = addTestCard(cardData[GRIZZLY_BEARS], caster, caster.graveyard);
+        const theirs = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        const other = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        const land = addTestCard(cardData[FOREST], opponent, opponent.graveyard);
+        caster.manaPool[ManaColour.B] = 2;
+        playerActionManager.getCardActions(spell, caster)[0].perform(caster);
+        const picker = game.pendingTargeter;
+        expect(picker.zone).toBe(ZoneKind.Graveyard);
+        expect([own, theirs, other, land].map(card => picker.validateTargets([card]))).toEqual([true, true, false, false]);
+        picker.onTargeted([theirs]);
+        expect(caster.manaPool[ManaColour.B]).toBe(0);
+        passPriorityRound();
+        const [aura] = caster.battlefield.objects;
+        expect(aura.attachedTo).toBe(theirs);
+        expect(theirs.zone).toBe(opponent.graveyard);
+        expect(theirs.power).toBe(2);
+
+        passPriorityRound();
+        const returned = caster.battlefield.objects.find(object => object.card === theirs.card);
+        expect(aura.attachedTo).toBe(returned);
+        expect(returned).toMatchObject({ owner: opponent, controller: caster, power: 1, toughness: 2 });
+        expect(aura.canAttachTo(other)).toBe(false);
+        expect(aura.canAttachTo(own)).toBe(false);
+        expect(gameEventManager.performImmediate(new GameEvent_AttachPermanent(aura, other))).toBe(false);
+        expect(aura.attachedTo).toBe(returned);
+    });
+
+    test("the enters trigger returns the card the Aura currently enchants", () => {
+        const original = addTestCard(cardData[GRIZZLY_BEARS], caster, caster.graveyard);
+        const replacement = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        const aura = resolveAura(original);
+        expect(gameEventManager.performImmediate(new GameEvent_AttachPermanent(aura, replacement))).toBe(true);
+        moveTestCard(original, caster.hand);
+        expect(aura.attachedTo).toBe(replacement);
+        passPriorityRound();
+        expect(aura.attachedTo?.card).toBe(replacement.card);
+        expect(aura.attachedTo?.zone).toBe(caster.battlefield);
+    });
+
+    test("the spell loses its target when the card leaves and returns to the graveyard", () => {
+        const card = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        expect(game.stack.spellCast(caster, spell, [card])).toBe(true);
+        const fresh = moveTestCard(moveTestCard(card, opponent.hand), opponent.graveyard);
+        passPriorityRound();
+        expect(fresh.zone).toBe(opponent.graveyard);
+        expect(caster.graveyard.objects[0].card).toBe(spell.card);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test.each(["Aura", "creature card"])("removing the %s in response to the enters trigger stops the return", removed => {
+        const card = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        const aura = resolveAura(card);
+        if (removed === "Aura")
+            moveTestCard(aura, caster.hand);
+        else
+            moveTestCard(card, opponent.hand);
+        passPriorityRound();
+        expect(caster.battlefield.objects).toHaveLength(0);
+        expect(opponent.graveyard.objects.includes(card)).toBe(removed === "Aura");
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("protection from black prevents reattachment and leaves a sacrifice trigger on the stack", () => {
+        const knight = addTestCard(cardData.find(card => card.name === "White Knight"), opponent, opponent.graveyard);
+        const aura = resolveAura(knight);
+        passPriorityRound();
+        const [returned] = caster.battlefield.objects;
+        expect(returned.card).toBe(knight.card);
+        expect(returned.power).toBe(2);
+        expect(caster.graveyard.objects[0].card).toBe(aura.card);
+        expect(game.stack.objects[0]).toBeInstanceOf(StackAbility);
+        passPriorityRound();
+        expect(opponent.graveyard.objects[0].card).toBe(knight.card);
+    });
+
+    test("changing control preserves the link and the creature's current controller sacrifices it", () => {
+        const card = addTestCard(cardData[GRIZZLY_BEARS], caster, caster.graveyard);
+        const aura = resolveAura(card);
+        aura.controller = opponent;
+        passPriorityRound();
+        const [returned] = caster.battlefield.objects;
+        expect(aura.attachedTo).toBe(returned);
+        moveTestCard(aura, game.exile);
+        expect(game.stack.objects[0]).toMatchObject({ controller: caster, source: aura });
+        expect(returned.power).toBe(2);
+        returned.controller = opponent;
+        const sacrifices: GameEvent_SacrificePermanent[] = [];
+        gameEventManager.onGamePerformed(GameEventType.SacrificePermanent,
+            (event: GameEvent_SacrificePermanent) => sacrifices.push(event));
+        passPriorityRound();
+        expect(sacrifices).toHaveLength(1);
+        expect(sacrifices[0].player).toBe(opponent);
+        expect(caster.graveyard.objects[0].card).toBe(card.card);
+    });
+
+    test("the delayed sacrifice ignores a creature that leaves and comes back", () => {
+        const card = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        const aura = resolveAura(card);
+        passPriorityRound();
+        const left = moveTestCard(aura.attachedTo, opponent.hand);
+        expect(caster.graveyard.objects[0].card).toBe(aura.card);
+        const fresh = moveTestCard(left, opponent.battlefield);
+        expect(game.stack.objects[0]).toBeInstanceOf(StackAbility);
+        passPriorityRound();
+        expect(fresh.zone).toBe(opponent.battlefield);
+        expect(fresh.power).toBe(2);
+    });
+
+    test("loses its graveyard enchant ability even when the return is prevented", () => {
+        const card = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.graveyard);
+        const aura = resolveAura(card);
+        const preventReturn = (check: EventCheck) => check.removeWhere(event =>
+            event instanceof GameEvent_ChangeCardZone && event.oldObject === card);
+        gameEventManager.onCheck(preventReturn);
+        try {
+            passPriorityRound();
+        } finally {
+            gameEventManager.offCheck(preventReturn);
+        }
+        expect(card.zone).toBe(opponent.graveyard);
+        expect(caster.graveyard.objects[0].card).toBe(aura.card);
+        expect(game.stack.objects[0]).toBeInstanceOf(StackAbility);
+        passPriorityRound();
+        expect(card.zone).toBe(opponent.graveyard);
+        expect(game.stack.objects).toHaveLength(0);
+    });
+
+    test("waits for Clone's entry choice and enchants the resulting permanent", () => {
+        const bears = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+        const clone = addTestCard(cardData.find(card => card.name === "Clone"), opponent, opponent.graveyard);
+        const aura = resolveAura(clone);
+        passPriorityRound();
+        game.pendingOptionalChoice.submit(caster, OptionalDecision.Accept);
+        game.pendingResolutionChoice.submit(caster, [bears]);
+        expect(aura.attachedTo).toMatchObject({ card: clone.card, name: bears.name, power: 1, toughness: 2 });
+        expect(bears.power).toBe(2);
     });
 });

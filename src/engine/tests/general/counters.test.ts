@@ -148,3 +148,18 @@ test("players and creature cards in other zones can receive counters independent
     expect(player.counters).toEqual(new Map([[CounterKind.Corpse, 1]]));
     expect(moveTestCard(hand, player.battlefield).counters.size).toBe(0);
 });
+
+test("each kind of power/toughness counter applies independently in layer 7c", () => {
+    const [player] = game.players;
+    const bear = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    const change = (kind: CounterKind, operation: CounterOperation, amount: number) =>
+        gameEventManager.addEvent(new GameEvent_ChangeCounters(bear, kind, operation, amount));
+    change(CounterKind.PlusOnePlusZero, CounterOperation.Put, 3);
+    change(CounterKind.PlusOnePlusOne, CounterOperation.Put, 2);
+    expect([bear.power, bear.toughness]).toEqual([7, 4]);
+    change(CounterKind.PlusOnePlusZero, CounterOperation.Remove, 3);
+    expect([bear.power, bear.toughness]).toEqual([4, 4]);
+    change(CounterKind.PlusOnePlusZero, CounterOperation.Put, 1);
+    change(CounterKind.PlusOnePlusOne, CounterOperation.Remove, 2);
+    expect([bear.power, bear.toughness]).toEqual([3, 2]);
+});

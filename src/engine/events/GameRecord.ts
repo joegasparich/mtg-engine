@@ -102,6 +102,7 @@ interface BecomesTapped {
 }
 
 interface Attacks {
+    readonly combatNumber: number;
     readonly type: GameRecordType.Attacks;
     readonly attacker: Permanent;
     readonly defender: Player;

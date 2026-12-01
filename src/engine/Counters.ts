@@ -6,6 +6,8 @@ import { CardType } from "~/defs";
 
 export enum CounterKind {
     Corpse = "corpse",
+    Mire = "mire",
+    PlusOnePlusZero = "+1/+0",
     PlusOnePlusOne = "+1/+1",
     Vitality = "vitality",
 }
@@ -20,10 +22,10 @@ export type CounterHolder = CardObject | Player;
 // 122.2: Key counters by rules object. A zone change creates a fresh object and no removal event.
 const counts = new WeakMap<CounterHolder, ReadonlyMap<CounterKind, number>>();
 const empty: ReadonlyMap<CounterKind, number> = new Map();
-const statEffects = new WeakMap<CardObject, TimedEffect>();
+const statEffects = new WeakMap<CardObject, Map<CounterKind, TimedEffect>>();
 
 export function countersOn(holder: CounterHolder) { return counts.get(holder) ?? empty; }
-export function counterStatEffect(card: CardObject) { return statEffects.get(card); }
+export function counterStatEffects(card: CardObject) { return statEffects.get(card)?.values(); }
 
 // Called by a committed counter event. Keep the snapshot immutable for readers and last known information.
 export function setCounterCount(holder: CounterHolder, kind: CounterKind, total: number, placementTimestamp?: number) {
@@ -32,13 +34,15 @@ export function setCounterCount(holder: CounterHolder, kind: CounterKind, total:
     else next.delete(kind);
     counts.set(holder, next);
 
-    if (kind !== CounterKind.PlusOnePlusOne || !(holder instanceof CardObject)) return;
+    if (!(holder instanceof CardObject) || (kind !== CounterKind.PlusOnePlusOne && kind !== CounterKind.PlusOnePlusZero)) return;
+    let effects = statEffects.get(holder);
+    if (!effects) statEffects.set(holder, effects = new Map());
     if (!total) {
-        statEffects.delete(holder);
+        effects.delete(kind);
         return;
     }
     // 122.1a, 613.4c, 613.7c: Apply in layer 7c. Only placement refreshes the timestamp.
-    const timestamp = placementTimestamp ?? statEffects.get(holder).timestamp();
-    statEffects.set(holder, { select: () => holder.hasType(CardType.Creature) ? [holder] : [],
-        changes: [statModifier(() => [total, total])], timestamp: () => timestamp });
+    const timestamp = placementTimestamp ?? effects.get(kind).timestamp();
+    effects.set(kind, { select: () => holder.hasType(CardType.Creature) ? [holder] : [],
+        changes: [statModifier(() => [total, kind === CounterKind.PlusOnePlusOne ? total : 0])], timestamp: () => timestamp });
 }

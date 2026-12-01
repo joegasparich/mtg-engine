@@ -88,7 +88,7 @@ test("Fireball's X picker counts each of the ten dual lands once", () => {
         for (const [name] of lands)
             addTestCard(def(name), player, player.battlefield);
     new PlayerActions.PlayCard(addTestCard(def("Fireball"), player, player.hand)).perform(player);
-    expect(game.pendingSpellXChoice.max).toBe(9);
+    expect(game.pendingXChoice.max).toBe(9);
 });
 
 test("Mana Flare repeats only the colour produced by a dual and Manabarbs triggers once", () => {

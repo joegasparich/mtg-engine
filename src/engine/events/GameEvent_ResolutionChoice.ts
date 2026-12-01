@@ -46,8 +46,9 @@ export enum ResolutionChoiceKind {
     Card,
     ManaPayment,
     ManaAmountPayment,
-    SpellX,
+    X,
     TargetCount,
+    CounterCount,
     SpellMode,
     DamagePreventionOrder,
     DamagePreventionAllocation,
@@ -138,13 +139,14 @@ export type OptionalResolutionChoice = OptionalChoiceDetails & {
     submit(player: Player, decision: OptionalDecision): void;
 };
 
-export type AnnouncedNumberChoice = {
+export type NumberResolutionChoice = {
     readonly required?: boolean;
     readonly player: Player;
     readonly sourceName: string;
     readonly max: number;
     submit(player: Player, value: number | null): void;
-} & ({ readonly kind: ResolutionChoiceKind.SpellX } | { readonly kind: ResolutionChoiceKind.TargetCount });
+} & ({ readonly kind: ResolutionChoiceKind.X } | { readonly kind: ResolutionChoiceKind.TargetCount }
+    | { readonly kind: ResolutionChoiceKind.CounterCount });
 
 export type SpellModeChoice = {
     readonly kind: ResolutionChoiceKind.SpellMode;
@@ -174,7 +176,7 @@ export type DamagePreventionAllocationChoice = {
 };
 
 export type DamagePreventionChoice = DamagePreventionOrderChoice | DamagePreventionAllocationChoice;
-export type ResolutionChoice = CardResolutionChoice | BasicLandTypeChoice | ColourChoice | ManaAbilityChoice | ManaPaymentChoice | ManaAmountPaymentChoice | OptionalResolutionChoice | OptionChoice | AnnouncedNumberChoice | SpellModeChoice | DamagePreventionChoice;
+export type ResolutionChoice = CardResolutionChoice | BasicLandTypeChoice | ColourChoice | ManaAbilityChoice | ManaPaymentChoice | ManaAmountPaymentChoice | OptionalResolutionChoice | OptionChoice | NumberResolutionChoice | SpellModeChoice | DamagePreventionChoice;
 
 export class GameEvent_RequestResolutionChoice extends GameEvent {
     type = GameEventType.RequestResolutionChoice;
