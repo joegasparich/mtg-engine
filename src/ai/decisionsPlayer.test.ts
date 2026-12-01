@@ -2,7 +2,8 @@ import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { decisionsMiddleware } from "../../server/decisions.mjs";
 import Game,{ game } from "@engine/Game";
-import { DecisionKind } from "@engine/PlayerDecision";
+import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
+import { SubjectKind } from "@engine/PlayerObservation";
 import { addTestCard,startMainPhase } from "@engine/tests/testData";
 import { actionMenu,setHumanPlayer,viewingPlayer } from "@ui/playerInput";
 import { cardData } from "~/index";
@@ -21,6 +22,83 @@ function table() {
     startMainPhase();
     return { human, ai };
 }
+
+test("Player 1 sees the effect of Bolt and can distinguish either side's identically named creature", () => {
+    const { human, ai } = table();
+    const friendly = addTestCard(def("Grizzly Bears"), ai, ai.battlefield);
+    const enemy = addTestCard(def("Grizzly Bears"), human, human.battlefield);
+    const bolt = addTestCard(def("Lightning Bolt"), ai, ai.hand);
+    const mountains = Array.from({ length: 2 }, () => addTestCard(def("Mountain"), ai, ai.battlefield));
+    const priority = game.currentDecision(human);
+    if (priority.kind !== DecisionKind.Actions) throw new Error("Expected human priority");
+    game.submitDecision(human, priority.id, priority.options.findIndex(option => option.kind === ActionKind.Pass));
+
+    const menu = () => prepareOpenAIDecision(game, ai.id, game.currentDecision(ai).id);
+    const choose = (prepared: ReturnType<typeof menu>, text: string) => {
+        const q = prepared.request.questions[0];
+        const option = q.choices.find(choice => choice.value.includes(text));
+        expect(option).toBeDefined();
+        expect(prepared.submitResponse({ answers: [{ type: "choice", name: q.name, choice: option.value }] })).toBe(true);
+    };
+    const actions = menu();
+    const q = actions.request.questions[0];
+    expect(q.choices.find(choice => choice.value.includes("Pass priority")).value).toContain("hold resources");
+    expect(q.choices.find(choice => choice.value.includes("Play Lightning Bolt")).description).toMatch(/3 damage/i);
+    choose(actions, "Play Lightning Bolt");
+    const targets = menu();
+    const targetQuestion = targets.request.questions[0];
+    expect(targetQuestion.instructions).toMatch(/You are Player 1.*Choose targets for Lightning Bolt.*3 damage/);
+    const choices = targetQuestion.choices.map(choice => choice.value);
+    expect(choices).toEqual(expect.arrayContaining([
+        expect.stringContaining(`Your Grizzly Bears (battlefield #${friendly.id}, 2/2)`),
+        expect.stringContaining(`Opponent's Grizzly Bears (battlefield #${enemy.id}, 2/2)`),
+        expect.stringContaining("Yourself (Player 1, 20 life)"),
+        expect.stringContaining("Opponent (Player 0, 20 life)"),
+    ]));
+    choose(targets, "Cancel");
+    expect(ai.hand.objects).toContain(bolt);
+    expect(mountains.every(land => !land.tapped)).toBe(true);
+    choose(menu(), "Play Lightning Bolt");
+    choose(menu(), "Opponent's Grizzly Bears");
+    expect(game.observe(ai).stack[0].targets).toEqual([{ kind: SubjectKind.Object, id: enemy.id }]);
+    expect(mountains.filter(land => land.tapped)).toHaveLength(1);
+});
+
+test.each([ActionKind.Pass, ActionKind.Activate])("Player 1 can choose %s with only a Forest available", async kind => {
+    const { human, ai } = table();
+    const forest = addTestCard(def("Forest"), ai, ai.battlefield);
+    const priority = game.currentDecision(human);
+    if (priority.kind !== DecisionKind.Actions) throw new Error("Expected human priority");
+    game.submitDecision(human, priority.id, priority.options.findIndex(option => option.kind === ActionKind.Pass));
+    const send = vi.fn(async (request: Request) => {
+        const q = request.questions[0];
+        const pass = q.choices.find(choice => choice.value.includes("Pass priority"));
+        const tap = q.choices.find(choice => choice.value.includes("{T}: Add {G}"));
+        expect(pass).toBeDefined();
+        expect(tap).toBeDefined();
+        const selected = kind === ActionKind.Pass ? pass : tap;
+        return { answers: [{ type: "choice", name: q.name, choice: selected.value }] };
+    });
+    await new DecisionsPlayer(game, ai.id, send, vi.fn()).tick();
+    expect(send).toHaveBeenCalledOnce();
+    expect(forest.tapped).toBe(kind === ActionKind.Activate);
+    if (kind === ActionKind.Pass) expect(game.currentDecision(ai)).toBeNull();
+});
+
+test("passing with playable removal preserves the card and untapped mana", () => {
+    const { human, ai } = table();
+    addTestCard(def("Grizzly Bears"), human, human.battlefield);
+    const terror = addTestCard(def("Terror"), human, human.hand);
+    const swamps = Array.from({ length: 2 }, () => addTestCard(def("Swamp"), human, human.battlefield));
+    const menu = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id);
+    const q = menu.request.questions[0];
+    expect(q.choices.some(choice => choice.value.includes("Play Terror"))).toBe(true);
+    const pass = q.choices.find(choice => choice.value.includes("Pass priority"));
+    expect(menu.submitResponse({ answers: [{ type: "choice", name: q.name, choice: pass.value }] })).toBe(true);
+    expect(game.priorityPlayer).toBe(ai);
+    expect(human.hand.objects).toContain(terror);
+    expect(swamps.every(swamp => !swamp.tapped)).toBe(true);
+});
 
 test("only the AI seat drives the live request, with one request in flight and a fixed human view", async () => {
     const { human, ai } = table();
