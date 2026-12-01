@@ -13,21 +13,16 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Forest: 4,
-    Island: 4,
-    Mountain: 4,
-    Taiga: 4,
-    "Tropical Island": 4,
-    "Clockwork Beast": 4,
-    "Cyclopean Tomb": 4,
+    Forest: 15,
+    Mountain: 5,
+    "Chaos Orb": 12,
     "Sol Ring": 4,
-    "Mana Vault": 4,
     "Llanowar Elves": 4,
     "Grizzly Bears": 4,
+    "Living Wall": 4,
+    "Wild Growth": 4,
     "Giant Spider": 4,
-    "Shatter": 4,
-    "Unsummon": 4,
-    "Twiddle": 4,
+    Shatter: 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

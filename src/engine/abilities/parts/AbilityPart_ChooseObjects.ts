@@ -63,7 +63,7 @@ export class AbilityPart_ChooseObjects extends AbilityPart_Effect {
             } else {
                 const hidden = selection.zone === ZoneKind.Hand || selection.zone === ZoneKind.Library;
                 game.requestResolutionChoice({
-                    ...details, count: 1, presentation: selection.zone === ZoneKind.Hand
+                    ...details, count: 1 as const, presentation: selection.zone === ZoneKind.Hand
                         ? CardChoicePresentation.SingleCardOnBoard : CardChoicePresentation.SingleCardList,
                     ...(hidden ? { visibility: CardChoiceVisibility.Private }
                         : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),

@@ -1,5 +1,6 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
+import Card,{ CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind,CounterOperation } from "@engine/Counters";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
@@ -8,7 +9,7 @@ import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,Optiona
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
-import type { Permanent } from "@engine/GameObject";
+import { CardObject,type Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -737,4 +738,67 @@ describe("Celestial Prism", () => {
         player.manaPool[ManaColour.Colourless] = 2;
         expect(playerActionManager.getCardActions(artifact, player)).toHaveLength(0);
     });
+});
+
+function activateOrb(orb: Permanent) {
+    player.manaPool[ManaColour.Colourless] = 1;
+    activate(orb);
+    expect(orb.tapped).toBe(true);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+}
+
+test("Chaos Orb destroys touched nontoken permanents together, then itself", () => {
+    const orb = permanent("Chaos Orb");
+    const mine = permanent("Forest"), theirs = permanent("Grizzly Bears", opponent);
+    const untouched = permanent("Sol Ring");
+    const token = moveTestCard(new CardObject(new Card(definition("Grizzly Bears"), opponent, CardKind.Token)), opponent.battlefield);
+    activateOrb(orb);
+    passPriorityRound();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.presentation).toBe(CardChoicePresentation.ChaosOrbThrow);
+    expect(choice.options).toEqual(expect.arrayContaining([mine, theirs, untouched]));
+    for (const invalid of [[orb], [token], [mine, mine]]) {
+        choice.submit(player, invalid);
+        expect(game.pendingResolutionChoice).toBe(choice);
+    }
+    const batches: CardObject[][] = [];
+    gameEventManager.records.onBatch(records => {
+        const departed = records.flatMap(record => record.type === GameRecordType.ZoneChanged ? [record.oldObject] : []);
+        if (departed.length) batches.push(departed);
+    });
+    choice.submit(player, [mine, theirs]);
+    expect(batches).toEqual([[mine, theirs], [orb]]);
+    expect(player.battlefield.objects).toEqual([untouched]);
+    expect(opponent.battlefield.objects).toEqual([token]);
+});
+
+test("Chaos Orb destroys itself after a miss, even on an empty battlefield", () => {
+    const orb = permanent("Chaos Orb");
+    activateOrb(orb);
+    passPriorityRound();
+    game.pendingResolutionChoice.submit(player, []);
+    expect(player.graveyard.objects.at(-1).card).toBe(orb.card);
+});
+
+test("Chaos Orb skips its throw if it left and returned before resolution", () => {
+    const orb = permanent("Chaos Orb");
+    activateOrb(orb);
+    const returned = moveTestCard(moveTestCard(orb, player.hand), player.battlefield);
+    passPriorityRound();
+    expect(game.hasPendingResolutionChoice).toBe(false);
+    expect(player.battlefield.objects).toContain(returned);
+});
+
+test("A permanent touched by Chaos Orb can regenerate", () => {
+    const wall = permanent("Living Wall");
+    player.manaPool[ManaColour.Colourless] = 1;
+    activate(wall, 1);
+    passPriorityRound();
+    const orb = permanent("Chaos Orb");
+    activateOrb(orb);
+    passPriorityRound();
+    game.pendingResolutionChoice.submit(player, [wall]);
+    expect(wall.tapped).toBe(true);
+    expect(player.battlefield.objects).toEqual([wall]);
+    expect(player.graveyard.objects.at(-1).card).toBe(orb.card);
 });

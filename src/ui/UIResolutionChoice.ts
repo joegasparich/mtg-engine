@@ -1,3 +1,4 @@
+import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
 import type Player from "@engine/Player";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
@@ -13,6 +14,7 @@ export class UIResolutionChoice {
     private readonly confirm = document.createElement("button");
     readonly cardSelection?: UICardSelection;
     private readonly optionsList?: HTMLUListElement;
+    private readonly orbThrow?: UIChaosOrbThrow;
     private firstInput?: HTMLInputElement;
 
     get player() { return this.choice.player; }
@@ -25,6 +27,11 @@ export class UIResolutionChoice {
         this.panel.setAttribute("aria-labelledby", heading.id);
         this.panel.append(heading);
 
+        if (choice.kind === ResolutionChoiceKind.Card && choice.presentation === CardChoicePresentation.ChaosOrbThrow) {
+            this.orbThrow = new UIChaosOrbThrow(root, choice.source, choice.prompt, this.panel,
+                hits => choice.submit(chooser, hits.filter(card => choice.options.includes(card))));
+            return;
+        }
         if (choice.kind === ResolutionChoiceKind.ManaPayment) {
             const decline = document.createElement("button");
             setCardText(this.confirm, `Pay ${choice.cost}`);
@@ -260,11 +267,13 @@ export class UIResolutionChoice {
     }
 
     close() {
+        this.orbThrow?.close();
         this.panel.remove();
     }
 
     open() {
         document.body.append(this.panel);
+        if (this.orbThrow) return this.orbThrow.focus();
         if (this.choice.kind === ResolutionChoiceKind.ManaPayment || this.choice.kind === ResolutionChoiceKind.Optional
             || (this.choice.kind === ResolutionChoiceKind.Card && this.choice.presentation === CardChoicePresentation.Look))
             this.confirm.focus();

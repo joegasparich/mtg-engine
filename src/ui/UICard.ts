@@ -201,6 +201,20 @@ export default class UICard extends PIXI.Container {
             uiRoot.cardOverlay.detach(this.artwork);
     }
 
+    freezeForBoardChoice() {
+        this.leaveZone();
+        const render = this.onRender;
+        this.onRender = null;
+        this.art.width = CARD_WIDTH;
+        this.art.height = CARD_HEIGHT;
+        // Hover and focus decorations can still have the enlarged preview's dimensions.
+        this.updateHighlight(null);
+        if (this.focusOutline) this.focusOutline.visible = false;
+        if (this.originalFace) this.originalFace.visible = false;
+        this.updateCounters();
+        return () => { this.onRender = render; };
+    }
+
     private updateDisplayedFace(state: Readonly<Characteristics>) {
         const image = this.printedImage;
         if (!image) return;
