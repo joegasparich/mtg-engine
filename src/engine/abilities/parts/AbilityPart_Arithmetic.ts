@@ -1,27 +1,14 @@
-import { type AbilityAmount,resolveAbilityAmount } from "@engine/abilities";
-import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
+import type { AbilityAmount,Rounding } from "@engine/abilities/AbilityAmount";
+import { AbilityPart_SlateValue } from "./AbilityPart_SlateValue";
 
-export enum Rounding {
-    Up = "Up",
-    Down = "Down",
-}
-
-export abstract class AbilityPart_Arithmetic extends AbilityPart_Effect {
+export abstract class AbilityPart_Arithmetic extends AbilityPart_SlateValue {
     value: AbilityAmount;
     rounding?: Rounding;
-    saveAs: string;
-    outSignal?: string;
 
-    protected abstract calculate(value: number): number;
+    protected abstract calculate(): number | undefined;
 
-    perform() {
-        const value = resolveAbilityAmount(this.value, this.ability);
-        let result = value === undefined ? NaN : this.calculate(value);
-        // CR 107.1a: An instruction that can produce a fraction specifies how to round it.
-        if (this.rounding === Rounding.Up) result = Math.ceil(result);
-        if (this.rounding === Rounding.Down) result = Math.floor(result);
-        this.ability.slate[this.saveAs] = Number.isSafeInteger(result) ? [result] : [];
-        if (this.outSignal)
-            this.ability.fireSignal(this.outSignal);
+    protected values() {
+        const result = this.calculate();
+        return result === undefined ? [] : [result];
     }
 }

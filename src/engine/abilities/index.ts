@@ -21,7 +21,6 @@ import { bindPartConfig } from "./bindPartConfig";
 import.meta.glob("./parts/**/*.ts", { eager: true });
 
 export type GrammarKey = string;
-export type AbilityAmount = number | GrammarKey | { countFrom: GrammarKey };
 export const HardcodedSignals = {
     SpellResolve: "SPELL_RESOLVE",
 };
@@ -76,6 +75,7 @@ enum GrammarProperty {
     Owner = "owner",
     Life = "life",
     AttachedTo = "attachedTo",
+    DefendingPlayer = "defendingPlayer",
     ManaValue = "manaValue",
     Power = "power",
     Toughness = "toughness",
@@ -88,7 +88,7 @@ enum GrammarProperty {
 export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknown {
     const [variable, ...properties] = key.split(".");
     // CR 506.2: The defending player is known before attackers are declared.
-    let result: unknown = ability.slate[variable]?.[0];
+    let result: unknown = ability.readSlateValues(variable)[0];
     // 602.2a: During target selection the activating player will control the stack ability.
     if (variable === "CONTROLLER" && !result && ability.activatable) result = ability.activator;
     if (variable === "DEFENDING_PLAYER") result = CombatManager.defendingPlayer ?? undefined;
@@ -106,6 +106,11 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
                 break;
             case GrammarProperty.Owner:
                 result = result.owner;
+                break;
+            case GrammarProperty.DefendingPlayer:
+                // CR 508.1k, 508.5: Each confirmed attacker has its own defending player.
+                result = result instanceof Permanent && CombatManager.isAttacking(result)
+                    ? CombatManager.attackingCreatures.get(result) : undefined;
                 break;
             case GrammarProperty.AttachedTo:
                 // 303.4m and 608.2h: A retired source keeps its last known attachment.
@@ -139,13 +144,6 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     }
 
     return result;
-}
-
-export function resolveAbilityAmount(amount: AbilityAmount, ability: Ability): number | undefined {
-    if (typeof amount === "number") return amount;
-    if (typeof amount === "object") return ability.slate[amount.countFrom]?.length ?? 0;
-    const value = resolveAbilityGrammar(amount, ability);
-    return typeof value === "number" ? value : undefined;
 }
 
 export function resolveAbilityGrant(ability: Ability, grant: GrammarKey | AbilityDef, passValues?: readonly string[]): AbilityDef | undefined {

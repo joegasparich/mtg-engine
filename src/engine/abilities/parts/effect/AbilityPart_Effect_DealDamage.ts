@@ -2,7 +2,8 @@ import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { CardObject,Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
-import { type AbilityAmount,type GrammarKey,resolveAbilityAmount,resolveAbilityGrammar } from "../..";
+import { type GrammarKey,resolveAbilityGrammar } from "../..";
+import { type AbilityAmount,resolveAbilityAmount } from "@engine/abilities/AbilityAmount";
 import { RegisterAbilityPart } from "../../registry";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
 

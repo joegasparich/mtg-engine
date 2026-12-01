@@ -12,13 +12,22 @@ export type ZoneSelection = {
     // Scope the zone lookup to a player. Omit this to scan every player's zone of this kind.
     zoneOf?: GrammarKey;
     // Filter each object's controller independently of where the engine stores it.
-    controlledBy?: GrammarKey;
+    controlledBy?: GrammarKey | { firstOf: readonly GrammarKey[] };
     predicate?: CardPredicate;
     excludeSource?: boolean;
 };
 
 // Card definitions select a grammar reference (e.g. THIS.attachedTo) or objects in one or more zones.
 export type ObjectSelection = Omit<ZoneSelection, "zone"> & { zone?: ZoneKind | readonly ZoneKind[]; target?: GrammarKey };
+
+function selectedController(ability: Ability, reference: ZoneSelection["controlledBy"]): Player | undefined {
+    if (!reference) return;
+    const keys = typeof reference === "string" ? [reference] : reference.firstOf;
+    for (const key of keys) {
+        const player = resolveAbilityGrammar(key, ability);
+        if (player instanceof Player) return player;
+    }
+}
 
 export function selectObjects(ability: Ability, selection: ObjectSelection) {
     const { target, zone, zoneOf, controlledBy, predicate, excludeSource } = selection;
@@ -31,8 +40,8 @@ export function selectObjects(ability: Ability, selection: ObjectSelection) {
 
     const object = resolveAbilityGrammar(target, ability);
     if (controlledBy) {
-        const controller = resolveAbilityGrammar(controlledBy, ability);
-        if (!(controller instanceof Player) || !(object instanceof GameObject) || !("controller" in object) || object.controller !== controller)
+        const controller = selectedController(ability, controlledBy);
+        if (!controller || !(object instanceof GameObject) || !("controller" in object) || object.controller !== controller)
             return [];
     }
     if (!object || (excludeSource && object === ability.source)
@@ -43,8 +52,8 @@ export function selectObjects(ability: Ability, selection: ObjectSelection) {
 
 export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection): GameObject[] {
     const { controlledBy, predicate } = selection;
-    const controller = controlledBy ? resolveAbilityGrammar(controlledBy, ability) : undefined;
-    if (controlledBy && !(controller instanceof Player))
+    const controller = selectedController(ability, controlledBy);
+    if (controlledBy && !controller)
         return [];
 
     // During layer 2 the controller can already have changed while the physical partition
@@ -64,10 +73,8 @@ type ObjectInZone<T extends ZoneClass> = InstanceType<T>["objects"][number];
 
 export function getObjectsFromSlateInZones<T extends readonly ZoneClass[]>(ability: Ability, key: GrammarKey,
     ...zoneTypes: T): readonly ObjectInZone<T[number]>[] {
-    // During a layer pass a static ability may exist before its event listeners are installed.
     const objects: readonly unknown[] = key.includes(".") ? [resolveAbilityGrammar(key, ability)]
-        : ability.parts.map(part => part.continuousSelection?.(key))
-            .find(selection => selection !== undefined) ?? ability.slate[key] ?? [];
+        : ability.readSlateValues(key);
     return objects.filter((object): object is ObjectInZone<T[number]> =>
         object instanceof GameObject && zoneTypes.some(zoneType => object.zone instanceof zoneType));
 }

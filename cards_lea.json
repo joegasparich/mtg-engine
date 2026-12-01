@@ -16,7 +16,7 @@
                             "cardSubtype": "Wall"
                         }
                     },
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_WALL" },
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_WALL" },
                     "AbilityPart_CanAttackWithDefender": { "permanentsFrom": "ENCHANTED_WALL" }
                 }
             }
@@ -100,8 +100,9 @@
             {
                 "rulesText": "Enchanted creature has protection from {color:B}. This effect doesn't remove this Aura.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
@@ -133,9 +134,10 @@
                         "zone": "battlefield", "controlledBy": "DEFENDING_PLAYER",
                         "predicate": { "cardType": "Creature" }, "saveAs": "BLOCKER"
                     },
-                    "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": {
+                    "AbilityPart_GrantAbility": {
+                        "duration": "UntilEndOfTurn",
                         "inSignal": "SPELL_RESOLVE",
-                        "target": "BLOCKER",
+                        "permanentsFrom": "BLOCKER",
                         "grant": {
                             "parts": {
                                 "AbilityPart_BlockAdditionalCreatures": { "count": "Any" },
@@ -168,8 +170,9 @@
                 "activateString": "{W}: Enchanted creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
-                        "recipient": "THIS.attachedTo",
+                    "AbilityPart_ModifyPowerToughness": {
+                        "duration": "UntilEndOfTurn",
+                        "permanentsFrom": "THIS.attachedTo",
                         "power": 1,
                         "toughness": 1
                     }
@@ -196,8 +199,9 @@
             {
                 "rulesText": "Enchanted creature has protection from {color:U}. This effect doesn't remove this Aura.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
@@ -224,13 +228,15 @@
             {
                 "rulesText": "Untapped creatures you control get +0/+2.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "UNTAPPED_CREATURES",
                         "zone": "battlefield",
                         "predicate": { "cardType": "Creature", "tapped": false },
                         "controlledBy": "THIS.controller"
                     },
                     "AbilityPart_ModifyPowerToughness": {
+                        "continuous": true,
                         "permanentsFrom": "UNTAPPED_CREATURES",
                         "toughness": 2
                     }
@@ -324,8 +330,9 @@
                     "SimpleAura": {
                         "predicate": { "cardType": "Land" }
                     },
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_LAND",
                         "grant": { "keyword": "indestructible" }
                     },
@@ -352,12 +359,13 @@
             {
                 "rulesText": "All {land:Mountain:plural} are {land:Plains:plural}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "MOUNTAINS",
                         "zone": "battlefield",
                         "predicate": { "cardType": "Land", "cardSubtype": "Mountain" }
                     },
-                    "AbilityPart_SetBasicLandType": { "landsFrom": "MOUNTAINS", "landType": "Plains" }
+                    "AbilityPart_SetBasicLandType": { "continuous": true, "permanentsFrom": "MOUNTAINS", "landType": "Plains" }
                 }
             }
         ]
@@ -372,12 +380,14 @@
             {
                 "rulesText": "{color:W:capital} creatures get +1/+1.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "WHITE_CREATURES",
                         "zone": "battlefield",
                         "predicate": { "cardType": "Creature", "colour": "W" }
                     },
                     "AbilityPart_ModifyPowerToughness": {
+                        "continuous": true,
                         "permanentsFrom": "WHITE_CREATURES",
                         "power": 1,
                         "toughness": 1
@@ -446,8 +456,9 @@
                     "SimpleAura": {
                         "predicate": { "cardType": "Land" }
                     },
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_LAND",
                         "grant": {
                             "rulesText": "At the beginning of your upkeep, you may pay {W}{W}. If you do, you gain 1 life.",
@@ -481,8 +492,9 @@
             {
                 "rulesText": "Enchanted creature has protection from {color:G}. This effect doesn't remove this Aura.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
@@ -573,8 +585,8 @@
             {
                 "rulesText": "Enchanted creature gets +0/+2.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
                 }
             },
             {
@@ -582,8 +594,9 @@
                 "activateString": "{W}: Enchanted creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
-                        "recipient": "THIS.attachedTo",
+                    "AbilityPart_ModifyPowerToughness": {
+                        "duration": "UntilEndOfTurn",
+                        "permanentsFrom": "THIS.attachedTo",
                         "toughness": 1
                     }
                 }
@@ -609,8 +622,8 @@
             {
                 "rulesText": "Enchanted creature gets +1/+2.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "power": 1, "toughness": 2 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "power": 1, "toughness": 2 }
                 }
             }
         ]
@@ -674,8 +687,9 @@
             {
                 "rulesText": "Enchanted creature has first strike.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "grant": { "keyword": "first strike" }
                     }
@@ -749,7 +763,7 @@
                 "activator": "Owner",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{0}" },
-                    "AbilityPart_Effect_RedirectDamage": { "from": "THIS", "to": "THIS.owner", "amount": 1 }
+                    "AbilityPart_Effect_RedirectDamage": { "duration": "UntilEndOfTurn", "from": "THIS", "to": "THIS.owner", "amount": 1 }
                 }
             },
             {
@@ -798,8 +812,9 @@
             {
                 "rulesText": "Enchanted creature has protection from {color:R}. This effect doesn't remove this Aura.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
@@ -877,9 +892,10 @@
                         "validTargets": ["Permanent"],
                         "predicate": { "cardType": "Creature", "blocking": true }
                     },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
+                    "AbilityPart_ModifyPowerToughness": {
+                        "duration": "UntilEndOfTurn",
                         "inSignal": "SPELL_RESOLVE",
-                        "recipient": "BLOCKER",
+                        "permanentsFrom": "BLOCKER",
                         "power": 7,
                         "toughness": 7
                     }
@@ -979,9 +995,9 @@
             {
                 "rulesText": "As long as this creature is untapped, all damage that would be dealt to you by unblocked creatures is dealt to this creature instead.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": [
-                        { "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED_BODYGUARD" },
-                        { "zone": "battlefield", "predicate": { "unblocked": true }, "saveAs": "UNBLOCKED_ATTACKERS" }
+                    "AbilityPart_SelectObjects": [
+                        { "continuous": true, "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED_BODYGUARD" },
+                        { "continuous": true, "zone": "battlefield", "predicate": { "unblocked": true }, "saveAs": "UNBLOCKED_ATTACKERS" }
                     ],
                     "AbilityPart_Effect_RedirectDamage": {
                         "continuous": true, "from": "THIS.controller", "to": "UNTAPPED_BODYGUARD", "sourcesFrom": "UNBLOCKED_ATTACKERS"
@@ -1043,8 +1059,9 @@
             {
                 "rulesText": "Enchanted creature has protection from {color:W}. This effect doesn't remove this Aura.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "saveAs": "GRANTED_PROTECTION",
                         "grant": {
@@ -1078,7 +1095,7 @@
                     "AbilityPart_Effect_DestroyPermanents": {
                         "inSignal": "DESTROY_CREATURES", "permanentsFrom": "CREATURES"
                     },
-                    "AbilityPart_PreventRegeneration": {}
+                    "AbilityPart_PreventRegeneration": { "continuous": true }
                 }
             }
         ]
@@ -1225,7 +1242,7 @@
         "abilities": [
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "rulesText": "You control enchanted creature.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
             } }
         ]
@@ -1345,8 +1362,8 @@
         "abilities": [
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "rulesText": "Enchanted creature has flying.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "flying" } }
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                "AbilityPart_GrantAbility": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "flying" } }
             } }
         ]
     },
@@ -1360,7 +1377,7 @@
         "abilities": [
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "rulesText": "Enchanted creature can't be blocked except by Walls.", "parts": {
-                "AbilityPart_CanOnlyBeBlockedBy": { "attacker": "THIS.attachedTo", "blocker": { "cardSubtype": "Wall" } }
+                "AbilityPart_CanOnlyBeBlockedBy": { "continuous": true, "attacker": "THIS.attachedTo", "blocker": { "cardSubtype": "Wall" } }
             } }
         ]
     },
@@ -1374,8 +1391,9 @@
             "rulesText": "Target creature gains flying until end of turn.",
             "parts": {
                 "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURE" },
-                "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": {
-                    "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "grant": { "keyword": "flying" }
+                "AbilityPart_GrantAbility": {
+                    "duration": "UntilEndOfTurn",
+                    "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE", "grant": { "keyword": "flying" }
                 }
             }
         }]
@@ -1410,14 +1428,16 @@
             {
                 "rulesText": "Other Merfolk get +1/+1 and have {land:Island:walk}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "OTHER_MERFOLK",
                         "zone": "battlefield",
                         "excludeSource": true,
                         "predicate": { "cardSubtype": "Merfolk" }
                     },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "OTHER_MERFOLK", "power": 1, "toughness": 1 },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "OTHER_MERFOLK",
                         "grant": { "rulesText": "{land:Island:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Island" } } }
                     }
@@ -1512,8 +1532,8 @@
                 "AbilityPart_Effect_ChooseBasicLandType": {
                     "inSignal": "CHOOSE_TYPE", "prompt": "Choose a basic land type.", "saveAs": "TYPE", "outSignal": "TYPE_CHOSEN"
                 },
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
-                "AbilityPart_SetBasicLandType": { "landsFrom": "ENCHANTED_LAND", "landType": { "from": "TYPE" } }
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_LAND" },
+                "AbilityPart_SetBasicLandType": { "continuous": true, "permanentsFrom": "ENCHANTED_LAND", "landType": { "from": "TYPE" } }
             } }
         ]
     },
@@ -1552,7 +1572,8 @@
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 1 }] }
             } },
             { "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": {
+                "AbilityPart_SelectObjects": {
+                    "continuous": true,
                     "zone": "battlefield", "controlledBy": "THIS.controller",
                     "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
                 },
@@ -1672,7 +1693,8 @@
                 }
             } },
             { "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": {
+                "AbilityPart_SelectObjects": {
+                    "continuous": true,
                     "zone": "battlefield", "controlledBy": "THIS.controller",
                     "predicate": { "cardType": "Land", "cardSubtype": "Island" }, "saveAs": "ISLANDS"
                 },
@@ -1755,7 +1777,7 @@
         "abilities": [
             { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             { "rulesText": "You control enchanted artifact.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_ARTIFACT" },
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_ARTIFACT" },
                 "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_ARTIFACT" }
             } }
         ]
@@ -1925,7 +1947,7 @@
             { "keyword": "defender" },
             { "rulesText": "{U}: This creature gets +1/+0 until end of turn.", "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{U}" },
-                "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+                "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 }
             } }
         ]
     },
@@ -1960,8 +1982,8 @@
             {
                 "rulesText": "{color:B:capital} creatures get +1/+1.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "BLACK_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature", "colour": "B" } },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "BLACK_CREATURES", "power": 1, "toughness": 1 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "saveAs": "BLACK_CREATURES", "zone": "battlefield", "predicate": { "cardType": "Creature", "colour": "B" } },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "BLACK_CREATURES", "power": 1, "toughness": 1 }
                 }
             }
         ]
@@ -2155,8 +2177,8 @@
             {
                 "rulesText": "Enchanted land is {land:Swamp:article}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "LAND", "target": "THIS.attachedTo" },
-                    "AbilityPart_SetBasicLandType": { "landsFrom": "LAND", "landType": "Swamp" }
+                    "AbilityPart_SelectObjects": { "continuous": true, "saveAs": "LAND", "target": "THIS.attachedTo" },
+                    "AbilityPart_SetBasicLandType": { "continuous": true, "permanentsFrom": "LAND", "landType": "Swamp" }
                 }
             }
         ]
@@ -2171,8 +2193,8 @@
         "abilities": [
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "rulesText": "Enchanted creature has fear.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "fear" } }
+                "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                "AbilityPart_GrantAbility": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "fear" } }
             } }
         ]
     },
@@ -2192,7 +2214,7 @@
                 "activateString": "{B}: This creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1, "toughness": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1, "toughness": 1 }
                 }
             }
         ]
@@ -2216,8 +2238,9 @@
         "cost": "{X}{B}",
         "abilities": [{ "rulesText": "Target creature gets +X/+0 until end of turn.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
-            "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": {
-                "inSignal": "SPELL_RESOLVE", "recipient": "CREATURE", "power": "THIS.chosenX"
+            "AbilityPart_ModifyPowerToughness": {
+                "duration": "UntilEndOfTurn",
+                "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE", "power": "THIS.chosenX"
             }
         } }]
     },
@@ -2234,7 +2257,7 @@
         "abilities": [
             { "keyword": "flying" },
             { "rulesText": "Whenever this creature deals damage to an opponent, that player discards a card at random.", "parts": {
-                "AbilityPart_SelectPlayersContinuously": { "opponentsOf": "THIS.controller", "saveAs": "OPPONENTS" },
+                "AbilityPart_SelectPlayers": { "continuous": true, "opponentsOf": "THIS.controller", "saveAs": "OPPONENTS" },
                 "AbilityPart_Trigger_DealsDamage": { "sourcesFrom": "THIS", "recipientsFrom": "OPPONENTS", "storeRecipientAs": "DAMAGED_PLAYER" },
                 "AbilityPart_Effect_DiscardAtRandom": { "player": "DAMAGED_PLAYER" }
             } }
@@ -2366,7 +2389,7 @@
         "abilities": [
             { "keyword": "flying" },
             { "rulesText": "Nightmare's power and toughness are each equal to the number of {land:Swamp:plural} you control.", "parts": {
-                "AbilityPart_SelectObjectsContinuously": { "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Land", "cardSubtype": "Swamp" }, "saveAs": "SWAMPS" },
+                "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Land", "cardSubtype": "Swamp" }, "saveAs": "SWAMPS" },
                 "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "SWAMPS" }
             } }
         ]
@@ -2429,7 +2452,7 @@
         "power": 0,
         "toughness": 0,
         "abilities": [{ "rulesText": "Plague Rats's power and toughness are each equal to the number of creatures named Plague Rats on the battlefield.", "parts": {
-            "AbilityPart_SelectObjectsContinuously": { "zone": "battlefield", "predicate": { "cardType": "Creature", "cardName": "Plague Rats" }, "saveAs": "PLAGUE_RATS" },
+            "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "predicate": { "cardType": "Creature", "cardName": "Plague Rats" }, "saveAs": "PLAGUE_RATS" },
             "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "PLAGUE_RATS" }
         } }]
     },
@@ -2575,7 +2598,7 @@
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield",
                 "predicate": { "cardType": "Creature", "noneOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } },
             "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE" },
-            "AbilityPart_PreventRegeneration": {}
+            "AbilityPart_PreventRegeneration": { "continuous": true }
         } }]
     },
     {
@@ -2590,8 +2613,8 @@
             {
                 "rulesText": "Enchanted creature gets +2/+1.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": 2, "toughness": 1 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "saveAs": "CREATURE", "target": "THIS.attachedTo" },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "CREATURE", "power": 2, "toughness": 1 }
                 }
             }
         ]
@@ -2645,8 +2668,8 @@
             {
                 "rulesText": "Enchanted creature gets -2/-1.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "CREATURE", "target": "THIS.attachedTo" },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "CREATURE", "power": -2, "toughness": -1 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "saveAs": "CREATURE", "target": "THIS.attachedTo" },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "CREATURE", "power": -2, "toughness": -1 }
                 }
             }
         ]
@@ -2699,20 +2722,22 @@
             {
                 "rulesText": "Other Zombie creatures have {land:Swamp:walk}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "ZOMBIE_CREATURES",
                         "zone": "battlefield",
                         "excludeSource": true,
                         "predicate": { "cardType": "Creature", "cardSubtype": "Zombie" }
                     },
-                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "rulesText": "{land:Swamp:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
+                    "AbilityPart_GrantAbility": { "continuous": true, "permanentsFrom": "ZOMBIE_CREATURES", "grant": { "rulesText": "{land:Swamp:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Swamp" } } } }
                 }
             },
             {
                 "rulesText": "Other Zombies have \"{B}: Regenerate this permanent.\"",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "predicate": { "cardSubtype": "Zombie" } },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "saveAs": "ZOMBIES", "zone": "battlefield", "excludeSource": true, "predicate": { "cardSubtype": "Zombie" } },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ZOMBIES",
                         "grant": {
                             "rulesText": "{B}: Regenerate this permanent.",
@@ -2736,8 +2761,9 @@
             {
                 "rulesText": "Enchanted creature has {land:Mountain:walk}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "ENCHANTED_CREATURE",
                         "grant": { "rulesText": "{land:Mountain:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
                     }
@@ -2770,7 +2796,7 @@
         "abilities": [{ "rulesText": "Disintegrate deals X damage to any target. If it's a creature, it can't be regenerated this turn, and if it would die this turn, exile it instead.", "parts": {
             "AbilityPart_Target": { "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
             "AbilityPart_Effect_DealDamage": { "inSignal": "SPELL_RESOLVE", "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": "THIS.chosenX" }] },
-            "AbilityPart_Effect_PreventRegenerationThisTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" },
+            "AbilityPart_PreventRegeneration": { "duration": "UntilEndOfTurn", "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" },
             "AbilityPart_Effect_ExileIfDiesThisTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "RECIPIENT" }
         } }]
     },
@@ -2788,7 +2814,7 @@
             { "keyword": "flying" },
             { "rulesText": "{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.", "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 },
+                "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 },
                 "AbilityPart_CountEvents": {
                     "event": { "type": "AbilityActivated", "ability": "ACTIVATED_ABILITY" }, "saveAs": "ACTIVATIONS", "outSignal": "COUNTED"
                 },
@@ -2835,7 +2861,7 @@
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": 2 } } },
-            "AbilityPart_Effect_CantBeBlockedThisTurn": { "attacker": "CREATURE" }
+            "AbilityPart_CanOnlyBeBlockedBy": { "duration": "UntilEndOfTurn", "attacker": "CREATURE" }
         } }]
     },
     {
@@ -2862,8 +2888,8 @@
                 "AbilityPart_Trigger_Enters": { "subject": "THIS" },
                 "AbilityPart_Condition": { "target": "THIS.attachedTo", "predicate": { "onBattlefield": true, "keyword": "flying" } },
                 "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "THIS.attachedTo", "amount": 2 }] },
-                "AbilityPart_GrantAbility": { "on": "THIS", "grant": { "rulesText": "Enchanted creature loses flying.", "parts": {
-                    "AbilityPart_RemoveKeywordContinuously": { "permanentsFrom": "THIS.attachedTo", "keyword": "flying" }
+                "AbilityPart_GrantAbility": { "permanentsFrom": "THIS", "grant": { "rulesText": "Enchanted creature loses flying.", "parts": {
+                    "AbilityPart_RemoveKeyword": { "continuous": true, "permanentsFrom": "THIS.attachedTo", "keyword": "flying" }
                 } } }
             } }
         ]
@@ -2938,7 +2964,7 @@
                 "activateString": "{R}: Enchanted creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS.attachedTo", "power": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS.attachedTo", "power": 1 }
                 }
             }
         ]
@@ -2996,7 +3022,7 @@
                 "activateString": "{R}: Gain flying until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "target": "THIS", "grant": { "keyword": "flying" } }
+                    "AbilityPart_GrantAbility": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "grant": { "keyword": "flying" } }
                 }
             }
         ]
@@ -3015,14 +3041,16 @@
             {
                 "rulesText": "Other Goblins get +1/+1 and have {land:Mountain:walk}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "saveAs": "OTHER_GOBLINS",
                         "zone": "battlefield",
                         "excludeSource": true,
                         "predicate": { "cardSubtype": "Goblin" }
                     },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "OTHER_GOBLINS", "power": 1, "toughness": 1 },
-                    "AbilityPart_GrantAbilityContinuously": {
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "OTHER_GOBLINS", "power": 1, "toughness": 1 },
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
                         "permanentsFrom": "OTHER_GOBLINS",
                         "grant": { "rulesText": "{land:Mountain:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Mountain" } } }
                     }
@@ -3047,7 +3075,7 @@
                 "activateString": "{R}: This creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "toughness": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "toughness": 1 }
                 }
             }
         ]
@@ -3113,7 +3141,8 @@
             {
                 "rulesText": "Keldon Warlord's power and toughness are each equal to the number of non-Wall creatures you control.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
                         "zone": "battlefield",
                         "controlledBy": "THIS.controller",
                         "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }] },
@@ -3218,11 +3247,12 @@
         "types": ["Enchantment"],
         "cost": "{3}{R}",
         "abilities": [{ "rulesText": "Attacking creatures you control get +1/+0.", "parts": {
-            "AbilityPart_SelectObjectsContinuously": {
+            "AbilityPart_SelectObjects": {
+                "continuous": true,
                 "zone": "battlefield", "controlledBy": "THIS.controller",
                 "predicate": { "cardType": "Creature", "attacking": true }, "saveAs": "ATTACKERS"
             },
-            "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ATTACKERS", "power": 1 }
+            "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "ATTACKERS", "power": 1 }
         } }]
     },
     {
@@ -3333,16 +3363,17 @@
             {
                 "rulesText": "This creature gets +1/+1 as long as you control {land:Swamp:article}.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": [
+                    "AbilityPart_SelectObjects": [
                         {
+                            "continuous": true,
                             "zone": "battlefield",
                             "controlledBy": "THIS.controller",
                             "predicate": { "cardSubtype": "Swamp" },
                             "saveAs": "SWAMPS"
                         },
-                        { "target": "THIS", "controlledBy": "SWAMPS.controller", "saveAs": "TROLL_WITH_SWAMP" }
+                        { "continuous": true, "target": "THIS", "controlledBy": "SWAMPS.controller", "saveAs": "TROLL_WITH_SWAMP" }
                     ],
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "TROLL_WITH_SWAMP", "power": 1, "toughness": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "TROLL_WITH_SWAMP", "power": 1, "toughness": 1 }
                 }
             },
             {
@@ -3388,7 +3419,7 @@
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 }
                 }
             }
         ]
@@ -3417,7 +3448,7 @@
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "CONTROLLER", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "toughness": { "operator": "<", "compareTo": "THIS.power" } } },
-            "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "target": "CREATURE", "grant": { "keyword": "flying" } },
+            "AbilityPart_GrantAbility": { "duration": "UntilEndOfTurn", "permanentsFrom": "CREATURE", "grant": { "keyword": "flying" } },
             "AbilityPart_Effect_CreateDelayedAbility": { "passValues": ["CREATURE"], "delayedAbility": { "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "End" },
                 "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "CREATURE" }
@@ -3452,7 +3483,7 @@
                 "parts": {
                     "AbilityPart_Target": { "zone": "battlefield", "predicate": { "cardSubtype": "Wall" }, "saveAs": "TARGET" },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" },
-                    "AbilityPart_PreventRegeneration": {}
+                    "AbilityPart_PreventRegeneration": { "continuous": true }
                 }
             }
         ]
@@ -3512,7 +3543,7 @@
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "recipient": "THIS", "power": 1 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 }
                 }
             }
         ]
@@ -3543,6 +3574,28 @@
         } }]
     },
     {
+        "name": "Aspect of Wolf",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/d/fd9ac9e6-1395-4fbd-80e2-645f0d910c29.jpg",
+        "artist": "Jeff A. Menges",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{G}",
+        "abilities": [
+            { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
+            { "rulesText": "Enchanted creature gets +X/+Y, where X is half the number of {land:Forest:plural} you control, rounded down, and Y is half the number of {land:Forest:plural} you control, rounded up.", "parts": {
+                "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "saveAs": "FORESTS" },
+                "AbilityPart_Divide": [
+                    { "continuous": true, "value": { "countFrom": "FORESTS" }, "divisor": 2, "rounding": "Down", "saveAs": "POWER_BONUS" },
+                    { "continuous": true, "value": { "countFrom": "FORESTS" }, "divisor": 2, "rounding": "Up", "saveAs": "TOUGHNESS_BONUS" }
+                ],
+                "AbilityPart_ModifyPowerToughness": [
+                    { "continuous": true, "permanentsFrom": "THIS.attachedTo", "power": "POWER_BONUS" },
+                    { "continuous": true, "permanentsFrom": "THIS.attachedTo", "toughness": "TOUGHNESS_BONUS" }
+                ]
+            } }
+        ]
+    },
+    {
         "name": "Berserk",
         "image_url": "https://cards.scryfall.io/art_crop/front/e/1/e173c8ce-2352-405e-ad00-e3bb94ced1ad.jpg",
         "artist": "Dan Frazier",
@@ -3556,7 +3609,7 @@
                         "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat", "DeclareAttackers", "DeclareBlockers"]
                     },
                     "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE", "predicate": { "cardType": "Creature" } },
-                    "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "grant": { "keyword": "trample" } },
+                    "AbilityPart_GrantAbility": { "duration": "UntilEndOfTurn", "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE", "grant": { "keyword": "trample" } },
                     "AbilityPart_CompareValue": {
                         "inSignal": "SPELL_RESOLVE",
                         "value": "CREATURE.power",
@@ -3564,7 +3617,7 @@
                         "compareTo": 0,
                         "outSignal": "PUMP"
                     },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "inSignal": "PUMP", "recipient": "CREATURE", "power": "CREATURE.power" },
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "inSignal": "PUMP", "permanentsFrom": "CREATURE", "power": "CREATURE.power" },
                     "AbilityPart_Effect_CreateDelayedAbility": {
                         "inSignal": "SPELL_RESOLVE",
                         "passValues": ["CREATURE"],
@@ -3680,6 +3733,33 @@
         ]
     },
     {
+        "name": "Gaea's Liege",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/2/e2b15221-c8b0-4861-9f8b-8a65834ad499.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Creature"],
+        "subtypes": ["Avatar"],
+        "cost": "{3}{G}{G}{G}",
+        "powerToughnessText": "*/*",
+        "power": 0,
+        "toughness": 0,
+        "abilities": [
+            { "rulesText": "As long as Gaea's Liege isn't attacking, its power and toughness are each equal to the number of {land:Forest:plural} you control. As long as Gaea's Liege is attacking, its power and toughness are each equal to the number of {land:Forest:plural} defending player controls.", "parts": {
+                "AbilityPart_SelectObjects": {
+                    "continuous": true,
+                    "zone": "battlefield", "controlledBy": { "firstOf": ["THIS.defendingPlayer", "THIS.controller"] },
+                    "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "saveAs": "FORESTS"
+                },
+                "AbilityPart_DefinePowerToughnessByCount": { "permanentsFrom": "FORESTS" }
+            } },
+            { "rulesText": "{T}: Target land becomes {land:Forest:article} until this creature leaves the battlefield.",
+              "activateString": "{T}: Target land becomes {land:Forest:article}", "parts": {
+                "AbilityPart_Activate_Tap": {},
+                "AbilityPart_Target": { "zone": "battlefield", "saveAs": "LAND", "predicate": { "cardType": "Land" } },
+                "AbilityPart_SetBasicLandType": { "duration": "UntilSourceLeaves", "permanentsFrom": "LAND", "landType": "Forest" }
+            } }
+        ]
+    },
+    {
         "name": "Giant Growth",
         "image_url": "https://cards.scryfall.io/art_crop/front/3/6/367dbefe-3366-408e-9fcf-7dc00f8cc201.jpg",
         "artist": "Sandra Everingham",
@@ -3690,7 +3770,7 @@
                 "rulesText": "Target creature gets +3/+3 until end of turn.",
                 "parts": {
                     "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE", "predicate": { "cardType": "Creature" } },
-                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "CREATURE", "power": 3, "toughness": 3 }
+                    "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "inSignal": "SPELL_RESOLVE", "permanentsFrom": "CREATURE", "power": 3, "toughness": 3 }
                 }
             }
         ]
@@ -3830,6 +3910,20 @@
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "G" }
                 }
             }
+        ]
+    },
+    {
+        "name": "Living Lands",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/0/80be0580-7948-4d8e-8c0f-5e2797ac411b.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Enchantment"],
+        "cost": "{3}{G}",
+        "abilities": [
+            { "rulesText": "All {land:Forest:plural} are 1/1 creatures that are still lands.", "parts": {
+                "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "saveAs": "FORESTS" },
+                "AbilityPart_AddCardType": { "permanentsFrom": "FORESTS", "cardType": "Creature" },
+                "AbilityPart_SetBasePowerToughness": { "permanentsFrom": "FORESTS", "power": 1, "toughness": 1 }
+            } }
         ]
     },
     {
@@ -4097,9 +4191,9 @@
             {
                 "rulesText": "Enchanted creature gets +0/+2 and has reach.",
                 "parts": {
-                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "reach" } },
-                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbility": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "reach" } },
+                    "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
                 }
             }
         ]

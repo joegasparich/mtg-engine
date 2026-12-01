@@ -2,22 +2,20 @@ import type { GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { type ObjectSelection,selectObjects } from "@engine/abilities/ZoneSelection";
 import type { CardPredicate } from "~/defs";
-import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
+import { ZoneKind } from "@engine/Zone";
+import { AbilityPart_SlateValue } from "./AbilityPart_SlateValue";
 
 @RegisterAbilityPart
-export class AbilityPart_SelectObjects extends AbilityPart_Effect implements ObjectSelection {
-    saveAs: string;
+export class AbilityPart_SelectObjects extends AbilityPart_SlateValue implements ObjectSelection {
     target?: GrammarKey;
     zone?: ObjectSelection["zone"];
     zoneOf?: GrammarKey;
-    controlledBy?: GrammarKey;
+    controlledBy?: ObjectSelection["controlledBy"];
     predicate?: CardPredicate;
     excludeSource?: boolean;
-    outSignal?: string;
+    protected readonly activeZone = ZoneKind.Battlefield;
 
-    perform() {
-        this.ability.slate[this.saveAs] = selectObjects(this.ability, this);
-        if (this.outSignal)
-            this.ability.fireSignal(this.outSignal);
+    protected values() {
+        return selectObjects(this.ability, this);
     }
 }

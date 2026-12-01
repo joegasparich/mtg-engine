@@ -94,8 +94,8 @@ test("protection removes matching Auras and prevents new ones", () => {
 
     const protectionAura = addTestCard({
         ...aura, cost: "{W}", abilities: [enchantCreature, { parts: {
-            AbilityPart_SelectObjectsContinuously: { target: "THIS.attachedTo", saveAs: "ENCHANTED_CREATURE" },
-            AbilityPart_GrantAbilityContinuously: { permanentsFrom: "ENCHANTED_CREATURE", grant: protection },
+            AbilityPart_SelectObjects: { continuous: true, target: "THIS.attachedTo", saveAs: "ENCHANTED_CREATURE" },
+            AbilityPart_GrantAbility: { continuous: true, permanentsFrom: "ENCHANTED_CREATURE", grant: protection },
         } }],
     }, player, player.hand);
     expect(game.stack.spellCast(player, protectionAura, [target])).toBe(true);

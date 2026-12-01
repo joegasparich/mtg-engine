@@ -90,7 +90,7 @@ export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
                 return creature instanceof Permanent && creature.zone instanceof Battlefield && creature.hasType(CardType.Creature)
                     ? [creature] : [];
             },
-            changes: [statModifier(-1, 0)],
+            changes: [statModifier(() => [-1, 0])],
         };
     }
 

@@ -39,5 +39,5 @@ export function setCounterCount(holder: CounterHolder, kind: CounterKind, total:
     // 122.1a, 613.4c, 613.7c: Apply in layer 7c. Only placement refreshes the timestamp.
     const timestamp = placementTimestamp ?? statEffects.get(holder).timestamp();
     statEffects.set(holder, { select: () => holder.hasType(CardType.Creature) ? [holder] : [],
-        changes: [statModifier(total, total)], timestamp: () => timestamp });
+        changes: [statModifier(() => [total, total])], timestamp: () => timestamp });
 }

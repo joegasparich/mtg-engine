@@ -417,7 +417,7 @@ test("a blocker restriction accepts any configured type, subtype, or colour on t
     const attacker = addTestCard({
         ...bears,
         abilities: [{ parts: {
-            AbilityPart_CanOnlyBeBlockedBy: { blocker: {
+            AbilityPart_CanOnlyBeBlockedBy: { continuous: true, blocker: {
                 anyOf: [{ cardType: CardType.Artifact }, { cardSubtype: "Bear" }, { colour: "B" }],
             } },
         } }],

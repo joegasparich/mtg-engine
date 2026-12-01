@@ -1,4 +1,4 @@
-import { type AbilityAmount,resolveAbilityAmount } from "@engine/abilities";
+import { type AbilityAmount,resolveAbilityAmount,roundAbilityAmount } from "@engine/abilities/AbilityAmount";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { AbilityPart_Arithmetic } from "./AbilityPart_Arithmetic";
 
@@ -6,8 +6,10 @@ import { AbilityPart_Arithmetic } from "./AbilityPart_Arithmetic";
 export class AbilityPart_Divide extends AbilityPart_Arithmetic {
     divisor: AbilityAmount;
 
-    protected calculate(value: number) {
+    protected calculate() {
+        const value = resolveAbilityAmount(this.value, this.ability);
         const divisor = resolveAbilityAmount(this.divisor, this.ability);
-        return divisor === undefined || divisor === 0 ? NaN : value / divisor;
+        if (value === undefined || divisor === undefined || divisor === 0) return;
+        return roundAbilityAmount(value / divisor, this.rounding);
     }
 }

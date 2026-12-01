@@ -1,3 +1,4 @@
+import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { TurnRestriction } from "@engine/abilities/StepTiming";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
@@ -207,8 +208,9 @@ test("temporary power and toughness modifiers add to changed base stats and expi
         abilities: [{
             parts: {
                 AbilityPart_Activate_Mana: { cost: "{G}" },
-                AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn: {
-                    recipient: "THIS",
+                AbilityPart_ModifyPowerToughness: {
+                    duration: EffectDuration.UntilEndOfTurn,
+                    permanentsFrom: "THIS",
                     power: -1,
                     toughness: "THIS.toughness",
                 },

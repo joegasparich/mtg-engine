@@ -1,3 +1,4 @@
+import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { PlayerActions } from "@engine/actions";
@@ -91,7 +92,7 @@ test("indestructible leaves a regeneration shield available", () => {
 test("a turn-long regeneration prohibition applies only to the original permanent", () => {
     const creature = addTestCard(bears, player, player.battlefield);
     const other = addTestCard(bears, player, player.battlefield);
-    makeAbility({ parts: { AbilityPart_Effect_PreventRegenerationThisTurn: { recipient: "THIS" } } }, creature)
+    makeAbility({ parts: { AbilityPart_PreventRegeneration: { duration: EffectDuration.UntilEndOfTurn, recipient: "THIS" } } }, creature)
         .fireSignal("default");
     addShield(creature);
     addShield(other);

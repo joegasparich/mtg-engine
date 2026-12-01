@@ -1,10 +1,11 @@
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
+import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { makeAbility } from "@engine/abilities";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { snapshotCardState } from "@engine/CardState";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { modifyPowerToughness } from "@engine/effects/PowerToughness";
-import { GameEvent_DeclareAttacker } from "@engine/events";
+import { GameEvent_Cleanup,GameEvent_DeclareAttacker } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { Permanent } from "@engine/GameObject";
@@ -21,8 +22,8 @@ test("continuous keyword removal follows its selection and preserves unrelated a
     const first = addTestCard(angel, player, player.battlefield);
     const second = addTestCard(angel, player, player.battlefield);
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, predicate: { tapped: true }, saveAs: "TAPPED" },
-        AbilityPart_RemoveKeywordContinuously: { permanentsFrom: "TAPPED", keyword: Keyword.Vigilance },
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, predicate: { tapped: true }, saveAs: "TAPPED" },
+        AbilityPart_RemoveKeyword: { continuous: true, permanentsFrom: "TAPPED", keyword: Keyword.Vigilance },
     } }] }, player, player.battlefield);
     const beforeRemoval = snapshotCardState(first);
     first.tapped = true;
@@ -38,6 +39,38 @@ test("continuous keyword removal follows its selection and preserves unrelated a
     expect(second.hasKeyword(Keyword.Vigilance)).toBe(true);
 });
 
+test("one ability can apply a live and a signalled keyword removal with independent lifetimes", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const angel = cardData.find(card => card.name === "Serra Angel");
+    const first = addTestCard(angel, player, player.battlefield);
+    const second = addTestCard(angel, player, player.battlefield);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_RemoveKeyword: [
+            { continuous: true, permanentsFrom: "MARKED", keyword: Keyword.Flying },
+            { inSignal: "REMOVE", permanentsFrom: "MARKED", keyword: Keyword.Vigilance, duration: EffectDuration.UntilEndOfTurn },
+        ],
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    ability.slate.MARKED = [first];
+    expect(first.hasKeyword(Keyword.Flying)).toBe(false);
+    expect(first.hasKeyword(Keyword.Vigilance)).toBe(true);
+
+    ability.fireSignal("REMOVE");
+    ability.slate.MARKED = [second];
+    expect(first.hasKeyword(Keyword.Flying)).toBe(true);
+    expect(first.hasKeyword(Keyword.Vigilance)).toBe(false);
+    expect(second.hasKeyword(Keyword.Flying)).toBe(false);
+    expect(second.hasKeyword(Keyword.Vigilance)).toBe(true);
+
+    moveTestCard(source, player.hand);
+    expect(second.hasKeyword(Keyword.Flying)).toBe(true);
+    expect(first.hasKeyword(Keyword.Vigilance)).toBe(false);
+    gameEventManager.addEvent(new GameEvent_Cleanup(player));
+    expect(first.hasKeyword(Keyword.Vigilance)).toBe(true);
+});
+
 test("control and permission to attack with defender follow a live selection of multiple permanents", () => {
     Game.init();
     const player = game.addPlayer([]);
@@ -48,7 +81,8 @@ test("control and permission to attack with defender follow a live selection of 
     expect(canDeclare(first)).toBe(false);
 
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: {
+        AbilityPart_SelectObjects: {
+            continuous: true,
             zone: ZoneKind.Battlefield, predicate: { cardSubtype: "Wall" }, saveAs: "WALLS",
         },
         AbilityPart_ControlPermanents: { permanentsFrom: "WALLS" },
@@ -99,7 +133,7 @@ test("a continuous object selection resolves its configured reference on each re
     const inHand = addTestCard({
         ...bearsDef,
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: { target: "MARKED", saveAs: "SELECTED" },
+            AbilityPart_SelectObjects: { continuous: true, target: "MARKED", saveAs: "SELECTED" },
         } }],
     }, player, player.hand);
     expect(inHand.abilities[0].slate).not.toHaveProperty("SELECTED");
@@ -130,11 +164,13 @@ test("a static modifier reads a live selection from the slate until the ability 
         ...bearsDef,
         abilities: [{ parts: {
             AbilityPart_ModifyPowerToughness: {
+                continuous: true,
                 permanentsFrom: "TAPPED_BEARS",
                 power: 1,
                 toughness: 3,
             },
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "TAPPED_BEARS",
                 zone: ZoneKind.Battlefield,
                 predicate: { cardType: CardType.Creature, cardSubtype: "Bear", tapped: true },
@@ -176,7 +212,8 @@ test("a continuous zone selection filters by current colour alongside card type"
         ...bearsDef,
         types: [CardType.Enchantment],
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "GREEN_CREATURES",
                 zone: ZoneKind.Battlefield,
                 predicate: { cardType: CardType.Creature, colour: "G" },
@@ -205,12 +242,14 @@ test("setting an object's colour updates colour-dependent ability grants", () =>
         ...bearsDef,
         types: [CardType.Enchantment],
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "BLUE_CREATURES",
                 zone: ZoneKind.Battlefield,
                 predicate: { cardType: CardType.Creature, colour: "U" },
             },
-            AbilityPart_GrantAbilityContinuously: {
+            AbilityPart_GrantAbility: {
+                continuous: true,
                 permanentsFrom: "BLUE_CREATURES",
                 grant: { keyword: Keyword.Flying },
             },
@@ -237,7 +276,8 @@ test("a continuous zone selection can exclude its source across all battlefields
     const sourceDef = {
         ...bearsDef,
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "OTHER_CREATURES",
                 zone: ZoneKind.Battlefield,
                 excludeSource: true,
@@ -267,12 +307,14 @@ test("a continuous grant follows battlefield membership and card types before en
         ...bearsDef,
         types: [CardType.Enchantment],
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "CREATURES",
                 zone: ZoneKind.Battlefield,
                 predicate: { cardType: CardType.Creature },
             },
-            AbilityPart_GrantAbilityContinuously: {
+            AbilityPart_GrantAbility: {
+                continuous: true,
                 permanentsFrom: "CREATURES",
                 saveAs: "GRANTED_FLIGHT",
                 grant: { keyword: Keyword.Flying },
@@ -371,12 +413,13 @@ test("setting a basic land type suppresses native abilities and leaves grants ac
         ...cardData[GRIZZLY_BEARS],
         types: [CardType.Enchantment],
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "MOUNTAINS",
                 zone: ZoneKind.Battlefield,
                 predicate: { cardType: CardType.Land, baseSubtype: BasicLandType.Mountain },
             },
-            AbilityPart_SetBasicLandType: { landsFrom: "MOUNTAINS", landType: BasicLandType.Island },
+            AbilityPart_SetBasicLandType: { continuous: true, permanentsFrom: "MOUNTAINS", landType: BasicLandType.Island },
         } }],
     }, player, player.battlefield);
 

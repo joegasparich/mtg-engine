@@ -19,6 +19,7 @@ When implementing cards request permission when modifying the engines or doing s
 - Prefer not adding new ContinuousEffectKinds, unless absolutely necesarry. 
 - If the card has a very unique effect, it's okay to "script" the card with a single bespoke ability part that just handles everything.
 - Each ability part should be completely decoupled from other ability parts. They should be atomic and reusable
+- When an operation supports both signalled and continuous use, configure one ability part with `continuous: true` for the live mode. The default runs on its input signal. Specify the duration of a resolved effect separately.
 - Ability parts can read, store, and modify values to the slate. This allows communication between configured parts.
 
 # Tests

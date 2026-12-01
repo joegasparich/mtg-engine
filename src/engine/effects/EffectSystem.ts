@@ -55,7 +55,7 @@ type AbilityGrantEffect = {
 export type ContinuousEffect =
     | ({ kind: ContinuousEffectKind.EventCheck; check: CheckListener } & EventCheckOptions)
     | { kind: ContinuousEffectKind.CheckOverride; allow: CheckRemovalOverride }
-    | { kind: ContinuousEffectKind.Layered; effect: LayerEffect }
+    | { kind: ContinuousEffectKind.Layered; effect: LayerEffect; timestamp?: number }
     | AbilityGrantEffect
     | { kind: ContinuousEffectKind.DamageEffect; rule: DamageEffect };
 
@@ -131,7 +131,7 @@ export class EffectSystem {
                 return this.damagePrevention.register(effect.rule,
                     { object: ability.source, keyword: ability.def.keyword, ability });
             case ContinuousEffectKind.Layered:
-                return this.layers.registerResolved(effect.effect);
+                return this.layers.registerResolved(effect.effect, effect.timestamp);
             case ContinuousEffectKind.AbilityGrant: {
                 const recipients = typeof effect.recipients === "function" ? effect.recipients : [...effect.recipients];
                 const timestamp = this.layers.nextTimestamp();

@@ -18,10 +18,11 @@ test("selecting lands with mana abilities follows grants even when the ability c
     const player = game.addPlayer([]);
     const land = addTestCard({ ...cardData[FOREST], subtypes: [] }, player, player.battlefield);
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: {
+        AbilityPart_SelectObjects: {
+            continuous: true,
             zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Land }, saveAs: "LANDS",
         },
-        AbilityPart_GrantAbilityContinuously: { permanentsFrom: "LANDS", grant: getBasicLandMana(BasicLandType.Forest) },
+        AbilityPart_GrantAbility: { continuous: true, permanentsFrom: "LANDS", grant: getBasicLandMana(BasicLandType.Forest) },
     } }] }, player, player.battlefield);
     const [ability] = source.abilities;
     const select = () => selectObjectsFromZone(ability, {
@@ -39,8 +40,10 @@ test("reference selections can read the same object once on a signal or live as 
     const bears = cardData[GRIZZLY_BEARS];
     const reference = { target: "MARKED", predicate: { cardType: CardType.Creature } };
     const source = addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_SelectObjects: { ...reference, inSignal: "CAPTURE", saveAs: "SNAPSHOT" },
-        AbilityPart_SelectObjectsContinuously: { ...reference, saveAs: "LIVE" },
+        AbilityPart_SelectObjects: [
+            { ...reference, inSignal: "CAPTURE", saveAs: "SNAPSHOT" },
+            { continuous: true, ...reference, saveAs: "LIVE" },
+        ],
     } }] }, player, player.battlefield);
     const [ability] = source.abilities;
     const { slate } = ability;
@@ -71,8 +74,10 @@ test.each([
     Game.init();
     const players = Array.from({ length: 3 }, () => game.addPlayer([]));
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
-        AbilityPart_SelectPlayers: { ...selection, inSignal: "SELECT", saveAs: "SNAPSHOT" },
-        AbilityPart_SelectPlayersContinuously: { ...selection, saveAs: "LIVE" },
+        AbilityPart_SelectPlayers: [
+            { ...selection, inSignal: "SELECT", saveAs: "SNAPSHOT" },
+            { continuous: true, ...selection, saveAs: "LIVE" },
+        ],
     } }] }, players[0], players[0].battlefield);
     const [ability] = source.abilities;
     const { slate } = ability;
@@ -170,7 +175,8 @@ test("a live graveyard selection sees cards from every player enter and leave", 
     const source = addTestCard({
         ...creature,
         abilities: [{ parts: {
-            AbilityPart_SelectObjectsContinuously: {
+            AbilityPart_SelectObjects: {
+                continuous: true,
                 saveAs: "GRAVEYARD_CARDS",
                 zone: ZoneKind.Graveyard,
             },
@@ -393,4 +399,25 @@ test("choosing multiple library cards saves the whole selection before signallin
     expect(game.pendingResolutionChoice).toBeNull();
     expect(ability.slate.CARDS).toEqual([]);
     expect(ability.slate.SUCCESS).toEqual([false]);
+});
+
+test("controller fallback selects the first resolved player and selects nothing if all are missing", () => {
+    Game.init();
+    const owner = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    const land = addTestCard(cardData[FOREST], opponent, opponent.battlefield);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_SelectObjects: { target: "LAND", controlledBy: { firstOf: ["FIRST", "SECOND"] }, saveAs: "MATCH" },
+    } }] }, owner, owner.battlefield);
+    const [ability] = source.abilities;
+    ability.slate.LAND = [land];
+    const select = () => {
+        ability.fireSignal("default");
+        return ability.slate.MATCH;
+    };
+    expect(select()).toEqual([]);
+    ability.slate.SECOND = [opponent];
+    expect(select()).toEqual([land]);
+    ability.slate.FIRST = [owner];
+    expect(select()).toEqual([]);
 });

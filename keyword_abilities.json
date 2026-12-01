@@ -22,7 +22,7 @@
         "keyword": "fear",
         "rulesText": "Fear",
         "parts": {
-            "AbilityPart_CanOnlyBeBlockedBy": { "blocker": { "anyOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } }
+            "AbilityPart_CanOnlyBeBlockedBy": { "continuous": true, "blocker": { "anyOf": [{ "cardType": "Artifact" }, { "colour": "B" }] } }
         }
     },
     "first strike": {

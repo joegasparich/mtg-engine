@@ -257,7 +257,7 @@ test("a standalone copy grant becomes copiable and binds to each new recipient",
 
 test("a grant to a battlefield permanent lasts on that object and is excluded from later copies", () => {
     const source = addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_GrantAbility: { inSignal: "GRANT", on: "RECIPIENT", grant: { keyword: Keyword.Flying } },
+        AbilityPart_GrantAbility: { inSignal: "GRANT", permanentsFrom: "RECIPIENT", grant: { keyword: Keyword.Flying } },
     } }] }, player, player.battlefield);
     const recipient = addTestCard(bears, player, player.battlefield);
     const [ability] = source.abilities;

@@ -1,30 +1,27 @@
-import type { Ability } from "@engine/abilities";
+import type { GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
+import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_DestroyPermanent,GameEvent_RegeneratePermanent } from "@engine/events";
-import gameEventManager from "@engine/events/GameEventManager";
-import { Spell } from "@engine/GameObject";
-import { AbilityPart } from "./AbilityPart";
+import { ZoneKind } from "@engine/Zone";
+import { AbilityPart_RuleEffect } from "./AbilityPart_RuleEffect";
 
 @RegisterAbilityPart
-export class AbilityPart_PreventRegeneration extends AbilityPart {
-    private endEffect?: () => void;
+export class AbilityPart_PreventRegeneration extends AbilityPart_RuleEffect {
+    recipient?: GrammarKey;
+    protected get activeZone() { return this.recipient ? ZoneKind.Battlefield : ZoneKind.Stack; }
 
-    setup(ability: Ability) {
-        super.setup(ability);
-        if (!(ability.source instanceof Spell))
-            return;
-
-        this.endEffect ??= gameEventManager.effects.startContinuous(ability, {
-            kind: ContinuousEffectKind.CheckOverride,
-            // 701.19c: This spell's destruction bypasses regeneration shields from any source.
+    protected rule(): ContinuousEffect {
+        // CR 701.19c: Prohibit regeneration of the recipient, or regeneration from this spell's destruction.
+        if (this.recipient) {
+            const recipient = this.reference(this.recipient);
+            return { kind: ContinuousEffectKind.CheckOverride,
+                allow: (_event, _source, replacement) => replacement instanceof GameEvent_RegeneratePermanent
+                    && replacement.permanent === recipient(),
+            };
+        }
+        return { kind: ContinuousEffectKind.CheckOverride,
             allow: (event, _source, replacement) => event instanceof GameEvent_DestroyPermanent
-                && event.effect?.ability.source === ability.source && replacement instanceof GameEvent_RegeneratePermanent,
-        });
-    }
-
-    cleanup() {
-        this.endEffect?.();
-        this.endEffect = undefined;
+                && event.effect?.ability.source === this.ability.source && replacement instanceof GameEvent_RegeneratePermanent,
+        };
     }
 }

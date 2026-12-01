@@ -18,7 +18,7 @@ export abstract class AbilityPart {
 
     layerEffect?(): LayerEffect;
     reconcileLayers?(states: ReadonlyMap<CardObject, Characteristics>): void;
-    continuousSelection?(key: string): readonly unknown[] | undefined;
+    continuousValues?(key: string): readonly unknown[] | undefined;
 
     resolvePermanentSpell?(spell: Spell): GameEvent;
     readonly entryReplacementOrder: EntryReplacementOrder = EntryReplacementOrder.Other;

@@ -1111,8 +1111,8 @@ describe.each([
             ...wardDef,
             cost: "{1}",
             abilities: [...wardDef.abilities, { parts: {
-                AbilityPart_SelectObjectsContinuously: { target: "THIS.attachedTo", saveAs: "ENCHANTED_CREATURE" },
-                AbilityPart_GrantAbilityContinuously: { permanentsFrom: "ENCHANTED_CREATURE", grant: protection },
+                AbilityPart_SelectObjects: { continuous: true, target: "THIS.attachedTo", saveAs: "ENCHANTED_CREATURE" },
+                AbilityPart_GrantAbility: { continuous: true, permanentsFrom: "ENCHANTED_CREATURE", grant: protection },
             } }],
         }, caster, caster.hand);
         const attachedWard = castWard();

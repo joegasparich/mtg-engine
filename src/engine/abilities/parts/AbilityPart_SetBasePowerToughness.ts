@@ -1,19 +1,21 @@
-import type { GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
-import { removeAbilities } from "@engine/effects/AbilityGrant";
+import { change,Layer } from "@engine/effects/Layers";
 import { Battlefield } from "@engine/Zone";
-import type { Keyword } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 @RegisterAbilityPart
-export class AbilityPart_RemoveKeywordContinuously extends AbilityPart {
-    permanentsFrom: GrammarKey;
-    keyword: Keyword;
+export class AbilityPart_SetBasePowerToughness extends AbilityPart {
+    permanentsFrom: string;
+    power: number;
+    toughness: number;
 
     layerEffect() {
         return { selectionKey: this.permanentsFrom,
             select: () => getObjectsFromSlateInZones(this.ability, this.permanentsFrom, Battlefield),
-            changes: [removeAbilities(ability => ability.def.keyword === this.keyword)] };
+            changes: [change(Layer.SetPT, () => [this.power, this.toughness] as const, (state, power, toughness) => {
+                state.power = power;
+                state.toughness = toughness;
+            })] };
     }
 }

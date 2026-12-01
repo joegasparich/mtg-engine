@@ -1,3 +1,4 @@
+import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { DamageAllocationAction,DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
@@ -29,7 +30,7 @@ beforeEach(() => {
 
 function redirect(from: DamageRecipient = creature, to: DamageRecipient = owner, amount = 1) {
     const ability = makeAbility({ parts: {
-        AbilityPart_Effect_RedirectDamage: { from: "FROM", to: "TO", amount },
+        AbilityPart_Effect_RedirectDamage: { duration: EffectDuration.UntilEndOfTurn, from: "FROM", to: "TO", amount },
     } }, creature);
     ability.slate.FROM = [from];
     ability.slate.TO = [to];

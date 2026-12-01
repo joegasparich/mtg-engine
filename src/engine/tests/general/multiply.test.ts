@@ -1,5 +1,5 @@
 import { makeAbility } from "@engine/abilities";
-import { Rounding } from "@engine/abilities/parts/AbilityPart_Arithmetic";
+import { Rounding } from "@engine/abilities/AbilityAmount";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { cardData } from "~/index";

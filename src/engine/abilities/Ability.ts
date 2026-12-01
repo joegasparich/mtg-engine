@@ -67,6 +67,17 @@ export class Ability {
         return abilityRulesText(this.originalDefinition, this.wordsFromSource(sourceWords));
     }
 
+    readSlateValues(key: string): readonly unknown[] {
+        const stored = this.slate[key];
+        if (stored !== undefined) return stored;
+        // A layer can read a continuous value before setup installs its slate getter.
+        for (const part of this.parts) {
+            const values = part.continuousValues?.(key);
+            if (values !== undefined) return values;
+        }
+        return [];
+    }
+
     private staticEffects?: TimedEffect[];
     grantTimestamp?: () => number;
 

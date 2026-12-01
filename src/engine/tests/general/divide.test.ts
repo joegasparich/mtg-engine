@@ -1,7 +1,9 @@
-import { makeAbility } from "@engine/abilities";
-import { Rounding } from "@engine/abilities/parts/AbilityPart_Arithmetic";
+import { copyAbilityForResolution,makeAbility } from "@engine/abilities";
+import { resolveAbilityAmount,Rounding } from "@engine/abilities/AbilityAmount";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
+import { ZoneKind } from "@engine/Zone";
+import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
 test("divides by the current selection count before signalling the next part", () => {
@@ -18,4 +20,28 @@ test("divides by the current selection count before signalling the next part", (
         expect(ability.slate.RESULT).toEqual(expected);
         expect(ability.slate.SNAPSHOT).toEqual(expected);
     }
+});
+
+test("a calculated amount reads live selections during layer setup and saved selections on a stack occurrence", () => {
+    Game.init();
+    const owner = game.addPlayer([]);
+    const bear = cardData[GRIZZLY_BEARS];
+    const source = addTestCard(bear, owner, owner.battlefield);
+    const ability = makeAbility({ parts: {
+        AbilityPart_SelectObjects: {
+            continuous: true,
+            zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Creature }, saveAs: "CREATURES",
+        },
+        AbilityPart_Divide: {
+            continuous: true, value: { countFrom: "CREATURES" }, divisor: 2, rounding: Rounding.Up, saveAs: "BONUS",
+        },
+    } }, source);
+    expect(resolveAbilityAmount("BONUS", ability)).toBe(1);
+    ability.setup();
+    const occurrence = copyAbilityForResolution(ability, owner, {});
+    addTestCard(bear, owner, owner.battlefield);
+    addTestCard(bear, owner, owner.battlefield);
+    ability.fireSignal("default");
+    expect(ability.slate.BONUS).toEqual([2]);
+    expect(resolveAbilityAmount("BONUS", occurrence)).toBe(1);
 });

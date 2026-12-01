@@ -1,3 +1,4 @@
+import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { AbilityPart,makeAbility } from "@engine/abilities";
 import { AbilityParts } from "@engine/abilities/registry";
@@ -49,9 +50,9 @@ function setPT(power: number, toughness: number, layer = Layer.SetPT) {
 
 function landEffect(from: BasicLandType, to: BasicLandType) {
     return { ...bears, types: [CardType.Enchantment], abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "LANDS",
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, saveAs: "LANDS",
             predicate: { cardType: CardType.Land, cardSubtype: from } },
-        AbilityPart_SetBasicLandType: { landsFrom: "LANDS", landType: to },
+        AbilityPart_SetBasicLandType: { continuous: true, permanentsFrom: "LANDS", landType: to },
     } }] };
 }
 
@@ -73,7 +74,7 @@ test("all layers and P/T sublayers apply in rules order even with opposite times
         { select: () => target.colours.has("U") ? [target] : [], changes: [flying.change] },
         { select: () => target.hasKeyword(Keyword.Flying) ? [target] : [], changes: [setPT(1, 2, Layer.DefinePT)] },
         { select: () => target.power === 1 ? [target] : [], changes: [setPT(3, 4)] },
-        { select, changes: [statModifier(2, 3)] },
+        { select, changes: [statModifier(() => [2, 3])] },
         { select, changes: [change(Layer.SwitchPT, () => [] as const, state => {
             [state.power, state.toughness] = [state.toughness, state.power];
         })] },
@@ -210,10 +211,10 @@ test("a multilayer effect keeps its original recipients after its own condition 
 test("tapping and untapping reconcile a shared ability grant and stat modifier before observers", () => {
     const target = addTestCard(bears, player, player.battlefield);
     addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "TAPPED",
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, saveAs: "TAPPED",
             predicate: { cardType: CardType.Creature, tapped: true } },
-        AbilityPart_ModifyPowerToughness: { permanentsFrom: "TAPPED", power: 1, toughness: 2 },
-        AbilityPart_GrantAbilityContinuously: { permanentsFrom: "TAPPED", grant: { keyword: Keyword.Flying } },
+        AbilityPart_ModifyPowerToughness: { continuous: true, permanentsFrom: "TAPPED", power: 1, toughness: 2 },
+        AbilityPart_GrantAbility: { continuous: true, permanentsFrom: "TAPPED", grant: { keyword: Keyword.Flying } },
     } }] }, player, player.battlefield);
     const observed: number[] = [];
     gameEventManager.records.on(GameRecordType.BecomesTapped, () => {
@@ -250,7 +251,7 @@ test("copies take layer-one values, rebind abilities and ignore later text, colo
     layers.register({ select: () => [original], changes: [
         change(Layer.FaceDown, () => [] as const, state => { state.name = "Layer one"; state.power = 4; state.colours = new Set(); }),
         change(Layer.Text, () => [] as const, state => { state.name = "Later name"; }),
-        setColour("U"), statModifier(1, 1),
+        setColour("U"), statModifier(() => [1, 1]),
     ] });
     const clone = addTestCard(cardData.find(def => def.name === "Clone"), opponent, opponent.hand);
     const move = new GameEvent_ChangeCardZone(clone, opponent.battlefield);
@@ -350,7 +351,7 @@ test("a prohibition prevents later flight grants and leaves other parts of the r
         changes: [removeAbilities(ability => ability.def.keyword === Keyword.Flying, AbilityRemoval.CannotHave)] });
     const flight = { keyword: Keyword.Flying, parts: {} };
     const grant = abilityGrant(flight, other, () => other.timestamp);
-    const end = layers.registerResolved({ select: () => [target, other], changes: [grant.change, statModifier(1, 2)] });
+    const end = layers.registerResolved({ select: () => [target, other], changes: [grant.change, statModifier(() => [1, 2])] });
     const liveGrant = abilityGrant(flight, target, () => target.timestamp);
     staticAbility(other, { select: () => [target], changes: [liveGrant.change] });
     expect(target.hasKeyword(Keyword.Flying)).toBe(false);
@@ -366,7 +367,7 @@ test("a prohibition prevents later flight grants and leaves other parts of the r
 test("resolved effects keep their original recipients across colour changes and exclude returning objects", () => {
     const target = addTestCard(bears, player, player.battlefield);
     const end = layers.registerResolved({ select: () => player.battlefield.objects.filter(card => card.colours.has("G")),
-        changes: [statModifier(2, 1)] });
+        changes: [statModifier(() => [2, 1])] });
     target.colours = new Set(["R"]);
     expect(target.power).toBe(4);
     const late = addTestCard(bears, player, player.battlefield);
@@ -430,8 +431,8 @@ test("control observers see the final controller and partition of every affected
 test("a grant that began in layer 4 retains its listener and identity when its source loses all abilities in layer 6", () => {
     const target = addTestCard(bears, player, player.battlefield);
     const source = addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: { target: "CHOSEN", saveAs: "RECIPIENT" },
-        AbilityPart_GrantAbilityContinuously: { permanentsFrom: "RECIPIENT", grant: { keyword: Keyword.Flying } },
+        AbilityPart_SelectObjects: { continuous: true, target: "CHOSEN", saveAs: "RECIPIENT" },
+        AbilityPart_GrantAbility: { continuous: true, permanentsFrom: "RECIPIENT", grant: { keyword: Keyword.Flying } },
     } }] }, player, player.battlefield);
     const original = source.abilities[0];
     // Configure the additional layer-4 component before installing a fresh ability.
@@ -501,15 +502,50 @@ test("land-type changes update intrinsic mana abilities while determining same-l
 
 test("a selection count defines base P/T before setters and modifiers", () => {
     const object = addTestCard({ ...bears, abilities: [{ parts: {
-        AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, saveAs: "CREATURES",
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, saveAs: "CREATURES",
             predicate: { cardType: CardType.Creature } },
         AbilityPart_DefinePowerToughnessByCount: { permanentsFrom: "CREATURES" },
     } }] }, player, player.battlefield);
     const select = () => [object];
-    layers.register({ select, changes: [statModifier(2, 1)] });
+    layers.register({ select, changes: [statModifier(() => [2, 1])] });
     const end = layers.register({ select, changes: [setPT(4, 5)] });
     expect(object.characteristics).toMatchObject({ basePower: 4, baseToughness: 5, power: 6, toughness: 6 });
     addTestCard(bears, opponent, opponent.battlefield);
     end();
     expect(object.characteristics).toMatchObject({ basePower: 2, baseToughness: 2, power: 4, toughness: 3 });
+});
+
+test("adding a card type and setting base P/T share recipients across layers", () => {
+    const land = addTestCard(cardData.find(def => def.name === "Forest"), player, player.battlefield);
+    const animate = { ...bears, types: [CardType.Enchantment], abilities: [{ parts: {
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, saveAs: "LANDS",
+            predicate: { cardType: CardType.Land, noneOf: [{ cardType: CardType.Creature }] } },
+        AbilityPart_AddCardType: { permanentsFrom: "LANDS", cardType: CardType.Creature },
+        AbilityPart_SetBasePowerToughness: { permanentsFrom: "LANDS", power: 2, toughness: 4 },
+    } }] };
+    // CR 613.6: The land no longer matches the selector after layer 4.
+    layers.register({ select: () => [land], changes: [statModifier(() => [3, 1])] });
+    addTestCard(animate, player, player.battlefield);
+    expect(land.types).toEqual([CardType.Land, CardType.Creature]);
+    expect(land.characteristics).toMatchObject({ basePower: 2, baseToughness: 4, power: 5, toughness: 5 });
+});
+
+test("resolved land-type changes have independent durations and end with the original zone objects", () => {
+    const land = addTestCard(cardData.find(def => def.name === "Island"), player, player.battlefield);
+    const older = addTestCard(bears, player, player.battlefield);
+    const newer = addTestCard(bears, opponent, opponent.battlefield);
+    function convert(source: CardObject, type: BasicLandType) {
+        const ability = makeAbility({ parts: {
+            AbilityPart_SetBasicLandType: { duration: EffectDuration.UntilSourceLeaves, permanentsFrom: "LAND", landType: type },
+        } }, source);
+        ability.slate.LAND = [land];
+        ability.fireSignal("default");
+    }
+    convert(older, BasicLandType.Forest);
+    convert(newer, BasicLandType.Plains);
+    expect(land.subtypes).toEqual([BasicLandType.Plains]);
+    moveTestCard(newer, opponent.hand);
+    expect(land.subtypes).toEqual([BasicLandType.Forest]);
+    const returned = moveTestCard(moveTestCard(land, player.hand), player.battlefield);
+    expect(returned.subtypes).toEqual([BasicLandType.Island]);
 });

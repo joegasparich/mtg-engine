@@ -11,7 +11,7 @@ import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
-import { BasicLandType,cardColours,Keyword } from "~/defs";
+import { BasicLandType,cardColours,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
 const definition = (name: string) => cardData.find(card => card.name === name);
@@ -283,4 +283,128 @@ test("Web adds two toughness and grants reach for as long as it is attached", ()
     moveTestCard(web, caster.graveyard);
     expect(bear.hasKeyword(Keyword.Reach)).toBe(false);
     expect(bear.toughness).toBe(2);
+});
+
+test("Aspect of Wolf splits its controller's Forests between power and toughness", () => {
+    startMainPhase();
+    const bear = permanent("Grizzly Bears", opponent);
+    permanent("Forest", opponent);
+    const aura = enchant("Aspect of Wolf", bear);
+    expect(bear.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+    permanent("Forest");
+    expect(bear.getPowerToughness()).toEqual({ power: 2, toughness: 3 });
+    permanent("Tropical Island");
+    expect(bear.getPowerToughness()).toEqual({ power: 3, toughness: 3 });
+    const third = permanent("Bayou");
+    expect(bear.getPowerToughness()).toEqual({ power: 3, toughness: 4 });
+    moveTestCard(third, caster.graveyard);
+    aura.controller = opponent;
+    expect(bear.getPowerToughness()).toEqual({ power: 2, toughness: 3 });
+    moveTestCard(aura, caster.graveyard);
+    expect(bear.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+});
+
+test("Gaea's Liege switches Forest counts only while it is a declared attacker", () => {
+    permanent("Forest");
+    permanent("Tropical Island");
+    permanent("Forest", opponent);
+    const card = inHand("Gaea's Liege");
+    expect(card.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+    const liege = moveTestCard(card, caster.battlefield);
+    startMainPhase();
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    new PlayerActions.DeclareAttacker(liege).perform(caster, [opponent]);
+    expect(liege.power).toBe(2);
+    gameEventManager.addEvent(new GameEvent_Advance(caster));
+    expect(liege.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+    permanent("Bayou", opponent);
+    permanent("Forest", opponent);
+    expect(liege.getPowerToughness()).toEqual({ power: 3, toughness: 3 });
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
+    expect(liege.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
+});
+
+test("Gaea's Liege turns a dual land into an animated Forest until that Liege leaves", () => {
+    permanent("Forest");
+    permanent("Forest", opponent);
+    const liege = permanent("Gaea's Liege");
+    const land = permanent("Underground Sea", opponent);
+    permanent("Living Lands");
+    startMainPhase();
+    activate(liege);
+    expect(game.pendingTargeter.validateTargets([liege])).toBe(false);
+    game.pendingTargeter.onTargeted([land]);
+    expect(liege.tapped).toBe(true);
+    expect(land.hasType(CardType.Creature)).toBe(false);
+    passPriorityRound();
+    expect(land.subtypes).toEqual([BasicLandType.Forest]);
+    expect(land.abilities.map(ability => ability.getRulesText())).toEqual(["{T}: Add {G}."]);
+    expect(land.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+    liege.controller = opponent;
+    expect(liege.power).toBe(2);
+    expect(land.hasType(CardType.Creature)).toBe(true);
+    const gone = moveTestCard(liege, caster.hand);
+    moveTestCard(gone, caster.battlefield);
+    expect(land.hasType(CardType.Creature)).toBe(false);
+    expect(land.subtypes).toEqual([BasicLandType.Island, BasicLandType.Swamp]);
+});
+
+test("a Liege that leaves and returns before resolution never changes the target land", () => {
+    permanent("Forest");
+    const liege = permanent("Gaea's Liege");
+    const island = permanent("Island");
+    startMainPhase();
+    activate(liege);
+    game.pendingTargeter.onTargeted([island]);
+    moveTestCard(moveTestCard(liege, caster.hand), caster.battlefield);
+    passPriorityRound();
+    expect(island.subtypes).toEqual([BasicLandType.Island]);
+});
+
+test("Living Lands animates both players' Forests and newly played Forests obey summoning sickness", () => {
+    const forest = permanent("Forest");
+    const dual = permanent("Tropical Island", opponent);
+    const island = permanent("Island");
+    startMainPhase();
+    const enchantment = inHand("Living Lands");
+    expect(game.stack.spellCast(caster, enchantment)).toBe(true);
+    passPriorityRound();
+    const fresh = permanent("Forest");
+    for (const land of [forest, dual, fresh]) {
+        expect(land.hasType(CardType.Creature)).toBe(true);
+        expect(land.hasType(CardType.Land)).toBe(true);
+        expect(land.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+        expect(land.colours.size).toBe(0);
+    }
+    expect(dual.subtypes).toEqual([BasicLandType.Forest, BasicLandType.Island]);
+    expect(forest.canPayTapCost).toBe(true);
+    expect(fresh.canPayTapCost).toBe(false);
+    expect(island.hasType(CardType.Creature)).toBe(false);
+    moveTestCard(caster.battlefield.objects.find(object => object.card === enchantment.card), caster.hand);
+    expect(fresh.hasType(CardType.Creature)).toBe(false);
+    expect(fresh.canPayTapCost).toBe(true);
+});
+
+test("Magical Hack changes the Liege's Forest count and future activations", () => {
+    permanent("Forest");
+    const island = permanent("Island");
+    permanent("Tropical Island");
+    const liege = permanent("Gaea's Liege");
+    startMainPhase();
+    activate(liege);
+    game.pendingTargeter.onTargeted([island]);
+    expect(game.stack.spellCast(caster, inHand("Magical Hack"), [liege])).toBe(true);
+    passPriorityRound();
+    game.pendingBasicLandTypeChoice.submit(caster, BasicLandType.Forest);
+    game.pendingBasicLandTypeChoice.submit(caster, BasicLandType.Island);
+    passPriorityRound();
+    expect(island.subtypes).toEqual([BasicLandType.Forest]);
+    expect(liege.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+    liege.tapped = false;
+    activate(liege);
+    game.pendingTargeter.onTargeted([island]);
+    passPriorityRound();
+    expect(island.subtypes).toEqual([BasicLandType.Island]);
+    expect(liege.getPowerToughness()).toEqual({ power: 2, toughness: 2 });
 });

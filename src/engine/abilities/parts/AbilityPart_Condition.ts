@@ -9,7 +9,7 @@ export class AbilityPart_Condition extends AbilityPart implements ObjectSelectio
     target?: GrammarKey;
     zone?: ObjectSelection["zone"];
     zoneOf?: GrammarKey;
-    controlledBy?: GrammarKey;
+    controlledBy?: ObjectSelection["controlledBy"];
     predicate?: CardPredicate;
     excludeSource?: boolean;
     none = false;

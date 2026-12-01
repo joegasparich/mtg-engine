@@ -8,7 +8,7 @@ import { CardType } from "~/defs";
 import { cardData } from "~/index";
 
 const watcher = { ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
-    AbilityPart_SelectObjectsContinuously: { zone: ZoneKind.Battlefield, controlledBy: "THIS.controller",
+    AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, controlledBy: "THIS.controller",
         predicate: { cardType: CardType.Land }, saveAs: "LANDS" },
     AbilityPart_Trigger_NoPermanents: { permanentsFrom: "LANDS" },
     AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 },
