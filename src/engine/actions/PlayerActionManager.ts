@@ -155,7 +155,7 @@ class PlayerActionManager {
         if (game.infiniteMana || GameEvent_CheckManaSpending.forPlayer(actor).canPay(cost, actor.manaPool))
             return true;
 
-        return !!ManaPaymentSelection.forAutoPay(actor, reservedManaSource).findActivations(cost);
+        return ManaPaymentSelection.forAutoPay(actor, reservedManaSource).canPayWithSources(cost);
     }
 
     public maxAffordableX(object: CardObject, actor: Player, instruction?: PlayInstruction): number {

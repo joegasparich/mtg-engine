@@ -1,5 +1,5 @@
 import Game,{ game } from "@engine/Game";
-import { ManaColour,type ManaAmount,type ManaCost } from "@engine/mana";
+import { ManaColour,type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { addTestCard,startMainPhase } from "@engine/tests/testData";
@@ -21,6 +21,41 @@ function manaAbility(output: string, cost?: string): AbilityDef {
 }
 
 beforeEach(() => Game.init());
+
+test("automatic payment spends floating mana, then taps the land, rock and creature in order", () => {
+    const player = game.addPlayer([]);
+    const elves = addTestCard(cardData.find(card => card.name === "Llanowar Elves"), player, player.battlefield);
+    const emerald = addTestCard(cardData.find(card => card.name === "Mox Emerald"), player, player.battlefield);
+    const forest = addTestCard(land, player, player.battlefield);
+    startMainPhase();
+    player.manaPool[ManaColour.G] = 1;
+    const cost: ManaCost = [...oneGreen, 0];
+    for (const tapped of [[false, false, false], [true, false, false], [true, true, false], [true, true, true]]) {
+        expect(playerActionManager.payManaCost(cost, player)).toBe(true);
+        expect([forest.tapped, emerald.tapped, elves.tapped]).toEqual(tapped);
+    }
+});
+
+test.each(["{2}", "{W}{U}"])("automatic payment covers %s with lands and leaves the rocks untapped", cost => {
+    const player = game.addPlayer([]);
+    const ring = addTestCard(cardData.find(card => card.name === "Sol Ring"), player, player.battlefield);
+    const sapphire = addTestCard(cardData.find(card => card.name === "Mox Sapphire"), player, player.battlefield);
+    const tundra = addTestCard(cardData.find(card => card.name === "Tundra"), player, player.battlefield);
+    const plains = addTestCard(cardData.find(card => card.name === "Plains"), player, player.battlefield);
+    startMainPhase();
+    expect(playerActionManager.payManaCost(ManaUtility.parseManaString<ManaCost>(cost), player)).toBe(true);
+    expect([tundra.tapped, plains.tapped, sapphire.tapped, ring.tapped]).toEqual([true, true, false, false]);
+});
+
+test("automatic payment uses a creature for a missing colour and leaves irrelevant sources untapped", () => {
+    const player = game.addPlayer([]);
+    const elves = addTestCard(cardData.find(card => card.name === "Llanowar Elves"), player, player.battlefield);
+    const ring = addTestCard(cardData.find(card => card.name === "Sol Ring"), player, player.battlefield);
+    const mountain = addTestCard(cardData.find(card => card.name === "Mountain"), player, player.battlefield);
+    startMainPhase();
+    expect(playerActionManager.payManaCost(ManaUtility.parseManaString<ManaCost>("{G}"), player)).toBe(true);
+    expect([mountain.tapped, ring.tapped, elves.tapped]).toEqual([false, false, true]);
+});
 
 test("a chosen land can fund a second land's activation, which pays the spell", () => {
     const player = game.addPlayer([]);

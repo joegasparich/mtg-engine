@@ -8,6 +8,7 @@ import { game,type SpecialAction } from "@engine/Game";
 import type { CardObject,Permanent } from "@engine/GameObject";
 import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
+import { CardType } from "~/defs";
 
 interface ManaActivation {
     permanent: Permanent;
@@ -71,18 +72,19 @@ function manaBounds(pool: ManaAmount, sources: Source[]) {
 }
 
 // Identical lands are interchangeable for affordability, but have distinct choices in the UI.
-function inventoryKey(sources: Source[]) {
+function inventoryKey(sources: Source[], tapWeights: ReadonlyMap<Permanent, number>) {
     const groups = new Map<Permanent, string[]>();
     for (const { permanent, ability, cost, adds, required } of sources) {
         let group = groups.get(permanent);
         if (!group) groups.set(permanent, group = []);
-        group.push(`${cost}/${adds}/${required}/${ability.tapsSource}/${ability.sacrificesSource}`);
+        group.push(`${tapWeights.get(permanent) ?? 0}/${cost}/${adds}/${required}/${ability.tapsSource}/${ability.sacrificesSource}`);
     }
     return [...groups.values()].map(group => group.join("+")).sort().join(";");
 }
 export class ManaPaymentSelection {
     private readonly sources: Source[];
     private readonly initial: Funds;
+    private readonly tapWeights = new Map<Permanent, number>();
     readonly spending: ManaSpending;
     constructor(private readonly player: Player, allowSource: (permanent: Permanent) => boolean, reserved?: CardObject,
         private readonly mode = ManaSelectionMode.SpendProduced) {
@@ -99,6 +101,14 @@ export class ManaPaymentSelection {
                         .map(({ mana }) => ({ permanent, ability, cost, adds: mana, required }));
                 })
                 .filter(source => source.adds.some(n => n > 0)));
+        if (this.automatic) {
+            // Preserving one mana creature takes precedence over preserving every mana rock.
+            const creatureWeight = player.battlefield.objects.length + 1;
+            for (const permanent of new Set(this.sources.map(source => source.permanent))) {
+                if (!permanent.hasType(CardType.Land))
+                    this.tapWeights.set(permanent, permanent.hasType(CardType.Creature) ? creatureWeight : 1);
+            }
+        }
     }
 
     private get automatic() { return this.mode === ManaSelectionMode.Automatic; }
@@ -143,16 +153,40 @@ export class ManaPaymentSelection {
     }
 
     canPay(cost: Readonly<ManaCost>) {
-        return !!this.findActivations(cost) || this.maximumUses().some(use =>
+        return this.canPayWithSources(cost) || this.maximumUses().some(use =>
             !!this.planFrom(cost, this.withManaAction(use), this.sources, new Set()));
     }
 
-    findActivations(cost: Readonly<ManaCost>) {
-        return this.planFrom(cost, this.initial, this.sources, new Set());
+    canPayWithSources(cost: Readonly<ManaCost>) {
+        return !!this.planFrom(cost, this.initial, this.sources, new Set());
     }
 
-    private planFrom(cost: Readonly<ManaCost>, funds: Funds, sources: Source[], misses: Set<string>): ManaActivation[] | undefined {
+    findActivations(cost: Readonly<ManaCost>, funds = this.initial) {
+        const search = (budget: number) => this.planFrom(cost, funds, this.sources, new Set(), budget);
+        let best = search(0);
+        if (best || !this.tapWeights.size) return best;
+        best = search(Infinity);
+        if (!best) return;
+
+        const weight = (plan: ManaActivation[]) => plan.reduce((sum, { permanent }) => sum + (this.tapWeights.get(permanent) ?? 0), 0);
+        let minimum = 1;
+        let maximum = weight(best);
+        while (minimum < maximum) {
+            const budget = Math.floor((minimum + maximum) / 2);
+            const plan = search(budget);
+            if (plan) {
+                best = plan;
+                maximum = weight(plan);
+            } else minimum = budget + 1;
+        }
+        // Automatic sources have no activation cost beyond tapping, so they can tap in preference order.
+        return best.sort((a, b) => (this.tapWeights.get(a.permanent) ?? 0) - (this.tapWeights.get(b.permanent) ?? 0));
+    }
+
+    private planFrom(cost: Readonly<ManaCost>, funds: Funds, sources: Source[], misses: Set<string>, budget = Infinity): ManaActivation[] | undefined {
         if (!this.spending.exactPayments(cost, funds.pool, funds.produced).next().done) return [];
+        if (Number.isFinite(budget) && this.tapWeights.size)
+            sources = sources.filter(source => (this.tapWeights.get(source.permanent) ?? 0) <= budget);
         const upper = manaBounds(funds.pool, sources);
         if (ManaUtility.getManaValue(cost) > upper.total || !this.spending.canPay(cost, upper.byType)) return;
         const demand: ManaCost = [...cost];
@@ -164,7 +198,7 @@ export class ManaPaymentSelection {
             sum + (n ? Math.max(0, n - this.spending.specificDemandFor(i, demand)) : 0), 0);
         if (excess > demand[6]) return;
 
-        const key = [funds.pool, funds.produced, inventoryKey(sources)].join("|");
+        const key = [funds.pool, funds.produced, budget, inventoryKey(sources, this.tapWeights)].join("|");
         if (misses.has(key)) return;
         // Autotap covers coloured pips first, then favours sources covering more of the cost.
         const score = (source: Source) => {
@@ -180,7 +214,7 @@ export class ManaPaymentSelection {
         for (const source of ordered) {
             const rest = remainingSources(sources, source);
             for (const spend of this.spending.exactPayments(source.cost, funds.pool)) {
-                const next = this.planFrom(cost, afterActivation(funds, source, spend), rest, misses);
+                const next = this.planFrom(cost, afterActivation(funds, source, spend), rest, misses, budget - (this.tapWeights.get(source.permanent) ?? 0));
                 if (next) return [{ permanent: source.permanent, ability: source.ability, adds: source.adds, spend }, ...next];
             }
         }
@@ -220,7 +254,7 @@ export class ManaPaymentSelection {
     private chooseSources(cost: ManaCost, sourceName: string, finish: (payment: SelectedManaPayment) => void,
         mayDeclineManaAbilities: boolean, initial = this.initial) {
         if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(initial.pool, this.sources).byType)) {
-            const activations = this.planFrom(cost, initial, this.sources, new Set());
+            const activations = this.findActivations(cost, initial);
             if (!activations) return;
             const pool: ManaAmount = [...initial.pool];
             for (const { spend, adds } of activations)
