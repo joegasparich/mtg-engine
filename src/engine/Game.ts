@@ -22,7 +22,7 @@ import { type CardObject,Spell } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
-import { Exile,Hand,Library } from "@engine/Zone";
+import { Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 
 class GameOptions {
     allowAutoSkip = false;
@@ -157,7 +157,7 @@ export default class Game {
                 ...(options.some(card => card.zone instanceof Hand || card.zone instanceof Library)
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => next(card), card => !card.retired),
-            (owner, cards, resume) => game.orderGraveyard(owner, cards, resume));
+            (owner, zone, cards, resume) => game.orderZone(owner, zone, cards, resume));
         gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject, newObject, newZone }) => {
             if (newObject.card.kind !== CardKind.SpellCopy) return;
             game.offStackSpellCopies.delete(oldObject);
@@ -165,21 +165,24 @@ export default class Game {
         });
     }
 
-    private orderGraveyard(player: Player, cards: CardObject[], resume: () => void) {
-        const pile = player.graveyard.objects;
+    private orderZone(player: Player, zone: ZoneKind.Library | ZoneKind.Graveyard, cards: CardObject[], resume: () => void) {
+        const library = zone === ZoneKind.Library;
+        const pile = player[zone].objects;
         const positions = cards.map(card => pile.indexOf(card)).sort((a, b) => a - b);
         const ordered: CardObject[] = [];
         const next = (remaining: CardObject[]) => {
             if (remaining.length === 1) {
                 ordered.push(remaining[0]);
+                if (library) ordered.reverse();
                 positions.forEach((position, i) => { pile[position] = ordered[i]; });
                 resume();
                 return;
             }
             this.requestResolutionChoice({
                 player, options: remaining, count: 1, presentation: CardChoicePresentation.SingleCardList,
-                sourceName: "Graveyard order", prompt: "Choose the lowest of the remaining cards in your graveyard.",
-                visibility: CardChoiceVisibility.Public, earlierChoices: [],
+                ...(library ? { sourceName: "Library order", prompt: "Choose the next card in draw order.", visibility: CardChoiceVisibility.Private }
+                    : { sourceName: "Graveyard order", prompt: "Choose the lowest of the remaining cards in your graveyard.",
+                        visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => {
                 ordered.push(card);
                 next(remaining.filter(other => other !== card));
@@ -583,7 +586,9 @@ export default class Game {
         step.onStart?.(player);
         if (!this.declarationPlayer && index !== StepIndex.Untap && index !== StepIndex.Cleanup)
             this.pendingPriority = player;
-        gameEventManager.addEvent(new GameEvent_StepStart(player, index));
+        const announce = () => gameEventManager.addEvent(new GameEvent_StepStart(player, index));
+        if (this.hasPendingResolutionChoice) gameEventManager.continueResolution(announce);
+        else announce();
     }
     private endStep(index: StepIndex) {
         Step.all[index].onEnd?.(this.currentTurnPlayer());

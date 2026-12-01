@@ -110,7 +110,7 @@ test("should change turns", () => {
 test("newest extra turns happen first, including turns added during an extra turn", () => {
     const second = game.addPlayer(BASIC_DECK);
     const third = game.addPlayer(BASIC_DECK);
-    game.startGame();
+    startTestGame({ openingHandSize: 0 });
     gameEventManager.addEvent(new GameEvent_AddExtraTurn(third));
     gameEventManager.addEvent(new GameEvent_AddExtraTurn(second));
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
@@ -213,6 +213,7 @@ test.each([false, true])("only the starting player's first draw step is skipped 
     expect(opponent.hand.objects).toHaveLength(8);
 
     gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    game.pendingResolutionChoice.submit(opponent, [opponent.hand.objects[0]]);
     if (!allowAutoSkip)
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
     expect(game.currentTurnPlayer()).toBe(player);
@@ -363,10 +364,18 @@ test.each([
     expect(hand.length).toBeGreaterThan(7);
 
     gameEventManager.addEvent(new Advance());
+    expect(bears.map(permanent => permanent.damageTaken)).toEqual([1, 1]);
+    const discard = game.pendingResolutionChoice;
+    expect(discard).toMatchObject({ player, count: 1, options: hand });
+    discard.submit(opponent, [hand[0]]);
+    discard.submit(player, []);
+    expect(game.pendingResolutionChoice).toBe(discard);
+    discard.submit(player, [hand[0]]);
 
     expect(bears.map(permanent => permanent.damageTaken)).toEqual([0, 0]);
     expect(bears.map(permanent => permanent.zone)).toEqual([player.battlefield, opponent.battlefield]);
-    expect(player.hand.objects).toEqual(hand);
+    expect(player.hand.objects).toEqual(hand.slice(1));
+    expect(player.graveyard.objects.at(-1).card).toBe(hand[0].card);
 });
 
 test("cleanup callbacks run once after damage clears and before the step start event", () => {
@@ -383,6 +392,7 @@ test("cleanup callbacks run once after damage clears and before the step start e
     gameEventManager.onPerformed(GameEventType.StepStart, onStepStart);
     try {
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+        game.pendingResolutionChoice.submit(player, [player.hand.objects[0]]);
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
         expect(game.turnNumber).toBe(1);
     } finally {

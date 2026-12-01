@@ -13,6 +13,7 @@ export type PublicCardSelection = {
 
 export enum CardChoicePresentation {
     Board,
+    Look,
     SingleCardList,
     SingleCardOnBoard,
 }
@@ -31,6 +32,7 @@ type CardChoiceDetails = {
     preview?(selection: readonly CardObject[]): void;
 } & (
     { readonly count: number; readonly minCount?: number; readonly presentation?: CardChoicePresentation.Board }
+    | { readonly count: 0; readonly minCount?: never; readonly presentation: CardChoicePresentation.Look }
     | { readonly count: 1; readonly minCount?: never; readonly presentation: CardChoicePresentation.SingleCardOnBoard }
     | { readonly count: 1; readonly minCount?: never; readonly presentation: CardChoicePresentation.SingleCardList; optionName?(card: CardObject): string }
 );

@@ -1,7 +1,9 @@
 import { CombatManager } from "@engine/CombatManager";
 import Player from "@engine/Player";
-import { GameEvent_BeginBlockerDeclaration,GameEvent_Cleanup,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
+import { DiscardCause,GameEvent_BeginBlockerDeclaration,GameEvent_CheckMaximumHandSize,GameEvent_Cleanup,GameEvent_DiscardCard,GameEvent_DrawCard,GameEvent_UntapForTurn } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
+import { CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
+import { game } from "@engine/Game";
 
 interface Step {
     onStart?(player: Player): void;
@@ -76,7 +78,22 @@ export class EndOfCombatStep implements Step {
 
 export class CleanupStep implements Step {
     onStart(player: Player): void {
-        gameEventManager.performImmediate(new GameEvent_Cleanup(player));
+        const limit = new GameEvent_CheckMaximumHandSize(player);
+        gameEventManager.checkEvent(limit);
+        const excess = player.hand.objects.length - limit.limit;
+        const cleanup = () => gameEventManager.performImmediate(new GameEvent_Cleanup(player));
+        if (excess <= 0) {
+            cleanup();
+            return;
+        }
+        // CR 514.1–2: Complete the turn-based discards before clearing damage or ending effects.
+        game.requestResolutionChoice({
+            player, sourceName: "Cleanup", prompt: `Discard down to ${limit.limit} cards.`,
+            options: [...player.hand.objects], count: excess, visibility: CardChoiceVisibility.Private,
+        }, cards => {
+            gameEventManager.performSimultaneous(cards.map(card => new GameEvent_DiscardCard(player, card, DiscardCause.TurnBasedAction)));
+        });
+        gameEventManager.continueResolution(cleanup);
     }
 }
 

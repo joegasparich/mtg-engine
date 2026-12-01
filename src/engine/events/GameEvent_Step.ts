@@ -156,6 +156,13 @@ export class GameEvent_StepEnd extends GameEvent {
     }
 }
 
+export class GameEvent_CheckMaximumHandSize extends GameEvent {
+    type = GameEventType.CheckMaximumHandSize;
+    limit = 7;
+
+    constructor(readonly player: Player) { super(); }
+}
+
 export class GameEvent_Cleanup extends GameEvent {
     type = GameEventType.Cleanup;
     label = "Clear damage and end temporary effects";

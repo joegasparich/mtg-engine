@@ -1,7 +1,7 @@
 import { GameRecordType } from "@engine/events/GameRecord";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import {
-    CardChoiceVisibility,GameEvent_ActivateAbility,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,
+    CardChoiceVisibility,DiscardCause,GameEvent_ActivateAbility,GameEvent_CastSpell,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,
     GameEvent_DiscardCard,GameEvent_GoToStep,GameEvent_PlayLand,GameEvent_SacrificePermanent,
     GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision,OptionalDecision,ResolutionChoiceKind,
 } from "@engine/events";
@@ -225,7 +225,7 @@ test("collects multiplayer choices in turn order and commits each batch simultan
         expect(next.hand.objects).toEqual([nextKeep]);
     });
     gameEventManager.onPerformed(GameEventType.SacrificePermanent, onSacrifice);
-    gameEventManager.onPerformed(GameEventType.DiscardCard, onDiscard);
+    const stopObservingDiscards = gameEventManager.records.on(GameRecordType.CardDiscarded, onDiscard);
     try {
         // Deliberately resolve a spell controlled by a player other than the active player.
         gameEventManager.addEvent(new GameEvent_CastSpell(caster, source));
@@ -276,7 +276,7 @@ test("collects multiplayer choices in turn order and commits each batch simultan
         expect(caster.graveyard.objects.map(card => card.card)).toEqual([source.card]);
     } finally {
         gameEventManager.offPerformed(GameEventType.SacrificePermanent, onSacrifice);
-        gameEventManager.offPerformed(GameEventType.DiscardCard, onDiscard);
+        stopObservingDiscards();
     }
 });
 
@@ -360,7 +360,7 @@ test("sacrifice uses the controller, moves to the owner's graveyard, and bypasse
     gameEventManager.onPerformed(GameEventType.DestroyPermanent, onDestroy);
     try {
         expect(gameEventManager.performImmediate(new GameEvent_DestroyPermanent(permanent))).toBe(false);
-        expect(gameEventManager.performImmediate(new GameEvent_DiscardCard(owner, permanent))).toBe(false);
+        expect(gameEventManager.performImmediate(new GameEvent_DiscardCard(owner, permanent, DiscardCause.Effect))).toBe(false);
         expect(gameEventManager.performImmediate(new GameEvent_SacrificePermanent(owner, permanent))).toBe(false);
 
         const sacrifice = new GameEvent_SacrificePermanent(controller, permanent);

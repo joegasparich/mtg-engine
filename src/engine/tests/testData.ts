@@ -22,26 +22,28 @@ export function stockLibrary(player: Player, count = 1) {
     return Array.from({ length: count }, () => addTestCard(cardData[FOREST], player, player.library));
 }
 
-export function startTestGame(options?: Parameters<typeof game.startGame>[0]) {
+export function startTestGame({ openingHandSize = 7, allowAutoSkip = false }: Partial<Parameters<typeof game.startGame>[0]> & { openingHandSize?: number } = {}) {
     // Supply an opponent for single-player board fixtures so the first turn follows duel rules.
     if (game.players.length === 1 && !game.players[0].library.objects.length) game.addPlayer([]);
     // Board fixtures supply their own hands. Deal only the opening cards supplied in each library.
     const dealOpeningHands = (check: EventCheck) => {
         for (const event of [...check.events]) {
-            if (event instanceof GameEvent_DrawCards && !event.effect && event.count === 7 && event.player.library.objects.length < 7)
-                check.replace(event, new GameEvent_DrawCards(event.player, event.player.library.objects.length));
+            if (event instanceof GameEvent_DrawCards && !event.effect && event.count === 7) {
+                const count = Math.min(openingHandSize, event.player.library.objects.length);
+                if (count < 7) check.replace(event, new GameEvent_DrawCards(event.player, count));
+            }
         }
     };
     gameEventManager.onCheck(dealOpeningHands);
     try {
-        game.startGame(options);
+        game.startGame({ allowAutoSkip });
     } finally {
         gameEventManager.offCheck(dealOpeningHands);
     }
 }
 
-export function startMainPhase() {
-    startTestGame();
+export function startMainPhase(options?: Parameters<typeof startTestGame>[0]) {
+    startTestGame(options);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 }
 

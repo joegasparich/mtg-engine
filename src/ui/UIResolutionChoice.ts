@@ -116,6 +116,20 @@ export class UIResolutionChoice {
         setCardText(prompt, choice.prompt);
         this.panel.append(prompt);
 
+        if (choice.presentation === CardChoicePresentation.Look) {
+            const list = document.createElement("ul");
+            for (const card of choice.options) {
+                const item = document.createElement("li");
+                item.textContent = card.name;
+                list.append(item);
+            }
+            if (!choice.options.length) prompt.textContent += " is empty.";
+            this.confirm.textContent = "Done";
+            this.confirm.addEventListener("click", () => choice.submit(this.chooser, []));
+            this.panel.append(list, this.confirm);
+            return;
+        }
+
         if (choice.cancel) {
             const cancel = document.createElement("button");
             cancel.textContent = "Cancel";
@@ -250,7 +264,8 @@ export class UIResolutionChoice {
 
     open() {
         document.body.append(this.panel);
-        if (this.choice.kind === ResolutionChoiceKind.ManaPayment || this.choice.kind === ResolutionChoiceKind.Optional)
+        if (this.choice.kind === ResolutionChoiceKind.ManaPayment || this.choice.kind === ResolutionChoiceKind.Optional
+            || (this.choice.kind === ResolutionChoiceKind.Card && this.choice.presentation === CardChoicePresentation.Look))
             this.confirm.focus();
         else if (this.firstInput) {
             this.firstInput.focus();

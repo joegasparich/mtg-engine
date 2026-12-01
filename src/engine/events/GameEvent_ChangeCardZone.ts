@@ -44,6 +44,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
     readonly oldZone?: Zone;
     newObject?: CardObject;
     resolvesPermanentSpell = false;
+    putsOnTopOfLibrary = false;
 
     constructor(readonly oldObject: CardObject, public newZone: Zone,
         private readonly options?: ZoneChangeOptions) {
@@ -84,7 +85,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
             ? this.oldObject : undefined;
     }
 
-    override get entryPreparation() {
+    override get preparation() {
         const { oldObject, newZone } = this;
         if (!(newZone instanceof Battlefield) || !this.canMove)
             return undefined;
@@ -212,11 +213,28 @@ export class GameEvent_SacrificePermanent extends GameEvent_ChangeCardZone {
     }
 }
 
+export enum DiscardCause {
+    Effect,
+    Cost,
+    TurnBasedAction,
+}
+
 export class GameEvent_DiscardCard extends GameEvent_ChangeCardZone {
     type = GameEventType.DiscardCard;
 
-    constructor(readonly player: Player, readonly cardObject: CardObject) {
+    chooseDestination?: (finish: (destination: Zone) => void) => void;
+
+    constructor(readonly player: Player, readonly cardObject: CardObject, readonly cause: DiscardCause) {
         super(cardObject, player.graveyard);
+    }
+
+    override get preparation() {
+        if (!this.chooseDestination || !this.canMove) return super.preparation;
+        return { player: this.player, prepare: (resume: (events: GameEvent[]) => void) => this.chooseDestination(destination => {
+            this.newZone = destination;
+            this.putsOnTopOfLibrary = destination === this.player.library;
+            resume([]);
+        }) };
     }
 
     protected override get canMove() {
@@ -228,7 +246,11 @@ export class GameEvent_DiscardCard extends GameEvent_ChangeCardZone {
         if (!super.perform(record))
             return false;
 
-        this.label = `Player ${this.player.id} discarded ${this.cardObject.logName}`;
+        const hidden = this.newZone === this.player.library;
+        record({ type: GameRecordType.CardDiscarded, player: this.player, cause: this.cause,
+            card: hidden ? undefined : this.cardObject });
+        this.label = hidden ? `Player ${this.player.id} discarded a card to the top of their library`
+            : `Player ${this.player.id} discarded ${this.cardObject.logName}`;
         return true;
     }
 }

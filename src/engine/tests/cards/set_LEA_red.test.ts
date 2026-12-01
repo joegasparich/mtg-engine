@@ -4,12 +4,12 @@ import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DiscardCard,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameLossReason } from "@engine/events";
+import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameLossReason } from "@engine/events";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
-import type { Permanent,Spell } from "@engine/GameObject";
+import type { CardObject,Permanent,Spell } from "@engine/GameObject";
 import { ManaColour,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -943,10 +943,9 @@ describe("Wheel of Fortune", () => {
         const lateCard = inHand("Lightning Bolt");
         const discarded = game.players.flatMap(player => player.hand.objects);
         const libraries = game.players.map(player => stockLibrary(player, 8).map(card => card.card));
-        const batches: GameEvent_DiscardCard[][] = [];
+        const batches: CardObject[][] = [];
         gameEventManager.records.onBatch(records => {
-            const discards = records.flatMap(record => record.type === GameRecordType.ZoneChanged
-                && record.cause instanceof GameEvent_DiscardCard ? [record.cause] : []);
+            const discards = records.flatMap(record => record.type === GameRecordType.CardDiscarded ? [record.card] : []);
             if (discards.length) batches.push(discards);
         });
         const draws: Player[] = [];
@@ -957,7 +956,7 @@ describe("Wheel of Fortune", () => {
         });
 
         passPriorityRound();
-        expect(batches.map(batch => batch.map(event => event.cardObject))).toEqual([discarded]);
+        expect(batches).toEqual([discarded]);
         expect(draws.map(player => player.id)).toEqual([...Array(7).fill(opponent.id), ...Array(7).fill(caster.id)]);
         for (const player of game.players) {
             expect(player.hand.objects.map(card => card.card)).toEqual(libraries[player.id].slice(1).reverse());

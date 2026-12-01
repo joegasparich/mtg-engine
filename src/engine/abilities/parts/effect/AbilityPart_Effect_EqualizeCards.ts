@@ -1,7 +1,7 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
-import { GameEvent_DiscardCard,GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
+import { DiscardCause,GameEvent_DiscardCard,GameEvent_SacrificePermanent } from "@engine/events/GameEvent_ChangeCardZone";
 import { CardChoiceVisibility,type PublicCardSelection } from "@engine/events/GameEvent_ResolutionChoice";
 import type { GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
@@ -59,7 +59,7 @@ export class AbilityPart_Effect_EqualizeCards extends AbilityPart_Effect {
                             events.push(new GameEvent_SacrificePermanent(player, card));
                     }
                 } else {
-                    events.push(...selection.map(card => new GameEvent_DiscardCard(player, card)));
+                    events.push(...selection.map(card => new GameEvent_DiscardCard(player, card, DiscardCause.Effect)));
                 }
                 chooseFor(index + 1);
             };

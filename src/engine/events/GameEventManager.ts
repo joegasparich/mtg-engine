@@ -21,6 +21,7 @@ export enum GameEventType {
     CheckStep,
     StepStart,
     StepEnd,
+    CheckMaximumHandSize,
     Cleanup,
     Advance,
     PriorityChanged,
@@ -77,7 +78,7 @@ export interface TimestampAssignment {
     assign(timestamp: number): void;
 }
 type ChooseTimestamp = (player: Player, cards: CardObject[], next: (card: CardObject) => void) => void;
-type OrderGraveyard = (player: Player, cards: CardObject[], resume: () => void) => void;
+type OrderZone = (player: Player, zone: ZoneKind.Graveyard | ZoneKind.Library, cards: CardObject[], resume: () => void) => void;
 
 export abstract class GameEvent {
     type: GameEventType;
@@ -87,7 +88,7 @@ export abstract class GameEvent {
     callback: () => void;
 
     get timestampAssignment(): TimestampAssignment | undefined { return undefined; }
-    get entryPreparation(): { player: Player; prepare(resume: (events: GameEvent[]) => void): void } | undefined { return undefined; }
+    get preparation(): { player: Player; prepare(resume: (events: GameEvent[]) => void): void } | undefined { return undefined; }
 
     captureBeforeBatch?(): void;
 
@@ -141,7 +142,7 @@ class GameEventManager {
     private advanceWhileIdle?: () => boolean;
     private choices: DamagePreventionChoices;
     private chooseTimestamp: ChooseTimestamp;
-    private orderGraveyard: OrderGraveyard;
+    private orderZone: OrderZone;
     private commitPending = false;
     private currentBatch: GameEvent[] = [];
     private afterBatch?: Set<() => void>;
@@ -154,7 +155,7 @@ class GameEventManager {
     }
 
     startGame(gameOver: () => boolean, settle: () => boolean, waitingForChoice: () => boolean, advanceWhileIdle: () => boolean,
-        damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp, orderGraveyard: OrderGraveyard) {
+        damageChoices: DamagePreventionChoices, chooseTimestamp: ChooseTimestamp, orderZone: OrderZone) {
         for (const listeners of this.gameListenersByType.values())
             listeners.clear();
         this.gameListenersByType.clear();
@@ -175,7 +176,7 @@ class GameEventManager {
         this.advanceWhileIdle = advanceWhileIdle;
         this.choices = damageChoices;
         this.chooseTimestamp = chooseTimestamp;
-        this.orderGraveyard = orderGraveyard;
+        this.orderZone = orderZone;
     }
 
     onPerformed(eventType: GameEventType, listener: Listener) {
@@ -488,8 +489,8 @@ class GameEventManager {
                     followUp();
                 notify(performed, checkedPerformed, captured);
             };
-            if (this.manualGraveyardOrdering && outcomes.length > 1)
-                this.orderGraveyardEntries(outcomes, finish);
+            if (outcomes.length > 1)
+                this.orderZoneEntries(outcomes, finish);
             else finish();
         };
 
@@ -507,21 +508,21 @@ class GameEventManager {
             });
         };
 
-        // Prepare every entrant against the same pre-event battlefield (707.5).
-        const entries = events.map(event => event.entryPreparation).filter(entry => entry !== undefined);
-        if (!entries.length) {
+        // CR 400.6, 707.5: Determine replacement choices before committing any simultaneous moves.
+        const preparations = events.map(event => event.preparation).filter(preparation => preparation !== undefined);
+        if (!preparations.length) {
             this.orderTimestamps(events, resolveDamage);
             return;
         }
-        if (entries.length > 1) {
+        if (preparations.length > 1) {
             // 101.4, 616.1: The active player makes simultaneous choices first.
             const players = this.choices.turnOrder();
-            entries.sort((a, b) => players.indexOf(a.player) - players.indexOf(b.player));
+            preparations.sort((a, b) => players.indexOf(a.player) - players.indexOf(b.player));
         }
         this.commitPending = true;
         const next = (index: number) => {
-            if (index < entries.length) {
-                entries[index].prepare(entryEvents => {
+            if (index < preparations.length) {
+                preparations[index].prepare(entryEvents => {
                     // 122.6, 614.1c: Entry instructions such as counter placement commit in the zone-change batch.
                     if (entryEvents.length) {
                         this.checkForEffects(entryEvents);
@@ -538,18 +539,23 @@ class GameEventManager {
         next(0);
     }
 
-    private orderGraveyardEntries(records: readonly GameRecord[], finish: () => void) {
-        // CR 404.3: Order only cards that actually entered together, before observers see the pile.
+    private orderZoneEntries(records: readonly GameRecord[], finish: () => void) {
+        // CR 401.4, 404.3: The owner orders simultaneous arrivals before observers see the pile.
         const entrants = records.flatMap(record => record.type === GameRecordType.ZoneChanged
-            && record.newObject.zone === record.newObject.owner.graveyard ? [record.newObject] : []);
+            && ((record.newZone.kind === ZoneKind.Library && record.cause.putsOnTopOfLibrary)
+                || (this.manualGraveyardOrdering && record.newZone.kind === ZoneKind.Graveyard))
+            && record.newObject.zone === record.newZone ? [record.newObject] : []);
         if (entrants.length < 2) return finish();
-        const groups = Map.groupBy(entrants, card => card.owner);
-        const owners = this.choices.turnOrder().filter(player => (groups.get(player)?.length ?? 0) > 1);
-        if (!owners.length) return finish();
+        const groups = Map.groupBy(entrants, card => card.zone);
+        const choices = this.choices.turnOrder().flatMap(player => [player.library, player.graveyard].flatMap(zone => {
+            const cards = groups.get(zone);
+            return cards?.length > 1 ? [{ player, zone: zone.kind, cards } as const] : [];
+        }));
+        if (!choices.length) return finish();
         this.commitPending = true;
         const next = () => {
-            const owner = owners.shift();
-            if (owner) return this.orderGraveyard(owner, groups.get(owner), next);
+            const choice = choices.shift();
+            if (choice) return this.orderZone(choice.player, choice.zone, choice.cards, next);
             this.commitPending = false;
             finish();
         };

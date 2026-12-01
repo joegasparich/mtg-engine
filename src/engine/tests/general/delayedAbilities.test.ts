@@ -12,7 +12,7 @@ test.each([false, true])("a delayed trigger captures named values and chooses it
     Game.init();
     const player = game.addPlayer(BASIC_DECK);
     const opponent = game.addPlayer(BASIC_DECK);
-    startMainPhase();
+    startMainPhase({ openingHandSize: 0 });
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {} }] }, player, player.battlefield);
     const creator = source.abilities[0];
     const amount = [3];
@@ -57,7 +57,7 @@ test("a spell countered before resolution never creates its delayed ability", ()
     Game.init();
     const player = game.addPlayer(BASIC_DECK);
     const opponent = game.addPlayer(BASIC_DECK);
-    startMainPhase();
+    startMainPhase({ openingHandSize: 0 });
     const card = addTestCard(cardData.find(def => def.name === "Siren's Call"), player, player.hand);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
     expect(game.stack.spellCast(player, card)).toBe(true);

@@ -402,7 +402,7 @@ describe("Farmstead", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
     });
 
     function beginNextUpkeep() {
@@ -572,7 +572,7 @@ describe("Conversion", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
     });
 
     function beginCasterUpkeep() {
@@ -929,7 +929,7 @@ describe("Animate Wall", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startTestGame();
+        startTestGame({ openingHandSize: 0 });
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
 
         plains = cardByName("Plains", caster, caster.battlefield);
@@ -1397,7 +1397,7 @@ describe("Balance", () => {
         };
         const afterDiscard = () => gameEventManager.addEvent(new GameEvent_ChangeCardZone(opponentBears, opponent.graveyard));
         gameEventManager.onPerformed(GameEventType.SacrificePermanent, afterLand);
-        gameEventManager.onPerformed(GameEventType.DiscardCard, afterDiscard);
+        const stopObservingDiscards = gameEventManager.records.on(GameRecordType.CardDiscarded, afterDiscard);
         try {
             cast();
             expect(land.retired).toBe(true);
@@ -1411,7 +1411,7 @@ describe("Balance", () => {
             expect(caster.graveyard.objects.map(card => card.card)).toEqual([land.card, drawn.card, bears.card, balance.card]);
         } finally {
             gameEventManager.offPerformed(GameEventType.SacrificePermanent, afterLand);
-            gameEventManager.offPerformed(GameEventType.DiscardCard, afterDiscard);
+            stopObservingDiscards();
         }
     });
 
@@ -1764,7 +1764,7 @@ describe("Island Sanctuary", () => {
         Game.init();
         opponent = game.addPlayer(BASIC_DECK);
         controller = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
     });
 
     function startDrawStep() {
@@ -1902,7 +1902,7 @@ describe("Karma", () => {
         Game.init();
         controller = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
     });
 
     function startNextUpkeep(player: Player) {
@@ -2103,7 +2103,7 @@ describe("Northern Paladin", () => {
     });
 
     test("casts for {2}{W}{W} and can pay {W}{W} and tap on its controller's next turn", () => {
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
         const card = addTestCard(def, caster, caster.hand);
         const target = addTestCard(blackEnchantment, opponent, opponent.battlefield);
         caster.manaPool[ManaColour.W] = 1;
@@ -3878,7 +3878,7 @@ describe("Feedback", () => {
         Game.init();
         const caster = game.addPlayer(BASIC_DECK);
         const opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
         const target = addTestCard(castle, opponent, opponent.battlefield);
         const creature = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
         const card = castBlueSpellAtPermanent(caster, def, target, 3, creature);
@@ -4077,7 +4077,7 @@ describe("Magical Hack", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
     });
 
     function hack(target: CardObject, from: BasicLandType, to: BasicLandType) {
@@ -4282,7 +4282,7 @@ describe("Phantasmal Forces", () => {
         Game.init();
         controller = game.addPlayer(BASIC_DECK);
         game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
         forces = addTestCard(def, controller, controller.battlefield);
     });
 
@@ -5069,7 +5069,7 @@ describe("Stasis", () => {
         Game.init();
         controller = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
         stasis = addTestCard(def, controller, controller.hand);
         controller.manaPool[ManaColour.U] = 2;
         playerActionManager.getCardActions(stasis, controller)[0].perform(controller);
@@ -5197,7 +5197,7 @@ describe("Time Walk", () => {
         Game.init();
         caster = game.addPlayer(BASIC_DECK);
         opponent = game.addPlayer(BASIC_DECK);
-        startMainPhase();
+        startMainPhase({ openingHandSize: 0 });
         card = addTestCard(cardData.find(def => def.name === "Time Walk"), caster, caster.hand);
         caster.manaPool[ManaColour.U] = 1;
         caster.manaPool[ManaColour.Colourless] = 1;

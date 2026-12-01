@@ -3,7 +3,7 @@ import type { CounterHolder,CounterKind } from "@engine/Counters";
 import type { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import type Player from "@engine/Player";
 import type { Zone } from "@engine/Zone";
-import type { GameEvent_ChangeCardZone } from "./GameEvent_ChangeCardZone";
+import type { DiscardCause,GameEvent_ChangeCardZone } from "./GameEvent_ChangeCardZone";
 import type { GameLossReason } from "./GameEvent_LoseGame";
 import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamage";
 import type { GameEvent } from "./GameEventManager";
@@ -22,6 +22,7 @@ export enum GameRecordType {
     TappedForMana = "TappedForMana",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
+    CardDiscarded = "CardDiscarded",
     SpellCopied = "SpellCopied",
     DamageDealt = "DamageDealt",
     LifeGained = "LifeGained",
@@ -65,6 +66,14 @@ export interface ZoneChanged {
     readonly newObject: CardObject;
     readonly newZone: Zone;
     readonly cause: GameEvent_ChangeCardZone;
+}
+
+interface CardDiscarded {
+    readonly type: GameRecordType.CardDiscarded;
+    readonly player: Player;
+    readonly cause: DiscardCause;
+    // CR 701.9c: An unrevealed discard into a hidden zone has undefined characteristics.
+    readonly card?: CardObject;
 }
 
 interface SpellCopied {
@@ -128,7 +137,7 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCast | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCast | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

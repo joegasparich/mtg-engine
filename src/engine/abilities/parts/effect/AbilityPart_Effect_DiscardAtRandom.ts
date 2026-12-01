@@ -1,7 +1,7 @@
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
-import { GameEvent_DiscardCard } from "@engine/events/GameEvent_ChangeCardZone";
+import { DiscardCause,GameEvent_DiscardCard } from "@engine/events/GameEvent_ChangeCardZone";
 import Player from "@engine/Player";
 import { shuffleArray } from "@utility/arrayUtility";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
@@ -21,6 +21,6 @@ export class AbilityPart_Effect_DiscardAtRandom extends AbilityPart_Effect {
         const cards = [...player.hand.objects];
         if (count < cards.length)
             shuffleArray(cards);
-        effect.performSimultaneous(cards.slice(0, count).map(card => new GameEvent_DiscardCard(player, card)));
+        effect.performSimultaneous(cards.slice(0, count).map(card => new GameEvent_DiscardCard(player, card, DiscardCause.Effect)));
     }
 }

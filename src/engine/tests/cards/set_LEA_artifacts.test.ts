@@ -1,14 +1,15 @@
 import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
-import { ManaPaymentDecision } from "@engine/events/GameEvent_ResolutionChoice";
+import { DiscardCause,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
+import { addTestCard,chooseEarliestTimestamps,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { Keyword } from "~/defs";
 import { cardData } from "~/index";
 
@@ -338,4 +339,122 @@ test("Winter Orb limits either player before untaps are chosen and a tapped Orb 
     expect(game.pendingResolutionChoice.options).toEqual(theirs);
     game.pendingResolutionChoice.submit(opponent, [theirs[0]]);
     expect(theirs.map(land => land.tapped)).toEqual([false, true]);
+});
+
+test("Black Vise keeps its chosen opponent through control changes and counts cards on resolution", () => {
+    const third = game.addPlayer([]);
+    const card = inHand("Black Vise");
+    expect(game.stack.spellCast(player, card)).toBe(true);
+    passPriorityRound();
+    const choice = game.pendingOptionChoice;
+    expect(choice.options).toEqual([`Player ${opponent.id}`, `Player ${third.id}`]);
+    expect(player.battlefield.objects).toHaveLength(0);
+    choice.submit(player, 1);
+    const vise = player.battlefield.objects[0];
+    vise.controller = third;
+    vise.tapped = true;
+    gameEventManager.addEvent(new GameEvent_StepStart(opponent, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(0);
+
+    for (let i = 0; i < 4; i++) inHand("Forest", third);
+    gameEventManager.addEvent(new GameEvent_StepStart(third, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    expect(third.life).toBe(20);
+    gameEventManager.addEvent(new GameEvent_StepStart(third, StepIndex.Upkeep));
+    moveTestCard(vise, player.graveyard);
+    inHand("Island", third);
+    inHand("Mountain", third);
+    passPriorityRound();
+    expect(third.life).toBe(18);
+    expect(opponent.life).toBe(20);
+});
+
+test.each([false, true])("Glasses of Urza privately shows the target's hand at resolution (self = %s)", self => {
+    const target = self ? player : opponent;
+    const glasses = permanent("Glasses of Urza");
+    const before = inHand("Forest", target);
+    activate(glasses);
+    expect(game.pendingTargeter.validateTargets([glasses])).toBe(false);
+    game.pendingTargeter.onTargeted([target]);
+    expect(glasses.tapped).toBe(true);
+    moveTestCard(before, target.graveyard);
+    const cards = self ? [] : [inHand("Mountain", target), inHand("Island", target)];
+    passPriorityRound();
+    const look = game.pendingResolutionChoice;
+    expect(look).toMatchObject({ player, count: 0, visibility: CardChoiceVisibility.Private, presentation: CardChoicePresentation.Look });
+    expect(look.options).toEqual(cards);
+    look.submit(opponent, []);
+    expect(game.pendingResolutionChoice).toBe(look);
+    look.submit(player, []);
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(target.hand.objects).toEqual(cards);
+});
+
+test("Library of Leng removes its current controller's hand limit only while on the battlefield", () => {
+    const library = permanent("Library of Leng");
+    for (const owner of game.players)
+        for (let i = 0; i < 9; i++) inHand("Forest", owner);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(player.hand.objects).toHaveLength(9);
+    library.controller = opponent;
+    stockLibrary(opponent);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(opponent.hand.objects).toHaveLength(10);
+    moveTestCard(library, player.graveyard);
+    stockLibrary(player);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Cleanup));
+    const cleanup = game.pendingResolutionChoice;
+    expect(cleanup).toMatchObject({ player, count: 3 });
+    cleanup.submit(player, cleanup.options.slice(0, 3));
+    expect(player.hand.objects).toHaveLength(7);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardDiscarded).map(record => record.cause))
+        .toEqual(Array(3).fill(DiscardCause.TurnBasedAction));
+});
+
+test("Library of Leng lets its controller order simultaneous discards before Wheel of Fortune draws", () => {
+    permanent("Library of Leng");
+    const hand = ["Island", "Mountain", "Lightning Bolt"].map(name => inHand(name));
+    const other = inHand("Forest", opponent);
+    stockLibrary(player, 7);
+    stockLibrary(opponent, 7);
+    expect(game.stack.spellCast(player, inHand("Wheel of Fortune"))).toBe(true);
+    passPriorityRound();
+    for (const [i, decision] of [OptionalDecision.Accept, OptionalDecision.Accept, OptionalDecision.Decline].entries()) {
+        const choice = game.pendingOptionalChoice;
+        expect(choice.player).toBe(player);
+        expect(choice.prompt).toContain(hand[i].name);
+        expect(player.hand.objects).toEqual(hand);
+        expect(other.zone).toBe(opponent.hand);
+        choice.submit(player, decision);
+    }
+
+    chooseEarliestTimestamps(player, hand[0], hand[1]);
+    const order = game.pendingResolutionChoice;
+    expect(order).toMatchObject({ sourceName: "Library order", player, visibility: CardChoiceVisibility.Private });
+    order.submit(player, [order.options.find(card => card.card === hand[0].card)]);
+    expect(player.hand.objects.slice(0, 2).map(card => card.card)).toEqual(hand.slice(0, 2).map(card => card.card));
+    expect(player.hand.objects).toHaveLength(7);
+    expect(opponent.graveyard.objects[0].card).toBe(other.card);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardDiscarded).map(record => record.card))
+        .toEqual([undefined, undefined, hand[2], other]);
+});
+
+test("Library of Leng can redirect a random discard but never a cost", () => {
+    permanent("Library of Leng");
+    const hand = [inHand("Island"), inHand("Mountain")];
+    const mindTwist = inHand("Mind Twist", opponent);
+    expect(game.stack.spellCast(opponent, mindTwist, [player], 1)).toBe(true);
+    passPriorityRound();
+    const choice = game.pendingOptionalChoice;
+    const selected = hand.find(card => choice.prompt.includes(card.name));
+    expect(selected).toBeDefined();
+    choice.submit(player, OptionalDecision.Accept);
+    expect(player.library.getTopCard().card).toBe(selected.card);
+    const remaining = player.hand.objects[0];
+    gameEventManager.addEvent(new GameEvent_DiscardCard(player, remaining, DiscardCause.Cost));
+    expect(game.hasPendingResolutionChoice).toBe(false);
+    expect(player.graveyard.objects.at(-1).card).toBe(remaining.card);
 });
