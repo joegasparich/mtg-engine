@@ -3,6 +3,8 @@ import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import type { LayerChange } from "@engine/effects/Layers";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
+import { StepIndex } from "@engine/Step";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { Battlefield } from "@engine/Zone";
 import { AbilityPart_ModeEffect } from "./AbilityPart_ModeEffect";
@@ -43,6 +45,11 @@ export abstract class AbilityPart_PermanentEffect extends AbilityPart_ModeEffect
         });
         if (this.duration === EffectDuration.UntilEndOfTurn) {
             gameEventManager.onGamePerformed(GameEventType.Cleanup, end, { once: true });
+        } else if (this.duration === EffectDuration.UntilEndOfCombat) {
+            // CR 511.2: The effect lasts through the end of combat step.
+            gameEventManager.onGamePerformed<GameEvent_StepEnd>(GameEventType.StepEnd, end, {
+                once: true, matches: event => event.stepIndex === StepIndex.EndOfCombat,
+            });
         } else if (whileSourceRemains) {
             const stop = gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject }) => {
                 if (oldObject === source || recipients.every(object => object.retired)) {

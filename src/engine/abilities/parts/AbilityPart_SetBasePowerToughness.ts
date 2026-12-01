@@ -1,21 +1,16 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import { change,Layer } from "@engine/effects/Layers";
-import { Battlefield } from "@engine/Zone";
-import { AbilityPart } from "./AbilityPart";
+import { AbilityPart_PermanentEffect } from "./AbilityPart_PermanentEffect";
 
 @RegisterAbilityPart
-export class AbilityPart_SetBasePowerToughness extends AbilityPart {
-    permanentsFrom: string;
+export class AbilityPart_SetBasePowerToughness extends AbilityPart_PermanentEffect {
     power: number;
     toughness: number;
 
-    layerEffect() {
-        return { selectionKey: this.permanentsFrom,
-            select: () => getObjectsFromSlateInZones(this.ability, this.permanentsFrom, Battlefield),
-            changes: [change(Layer.SetPT, () => [this.power, this.toughness] as const, (state, power, toughness) => {
-                state.power = power;
-                state.toughness = toughness;
-            })] };
+    protected layerChanges() {
+        return [change(Layer.SetPT, () => [this.power, this.toughness] as const, (state, power, toughness) => {
+            state.power = power;
+            state.toughness = toughness;
+        })];
     }
 }

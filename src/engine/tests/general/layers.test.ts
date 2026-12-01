@@ -520,8 +520,8 @@ test("adding a card type and setting base P/T share recipients across layers", (
     const animate = { ...bears, types: [CardType.Enchantment], abilities: [{ parts: {
         AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, saveAs: "LANDS",
             predicate: { cardType: CardType.Land, noneOf: [{ cardType: CardType.Creature }] } },
-        AbilityPart_AddCardType: { permanentsFrom: "LANDS", cardType: CardType.Creature },
-        AbilityPart_SetBasePowerToughness: { permanentsFrom: "LANDS", power: 2, toughness: 4 },
+        AbilityPart_AddCardType: { continuous: true, permanentsFrom: "LANDS", cardType: CardType.Creature },
+        AbilityPart_SetBasePowerToughness: { continuous: true, permanentsFrom: "LANDS", power: 2, toughness: 4 },
     } }] };
     // CR 613.6: The land no longer matches the selector after layer 4.
     layers.register({ select: () => [land], changes: [statModifier(() => [3, 1])] });
@@ -548,4 +548,15 @@ test("resolved land-type changes have independent durations and end with the ori
     expect(land.subtypes).toEqual([BasicLandType.Forest]);
     const returned = moveTestCard(moveTestCard(land, player.hand), player.battlefield);
     expect(returned.subtypes).toEqual([BasicLandType.Island]);
+});
+
+test("setting a creature type replaces all creature types and preserves unrelated subtypes", () => {
+    const target = addTestCard({ ...bears, types: [CardType.Artifact, CardType.Creature],
+        subtypes: ["Equipment", "Wall", "Time Lord"] }, player, player.battlefield);
+    const ability = makeAbility({ parts: {
+        AbilityPart_SetCreatureType: { permanentsFrom: "THIS", creatureType: "Golem" },
+    } }, target);
+    expect(target.subtypes).toEqual(["Equipment", "Wall", "Time Lord"]);
+    ability.fireSignal("default");
+    expect(target.subtypes).toEqual(["Equipment", "Golem"]);
 });

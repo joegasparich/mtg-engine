@@ -873,3 +873,96 @@ test("A permanent touched by Chaos Orb can regenerate", () => {
     expect(player.battlefield.objects).toEqual([wall]);
     expect(player.graveyard.objects.at(-1).card).toBe(orb.card);
 });
+
+test("Jade Statue animates on resolution, can attack, and stays a Golem through the end of combat step", () => {
+    const statue = permanent("Jade Statue");
+    stockLibrary(opponent);
+    stockLibrary(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+    player.manaPool[ManaColour.Colourless] = 2;
+    expect(statue.abilities[0].canActivate()).toBe(false);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.BeginningOfCombat));
+    player.manaPool[ManaColour.Colourless] = 2;
+    activate(statue);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+    expect(statue.types).toEqual([CardType.Artifact]);
+    passPriorityRound();
+    expect(statue.types).toEqual([CardType.Artifact, CardType.Creature]);
+    expect(statue.subtypes).toEqual(["Golem"]);
+    expect(statue.getPowerToughness()).toEqual({ power: 3, toughness: 6 });
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    new PlayerActions.DeclareAttacker(statue).perform(player, [opponent]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    expect(opponent.life).toBe(17);
+    expect(statue.hasType(CardType.Creature)).toBe(true);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
+    expect(statue.types).toEqual([CardType.Artifact]);
+    expect(statue.subtypes).toEqual([]);
+    expect(statue.tapped).toBe(true);
+});
+
+test("a Jade Statue that leaves before resolution does not animate when it returns", () => {
+    const statue = permanent("Jade Statue");
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    player.manaPool[ManaColour.Colourless] = 2;
+    activate(statue);
+    expect(game.stack.objects).toHaveLength(1);
+    const returned = moveTestCard(moveTestCard(statue, player.hand), player.battlefield);
+    passPriorityRound();
+    expect(returned.types).toEqual([CardType.Artifact]);
+    expect(returned.subtypes).toEqual([]);
+});
+
+test("Kormus Bell animates every Swamp, including dual lands and Swamps played later", () => {
+    const dual = permanent("Underground Sea", opponent);
+    const island = permanent("Island");
+    const bell = permanent("Kormus Bell");
+    const swamp = permanent("Swamp");
+    for (const land of [dual, swamp]) {
+        expect(land.types).toEqual([CardType.Land, CardType.Creature]);
+        expect(land.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+        expect(land.colours).toEqual(new Set(["B"]));
+    }
+    expect(dual.subtypes).toContain(BasicLandType.Island);
+    expect(swamp.canPayTapCost).toBe(false);
+    expect(island.types).toEqual([CardType.Land]);
+    moveTestCard(bell, player.graveyard);
+    expect(swamp.types).toEqual([CardType.Land]);
+    expect(dual.colours.size).toBe(0);
+    activate(swamp);
+    expect(player.manaPool[ManaColour.B]).toBe(1);
+});
+
+test("Kormus Bell's land and colour words independently follow text changes", () => {
+    const bell = permanent("Kormus Bell");
+    const swamp = permanent("Swamp");
+    const forest = permanent("Forest", opponent);
+    gameEventManager.effects.layers.register({ select: () => [bell], changes: [
+        replaceRulesWord({ kind: WordKind.BasicLandType, from: BasicLandType.Swamp, to: BasicLandType.Forest }),
+        replaceRulesWord({ kind: WordKind.Colour, from: "B", to: "R" }),
+    ] });
+    expect(swamp.types).toEqual([CardType.Land]);
+    expect(forest.colours).toEqual(new Set(["R"]));
+    expect(forest.getPowerToughness()).toEqual({ power: 1, toughness: 1 });
+});
+
+test("Juggernaut must attack when able and only non-Walls can block it", () => {
+    const juggernaut = permanent("Juggernaut");
+    const wall = permanent("Living Wall", opponent);
+    const bear = permanent("Grizzly Bears", opponent);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    expect(CombatManager.canConfirmAttackers()).toBe(true); // Summoning sickness.
+    stockLibrary(opponent);
+    stockLibrary(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    expect(CombatManager.canConfirmAttackers()).toBe(false);
+    new PlayerActions.DeclareAttacker(juggernaut).perform(player, [opponent]);
+    expect(CombatManager.canConfirmAttackers()).toBe(true);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+    expect(CombatManager.canBlockAttacker(wall, juggernaut)).toBe(false);
+    expect(CombatManager.canBlockAttacker(bear, juggernaut)).toBe(true);
+});

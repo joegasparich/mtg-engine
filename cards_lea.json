@@ -1712,7 +1712,7 @@
         "abilities": [{ "rulesText": "Cast this spell only during an opponent's turn, before attackers are declared.\nCreatures the active player controls attack this turn if able.\nAt the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn.", "parts": {
             "AbilityPart_CastDuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_ReadValue": { "inSignal": "SPELL_RESOLVE", "value": "ACTIVE_PLAYER", "saveAs": "PLAYER", "outSignal": "CALL" },
-            "AbilityPart_Effect_RequireAttacksThisTurn": { "inSignal": "CALL", "subject": "PLAYER" },
+            "AbilityPart_RequireAttack": { "duration": "UntilEndOfTurn", "inSignal": "CALL", "subject": "PLAYER" },
             "AbilityPart_Effect_CreateDelayedAbility": {
                 "inSignal": "CALL", "passValues": ["PLAYER"], "delayedAbility": { "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "End" },
@@ -2365,7 +2365,7 @@
                 "zone": "battlefield", "controlledBy": "ACTIVE_PLAYER", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }], "controlledSinceTurnStart": true }
             },
-            "AbilityPart_Effect_RequireAttacksThisTurn": { "subject": "CREATURE" },
+            "AbilityPart_RequireAttack": { "duration": "UntilEndOfTurn", "subject": "CREATURE" },
             "AbilityPart_Effect_CreateDelayedAbility": {
                 "passValues": ["CREATURE"], "delayedAbility": { "parts": {
                     "AbilityPart_Trigger_StepStart": { "step": "End" },
@@ -4068,8 +4068,8 @@
         "abilities": [
             { "rulesText": "All {land:Forest:plural} are 1/1 creatures that are still lands.", "parts": {
                 "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "predicate": { "cardType": "Land", "cardSubtype": "Forest" }, "saveAs": "FORESTS" },
-                "AbilityPart_AddCardType": { "permanentsFrom": "FORESTS", "cardType": "Creature" },
-                "AbilityPart_SetBasePowerToughness": { "permanentsFrom": "FORESTS", "power": 1, "toughness": 1 }
+                "AbilityPart_AddCardType": { "continuous": true, "permanentsFrom": "FORESTS", "cardType": "Creature" },
+                "AbilityPart_SetBasePowerToughness": { "continuous": true, "permanentsFrom": "FORESTS", "power": 1, "toughness": 1 }
             } }
         ]
     },
@@ -4883,6 +4883,28 @@
         ]
     },
     {
+        "name": "Jade Statue",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/d/8d82d94b-ceef-4533-a4f2-b6442a61b839.jpg",
+        "artist": "Dan Frazier",
+        "flavorText": "\"Some of the other guys dared me to touch it, but I knew it weren't no ordinary hunk o' rock.\"\n—Norin the Wary",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [{
+            "rulesText": "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat. Activate only during combat.",
+            "activateString": "{2}: Become a 3/6 Golem",
+            "parts": {
+                "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                "AbilityPart_Activate_DuringSteps": { "steps": ["BeginningOfCombat", "DeclareAttackers", "DeclareBlockers", "FirstStrikeDamage", "CombatDamage", "EndOfCombat"] },
+                "AbilityPart_AddCardType": [
+                    { "permanentsFrom": "THIS", "cardType": "Artifact", "duration": "UntilEndOfCombat" },
+                    { "permanentsFrom": "THIS", "cardType": "Creature", "duration": "UntilEndOfCombat" }
+                ],
+                "AbilityPart_SetCreatureType": { "permanentsFrom": "THIS", "creatureType": "Golem", "duration": "UntilEndOfCombat" },
+                "AbilityPart_SetBasePowerToughness": { "permanentsFrom": "THIS", "power": 3, "toughness": 6, "duration": "UntilEndOfCombat" }
+            }
+        }]
+    },
+    {
         "name": "Jayemdae Tome",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/a/cac8c421-5b92-481d-b2de-560c0231ab58.jpg",
         "artist": "Mark Tedin",
@@ -4900,6 +4922,38 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Juggernaut",
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/c/dcd6a291-5282-4f49-8203-d9b416083c48.jpg",
+        "artist": "Dan Frazier",
+        "flavorText": "We had taken refuge in a small cave, thinking the entrance was too narrow for it to follow. To our horror, its gigantic head smashed into the mountainside, ripping itself a new entrance.",
+        "types": ["Artifact", "Creature"],
+        "subtypes": ["Juggernaut"],
+        "cost": "{4}",
+        "power": 5,
+        "toughness": 3,
+        "abilities": [
+            { "rulesText": "This creature attacks each combat if able.", "parts": {
+                "AbilityPart_RequireAttack": { "continuous": true, "subject": "THIS" }
+            } },
+            { "rulesText": "This creature can't be blocked by Walls.", "parts": {
+                "AbilityPart_CanOnlyBeBlockedBy": { "continuous": true, "blocker": { "noneOf": [{ "cardSubtype": "Wall" }] } }
+            } }
+        ]
+    },
+    {
+        "name": "Kormus Bell",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/f/3f4ef7a1-148d-44ac-89ed-0ef379cca0c6.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [{ "rulesText": "All {land:Swamp:plural} are 1/1 {color:B} creatures that are still lands.", "parts": {
+            "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "predicate": { "cardType": "Land", "cardSubtype": "Swamp" }, "saveAs": "SWAMPS" },
+            "AbilityPart_AddCardType": { "continuous": true, "permanentsFrom": "SWAMPS", "cardType": "Creature" },
+            "AbilityPart_Effect_SetColour": { "continuous": true, "target": "SWAMPS", "colour": "B" },
+            "AbilityPart_SetBasePowerToughness": { "continuous": true, "permanentsFrom": "SWAMPS", "power": 1, "toughness": 1 }
+        } }]
     },
     {
         "name": "Library of Leng",
