@@ -128,7 +128,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
                 new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, mana, selectedMana }, this.instruction));
             if (this.instruction && !game.infiniteMana)
                 new ManaPaymentSelection(player, this.instruction.allowManaSource, card).choose(mana, this.object.name, commit, this.mayDeclineManaAbilities);
-            else commit();
+            else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card);
         };
         const cost = this.object.getCastingCost(mode);
         if (!cost) {

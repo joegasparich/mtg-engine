@@ -9,6 +9,7 @@ import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
+import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
@@ -222,7 +223,7 @@ export class CardObject extends GameObject {
             return false;
 
         if (this.hasType(CardType.Land))
-            return this.owner === game.currentTurnPlayer() && !game.landPlayedThisTurn;
+            return this.owner === game.currentTurnPlayer() && GameEvent_CheckLandPlayLimit.allows(this.owner);
 
         return this.abilities.every(ability => ability.parts.every(part => part.canCast?.() ?? true))
             && (this.def.spellModes

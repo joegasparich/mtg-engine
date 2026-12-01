@@ -3677,6 +3677,19 @@
         ]
     },
     {
+        "name": "Channel",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/1/c1862c47-71cc-45a3-8805-a5ddc62e55ea.jpg",
+        "artist": "Richard Thomas",
+        "types": ["Sorcery"],
+        "cost": "{G}{G}",
+        "abilities": [
+            {
+                "rulesText": "Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.",
+                "parts": { "AbilityPart_Channel": { "inSignal": "SPELL_RESOLVE" } }
+            }
+        ]
+    },
+    {
         "name": "Cockatrice",
         "image_url": "https://cards.scryfall.io/art_crop/front/9/c/9cd91814-6177-4a3d-a1c1-a3be7d7c7957.jpg",
         "artist": "Dan Frazier",
@@ -3719,6 +3732,26 @@
         "power": 2,
         "toughness": 1,
         "abilities": [{ "keyword": "first strike" }]
+    },
+    {
+        "name": "Fastbond",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/5/a575a9af-e1de-4a1d-91d8-440585377e4f.jpg",
+        "artist": "Mark Poole",
+        "types": ["Enchantment"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "You may play any number of lands on each of your turns.",
+                "parts": { "AbilityPart_AllowAdditionalLandPlays": { "continuous": true } }
+            },
+            {
+                "rulesText": "Whenever you play a land, if it wasn't the first land you played this turn, this enchantment deals 1 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_LandPlayed": { "afterFirst": true },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 1 }] }
+                }
+            }
+        ]
     },
     {
         "name": "Fog",

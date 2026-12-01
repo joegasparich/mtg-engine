@@ -13,6 +13,7 @@ import type { ManaAmount } from "@engine/mana";
 import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 
 export enum GameRecordType {
+    LandPlayed = "LandPlayed",
     TurnStarted = "TurnStarted",
     AbilityActivated = "AbilityActivated",
     Attacks = "Attacks",
@@ -26,6 +27,12 @@ export enum GameRecordType {
     PlayerLost = "PlayerLost",
     CountersPut = "CountersPut",
     CountersRemoved = "CountersRemoved",
+}
+
+interface LandPlayed {
+    readonly type: GameRecordType.LandPlayed;
+    readonly player: Player;
+    readonly land: CardObject;
 }
 
 interface TurnStarted {
@@ -114,7 +121,7 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+export type GameRecord = LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

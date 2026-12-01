@@ -50,6 +50,24 @@ test("a mana ability taps its land and resolves without touching the stack", () 
     expect(player.manaPool[ManaColour.G]).toBe(1);
 });
 
+test("an activation can pay life only when the player can afford the entire cost", () => {
+    startMainPhase();
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Activate_PayLife: { amount: 2 },
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    player.life = 3;
+    gameEventManager.addEvents([
+        new GameEvent_ActivateAbility(player, source, ability),
+        new GameEvent_ActivateAbility(player, source, ability),
+    ]);
+    expect(player.life).toBe(1);
+    expect(game.stack.objects).toHaveLength(1);
+    expect(ability.canActivate()).toBe(false);
+    player.life = 2;
+    expect(ability.canActivate()).toBe(true);
+});
+
 test("two queued activations cannot pay with the same tap", () => {
     startMainPhase();
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);

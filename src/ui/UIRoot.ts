@@ -11,13 +11,15 @@ import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargetin
 import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game,type SpecialAction } from "@engine/Game";
-import Player from "@engine/Player";
+import type Player from "@engine/Player";
 import { Battlefield, Zone, ZoneKind } from "@engine/Zone";
 import { Step } from "@engine/Step";
 import { removeCustomContextMenu } from "@ui/contextMenu";
 import DOMButton from "@ui/dom/DOMButton";
 import DOMLabel from "@ui/dom/DOMLabel";
 import { formatManaPool } from "@ui/manaPool";
+import { createPlayerStatusLabel } from "@ui/playerStatus";
+import { createTestingCheckbox } from "@ui/testingCheckbox";
 import { UITargeter } from "@ui/UITargeter";
 import UICard from "@ui/UICard";
 import uiEventManager,{ UIEvent_CardClicked } from "@ui/UIEventManager";
@@ -64,7 +66,6 @@ export default class UIRoot extends PIXI.Container {
     private targetPicker?: UITargeter;
     private readonly selectionStatus = document.createElement('p');
     private readonly lifeTotalsPanel = document.createElement('aside');
-    private readonly lifeTotals = new Map<Player, HTMLElement>();
     private readonly manaPool = document.createElement('div');
     private readonly cardPiles = new UICardPiles();
     private readonly specialActionControls = document.createElement('div');
@@ -110,42 +111,17 @@ export default class UIRoot extends PIXI.Container {
         this.lifeTotalsPanel.append(this.cardPiles.addPile(game.exile, 'Exile'));
         this.lifeTotalsPanel.append(this.manaPool);
         document.body.append(this.lifeTotalsPanel);
-        gameEventManager.records.on(GameRecordType.DamageDealt, event => {
-            if (event.recipient instanceof Player)
-                this.updatePlayerStatus(event.recipient);
-        }, { acrossGames: true });
-
-        gameEventManager.records.on(GameRecordType.LifeGained, event => this.updatePlayerStatus(event.player), { acrossGames: true });
-
-        for (const type of [GameRecordType.CountersPut, GameRecordType.CountersRemoved] as const)
-            gameEventManager.records.on(type, ({ holder }) => {
-                if (holder instanceof Player) this.updatePlayerStatus(holder);
-            }, { acrossGames: true });
 
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
-        const addDevCheckbox = (text: string, checked: boolean, onChange: (enabled: boolean) => void) => {
-            const input = document.createElement('input');
-            input.type = 'checkbox';
-            input.checked = checked;
-            input.addEventListener('change', () => onChange(input.checked));
-            const label = document.createElement('label');
-            label.className = 'testing-toggle';
-            label.append(input, text);
-            devControls.append(label);
-        };
-        addDevCheckbox('Infinite mana (testing)', game.infiniteMana, enabled => {
-            game.infiniteMana = enabled;
-            playerActionManager.refreshCardActionsForUI();
-            this.syncSpecialActions();
-        });
-        addDevCheckbox('Auto-pass priority (testing)', game.autoPassPriority, enabled => {
-            game.autoPassPriority = enabled;
-            game.checkState();
-        });
-        addDevCheckbox('Manual graveyard ordering', gameEventManager.manualGraveyardOrdering, enabled => {
-            gameEventManager.manualGraveyardOrdering = enabled;
-        });
+        devControls.append(
+            createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
+                playerActionManager.refreshCardActionsForUI();
+                this.syncSpecialActions();
+            }),
+            createTestingCheckbox('Auto-pass priority (testing)', game, 'autoPassPriority', () => game.checkState()),
+            createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
+        );
         document.body.append(devControls);
 
         gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => {
@@ -221,9 +197,8 @@ export default class UIRoot extends PIXI.Container {
                 : game.canEndTurn ? "End turn"
                 : priority ? `Player ${priority.id} · Pass priority` : "Next step";
         };
-        gameEventManager.records.on(GameRecordType.PlayerLost, event => {
+        gameEventManager.records.on(GameRecordType.PlayerLost, () => {
             removeCustomContextMenu();
-            this.updatePlayerStatus(event.player);
             syncTurnControls();
         }, { acrossGames: true });
         gameEventManager.records.on(GameRecordType.TurnStarted, ({ player }) => {
@@ -231,8 +206,6 @@ export default class UIRoot extends PIXI.Container {
         }, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.PriorityChanged, () => {
             removeCustomContextMenu();
-            for (const player of this.lifeTotals.keys())
-                this.updatePlayerStatus(player);
             syncTurnControls();
         });
         gameEventManager.onPerformed(GameEventType.RequestCombatDamageChoice, () => {
@@ -343,23 +316,11 @@ export default class UIRoot extends PIXI.Container {
         this.players.push(uiPlayer);
         this.playerToUIPlayer.set(player, uiPlayer);
         this.uiPlayerToPlayer.set(uiPlayer, player);
-        const lifeTotal = document.createElement('span');
-        lifeTotal.setAttribute('aria-live', 'polite');
-        this.lifeTotals.set(player, lifeTotal);
-        this.updatePlayerStatus(player);
         const status = document.createElement('div');
         status.className = 'player-status';
-        status.append(lifeTotal, this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
+        status.append(createPlayerStatusLabel(player), this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
         this.lifeTotalsPanel.append(status);
         this.layoutBoard();
-    }
-
-    private updatePlayerStatus(player: Player) {
-        const label = this.lifeTotals.get(player);
-        const counters = Array.from(player.counters, ([kind, count]) => `${count} × ${kind}`);
-        const text = [`Player ${player.id} · ${player.life} life`, ...counters].join(" · ");
-        if (label && label.textContent !== text)
-            label.textContent = text;
     }
 
     private updateManaPool() {

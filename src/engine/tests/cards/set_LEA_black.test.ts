@@ -1605,16 +1605,20 @@ describe("Word of Command", () => {
         expect(game.priorityPlayer).toBe(caster);
     });
 
-    test.each([false, true])("playing a land in upkeep respects the turn's land allowance (used = %s)", used => {
+    test.each([false, true])("playing a land during resolution respects the turn's land allowance (used = %s)", used => {
         startMainPhase();
         gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
-        game.landPlayedThisTurn = used;
+        if (used) {
+            stockLibrary(opponent);
+            gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+            new PlayerActions.PlayCard(inHand("Swamp", opponent)).perform(opponent);
+        }
         const land = inHand("Island", opponent);
         gameEventManager.addEvent(new GameEvent_Advance(opponent));
         command();
         game.pendingResolutionChoice.submit(caster, [land]);
         expect(opponent.battlefield.objects.some(o => o.card === land.card)).toBe(!used);
-        expect(game.landPlayedThisTurn).toBe(true);
+        expect(gameEventManager.records.thisTurn(GameRecordType.LandPlayed)).toHaveLength(1);
         expect(game.stack.objects).toHaveLength(0);
     });
 

@@ -388,16 +388,16 @@ test.each([StepIndex.Main, StepIndex.SecondMain])("plays the first land directly
     const [action] = playerActionManager.getCardActions(forest, player);
     const onPlay = vi.fn();
     const onMove = vi.fn();
-    gameEventManager.onPerformed(GameEventType.PlayLand, onPlay);
+    const stopObservingPlays = gameEventManager.records.on(GameRecordType.LandPlayed, onPlay);
     const stopObservingMoves = gameEventManager.records.on(GameRecordType.ZoneChanged, onMove);
     try {
         action.perform(player);
     } finally {
-        gameEventManager.offPerformed(GameEventType.PlayLand, onPlay);
+        stopObservingPlays();
         stopObservingMoves();
     }
 
-    expect(onPlay).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player, handObject: forest }));
+    expect(onPlay).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player, land: expect.objectContaining({ card: forest.card }) }));
     expect(onMove).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         oldObject: forest,
         newObject: expect.objectContaining({ card: forest.card }),
@@ -460,6 +460,20 @@ test("both main phases share one land play, including previously offered actions
     expect(player.hand.objects).toEqual([secondLand]);
 });
 
+test("finite additional land permissions stack and queued plays recheck the remaining allowance", () => {
+    startMainPhase();
+    const extraLand = { ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_AllowAdditionalLandPlays: { continuous: true, amount: 1 },
+    } }] };
+    addTestCard(extraLand, player, player.battlefield);
+    addTestCard(extraLand, player, player.battlefield);
+    const lands = Array.from({ length: 4 }, () => addForestToHand(player));
+    gameEventManager.addEvents(lands.map(land => new GameEvent_PlayLand(player, land)));
+    expect(gameEventManager.records.thisTurn(GameRecordType.LandPlayed).map(record => record.land.card))
+        .toEqual(lands.slice(0, 3).map(land => land.card));
+    expect(lands[3].zone).toBe(player.hand);
+});
+
 test("a rejected land play is skipped while the next event is recorded", () => {
     startTestGame();
     const forest = addForestToHand(player);
@@ -474,12 +488,12 @@ test("a rejected land play is skipped while the next event is recorded", () => {
     rejected.then(onRejectedCompletion);
     completed.then(onCompleted);
 
-    gameEventManager.onPerformed(GameEventType.PlayLand, onPlay);
+    const stopObservingPlays = gameEventManager.records.on(GameRecordType.LandPlayed, onPlay);
     gameEventManager.onPerformed(GameEventType.All, onPerformed);
     try {
         gameEventManager.addEvents([rejected, completed]);
     } finally {
-        gameEventManager.offPerformed(GameEventType.PlayLand, onPlay);
+        stopObservingPlays();
         gameEventManager.offPerformed(GameEventType.All, onPerformed);
     }
 

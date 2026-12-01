@@ -3,7 +3,7 @@ import { countersOn } from "@engine/Counters";
 import Card from "@engine/Card";
 import { CardObject } from "@engine/GameObject";
 import { Battlefield,Graveyard,Hand,Library } from "@engine/Zone";
-import { ManaAmount,ManaUtility } from "@engine/mana";
+import type { ManaAmount } from "@engine/mana";
 import { cardData } from "~/index";
 
 export default class Player {
@@ -32,17 +32,6 @@ export default class Player {
         this.id = id;
         for (const index of deck)
             this.library.onEnter(new CardObject(new Card(cardData[index], this)));
-    }
-
-    getPotentialMana(reservedManaSource?: CardObject): Readonly<ManaAmount> {
-        const potentialMana: ManaAmount = [0, 0, 0, 0, 0, 0];
-
-        for (const permanent of this.battlefield.objects) {
-            if (permanent !== reservedManaSource)
-                ManaUtility.addMana(potentialMana, permanent.getPotentialMana(this));
-        }
-
-        return potentialMana;
     }
 
 }

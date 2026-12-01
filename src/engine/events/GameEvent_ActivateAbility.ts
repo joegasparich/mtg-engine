@@ -1,4 +1,5 @@
 import { type ManaAmount,ManaUtility } from "@engine/mana";
+import type { SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { Ability } from "@engine/abilities";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { Permanent } from "@engine/GameObject";
@@ -14,6 +15,13 @@ export enum AbilityActivationTiming {
     InstructedDuringResolution,
 }
 
+interface ActivationOptions {
+    timing?: AbilityActivationTiming;
+    spend?: ManaAmount;
+    expectedMana?: ManaAmount;
+    payment?: SelectedManaPayment;
+}
+
 export class GameEvent_ActivateAbility extends GameEvent {
     type = GameEventType.ActivateAbility;
 
@@ -24,8 +32,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
     manaPlan?: ManaProductionPlan;
 
     constructor(player: Player, permanent: Permanent, ability: Ability, targets: readonly ActionTarget[] = [],
-        private readonly timing = AbilityActivationTiming.Normal, private readonly spend?: ManaAmount,
-        private readonly expectedMana?: ManaAmount) {
+        private readonly options: ActivationOptions = {}) {
         super();
 
         this.player = player;
@@ -39,25 +46,26 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
     perform(record: AppendGameRecord): boolean {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
-        const instructed = this.timing === AbilityActivationTiming.InstructedDuringResolution
+        const { timing, spend, expectedMana, payment } = this.options;
+        const instructed = timing === AbilityActivationTiming.InstructedDuringResolution
             && !!this.effect && game.stack.isResolving && !game.hasPendingPlayerInput;
         const allowManaWithoutPriority = instructed || playerActionManager.isPayingManaCost(this.player);
         if (!this.permanent.canActivate(this.ability, this.player, allowManaWithoutPriority))
             return false;
 
-        if (this.spend && (!this.ability.def.isManaAbility || !playerActionManager.isPayingManaCost(this.player)))
+        if (spend && (!this.ability.def.isManaAbility || !playerActionManager.isPayingManaCost(this.player)))
             return false;
 
         const targeter = this.ability.targeter;
         if (targeter ? !targeter.validateTargets(this.targets) : this.targets.length > 0)
             return false;
 
-        if (this.expectedMana) {
+        if (expectedMana) {
             this.manaPlan = GameEvent_CheckTappedMana.plans(this.permanent, this.ability)
-                .find(plan => plan.mana.every((n, i) => n === this.expectedMana[i]));
+                .find(plan => plan.mana.every((n, i) => n === expectedMana[i]));
             if (!this.manaPlan) return false;
         }
-        if (!this.ability.payActivationCost(undefined, this.spend))
+        if (!this.ability.payActivationCost(undefined, spend, payment))
             return false;
 
         if (game.priorityPlayer === this.player)

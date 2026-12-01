@@ -48,6 +48,7 @@ export enum GameEventType {
     BecomeBlocked,
     StartTargeting,
     PlayLand,
+    CheckLandPlayLimit,
     SacrificePermanent,
     DiscardCard,
     RequestResolutionChoice,

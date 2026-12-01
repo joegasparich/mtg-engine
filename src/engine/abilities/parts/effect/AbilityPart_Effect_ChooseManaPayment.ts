@@ -35,8 +35,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         };
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
-        if (game.decisionMakerFor(player) !== player && !game.infiniteMana) {
-            this.chooseControlledPayment(effect, player, cost, signalResult);
+        if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length)) {
+            this.choosePaymentSources(effect, player, cost, signalResult);
             return;
         }
         if (!playerActionManager.canAutoPayManaCost(cost, player)) {
@@ -59,7 +59,7 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         currentGame.openResolutionChoice(choice);
     }
 
-    private chooseControlledPayment(effect: OneShotEffect, player: Player, cost: Readonly<ManaCost>,
+    private choosePaymentSources(effect: OneShotEffect, player: Player, cost: Readonly<ManaCost>,
         finish: (decision: ManaPaymentDecision) => void) {
         // CR 605.3a, 608.2g: This is a fresh opportunity to activate mana abilities during resolution.
         const next = () => {
@@ -69,6 +69,11 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                     spend.forEach((n, i) => { player.manaPool[i] -= n; });
                     finish(ManaPaymentDecision.Pay);
                 } });
+            for (const action of game.getManaPaymentActions(player))
+                options.push({ label: action.label, select: () => {
+                    playerActionManager.duringManaPayment(player, () => game.takeManaPaymentAction(player, action));
+                    effect.continueResolution(next);
+                } });
             for (const permanent of player.battlefield.objects) {
                 for (const ability of permanent.abilities) {
                     if (!ability.def.isManaAbility || !permanent.canActivate(ability, player, true)) continue;
@@ -76,7 +81,7 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                         label: `${permanent.logName} · ${ability.activateString ?? "Activate mana ability"}`,
                         select: () => {
                             effect.performImmediate(new GameEvent_ActivateAbility(player, permanent, ability, [],
-                                AbilityActivationTiming.InstructedDuringResolution));
+                                { timing: AbilityActivationTiming.InstructedDuringResolution }));
                             effect.continueResolution(next);
                         },
                     });

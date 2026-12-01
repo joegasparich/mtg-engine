@@ -615,3 +615,172 @@ test("Camouflage allows a giant to block two Basilisks and fires both blocking t
     passPriorityRound();
     expect(game.stack.objects).toHaveLength(0);
 });
+
+describe("Channel", () => {
+    function resolveChannel() {
+        expect(game.stack.spellCast(caster, inHand("Channel"))).toBe(true);
+        passPriorityRound();
+    }
+
+    function pick(player: Player, label: string) {
+        const choice = game.pendingOptionChoice;
+        const index = choice.options.indexOf(label);
+        expect(index).toBeGreaterThanOrEqual(0);
+        choice.submit(player, index);
+    }
+
+    test("only its caster can pay life repeatedly for immediate colorless mana until cleanup", () => {
+        startMainPhase();
+        resolveChannel();
+        const [action] = game.getSpecialActions(caster);
+        game.takeSpecialAction(opponent, action);
+        game.takeSpecialAction(caster, action);
+        game.takeSpecialAction(caster, action);
+        expect(caster.life).toBe(18);
+        expect(caster.manaPool[ManaColour.Colourless]).toBe(2);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(gameEventManager.records.thisTurn(GameRecordType.AbilityActivated)).toHaveLength(0);
+        expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_Cleanup(caster));
+        game.takeSpecialAction(caster, action);
+        expect(game.getSpecialActions(caster)).toEqual([]);
+        expect(caster.life).toBe(18);
+    });
+
+    test("two copies share the same life total when paying for X and cancelling spends nothing", () => {
+        startMainPhase();
+        resolveChannel();
+        resolveChannel();
+        caster.life = 5;
+        const quake = inHand("Earthquake");
+        expect(playerActionManager.getCardActions(quake, caster)).toHaveLength(0);
+        caster.manaPool[ManaColour.R] = 1;
+        const [cast] = playerActionManager.getCardActions(quake, caster);
+        const [channel] = game.getSpecialActions(caster);
+        cast.perform(caster);
+        expect(game.pendingSpellXChoice.max).toBe(5);
+        game.pendingSpellXChoice.submit(caster, 2);
+        pick(caster, channel.label);
+        pick(caster, "Cancel payment");
+        expect(quake.zone).toBe(caster.hand);
+        expect(caster.life).toBe(5);
+        cast.perform(caster);
+        game.pendingSpellXChoice.submit(caster, 2);
+        pick(caster, channel.label);
+        pick(caster, channel.label);
+        pick(caster, "Continue to payment");
+        expect(caster.life).toBe(3);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        passPriorityRound();
+        expect([caster.life, opponent.life]).toEqual([1, 18]);
+    });
+
+    test("combines an explicitly chosen life payment with autotapped lands", () => {
+        startMainPhase();
+        resolveChannel();
+        const [action] = game.getSpecialActions(caster);
+        const forest = permanent("Forest");
+        const bears = inHand("Grizzly Bears");
+        new PlayerActions.PlayCard(bears).perform(caster);
+        pick(caster, action.label);
+        pick(caster, "Continue to payment");
+        expect(caster.life).toBe(19);
+        expect(forest.tapped).toBe(true);
+        expect(game.stack.objects.at(-1)).toMatchObject({ card: bears.card });
+    });
+
+    test("can spend the caster's last life before state-based actions are checked", () => {
+        startMainPhase();
+        resolveChannel();
+        caster.life = 1;
+        const [action] = game.getSpecialActions(caster);
+        game.takeSpecialAction(caster, action);
+        expect(caster.life).toBe(0);
+        expect(caster.manaPool[ManaColour.Colourless]).toBe(1);
+        expect(game.isOver).toBe(true);
+        expect(game.getManaPaymentActions(caster)).toEqual([]);
+    });
+
+    test("pays for an activated ability and for a spell's payment during resolution", () => {
+        startMainPhase();
+        resolveChannel();
+        const [channel] = game.getSpecialActions(caster);
+        const prism = permanent("Celestial Prism");
+        activate(prism);
+        pick(caster, channel.label);
+        pick(caster, channel.label);
+        pick(caster, "Continue to payment");
+        game.pendingColourChoice.submit(caster, "G");
+        expect(caster.life).toBe(18);
+        expect(prism.tapped).toBe(true);
+
+        const bears = inHand("Grizzly Bears");
+        expect(game.stack.spellCast(caster, bears)).toBe(true);
+        const spell = game.stack.objects.at(-1);
+        expect(game.stack.spellCast(opponent, inHand("Power Sink", opponent), [spell], 2)).toBe(true);
+        passPriorityRound();
+        expect(game.priorityPlayer).toBeNull();
+        pick(caster, channel.label);
+        pick(caster, "Pay {G}{C}");
+        expect(game.stack.objects).toEqual([spell]);
+        expect(caster.life).toBe(17);
+        expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+    });
+});
+
+describe("Fastbond", () => {
+    function playLand(name: string, player = caster) {
+        const land = inHand(name, player);
+        new PlayerActions.PlayCard(land).perform(player);
+        expect(player.battlefield.objects.some(permanent => permanent.card === land.card)).toBe(true);
+    }
+
+    test("counts lands played before it entered and keeps its damage trigger when it leaves", () => {
+        startMainPhase();
+        playLand("Forest");
+        permanent("Fastbond");
+        const bond = permanent("Fastbond");
+        permanent("Mountain");
+        expect(game.stack.objects).toHaveLength(0);
+        playLand("Forest");
+        expect(game.stack.objects).toHaveLength(2);
+        expect(caster.life).toBe(20);
+        moveTestCard(bond, caster.graveyard);
+        passPriorityRound();
+        passPriorityRound();
+        expect(caster.life).toBe(18);
+        playLand("Mountain");
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(caster.life).toBe(17);
+        expect(gameEventManager.records.thisTurn(GameRecordType.LandPlayed)).toHaveLength(3);
+    });
+
+    test("the first land is free each turn and extra plays require a live permission and legal timing", () => {
+        startMainPhase();
+        const bond = permanent("Fastbond");
+        playLand("Forest");
+        expect(game.stack.objects).toHaveLength(0);
+        const land = inHand("Island");
+        const bolt = inHand("Lightning Bolt");
+        expect(game.stack.spellCast(caster, bolt, [opponent])).toBe(true);
+        expect(land.canPlay()).toBe(false);
+        passPriorityRound();
+        expect(land.canPlay()).toBe(true);
+        moveTestCard(bond, caster.graveyard);
+        expect(land.canPlay()).toBe(false);
+        permanent("Fastbond");
+        stockLibrary(opponent);
+        stockLibrary(caster);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(land.canPlay()).toBe(false);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+        playLand("Forest", opponent);
+        expect(inHand("Forest", opponent).canPlay()).toBe(false);
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Main));
+        playLand("Forest");
+        expect(game.stack.objects).toHaveLength(0);
+    });
+});

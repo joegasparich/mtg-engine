@@ -62,12 +62,13 @@ export class Stack extends Zone<Spell | StackAbility> {
         const cost = handObject.getCastingCost(chosenMode);
         if (cost ? !cost.options().includes(payment.card) : payment.card !== undefined)
             return false;
-        const manaCost = instruction ? GameEvent_CheckManaCost.forSpell(handObject, chosenX, targets.length) : undefined;
+        const manaCost = GameEvent_CheckManaCost.forSpell(handObject, chosenX, targets.length);
         if (instruction && (instruction.source !== this.resolvingSpell || instruction.card !== handObject)) return false;
-        if (instruction && !game.infiniteMana && (!payment.selectedMana
-            || !new ManaPaymentSelection(caster, instruction.allowManaSource, payment.card).validate(manaCost, payment.selectedMana))) return false;
-        if (!instruction && payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster))
-            return false;
+        if (!game.infiniteMana && (instruction || payment.selectedMana)) {
+            const selection = instruction ? new ManaPaymentSelection(caster, instruction.allowManaSource, payment.card)
+                : ManaPaymentSelection.forAutoPay(caster, payment.card);
+            if (!payment.selectedMana || !selection.validate(manaCost, payment.selectedMana)) return false;
+        } else if (payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster)) return false;
 
         const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, targets, chosenX, chosenMode, additionalCostCard: payment.card });
         // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
@@ -76,7 +77,7 @@ export class Stack extends Zone<Spell | StackAbility> {
             const spell = move.newObject;
             if (!(spell instanceof Spell)) return;
             const payAdditional = () => !cost || spell.getCastingCost()?.pay(payment.card) === true;
-            if (instruction && !game.infiniteMana)
+            if (payment.selectedMana && !game.infiniteMana)
                 cast = playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional);
             else
                 cast = payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();

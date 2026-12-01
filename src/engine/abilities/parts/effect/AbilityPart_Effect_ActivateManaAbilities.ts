@@ -43,7 +43,7 @@ export class AbilityPart_Effect_ActivateManaAbilities extends AbilityPart_Effect
             const activate = ({ permanent, ability }: ManaActivation) => {
                 remaining.delete(permanent);
                 effect.performImmediate(new GameEvent_ActivateAbility(player, permanent, ability, [],
-                    AbilityActivationTiming.InstructedDuringResolution));
+                    { timing: AbilityActivationTiming.InstructedDuringResolution }));
                 effect.continueResolution(next);
             };
 

@@ -3,7 +3,8 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { type ManaAmountPaymentChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { game } from "@engine/Game";
-import { ManaUtility } from "@engine/mana";
+import { ManaPaymentSelection } from "@engine/SelectedManaPayment";
+import { type ManaCost } from "@engine/mana";
 import Player from "@engine/Player";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
 
@@ -26,7 +27,7 @@ export class AbilityPart_Effect_PayAnyMana extends AbilityPart_Effect {
 
         // CR 608.2g: Include mana abilities available during the payment.
         const max = game.infiniteMana ? Number.MAX_SAFE_INTEGER
-            : ManaUtility.asGeneric(player.manaPool) + ManaUtility.asGeneric(player.getPotentialMana());
+            : ManaPaymentSelection.forAutoPay(player).upperManaBound().total;
         if (max === 0) {
             finish(0);
             return;
@@ -36,10 +37,17 @@ export class AbilityPart_Effect_PayAnyMana extends AbilityPart_Effect {
         const choice: ManaAmountPaymentChoice = {
             kind: ResolutionChoiceKind.ManaAmountPayment, player, max,
             sourceName: this.ability.source.name,
-            submit: (actor, amount) => currentGame.submitResolutionChoice(choice, actor,
-                () => Number.isSafeInteger(amount) && amount >= 0 && amount <= max
-                    && playerActionManager.payManaCost([0, 0, 0, 0, 0, 0, amount], player),
-                () => finish(amount)),
+            submit: (actor, amount) => {
+                const cost: ManaCost = [0, 0, 0, 0, 0, 0, amount];
+                currentGame.submitResolutionChoice(choice, actor,
+                    () => Number.isSafeInteger(amount) && amount >= 0 && amount <= max && playerActionManager.canFundManaCost(cost, player),
+                    () => ManaPaymentSelection.offerForAutoPay(player, cost, this.ability.source.name, payment => {
+                        const paid = payment ? ManaPaymentSelection.forAutoPay(player).validate(cost, payment)
+                            && playerActionManager.paySelectedMana(player, cost, payment, () => true)
+                            : playerActionManager.payManaCost(cost, player);
+                        finish(paid ? amount : 0);
+                    }, undefined, () => finish(0)));
+            },
         };
         currentGame.openResolutionChoice(choice);
     }

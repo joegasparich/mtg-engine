@@ -17,6 +17,7 @@ import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
 import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
 import gameEventManager,{ type GameEvent,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
+import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { type CardObject,Spell } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
@@ -31,6 +32,8 @@ export type SpecialAction = {
     readonly player: Player;
     readonly label: string;
     readonly ability: Ability;
+    // A resolved effect may also authorize this action during a mana payment (CR 605.3a).
+    readonly manaPaymentUses?: () => number;
 };
 
 export default class Game {
@@ -47,7 +50,6 @@ export default class Game {
     private readonly extraTurns: Player[] = [];
     turnNumber = 0;
     currentStepIndex = 0;
-    landPlayedThisTurn = false;
     infiniteMana = false;
     autoPassPriority = false;
     pendingTargeter: Targeter | null = null;
@@ -346,7 +348,6 @@ export default class Game {
         this.extraTurns.length = 0;
         this.turnNumber = 0;
         this.currentStepIndex = 0;
-        this.landPlayedThisTurn = false;
 
         this.startTurn();
 
@@ -398,24 +399,30 @@ export default class Game {
         return [...this.specialActions.values()].filter(action => action.player === player && action.ability.canActivate(ManaCostAction.TakeSpecialAction));
     }
 
-    takeSpecialAction(player: Player, action: SpecialAction) {
-        if (game !== this || !this.canTakeSpecialAction(player, action))
-            return;
-
-        gameEventManager.addEvent(new GameEvent_TakeSpecialAction(`Player ${player.id} · ${action.label}`, () => {
-            if (game !== this || !this.canTakeSpecialAction(player, action) || !action.ability.payActivationCost(ManaCostAction.TakeSpecialAction))
-                return false;
-
-            // 116.2c and 116.3: A resolving effect can authorize an immediate action at priority.
-            this.notePriorityAction();
-            action.ability.resolveActivation();
-            return true;
-        }));
+    getManaPaymentActions(player: Player) {
+        return [...this.specialActions.values()].filter(action => action.player === player
+            && action.manaPaymentUses?.() > 0 && action.ability.canPayNonmanaActivationCosts());
     }
 
-    private canTakeSpecialAction(player: Player, action: SpecialAction) {
-        return player === this.priorityPlayer && !this.declarationPlayer && action?.player === player
-            && this.specialActions.get(action.ability) === action && action.ability.canActivate(ManaCostAction.TakeSpecialAction);
+    takeSpecialAction(player: Player, action: SpecialAction) {
+        if (!this.getSpecialActions(player).includes(action)) return;
+        ManaPaymentSelection.offerForAutoPay(player, action.ability.activationManaCost(ManaCostAction.TakeSpecialAction),
+            action.ability.source.name, payment => gameEventManager.addEvent(this.specialActionEvent(player, action, false, payment)));
+    }
+
+    takeManaPaymentAction(player: Player, action: SpecialAction) {
+        return gameEventManager.performImmediate(this.specialActionEvent(player, action, true));
+    }
+
+    private specialActionEvent(player: Player, action: SpecialAction, duringPayment: boolean, payment?: SelectedManaPayment) {
+        return new GameEvent_TakeSpecialAction(`Player ${player.id} · ${action.label}`, () => {
+            const allowed = duringPayment ? playerActionManager.isPayingManaCost(player) && this.getManaPaymentActions(player).includes(action)
+                : this.getSpecialActions(player).includes(action);
+            if (game !== this || !allowed || !action.ability.payActivationCost(ManaCostAction.TakeSpecialAction, undefined, payment)) return false;
+            if (!duringPayment) this.notePriorityAction();
+            action.ability.resolveActivation();
+            return true;
+        });
     }
 
     private passPriority(player: Player): boolean {
@@ -503,7 +510,6 @@ export default class Game {
             this.currentTurnPlayerID = extraTurn?.id ?? this.regularTurnPlayerID;
             this.turnNumber++;
             this.currentStepIndex = StepIndex.Untap;
-            this.landPlayedThisTurn = false;
 
             this.startTurn();
         }

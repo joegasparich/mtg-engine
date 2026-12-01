@@ -8,6 +8,7 @@ import type { CardObject } from "@engine/GameObject";
 import gameEventManager from "@engine/events/GameEventManager";
 import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
+import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import type Player from "@engine/Player";
 import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
@@ -182,13 +183,19 @@ export class Ability {
 
     canActivate(action = ManaCostAction.ActivateAbility): boolean {
         // 602.5: Check activation restrictions before paying any costs.
-        return this.canPayNonmanaActivationCosts()
-            && playerActionManager.canAutoPayManaCost(this.activationManaCost(action),
-                this.controller ?? this.activator, this.reservedManaSource)
+        const player = this.controller ?? this.activator;
+        const cost = this.activationManaCost(action);
+        return this.canPayNonmanaActivationCosts() && playerActionManager.canFundManaCost(cost, player, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount): boolean {
+    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment): boolean {
+        if (selected) {
+            const player = this.controller ?? this.activator;
+            const cost = this.activationManaCost(action);
+            if (!ManaPaymentSelection.forAutoPay(player, this.reservedManaSource).validate(cost, selected)) return false;
+            return playerActionManager.paySelectedMana(player, cost, selected, () => this.activationParts.every(part => part.payCost()));
+        }
         if (spend) {
             const pool = (this.controller ?? this.activator).manaPool;
             if (!ManaUtility.isExactPayment(this.activationManaCost(action), pool, spend) || !this.activationParts.every(part => part.payCost()))
