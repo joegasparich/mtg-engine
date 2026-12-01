@@ -226,8 +226,10 @@ export class Stack extends Zone<Spell | StackAbility> {
         if (target && !target.applyLegalTargets(spell.targets))
             return false;
 
-        for (const ability of spell.abilities)
-            ability.fireSignal(HardcodedSignals.SpellResolve);
+        gameEventManager.effects.resolveFrom(spell, () => {
+            for (const ability of spell.abilities)
+                ability.fireSignal(HardcodedSignals.SpellResolve);
+        });
         return true;
     }
 }

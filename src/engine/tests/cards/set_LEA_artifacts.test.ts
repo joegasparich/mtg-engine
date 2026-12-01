@@ -1173,11 +1173,16 @@ describe("Illusionary Mask", () => {
         const creature = maskedCreature();
         const bolt = inHand("Lightning Bolt", opponent);
         expect(creature.faceDown).toBe(true);
+        const outcomes: GameRecordType[] = [];
+        const stop = gameEventManager.records.onBatch(batch => outcomes.push(...batch.map(record => record.type)));
         if (action === "tap") gameEventManager.addEvent(new GameEvent_TapCard(creature));
         if (action === "regenerate") gameEventManager.addEvent(new GameEvent_RegeneratePermanent(creature));
         if (action === "deal damage") gameEventManager.addEvent(new GameEvent_DealDamage(creature, opponent, 1));
         if (action === "receive damage") gameEventManager.addEvent(new GameEvent_DealDamage(bolt, creature, 2));
         expect(creature.faceDown).toBe(false);
+        stop();
+        expect(outcomes).toEqual([GameRecordType.TurnedFaceUp, action === "tap" || action === "regenerate"
+            ? GameRecordType.BecomesTapped : GameRecordType.DamageDealt]);
         expect(creature.name).toBe("Sea Serpent");
         expect(creature.tapped).toBe(action === "tap" || action === "regenerate");
         expect(creature.damageTaken).toBe(action === "receive damage" ? 2 : 0);

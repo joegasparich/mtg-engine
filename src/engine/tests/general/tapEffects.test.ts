@@ -62,7 +62,7 @@ test("untapping a selection emits events only for tapped permanents on the battl
     const inHand = addTestCard(creature, player, player.hand);
     gameEventManager.performSimultaneous([new GameEvent_TapCard(first), new GameEvent_TapCard(second)]);
     const events: Permanent[] = [];
-    gameEventManager.onGamePerformed<GameEvent_UntapCard>(GameEventType.UntapCard, event => events.push(event.permanent));
+    gameEventManager.records.on(GameRecordType.BecomesUntapped, event => events.push(event.permanent));
     const ability = makeAbility({ parts: { AbilityPart_Effect_UntapPermanents: { permanentsFrom: "SELECTED" } } }, first);
     ability.slate.SELECTED = [first, inHand, untapped, second];
     ability.fireSignal("default");
@@ -100,7 +100,7 @@ test("the turn-based untap commits all permanents before observers see the first
     const creatures = Array.from({ length: 2 }, () => addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield));
     creatures.forEach(card => { card.tapped = true; });
     const observe = vi.fn(() => expect(creatures.every(card => !card.tapped)).toBe(true));
-    gameEventManager.onGamePerformed(GameEventType.UntapCard, observe);
+    gameEventManager.records.on(GameRecordType.BecomesUntapped, observe);
 
     game.startGame();
 

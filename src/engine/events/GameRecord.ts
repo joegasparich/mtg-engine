@@ -20,6 +20,8 @@ export enum GameRecordType {
     Attacks = "Attacks",
     BecomesBlockedBy = "BecomesBlockedBy",
     TappedForMana = "TappedForMana",
+    TurnedFaceUp = "TurnedFaceUp",
+    BecomesUntapped = "BecomesUntapped",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
     CardDiscarded = "CardDiscarded",
@@ -96,10 +98,11 @@ interface TappedForMana {
     readonly cause: GameEvent_ActivateAbility;
 }
 
-interface BecomesTapped {
-    readonly type: GameRecordType.BecomesTapped;
-    readonly permanent: Permanent;
-}
+type PermanentStatusChanged = { readonly permanent: Permanent } & (
+    { readonly type: GameRecordType.TurnedFaceUp }
+    | { readonly type: GameRecordType.BecomesTapped }
+    | { readonly type: GameRecordType.BecomesUntapped }
+);
 
 interface Attacks {
     readonly combatNumber: number;
@@ -138,7 +141,8 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged | SpellCast | SpellCopied | TappedForMana | BecomesTapped | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
+    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

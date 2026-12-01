@@ -3,11 +3,11 @@ import Game,{ game } from "@engine/Game";
 import type { CardObject,Spell } from "@engine/GameObject";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
-import * as drawing from "./drawUtility";
-import UICard from "./UICard";
-import { UIPlayer } from "./UIPlayer";
-import { pixi,type default as UIRoot } from "./UIRoot";
-import { UITargeter } from "./UITargeter";
+import * as drawing from "@ui/drawUtility";
+import UICard from "@ui/UICard";
+import { UIPlayer } from "@ui/UIPlayer";
+import { pixi,type default as UIRoot } from "@ui/UIRoot";
+import { UITargeter } from "@ui/UITargeter";
 
 vi.mock("@utility/imageUtility", () => ({ loadImageFromExternalUrl: async (): Promise<undefined> => undefined }));
 

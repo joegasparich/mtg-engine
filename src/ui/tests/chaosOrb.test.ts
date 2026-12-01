@@ -1,5 +1,5 @@
-import { flightPose,meterPosition,planThrow } from "./flight";
-import { footprint,touchedCards } from "./landing";
+import { flightPose,meterPosition,planThrow } from "@ui/chaosOrb/flight";
+import { footprint,touchedCards } from "@ui/chaosOrb/landing";
 
 const rect = (x: number, y = 0, angle = 0) => footprint({ x, y }, 10, 20, angle);
 const field = (...cards: ReturnType<typeof rect>[]) => cards.map((corners, card) => ({ card, corners }));

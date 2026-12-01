@@ -1,4 +1,4 @@
-import { createTestingCheckbox } from "./testingCheckbox";
+import { createTestingCheckbox } from "@ui/testingCheckbox";
 
 test("reloading restores each checkbox and its game setting without firing change callbacks", () => {
     const saved = new Map<string, string>();

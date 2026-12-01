@@ -1,5 +1,6 @@
 import { Permanent } from "@engine/GameObject";
 import { GameEvent,GameEventType } from "@engine/events/GameEventManager";
+import { type AppendGameRecord,GameRecordType } from "./GameRecord";
 
 export class GameEvent_UntapCard extends GameEvent {
     type = GameEventType.UntapCard;
@@ -14,11 +15,14 @@ export class GameEvent_UntapCard extends GameEvent {
         this.label = `Card ${this.permanent.logName} was untapped`;
     }
 
-    perform(): boolean {
+    perform(record: AppendGameRecord): boolean {
         if (!this.permanent.zone)
             return false;
 
-        this.permanent.tapped = false;
+        if (this.permanent.tapped) {
+            this.permanent.tapped = false;
+            record({ type: GameRecordType.BecomesUntapped, permanent: this.permanent });
+        }
         return true;
     }
 }

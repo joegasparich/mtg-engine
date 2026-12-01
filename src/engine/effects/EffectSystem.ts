@@ -35,13 +35,14 @@ export interface ReplacementCheck {
 
 type ReplacementListener = (check: ReplacementCheck) => void;
 export type ChooseReplacement = (player: Player, options: readonly string[], resume: (index: number) => void) => void;
-type ReplacementOffer = ReplacementOptions & { result?: GameEvent };
+type ReplacementOffer = ReplacementOptions & { result?: GameEvent; source?: CheckSource };
 export type CheckListener = (check: EventCheck) => void;
 export type CheckSource = { readonly object: CardObject; readonly keyword?: Keyword; readonly ability?: Ability };
 export type CheckRemovalOverride = (event: GameEvent, source: CheckSource, replacement?: GameEvent) => boolean;
 
 export enum EventCheckPhase {
     Proposal,
+    ApplyProposal,
     PreviewCommit,
     Commit,
 }
@@ -107,7 +108,7 @@ export class OneShotEffect {
 }
 
 export class EffectSystem {
-    readonly damagePrevention = new DamagePreventionSystem((hit, source, replacement) => this.canRemove(hit, source, replacement));
+    readonly damagePrevention = new DamagePreventionSystem((hit, source, replacement) => this.canRemove(hit, source, replacement), source => this.applied(source));
     private readonly eventChecks = new Map<CheckListener | ReplacementListener, CheckRegistration & { source?: CheckSource }>();
     private readonly checkOverrides = new Set<CheckRemovalOverride>();
     private readonly activeContinuousEffects = new Set<() => void>();
@@ -115,8 +116,33 @@ export class EffectSystem {
 
     constructor(private readonly events: EventDispatcher, private readonly choose: ChooseReplacement) {}
 
+    private resolvingSource?: CardObject;
+    private readonly appliedListeners = new Set<(source: CardObject) => void>();
+
+    onApplied(listener: (source: CardObject) => void) {
+        this.appliedListeners.add(listener);
+        return () => this.appliedListeners.delete(listener);
+    }
+
+    private applied(source: CardObject) {
+        for (const listener of this.appliedListeners) listener(source);
+    }
+
+    // Several instructions of one spell or ability can produce separate one-shot effects.
+    resolveFrom<T>(source: CardObject, resolve: () => T): T {
+        const previous = this.resolvingSource;
+        if (source === previous) return resolve();
+        this.resolvingSource = source;
+        try {
+            this.applied(source);
+            return resolve();
+        } finally {
+            this.resolvingSource = previous;
+        }
+    }
+
     resolveOneShot(ability: Ability, apply: (effect: OneShotEffect) => void) {
-        apply(new OneShotEffect(ability, this.events));
+        this.resolveFrom(ability.source, () => apply(new OneShotEffect(ability, this.events)));
     }
 
     startContinuous(ability: Ability, effect: ContinuousEffect): () => void {
@@ -185,16 +211,17 @@ export class EffectSystem {
     }
 
     checkEvents(events: GameEvent[], checkedEvent?: GameEvent, phase = EventCheckPhase.Proposal): GameEvent | undefined {
-        const beforeCommit = phase !== EventCheckPhase.Proposal;
+        const beforeCommit = phase === EventCheckPhase.PreviewCommit || phase === EventCheckPhase.Commit;
         for (const registration of this.eventChecks.values()) {
             if (!registration.check || !!registration.beforeCommit !== beforeCommit)
                 continue;
 
             const { source, check } = registration;
+            let changed = false;
             check({
                 events,
                 committing: phase === EventCheckPhase.Commit,
-                add: event => { events.push(event); },
+                add: event => { events.push(event); changed = true; },
                 replace: (event, replacement) => {
                     const index = events.indexOf(event);
                     if (index < 0 || !this.canRemove(event, source, replacement))
@@ -202,15 +229,19 @@ export class EffectSystem {
 
                     replacement.effect ??= event.effect;
                     events[index] = replacement;
+                    changed ||= event !== replacement;
                     if (checkedEvent === event)
                         checkedEvent = replacement;
                 },
                 removeWhere: predicate => {
                     const count = events.length;
                     removeIf(events, event => predicate(event) && this.canRemove(event, source));
+                    changed ||= events.length < count;
                     return events.length < count;
                 },
             });
+            if (changed && source && (phase === EventCheckPhase.ApplyProposal || phase === EventCheckPhase.Commit))
+                this.applied(source.object);
         }
         return events.includes(checkedEvent) ? checkedEvent : undefined;
     }
@@ -221,7 +252,7 @@ export class EffectSystem {
             const { playerOrdered, source } = registration;
             if (!playerOrdered || used?.has(playerOrdered)) continue;
             playerOrdered({ event, replace: (result, option) => {
-                if (this.canRemove(event, source, result)) options.set(playerOrdered, { ...option, result });
+                if (this.canRemove(event, source, result)) options.set(playerOrdered, { ...option, result, source });
             } });
         }
         return options;
@@ -245,6 +276,7 @@ export class EffectSystem {
                 used.add(listener);
                 const resolve = (accepted: boolean) => {
                     if (accepted) {
+                        if (option.source) this.applied(option.source.object);
                         option.onApply?.();
                         const result = option.result;
                         if (!result) return finish();

@@ -6,7 +6,7 @@ import { replaceRulesWord } from "@engine/effects/TextChanges";
 import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
-import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "./cardFace";
+import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "@ui/cardFace";
 import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData,tokenDefinitions } from "~/index";
 import { WordKind } from "~/rulesWords";

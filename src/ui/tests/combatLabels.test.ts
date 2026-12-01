@@ -9,8 +9,8 @@ import { StepIndex } from "@engine/Step";
 import { addTestCard, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
 import UIRoot, { pixi } from "@ui/UIRoot";
 import { cardData } from "~/index";
-import { UICombat } from "./UICombat";
-import { UIResolutionChoice } from "./UIResolutionChoice";
+import { UICombat } from "@ui/UICombat";
+import { UIResolutionChoice } from "@ui/UIResolutionChoice";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { stage: new Container(), renderer: { resolution: 1 }, ticker: { add: vi.fn() } },

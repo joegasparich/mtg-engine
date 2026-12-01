@@ -194,6 +194,7 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 }
 
 .player-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.player-status .taking-damage { color: #ffbd86; text-shadow: 0 0 6px #fa7947; }
 .mana-pool {
     order: 1;
     max-width: 26ch;

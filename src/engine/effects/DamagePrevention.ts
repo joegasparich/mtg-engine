@@ -73,7 +73,8 @@ function isPoints(effect: DamageEffect) {
 export class DamagePreventionSystem {
     private readonly rules = new Set<Registration>();
 
-    constructor(private readonly canModify: (hit: GameEvent_DealDamage, source: CheckSource, replacement?: GameEvent_DealDamage) => boolean) {}
+    constructor(private readonly canModify: (hit: GameEvent_DealDamage, source: CheckSource, replacement?: GameEvent_DealDamage) => boolean,
+        private readonly applied: (source: CardObject) => void) {}
 
     register(effect: DamageEffect, by: CheckSource): () => void {
         const remaining = "amount" in effect ? effect.amount : 1;
@@ -130,6 +131,13 @@ export class DamagePreventionSystem {
         const remaining = new Map([...this.rules].map(rule => [rule,
             rule.effect.kind === DamagePreventionKind.PerPoint ? rule.effect.capacity() : rule.remaining]));
         const players = choices.turnOrder();
+        const reportedSources = new Set<CardObject>();
+        const applied = (rule: Registration) => {
+            if (consume && !reportedSources.has(rule.by.object)) {
+                reportedSources.add(rule.by.object);
+                this.applied(rule.by.object);
+            }
+        };
         const afterDamage: (() => void)[] = [];
 
         const applicationsFor = (player: Player): Application[] => {
@@ -156,6 +164,7 @@ export class DamagePreventionSystem {
             if (effect.kind === DamageReplacementKind.BeforeDamage) {
                 remaining.set(rule, 0);
                 if (consume) {
+                    applied(rule);
                     effect.apply();
                     // CR 616.1f: Turning a permanent face up can enable or remove other replacements.
                     for (const entry of remaining.keys()) if (!this.rules.has(entry)) remaining.delete(entry);
@@ -177,6 +186,7 @@ export class DamagePreventionSystem {
                     hit.appliedOnce.add(rule);
                     return;
                 }
+                applied(rule);
                 hit.amount -= amount;
                 if (destination) {
                     // 614.5: All portions of the original hit share the redirection history.

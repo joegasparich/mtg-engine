@@ -1,13 +1,15 @@
 import * as PIXI from "pixi.js";
+import { DropShadowFilter } from "pixi-filters";
 
 import { CardKind } from "@engine/Card";
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { Spell,type StackAbility } from "@engine/GameObject";
+import { type StackAbility } from "@engine/GameObject";
 import type { Stack } from "@engine/Stack";
 import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
 import { pixi,type default as UIRoot } from "@ui/UIRoot";
+import { removeItem } from "@utility/arrayUtility";
 import { UIZone } from "@ui/UIZone";
 
 const CARD_OFFSET_X = 28;
@@ -15,7 +17,7 @@ const CARD_OFFSET_Y = 24;
 const STACK_SCALE = 1.4;
 
 class UIStackAbility extends PIXI.Container {
-    constructor(ability: StackAbility) {
+    constructor(readonly ability: StackAbility) {
         super();
         const frame = new PIXI.Graphics()
             .roundRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 8)
@@ -45,42 +47,47 @@ class UIStackAbility extends PIXI.Container {
 }
 
 export class UIStack extends UIZone<PIXI.Container> {
-    private readonly shadow = new PIXI.Graphics();
+    private readonly order: (UICard | UIStackAbility)[] = [];
     private readonly abilities = new Map<StackAbility, UIStackAbility>();
     private readonly status = document.createElement("p");
 
-    constructor(private readonly stack: Stack, private readonly root: UIRoot) {
+    constructor(private readonly stack: Stack, private readonly root: UIRoot, schedule = (apply: () => void) => apply()) {
         super(stack);
         this.sortableChildren = true;
         this.visible = false;
-        this.shadow.zIndex = -1;
-        this.shadow.eventMode = "none";
-        this.shadow.position.set(6, 27);
-        this.shadow.alpha = 0.58;
-        this.shadow.filters = [new PIXI.BlurFilter({ strength: 8, quality: 3 })];
-        this.addChild(this.shadow);
+        // Cast the shadow from the rendered stack so it follows cards throughout their arrival.
+        const shadow = new DropShadowFilter({ offset: { x: 8, y: 36 }, color: 0x020e13, alpha: 0.58, blur: 8, quality: 3 });
+        shadow.resolution = 'inherit';
+        shadow.antialias = 'inherit';
+        this.filters = [shadow];
 
         this.status.className = "visually-hidden";
         this.status.setAttribute("role", "status");
         document.body.append(this.status);
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, () => this.layout());
         gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => this.layout());
-        gameEventManager.onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => {
+        gameEventManager.onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => schedule(() => {
             if (event.onStack) {
                 const view = new UIStackAbility(event.ability);
                 this.abilities.set(event.ability, view);
                 this.addChild(view);
+                this.order.push(view);
             } else {
-                this.abilities.get(event.ability)?.destroy({ children: true });
+                const view = this.abilities.get(event.ability);
+                if (view) {
+                    removeItem(this.order, view);
+                    view.destroy({ children: true });
+                }
                 this.abilities.delete(event.ability);
             }
             this.update();
-        });
+        }));
         this.layout();
     }
 
     override addCard(card: UICard, origin?: PIXI.PointData) {
         super.addCard(card, origin);
+        this.order.push(card);
         if (!origin)
             card.position.set(0);
         this.update();
@@ -88,19 +95,20 @@ export class UIStack extends UIZone<PIXI.Container> {
 
     override removeCard(card: UICard) {
         super.removeCard(card);
+        removeItem(this.order, card);
         card.zIndex = 0;
         this.update();
     }
+
+    abilityPosition(ability?: StackAbility) { return this.abilities.get(ability)?.getGlobalPosition(); }
 
     layout() {
         const { width, height } = pixi.screen;
         this.position.set(width / 2, height / 2);
         const scale = Math.max(0.01, Math.min(STACK_SCALE, width / 300, height / 320));
         this.scale.set(scale);
-        this.shadow.clear();
 
-        const views = this.stack.objects.map(object => object instanceof Spell
-            ? this.root.getCardView(object) : this.abilities.get(object)).filter(view => view?.parent === this);
+        const views = this.order;
         this.visible = views.length > 0 && !game.hasPendingResolutionChoice
             && !(this.stack.isResolving && this.root.targetingBoardOnly);
         if (!this.visible)
@@ -119,15 +127,13 @@ export class UIStack extends UIZone<PIXI.Container> {
                 view.layout(x, y);
             else
                 view.position.set(x, y);
-            this.shadow.roundRect(x - CARD_WIDTH / 2, y - CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 11)
-                .fill(0x020e13);
         });
     }
 
     private update() {
         this.layout();
-        const names = this.stack.objects.map(object => object instanceof Spell
-            ? (object.card.kind === CardKind.SpellCopy ? `Copy of ${object.displayName}` : object.displayName) : `${object.source.name}'s ability`);
+        const names = this.order.map(view => view instanceof UIStackAbility ? `${view.ability.source.displayName}'s ability`
+            : view.card.kind === CardKind.SpellCopy ? `Copy of ${view.object.displayName}` : view.object.displayName);
         this.status.textContent = names.length ? `Stack, top first. ${names.reverse().join(", ")}.` : "";
     }
 }

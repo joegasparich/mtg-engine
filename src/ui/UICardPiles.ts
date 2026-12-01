@@ -3,7 +3,6 @@ import { Point } from "pixi.js";
 import type { UITargeter } from "./UITargeter";
 import { UIKeywordReminders } from "./UIKeywordReminders";
 import { pixi,uiRoot } from "./UIRoot";
-import type { ZoneChanged } from "@engine/events";
 import type { CardObject } from "@engine/GameObject";
 import { Exile,type Zone } from "@engine/Zone";
 
@@ -65,15 +64,13 @@ export class UICardPiles {
         return button;
     }
 
-    onCardChangedZone(event: ZoneChanged) {
-        this.refreshZones(event.oldZone, event.newZone);
-    }
-
-    refreshZones(...zones: Zone[]) {
-        for (const pile of this.piles)
-            if (zones.includes(pile.zone)) this.updateButton(pile);
-        if (this.pile && zones.includes(this.pile.zone))
-            this.renderPile();
+    captureCounts(...zones: Zone[]) {
+        const changed = this.piles.filter(pile => zones.includes(pile.zone))
+            .map(pile => ({ pile, count: pile.zone.objects.length }));
+        return () => {
+            for (const { pile, count } of changed) this.updateButton(pile, count);
+            if (this.pile && zones.includes(this.pile.zone)) this.renderPile();
+        };
     }
 
     openForTargeting(targeter: UITargeter) {
@@ -89,22 +86,24 @@ export class UICardPiles {
         if (this.targeter) this.close();
     }
 
+    pilePosition(zone: Zone) {
+        const pile = this.piles.find(pile => pile.zone === zone);
+        if (pile) return elementPosition(pile.button);
+    }
+
     cardPosition(card: CardObject) {
         const button = this.grid.querySelector<HTMLButtonElement>(`[data-target-id="${card.id}"]`);
         if (!button || !this.dialog.open) return;
-        const bounds = button.getBoundingClientRect();
-        const point = new Point();
-        pixi.renderer.events.mapPositionToPoint(point, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-        return point;
+        return elementPosition(button);
     }
 
-    private updateButton({ button, zone, label }: CardPile) {
-        const count = zone.objects.length;
+    private updateButton({ button, zone, label }: CardPile, count = zone.objects.length) {
         button.textContent = `${zone.name} (${count})`;
         button.setAttribute("aria-label", `${label} (${count})`);
     }
 
     private open(pile: CardPile) {
+        uiRoot.animations.finish();
         if (this.targeter && !this.targetPiles.includes(pile)) return;
         this.showPile(pile);
         this.closeButton.hidden = !!this.targeter && !this.targeter.request.onCancelled;
@@ -208,4 +207,11 @@ export class UICardPiles {
         this.targetPiles = [];
         this.dialog.close();
     }
+}
+
+export function elementPosition(element: HTMLElement) {
+    const bounds = element.getBoundingClientRect();
+    const point = new Point();
+    pixi.renderer.events.mapPositionToPoint(point, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    return point;
 }

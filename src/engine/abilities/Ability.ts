@@ -246,7 +246,7 @@ export class Ability {
     }
 
     resolveActivation() {
-        return this.activationParts[0].resolve();
+        return gameEventManager.effects.resolveFrom(this.source, () => this.activationParts[0].resolve());
     }
 
     plannedManaChoices?: ManaAmount[];

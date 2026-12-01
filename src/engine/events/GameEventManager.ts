@@ -282,7 +282,7 @@ class GameEventManager {
 
     checkEvent(event: GameEvent) {
         if (this.gameOver?.()) return false;
-        const checked = this.checkForEffects([event], event);
+        const checked = this.effects.checkEvents([event], event);
         const preview = checked && this.effects.checkEvents([checked], checked, EventCheckPhase.PreviewCommit);
         return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview));
     }
@@ -380,7 +380,7 @@ class GameEventManager {
     }
 
     checkForEffects(events: GameEvent[], checkedEvent?: GameEvent): GameEvent | undefined {
-        return this.effects.checkEvents(events, checkedEvent);
+        return this.effects.checkEvents(events, checkedEvent, EventCheckPhase.ApplyProposal);
     }
 
     performAllEvents() {

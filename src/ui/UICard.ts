@@ -24,12 +24,25 @@ const PREVIEW_MARGIN = 8;
 const ATTACK_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
+// Capture the public face at the outcome, before another instruction can change this object.
+export function cardAppearance(object: CardObject) {
+    const state = object.characteristics;
+    const permanent = object instanceof Permanent ? object : undefined;
+    return { state, faceDown: object.faceDown, face: permanent?.printedFace ?? state.definition,
+        tapped: permanent?.tapped ?? false, damage: permanent?.damageTaken ?? 0, counters: object.counters };
+}
+export type CardAppearance = ReturnType<typeof cardAppearance>;
+
 export default class UICard extends PIXI.Container {
     get card() { return this.object.card; }
     public readonly art = new PIXI.Sprite();
     public battlefieldDrop?: PIXI.Point;
     public battlefieldGroup?: BattlefieldCardGroup;
 
+    private appearance: CardAppearance;
+    private travelling = false;
+    private turning = false;
+    readonly animationOffset = new PIXI.Container();
     private readonly artwork = new PIXI.Container();
     private readonly reminders = new UIKeywordReminders();
     private readonly halo = new PIXI.Sprite();
@@ -52,8 +65,6 @@ export default class UICard extends PIXI.Container {
     private combatRole: 'attack' | 'block' | null = null;
     private combatTarget: UICard | undefined;
     private combatColour?: number | null;
-    private combatStartedAt = 0;
-    private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean };
 
     public layout(x: number, y: number, angle = 0) {
@@ -81,7 +92,7 @@ export default class UICard extends PIXI.Container {
         }
     }
 
-    constructor(public object: CardObject) {
+    constructor(public object: CardObject, appearance = cardAppearance(object)) {
         super();
 
         this.art.anchor.set(0.5);
@@ -91,8 +102,9 @@ export default class UICard extends PIXI.Container {
         this.halo.visible = false;
         // Filter only the glow. The card face renders directly at canvas resolution.
         this.artwork.addChild(this.halo, this.art);
-        this.addChild(this.artwork);
-        this.setObject(object);
+        this.addChild(this.animationOffset);
+        this.animationOffset.addChild(this.artwork);
+        this.setObject(object, appearance);
 
         // The artwork can move independently of the card's interactive footprint.
         this.hitArea = new PIXI.Rectangle(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT);
@@ -109,18 +121,85 @@ export default class UICard extends PIXI.Container {
         this.onRender = this.render;
     }
 
-    setObject(object: CardObject) {
+    setObject(object: CardObject, appearance = cardAppearance(object)) {
         this.stopWatchingPermanent?.();
         this.stopWatchingPermanent = undefined;
         this.object = object;
         if (object instanceof Permanent)
             this.stopWatchingPermanent = object.onControlOrAttachmentChanged(() => this.syncBattlefieldGroup(object));
-        this.updateFace(object, object.characteristics);
+        this.present(appearance);
+    }
+
+    present(appearance: CardAppearance) {
+        this.appearance = appearance;
+        this.updateFace(this.object, appearance.state);
+    }
+
+    flip(appearance: CardAppearance) {
+        this.clearPreview();
+        let revealed = false;
+        return (progress: number) => {
+            this.animationOffset.scale.x = Math.max(0.015, Math.abs(Math.cos(progress * Math.PI)));
+            if (progress >= 0.5 && !revealed) {
+                revealed = true;
+                this.present(appearance);
+            }
+        };
+    }
+
+    rotateTo(tapped: boolean) {
+        const from = this.angle;
+        const to = tapped ? 90 : this.resting.angle;
+        this.appearance = { ...this.appearance, tapped };
+        this.turning = true;
+        return (progress: number) => {
+            this.angle = from + (to - from) * (progress * progress * (3 - 2 * progress));
+            this.turning = progress < 1;
+        };
+    }
+
+    moveIntoPlace(origin?: PIXI.Matrix) {
+        const item = this.battlefieldGroup?.permanent === this ? this.battlefieldGroup : this;
+        const from = item.position.clone();
+        const parent = this.parent.getGlobalTransform();
+        const startScale = origin ? Math.hypot(origin.a, origin.b) / Math.hypot(parent.a, parent.b) : 0.86;
+        const endAngle = this.appearance.tapped ? 90 : this.resting.angle;
+        const startAngle = origin ? (Math.atan2(origin.b, origin.a) - Math.atan2(parent.b, parent.a)) * 180 / Math.PI : endAngle;
+        const angleDelta = ((endAngle - startAngle + 540) % 360) - 180;
+        this.travelling = true;
+        return (progress: number) => {
+            const t = 1 - (1 - progress) ** 3;
+            item.position.set(from.x + (this.resting.x - from.x) * t, from.y + (this.resting.y - from.y) * t);
+            // A small lift also makes a land played at the exact drag position visibly settle.
+            this.scale.set(startScale + (1 - startScale) * t + Math.sin(Math.PI * progress) * 0.065);
+            if (!this.turning) this.angle = progress === 1 ? endAngle : startAngle + angleDelta * t;
+            this.travelling = progress < 1;
+            if (!this.travelling && this.object instanceof Permanent && !this.object.retired)
+                this.syncBattlefieldGroup(this.object);
+        };
+    }
+
+    moveToPile(origin: PIXI.PointData, destination: PIXI.PointData, transform: PIXI.Matrix, arrive: () => void) {
+        this.travelling = true;
+        this.rotation = Math.atan2(transform.b, transform.a);
+        const scale = Math.hypot(transform.a, transform.b);
+        return (progress: number) => {
+            this.position.set(origin.x + (destination.x - origin.x) * progress, origin.y + (destination.y - origin.y) * progress);
+            this.scale.set(scale * (1 - 0.78 * progress));
+            this.alpha = 1 - progress;
+            if (progress === 1) {
+                this.travelling = false;
+                this.removeFromParent();
+                this.alpha = 1;
+                this.scale.set(1);
+                arrive();
+            }
+        };
     }
 
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
-        const inspect = object.faceDown && (game.isOver || (this.hovered && object.controller === uiRoot?.viewingPlayer));
-        const face = inspect ? object.card.def : object instanceof Permanent ? object.printedFace : state.definition;
+        const inspect = this.appearance.faceDown && !uiRoot?.animations?.busy && (game.isOver || (this.hovered && object.controller === uiRoot?.viewingPlayer));
+        const face = inspect ? object.card.def : this.appearance.face;
         const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
         const key = frameKey(layers);
         if (this.face !== face || this.frame !== key) {
@@ -137,12 +216,12 @@ export default class UICard extends PIXI.Container {
                     this.printedImage = image;
                     this.displayedValues = undefined;
                     this.halo.texture = image.texture;
-                    this.updateDisplayedFace(this.object.characteristics);
+                    this.updateDisplayedFace(this.appearance.state);
                 }
             });
         }
 
-        const isCopy = !object.faceDown && ((object instanceof Permanent && object.isCopy) || object.card.kind === CardKind.SpellCopy);
+        const isCopy = !this.appearance.faceDown && ((object instanceof Permanent && object.isCopy) || object.card.kind === CardKind.SpellCopy);
         if (isCopy === !!this.copyIcon) return;
         if (!isCopy) {
             this.copyIcon?.destroy();
@@ -169,7 +248,7 @@ export default class UICard extends PIXI.Container {
 
     private syncBattlefieldGroup(permanent: Permanent) {
         const group = this.battlefieldGroup;
-        if (!group)
+        if (!group || this.travelling || permanent.retired)
             return;
         const host = uiRoot.getCardView(permanent.attachedTo)?.battlefieldGroup;
         if (host && host !== group) {
@@ -219,12 +298,12 @@ export default class UICard extends PIXI.Container {
     private updateDisplayedFace(state: Readonly<Characteristics>) {
         const image = this.printedImage;
         if (!image) return;
-        if (this.object.faceDown && this.face !== faceDownCreature) {
+        if (this.appearance.faceDown && this.face !== faceDownCreature) {
             this.art.texture = image.texture;
             return;
         }
         // CR 120.6: Marked damage changes the displayed remaining toughness only.
-        const damage = this.object instanceof Permanent ? this.object.damageTaken : 0;
+        const damage = this.appearance.damage;
         const values = faceValues(this.face, state, damage);
         if (sameFace(this.displayedValues, values)) return;
         this.displayedValues = values;
@@ -244,7 +323,7 @@ export default class UICard extends PIXI.Container {
     }
 
     private updateCounters() {
-        const counters = this.object.counters;
+        const counters = this.appearance.counters;
         if (this.displayedCounters !== counters) {
             this.displayedCounters = counters;
             if (counters.size) {
@@ -264,28 +343,29 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private render() {
-        const characteristics = this.object.characteristics;
+        if (!uiRoot?.animations?.busy) this.appearance = cardAppearance(this.object);
+        const characteristics = this.appearance.state;
         this.updateFace(this.object, characteristics);
         const ease = 0.18;
         const group = this.battlefieldGroup;
         const dragging = group?.dragging ?? this.press?.dragging;
         const attackAngle = this.combatRole === 'attack' ? ATTACK_ANGLE : 0;
-        const restingAngle = this.object instanceof Permanent && this.object.tapped ? 90 : this.resting.angle + attackAngle;
-        if (!dragging) {
+        const restingAngle = this.appearance.tapped ? 90 : this.resting.angle + attackAngle;
+        if (!dragging && !this.travelling) {
             const position = group?.permanent === this ? group.position : this.position;
             const advance = this.combatAdvance();
             position.x += (this.resting.x + advance.x - position.x) * ease;
             position.y += (this.resting.y + advance.y - position.y) * ease;
         }
-        this.angle += ((dragging && !group ? 0 : restingAngle) - this.angle) * ease;
+        if (!this.turning && !this.travelling) this.angle += ((dragging && !group ? 0 : restingAngle) - this.angle) * ease;
 
-        const preview = this.hovered && !dragging && this.object.zone !== game.stack;
+        const preview = this.hovered && !uiRoot?.animations?.busy && !dragging && this.object.zone !== game.stack;
         const lifted = preview && this.object.zone instanceof Hand;
-        if (this.hovered && !dragging) this.reminders.update(characteristics);
+        if (preview) this.reminders.update(characteristics);
         else this.reminders.hide();
 
         this.motion += (1 - this.motion) * ease;
-        const copyPreview = preview && !this.object.faceDown && this.face !== faceDownCreature && !!this.originalFace;
+        const copyPreview = preview && !this.appearance.faceDown && this.face !== faceDownCreature && !!this.originalFace;
         const previewScale = copyPreview || (preview && this.reminders.reservedWidth)
             ? Math.min(1.5, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
                     / ((copyPreview ? 2 : 1) * CARD_WIDTH),
@@ -377,8 +457,6 @@ export default class UICard extends PIXI.Container {
     }
 
     public setCombatDisplay(role: 'attack' | 'block' | null, colour?: number | null, target?: UICard) {
-        if (this.combatRole !== role || this.combatTarget !== target)
-            this.combatStartedAt = performance.now();
         this.combatRole = role;
         this.combatTarget = target;
         this.combatColour = colour;
@@ -388,10 +466,7 @@ export default class UICard extends PIXI.Container {
         if (!this.combatRole)
             return { x: 0, y: 0 };
 
-        // Push forward, then settle into a distinct combat position until combat ends.
-        const progress = Math.min(1, (performance.now() - this.combatStartedAt) / 380);
-        const pulse = this.reducedMotion.matches ? 0 : Math.sin(Math.PI * progress) * 30;
-        const distance = 36 + pulse;
+        const distance = 36;
         if (!this.combatTarget?.parent)
             return { x: 0, y: -distance };
 
@@ -441,7 +516,7 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private onMouseDown(event: PIXI.FederatedPointerEvent) {
-        if (event.button !== 0 || this.press)
+        if (event.button !== 0 || this.press || this.travelling || this.object.retired)
             return;
 
         this.press = { pointerId: event.pointerId, origin: event.global.clone(), dragging: false };

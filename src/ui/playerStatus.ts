@@ -1,7 +1,12 @@
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import type Player from "@engine/Player";
 
-export function createPlayerStatusLabel(player: Player) {
+export function playerStatusText(player: Player) {
+    const counts = Array.from(player.counters, ([kind, count]) => `${count} × ${kind}`);
+    return [`Player ${player.id} · ${player.life} life`, ...counts].join(" · ");
+}
+
+export function createPlayerStatusLabel(player: Player, schedule = (apply: () => void) => apply()) {
     const label = document.createElement("span");
     label.setAttribute("aria-live", "polite");
     let lastLife: number;
@@ -12,8 +17,8 @@ export function createPlayerStatusLabel(player: Player) {
         if (life === lastLife && counters === lastCounters) return;
         lastLife = life;
         lastCounters = counters;
-        const counts = Array.from(counters, ([kind, count]) => `${count} × ${kind}`);
-        label.textContent = [`Player ${player.id} · ${life} life`, ...counts].join(" · ");
+        const text = playerStatusText(player);
+        schedule(() => { label.textContent = text; });
     };
 
     refresh();

@@ -102,8 +102,8 @@ export class UICombat {
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
         CombatManager.onLabelsChanged(() => this.updateCards());
         gameEventManager.onPerformed(GameEventType.RegeneratePermanent, this.sync);
-        gameEventManager.onPerformed(GameEventType.TapCard, this.sync);
-        gameEventManager.onPerformed(GameEventType.UntapCard, this.sync);
+        gameEventManager.records.on(GameRecordType.BecomesTapped, this.sync, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.BecomesUntapped, this.sync, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.RequestCombatDamageChoice, this.sync);
         gameEventManager.onPerformed(GameEventType.SubmitCombatDamageChoice, this.sync);
         window.addEventListener('keydown', event => {

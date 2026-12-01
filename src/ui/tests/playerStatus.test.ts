@@ -2,7 +2,7 @@ import Game,{ game } from "@engine/Game";
 import { ManaColour } from "@engine/mana";
 import { addTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
-import { createPlayerStatusLabel } from "./playerStatus";
+import { createPlayerStatusLabel } from "@ui/playerStatus";
 
 test("Channel immediately updates the displayed life total for each payment while the caster keeps priority", () => {
     Game.init();

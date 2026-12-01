@@ -13,6 +13,7 @@ import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLand
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
@@ -70,6 +71,9 @@ export class CardObject extends GameObject {
             this.removeFaceDown = undefined;
             this.endFaceDown();
             remove();
+            // CR 708.8: A permanent turns face up in place. A zone-change reveal is separate.
+            if (this instanceof Permanent && this.zone instanceof Battlefield)
+                gameEventManager.records.publish([{ type: GameRecordType.TurnedFaceUp, permanent: this }], []);
         }
     }
 
@@ -562,7 +566,7 @@ export class StackAbility extends GameObject {
         if (targeter && !targeter.applyLegalTargets(this.targets))
             return;
 
-        this.ability.fireSignal(this.signal);
+        gameEventManager.effects.resolveFrom(this.source, () => this.ability.fireSignal(this.signal));
     }
 }
 

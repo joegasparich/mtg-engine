@@ -1,13 +1,15 @@
-import { CanvasTextMetrics } from "pixi.js";
+import { CanvasTextMetrics, Point } from "pixi.js";
 import { PlayerActions } from "@engine/actions";
 import { GameEvent_Advance, GameEvent_GoToStep } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game, { game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
 import { addTestCard, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
+import UICard,{ CARD_WIDTH } from "@ui/UICard";
+import * as artwork from "@ui/cardFace";
 import type UIRoot from "@ui/UIRoot";
 import { cardData } from "~/index";
-import { UIStack } from "./UIStack";
+import { UIStack } from "@ui/UIStack";
 
 vi.mock("@ui/UIRoot", () => ({ pixi: { screen: { width: 900, height: 700 } } }));
 
@@ -43,6 +45,32 @@ test("the stack stays hidden through both river choices and returns only if anot
             expect(game.stack.objects).toHaveLength(remaining);
             expect(stack.visible).toBe(remaining > 0);
         }
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("a spell entering the stack casts its shadow only where the card is drawn", () => {
+    vi.stubGlobal("document", {
+        createElement: () => ({ setAttribute: vi.fn(), getContext: (): null => null }), body: { append: vi.fn() },
+    });
+    vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    try {
+        Game.init();
+        const player = game.addPlayer([]);
+        const card = new UICard(addTestCard(cardData[GRIZZLY_BEARS], player, player.hand));
+        const stack = new UIStack(game.stack, { targetingBoardOnly: false } as UIRoot);
+        stack.addCard(card, new Point(30, 50));
+        const travel = card.moveIntoPlace();
+        for (const progress of [0, 0.25, 1]) {
+            travel(progress);
+            const bounds = stack.getLocalBounds();
+            expect(bounds.minX).toBeCloseTo(card.x - CARD_WIDTH * card.scale.x / 2);
+            expect(bounds.maxX).toBeCloseTo(card.x + CARD_WIDTH * card.scale.x / 2);
+        }
+        stack.removeCard(card);
+        expect(stack.visible).toBe(false);
     } finally {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();

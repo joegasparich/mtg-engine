@@ -8,10 +8,10 @@ import { cardData } from "~/index";
 import { BasicLandType,Keyword } from "~/defs";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
-import { keywordRemindersFor } from "./keywordReminders";
-import * as artwork from "./cardFace";
+import { keywordRemindersFor } from "@ui/keywordReminders";
+import * as artwork from "@ui/cardFace";
 import { uiRoot } from "@ui/UIRoot";
-import UICard from "./UICard";
+import UICard from "@ui/UICard";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer() },

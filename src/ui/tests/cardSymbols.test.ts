@@ -1,8 +1,8 @@
 import { cardData } from "~/index";
-import { faceValues } from "./cardFace";
+import { faceValues } from "@ui/cardFace";
 import { Keyword } from "~/defs";
-import { drawRulesText } from "./cardRulesText";
-import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
+import { drawRulesText } from "@ui/cardRulesText";
+import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "@ui/cardSymbols";
 
 test("every brace symbol in the catalogue is drawable, and unfamiliar notation stays readable", () => {
     const text = cardData.map(card => faceValues(card).rulesText).join("\n");

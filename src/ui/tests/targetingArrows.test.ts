@@ -3,12 +3,12 @@ import { TargetType } from "@engine/actions";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";
 import { cardData } from "~/index";
-import * as drawing from "./drawUtility";
-import type UICard from "./UICard";
-import { UIPlayer } from "./UIPlayer";
-import type UIRoot from "./UIRoot";
-import { pixi } from "./UIRoot";
-import { UITargeter } from "./UITargeter";
+import * as drawing from "@ui/drawUtility";
+import type UICard from "@ui/UICard";
+import { UIPlayer } from "@ui/UIPlayer";
+import type UIRoot from "@ui/UIRoot";
+import { pixi } from "@ui/UIRoot";
+import { UITargeter } from "@ui/UITargeter";
 
 test("targeting keeps an arrow on every selected card and player while the cursor moves", () => {
     Game.init();

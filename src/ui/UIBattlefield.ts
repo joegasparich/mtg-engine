@@ -1,6 +1,5 @@
 import { Container,type PointData } from "pixi.js";
 
-import { Permanent } from "@engine/GameObject";
 import { Battlefield } from "@engine/Zone";
 import UICard from "@ui/UICard";
 import { pixi,uiRoot } from "@ui/UIRoot";
@@ -98,23 +97,17 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
     addCard(uiCard: UICard, origin?: PointData) {
         const drop = uiCard.battlefieldDrop;
         uiCard.battlefieldDrop = undefined;
-        const attachedGroup = uiCard.object instanceof Permanent
-            ? uiRoot.getCardView(uiCard.object.attachedTo)?.battlefieldGroup : undefined;
-        if (attachedGroup) {
-            attachedGroup.addCard(uiCard);
-            return;
-        }
-
         const group = new BattlefieldCardGroup(this, uiCard);
         this.addChild(group);
-        const start = drop ?? origin;
+        const start = origin ?? drop;
         if (start)
             this.toLocal(start, null, group.position);
         else
             group.position.set(pixi.screen.width * 0.35, -200);
 
         if (drop) {
-            uiCard.layout(group.x, group.y);
+            const target = this.toLocal(drop);
+            uiCard.layout(target.x, target.y);
             return;
         }
 

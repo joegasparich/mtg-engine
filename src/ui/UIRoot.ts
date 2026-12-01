@@ -4,7 +4,7 @@ import * as PIXI from "pixi.js";
 
 import { TargetType } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
-import { CardObject,Permanent } from "@engine/GameObject";
+import { CardObject,Permanent,type StackAbility } from "@engine/GameObject";
 import { GameEvent_Advance } from "@engine/events";
 import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
@@ -12,7 +12,7 @@ import type { GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game,type SpecialAction } from "@engine/Game";
 import type Player from "@engine/Player";
-import { Battlefield, Zone, ZoneKind } from "@engine/Zone";
+import { Zone, ZoneKind } from "@engine/Zone";
 import { Step } from "@engine/Step";
 import { removeCustomContextMenu } from "@ui/contextMenu";
 import DOMButton from "@ui/dom/DOMButton";
@@ -21,14 +21,16 @@ import { formatManaPool } from "@ui/manaPool";
 import { createPlayerStatusLabel } from "@ui/playerStatus";
 import { createTestingCheckbox } from "@ui/testingCheckbox";
 import { UITargeter } from "@ui/UITargeter";
-import UICard from "@ui/UICard";
+import UICard,{ type CardAppearance,cardAppearance } from "@ui/UICard";
 import uiEventManager,{ UIEvent_CardClicked } from "@ui/UIEventManager";
 import { UICombat } from "@ui/UICombat";
-import { UICardPiles } from "@ui/UICardPiles";
+import { UICardPiles,elementPosition } from "@ui/UICardPiles";
 import { UIPlayer } from "@ui/UIPlayer";
 import { UIResolutionChoice } from "@ui/UIResolutionChoice";
 import { UIStack } from "@ui/UIStack";
 import { UIZone } from "@ui/UIZone";
+import { AnimationQueue,atPlayback,type BoardAnimation } from "./animationQueue";
+import { BoardAnimations } from "./boardAnimations";
 import { autobind } from "@utility/typeUtility";
 
 export const pixi = new PIXI.Application();
@@ -58,6 +60,10 @@ export default class UIRoot extends PIXI.Container {
     uiPlayerToPlayer = new Map<UIPlayer, Player>();
     cardToUICard = new Map<number, UICard>();
 
+    private readonly motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    readonly animations = new AnimationQueue(() => this.motionPreference.matches);
+    private readonly boardAnimations = new BoardAnimations(this);
+    private readonly statusLabels = new Map<Player, HTMLElement>();
     private readonly zones = new Map<Zone, UIZone<PIXI.Container>>();
     private readonly stack: UIStack;
     readonly cardOverlay = new PIXI.RenderLayer();
@@ -87,22 +93,30 @@ export default class UIRoot extends PIXI.Container {
 
         this.cardOverlay.eventMode = 'none';
         pixi.stage.addChild(this.cardOverlay);
-        gameEventManager.records.on(GameRecordType.ZoneChanged, this.onCardChangedZone, { acrossGames: true });
+        gameEventManager.records.onBatch(records => this.boardAnimations.batch(records));
+        gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
+        pixi.ticker.add(ticker => this.animations.advance(ticker.deltaMS));
+        // Choice hit areas must match the displayed board, especially for physical board choices.
+        const finishPlayback = () => this.animations.finish();
+        for (const type of [GameEventType.StartTargeting, GameEventType.RequestResolutionChoice, GameEventType.RequestCombatDamageChoice])
+            gameEventManager.onPerformed(type, finishPlayback);
         pixi.renderer.on('resize', this.layoutBoard);
         this.combat = new UICombat(this);
-        this.stack = new UIStack(game.stack, this);
+        this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
         this.zones.set(game.stack, this.stack);
-        gameEventManager.records.on(GameRecordType.SpellCopied, ({ copy }) => this.stack.addCard(this.createCardView(copy)), { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.CeaseToExist, ({ object, zone }: GameEvent_CeaseToExist) => {
-            const view = this.getCardView(object);
-            if (view) {
-                this.zones.get(zone)?.removeCard(view);
-                this.cardToUICard.delete(object.card.id);
-                view.destroy({ children: true });
-            }
-            this.cardPiles.refreshZones(zone);
+            const updateCounts = this.cardPiles.captureCounts(zone);
+            this.animations.enqueue(atPlayback(() => {
+                const view = this.getCardView(object);
+                if (view) {
+                    this.zones.get(zone)?.removeCard(view);
+                    this.cardToUICard.delete(object.card.id);
+                    view.destroy({ children: true });
+                }
+                updateCounts();
+            }));
         });
-        pixi.stage.addChild(this.stack);
+        pixi.stage.addChild(this.stack, this.boardAnimations.layer);
         this.setupCardSelectionKeyboard();
 
         this.lifeTotalsPanel.className = 'life-totals';
@@ -320,7 +334,9 @@ export default class UIRoot extends PIXI.Container {
         this.uiPlayerToPlayer.set(uiPlayer, player);
         const status = document.createElement('div');
         status.className = 'player-status';
-        status.append(createPlayerStatusLabel(player), this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
+        const label = createPlayerStatusLabel(player, apply => this.animations.enqueue(atPlayback(apply)));
+        this.statusLabels.set(player, label);
+        status.append(label, this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
         this.lifeTotalsPanel.append(status);
         this.layoutBoard();
     }
@@ -351,39 +367,74 @@ export default class UIRoot extends PIXI.Container {
         this.targetPicker?.layoutPreview();
     }
 
-    @autobind
-    private onCardChangedZone(event: ZoneChanged) {
-        const { oldObject, newObject } = event;
-        // CR 708.9: Reveal publicly even when the new zone is a hand or library.
-        if (oldObject.faceDown && !newObject.faceDown) {
-            const line = document.createElement("div");
-            line.textContent = `${oldObject.displayName} was ${oldObject.card.def.name}.`;
-            this.revealedCards.append(line);
-        }
-        let view = this.getCardView(oldObject);
-        const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(event.oldZone);
-        const host = newObject instanceof Permanent ? this.getCardView(newObject.attachedTo) : undefined;
-        const destination = host?.battlefieldGroup?.battlefield ?? this.zones.get(event.newZone);
+    playerStatusPosition(player: Player) {
+        const label = this.statusLabels.get(player);
+        if (label) return elementPosition(label);
+    }
 
-        if (view) {
-            const origin = view.parent ? view.getGlobalPosition() : undefined;
-            if (source && view.parent) {
-                if (event.oldZone instanceof Battlefield && !(event.newZone instanceof Battlefield))
-                    source.animateExit(view);
-                source.removeCard(view);
+    showPlayerImpact(player: Player, text: string) {
+        const label = this.statusLabels.get(player);
+        if (!label) return;
+        label.textContent = text;
+        label.classList.add("taking-damage");
+        return () => label.classList.remove("taking-damage");
+    }
+
+    stackAbilityPosition(ability?: StackAbility) { return this.stack.abilityPosition(ability); }
+
+    showCopy(copy: CardObject, appearance: CardAppearance) {
+        this.stack.addCard(this.createCardView(copy, appearance));
+    }
+
+    zoneAnimation(event: ZoneChanged): BoardAnimation {
+        const { newObject, newZone, oldObject, oldZone } = event;
+        const appearance = cardAppearance(newObject);
+        const updateCounts = this.cardPiles.captureCounts(oldZone, newZone);
+        const reveal = oldObject.faceDown && !appearance.faceDown;
+        const attachedTo = newObject instanceof Permanent ? newObject.attachedTo : undefined;
+        return { duration: 250, start: () => {
+            // CR 708.9: Reveal publicly even when the destination is a hand or library.
+            if (reveal) {
+                const line = document.createElement("div");
+                line.textContent = `${oldObject.displayName} was ${oldObject.card.def.name}.`;
+                this.revealedCards.append(line);
             }
-            view.setObject(newObject);
-            destination?.addCard(view, origin);
-        } else if (destination) {
-            view = this.createCardView(newObject);
-            destination.addCard(view);
-        }
+            let view = this.getCardView(oldObject);
+            const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(oldZone);
+            const host = this.getCardView(attachedTo)?.battlefieldGroup;
+            const destination = this.zones.get(newZone);
+            const origin = view?.parent ? view.getGlobalPosition() : this.zonePosition(oldZone, oldObject.owner);
+            const transform = view?.parent && view.getGlobalTransform();
+            if (origin) this.boardAnimations.remember(oldObject, origin);
+            if (view?.parent && source) source.removeCard(view);
 
-        // Preserve the hand drag coordinates through the intermediate stack object.
-        if (view && event.newZone !== game.stack)
-            view.battlefieldDrop = undefined;
 
-        this.cardPiles.onCardChangedZone(event);
+            if (destination) {
+                if (view) view.setObject(newObject, appearance);
+                else view = this.createCardView(newObject, appearance);
+                if (host) {
+                    host.addCard(view);
+                    if (origin) host.toLocal(origin, undefined, view.position);
+                } else destination.addCard(view, origin);
+                if (newZone !== game.stack) view.battlefieldDrop = undefined;
+                updateCounts();
+                return view.moveIntoPlace(transform);
+            }
+
+            if (!view) { updateCounts(); return; }
+            const pile = this.zonePosition(newZone, newObject.owner);
+            if (!origin || !transform || !pile) {
+                view.setObject(newObject, appearance);
+                updateCounts();
+                return;
+            }
+            // Keep the departing object and its public face until the pile receives it.
+            this.boardAnimations.layer.addChild(view);
+            return view.moveToPile(origin, pile, transform, () => {
+                view.setObject(newObject, appearance);
+                updateCounts();
+            });
+        } };
     }
 
     getCardView(object?: CardObject): UICard | undefined {
@@ -395,10 +446,17 @@ export default class UIRoot extends PIXI.Container {
         return !!this.targetPicker && !(this.targetPicker.request.targetType & TargetType.Spell);
     }
 
+    zonePosition(zone: Zone | undefined, owner: Player) {
+        // The library has no pile control. Deal from the edge of its owner's side of the table.
+        if (zone?.kind === ZoneKind.Library)
+            return this.playerToUIPlayer.get(owner)?.hand.toGlobal(new PIXI.Point(pixi.screen.width * 0.44, -88));
+        return this.cardPiles.pilePosition(zone);
+    }
+
     getPileCardPosition(card: CardObject) { return this.cardPiles.cardPosition(card); }
 
-    private createCardView(object: CardObject) {
-        const view = new UICard(object);
+    private createCardView(object: CardObject, appearance: CardAppearance) {
+        const view = new UICard(object, appearance);
         this.cardToUICard.set(view.card.id, view);
         return view;
     }
