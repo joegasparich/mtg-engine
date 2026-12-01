@@ -5253,6 +5253,17 @@
         ]
     },
     {
+        "name": "Sunglasses of Urza",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/0/c0d433a4-76c0-4f27-836d-4c0c13a511fb.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [{
+            "rulesText": "You may spend {color:W} mana as though it were {color:R} mana.",
+            "parts": { "AbilityPart_SpendManaAsThough": { "fromColour": "W", "asColour": "R" } }
+        }]
+    },
+    {
         "name": "Throne of Bone",
         "image_url": "https://cards.scryfall.io/art_crop/front/a/2/a2931ae0-7836-4000-b9ec-f2029ebf5d96.jpg",
         "artist": "Anson Maddocks",

@@ -1,3 +1,4 @@
+import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import type { PlayInstruction } from "@engine/CastingCost";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { PlayerAction } from "@engine/actions/PlayerAction";
@@ -8,7 +9,6 @@ import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
 import type { CardObject } from "@engine/GameObject";
-import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { CardType } from "~/defs";
 import { spellModeText } from "~/rulesWords";
@@ -36,7 +36,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
         if (this.instruction && !game.infiniteMana) {
             const poolOnly = { ...this.instruction, allowManaSource: () => false };
-            this.mayDeclineManaAbilities = !ManaUtility.canPay(GameEvent_CheckManaCost.forSpell(this.object), player.manaPool)
+            this.mayDeclineManaAbilities = !GameEvent_CheckManaSpending.forPlayer(player).canPay(GameEvent_CheckManaCost.forSpell(this.object), player.manaPool)
                 || !this.object.canPlay(poolOnly);
         }
         if (this.object.def.spellModes)

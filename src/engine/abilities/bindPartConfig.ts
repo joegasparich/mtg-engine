@@ -7,6 +7,8 @@ import type { Ability } from "./Ability";
 // CR 612.2: These configuration fields represent subtype words in the card's text.
 const subtypeFields = new Set(["landType", "cardSubtype", "baseSubtype"]);
 
+const colourFields = new Set(["colour", "fromColour", "asColour"]);
+
 export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<object, object>): object {
     if (cache.has(config)) return cache.get(config);
 
@@ -25,7 +27,7 @@ export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<
             continue;
         }
 
-        if (key === "colour" && isCardColour(value)) {
+        if (colourFields.has(key) && isCardColour(value)) {
             defineComputedProperty(writable(), key, () => readWord(value, WordKind.Colour, ability.wordReplacements));
             continue;
         }

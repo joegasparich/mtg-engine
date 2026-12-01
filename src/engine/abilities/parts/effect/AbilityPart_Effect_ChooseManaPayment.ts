@@ -1,3 +1,4 @@
+import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { observeResult } from "@engine/ActionResult";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { AbilityActivationTiming,GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
@@ -36,7 +37,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         };
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
-        if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length)) {
+        if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
+            || GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost, player.manaPool))) {
             this.choosePaymentSources(effect, player, cost, signalResult);
             return;
         }
@@ -67,12 +69,16 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         finish: (decision: ManaPaymentDecision) => void) {
         // CR 605.3a, 608.2g: This is a fresh opportunity to activate mana abilities during resolution.
         const next = () => {
-            const options = [{ label: "Decline payment", select: () => finish(ManaPaymentDecision.Decline) }];
-            for (const spend of ManaUtility.exactPayments(cost, player.manaPool))
-                options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`, select: () => {
-                    spend.forEach((n, i) => { player.manaPool[i] -= n; });
-                    finish(ManaPaymentDecision.Pay);
-                } });
+            const options: { label: string; valid?(): boolean; select(): void }[] = [
+                { label: "Decline payment", select: () => finish(ManaPaymentDecision.Decline) },
+            ];
+            for (const spend of GameEvent_CheckManaSpending.forPlayer(player).exactPayments(cost, player.manaPool))
+                options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`,
+                    valid: () => GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, player.manaPool, spend),
+                    select: () => {
+                        spend.forEach((n, i) => { player.manaPool[i] -= n; });
+                        finish(ManaPaymentDecision.Pay);
+                    } });
             for (const action of game.getManaPaymentActions(player))
                 options.push({ label: action.label, select: () => {
                     const result = playerActionManager.duringManaPayment(player, () => game.takeManaPaymentAction(player, action));
@@ -96,7 +102,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                 kind: ResolutionChoiceKind.Option, player, sourceName: this.ability.source.name,
                 prompt: "Choose a payment or activate a mana ability.", options: options.map(option => option.label),
                 submit: (actor, index) => game.submitResolutionChoice(choice, actor,
-                    () => Number.isInteger(index) && !!options[index], () => options[index].select()),
+                    () => Number.isInteger(index) && !!options[index] && (options[index].valid?.() ?? true),
+                    () => options[index].select()),
             };
             game.openResolutionChoice(choice);
         };

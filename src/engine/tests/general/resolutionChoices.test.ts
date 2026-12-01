@@ -468,3 +468,24 @@ test.each([false, true])("continues without a prompt with zero or one legal opti
     expect(game.pendingOptionChoice).toBeNull();
     expect(game.stack.objects).toHaveLength(0);
 });
+
+test("a resolving payment offers the actual mana colours and rechecks spending permission on submission", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const glasses = addTestCard(cardData.find(card => card.name === "Sunglasses of Urza"), player, player.battlefield);
+    player.manaPool[ManaColour.W] = player.manaPool[ManaColour.R] = 1;
+    const spell = addTestCard({ ...testSpell, abilities: [{ parts: {
+        AbilityPart_Effect_ChooseManaPayment: { inSignal: "SPELL_RESOLVE", cost: "{R}", onPaySignal: "PAID" },
+        AbilityPart_Effect_GainLife: { inSignal: "PAID", target: "THIS.controller", amount: 1 },
+    } }] }, player, player.hand);
+    expect(game.stack.spellCast(player, spell)).toBe(true);
+    passPriorityRound();
+    const choice = game.pendingOptionChoice;
+    expect(choice.options.toSorted()).toEqual(["Decline payment", "Pay {R}", "Pay {W}"]);
+    moveTestCard(glasses, player.graveyard);
+    choice.submit(player, choice.options.indexOf("Pay {W}"));
+    expect(game.pendingOptionChoice).toBe(choice);
+    choice.submit(player, choice.options.indexOf("Pay {R}"));
+    expect(player.manaPool).toEqual([1, 0, 0, 0, 0, 0]);
+    expect(player.life).toBe(21);
+});

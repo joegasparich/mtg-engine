@@ -1,3 +1,5 @@
+import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
+import type { ManaSpending } from "@engine/ManaSpending";
 import type { PlayInstruction } from "@engine/CastingCost";
 import type { Ability } from "@engine/abilities";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
@@ -81,8 +83,10 @@ function inventoryKey(sources: Source[]) {
 export class ManaPaymentSelection {
     private readonly sources: Source[];
     private readonly initial: Funds;
+    readonly spending: ManaSpending;
     constructor(private readonly player: Player, allowSource: (permanent: Permanent) => boolean, reserved?: CardObject,
         private readonly mode = ManaSelectionMode.SpendProduced) {
+        this.spending = GameEvent_CheckManaSpending.forPlayer(player);
         this.initial = { pool: [...player.manaPool], produced: empty() };
         this.sources = player.battlefield.objects.filter(p => p.controller === player && allowSource(p)).flatMap(permanent =>
             permanent.abilities.filter(ability => ability.def.isManaAbility && ability.activator === player
@@ -110,7 +114,8 @@ export class ManaPaymentSelection {
 
     static offerForAutoPay(player: Player, cost: ManaCost, sourceName: string,
         commit: (payment?: SelectedManaPayment) => void, reserved?: CardObject, cancel?: () => void) {
-        if (game.infiniteMana || !ManaUtility.getManaValue(cost) || !game.getManaPaymentActions(player).length)
+        if (game.infiniteMana || !ManaUtility.getManaValue(cost) || (!game.getManaPaymentActions(player).length
+            && !GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost)))
             return commit();
         this.forAutoPay(player, reserved).choose(cost, sourceName, commit, false, cancel);
     }
@@ -147,28 +152,34 @@ export class ManaPaymentSelection {
     }
 
     private planFrom(cost: Readonly<ManaCost>, funds: Funds, sources: Source[], misses: Set<string>): ManaActivation[] | undefined {
-        if (!ManaUtility.exactPayments(cost, funds.pool, funds.produced).next().done) return [];
+        if (!this.spending.exactPayments(cost, funds.pool, funds.produced).next().done) return [];
         const upper = manaBounds(funds.pool, sources);
-        if (ManaUtility.getManaValue(cost) > upper.total || !ManaUtility.canPay(cost, upper.byType)) return;
+        if (ManaUtility.getManaValue(cost) > upper.total || !this.spending.canPay(cost, upper.byType)) return;
         const demand: ManaCost = [...cost];
         for (const source of sources) {
             source.cost.forEach((amount, colour) => { demand[colour] += amount; });
         }
         // Even after all future activation costs, excess newly produced mana must not be left over.
-        const excess = funds.produced.reduce((sum, n, i) => sum + Math.max(0, n - demand[i]), 0);
+        const excess = funds.produced.reduce((sum, n, i) =>
+            sum + (n ? Math.max(0, n - this.spending.specificDemandFor(i, demand)) : 0), 0);
         if (excess > demand[6]) return;
 
         const key = [funds.pool, funds.produced, inventoryKey(sources)].join("|");
         if (misses.has(key)) return;
         // Autotap covers coloured pips first, then favours sources covering more of the cost.
         const score = (source: Source) => {
-            const specific = source.adds.reduce((sum, n, i) => sum + Math.min(n, Math.max(0, cost[i] - funds.pool[i])), 0);
+            let specific = 0;
+            for (let type = 0; type < source.adds.length; type++) {
+                const missing = cost[type] - this.spending.availableAs(funds.pool, type);
+                if (missing > 0) specific += Math.min(missing, this.spending.availableAs(source.adds, type));
+            }
+            specific = Math.min(specific, ManaUtility.asGeneric(source.adds));
             return specific * (ManaUtility.getManaValue(cost) + 1) + Math.min(cost[6], ManaUtility.asGeneric(source.adds) - specific);
         };
         const ordered = this.automatic ? sources.toSorted((a, b) => score(b) - score(a)) : sources;
         for (const source of ordered) {
             const rest = remainingSources(sources, source);
-            for (const spend of ManaUtility.exactPayments(source.cost, funds.pool)) {
+            for (const spend of this.spending.exactPayments(source.cost, funds.pool)) {
                 const next = this.planFrom(cost, afterActivation(funds, source, spend), rest, misses);
                 if (next) return [{ permanent: source.permanent, ability: source.ability, adds: source.adds, spend }, ...next];
             }
@@ -208,26 +219,24 @@ export class ManaPaymentSelection {
 
     private chooseSources(cost: ManaCost, sourceName: string, finish: (payment: SelectedManaPayment) => void,
         mayDeclineManaAbilities: boolean, initial = this.initial) {
-        if (this.automatic) {
+        if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(initial.pool, this.sources).byType)) {
             const activations = this.planFrom(cost, initial, this.sources, new Set());
             if (!activations) return;
             const pool: ManaAmount = [...initial.pool];
             for (const { spend, adds } of activations)
                 pool.forEach((n, i) => { pool[i] = n - spend[i] + adds[i]; });
-            const remaining: ManaAmount = [...pool];
-            if (!ManaUtility.pay(cost, remaining)) return;
-            const spend = empty();
-            pool.forEach((n, i) => { spend[i] = n - remaining[i]; });
-            return finish({ activations, spend });
+            const spend = this.spending.automaticPayment(cost, pool);
+            if (spend) finish({ activations, spend });
+            return;
         }
         const next = (funds: Funds, sources: Source[], activations: ManaActivation[]) => {
             const options: { label: string; select(): void }[] = [];
-            for (const spend of ManaUtility.exactPayments(cost, funds.pool, funds.produced))
+            for (const spend of this.spending.exactPayments(cost, funds.pool, funds.produced))
                 options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`, select: () => finish({ activations, spend }) });
             const misses = new Set<string>();
             for (const source of sources) {
                 const rest = remainingSources(sources, source);
-                for (const spend of ManaUtility.exactPayments(source.cost, funds.pool)) {
+                for (const spend of this.spending.exactPayments(source.cost, funds.pool)) {
                     const after = afterActivation(funds, source, spend);
                     if (!this.planFrom(cost, after, rest, misses)) continue;
                     const activation = { permanent: source.permanent, ability: source.ability, adds: source.adds, spend };
@@ -264,10 +273,10 @@ export class ManaPaymentSelection {
         for (const { permanent, ability, spend, adds } of payment.activations) {
             const source = remaining.find(s => s.permanent === permanent && s.ability === ability
                 && s.adds.every((n, i) => n === adds[i]));
-            if (!source || !ManaUtility.isExactPayment(source.cost, funds.pool, spend)) return false;
+            if (!source || !this.spending.isExactPayment(source.cost, funds.pool, spend)) return false;
             funds = afterActivation(funds, source, spend);
             remaining = remainingSources(remaining, source);
         }
-        return funds.produced.every((n, i) => n <= payment.spend[i]) && ManaUtility.isExactPayment(cost, funds.pool, payment.spend);
+        return funds.produced.every((n, i) => n <= payment.spend[i]) && this.spending.isExactPayment(cost, funds.pool, payment.spend);
     }
 }

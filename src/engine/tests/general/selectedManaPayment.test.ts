@@ -100,3 +100,30 @@ test("a controlled player spends the land's mana and can float the mana produced
     expect(playerActionManager.paySelectedMana(player, cost, payment, () => true)).toBe(true);
     expect(player.manaPool).toEqual(oneGreen);
 });
+
+test("required white production can pay a red activation cost and the remaining red pip", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    addTestCard(cardData.find(card => card.name === "Sunglasses of Urza"), player, player.battlefield);
+    const plains = addTestCard({ ...land, subtypes: [], abilities: [manaAbility("{W}{W}")] }, player, player.battlefield);
+    const filter = addTestCard({ ...land, subtypes: [], abilities: [manaAbility("{G}", "{R}")] }, player, player.battlefield);
+    const cost: ManaCost = [0, 0, 0, 1, 1, 0, 0];
+    const selection = new ManaPaymentSelection(player, () => true);
+    let payment: SelectedManaPayment;
+    selection.choose(cost, "Test spell", selected => { payment = selected; });
+    expect(payment.activations.map(a => a.permanent)).toEqual([plains, filter]);
+    expect(payment.activations[1].spend).toEqual([1, 0, 0, 0, 0, 0]);
+    expect(payment.spend).toEqual([1, 0, 0, 0, 1, 0]);
+    expect(selection.validate(cost, payment)).toBe(true);
+    expect(playerActionManager.paySelectedMana(player, cost, payment, () => true)).toBe(true);
+    expect(player.manaPool).toEqual(zero);
+});
+
+test("a coloured X bound includes all usable mana and reserves the fixed cost", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    addTestCard(cardData.find(card => card.name === "Sunglasses of Urza"), player, player.battlefield);
+    const spell = addTestCard({ ...land, types: [CardType.Sorcery], cost: "{X}{R}", xPaymentColour: "R" }, player, player.hand);
+    player.manaPool[ManaColour.W] = 4;
+    expect(playerActionManager.maxAffordableX(spell, player)).toBe(3);
+});

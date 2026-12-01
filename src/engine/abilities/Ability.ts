@@ -1,3 +1,4 @@
+import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { afterSuccess,performEach,type ActionResult } from "@engine/ActionResult";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
@@ -191,6 +192,7 @@ export class Ability {
             // Reserve precisely these mana types for the variable portion of the final cost.
             cost[6] -= ManaUtility.asGeneric(spentOnX);
             ManaUtility.addMana(cost, spentOnX);
+            return Object.assign(cost, { exactSpend: spentOnX });
         }
         return cost;
     }
@@ -227,8 +229,9 @@ export class Ability {
             return playerActionManager.paySelectedMana(player, cost, selected, payParts);
         }
         if (spend) {
-            const pool = (this.controller ?? this.activator).manaPool;
-            return ManaUtility.isExactPayment(cost, pool, spend) && afterSuccess(payParts(), () => {
+            const player = this.controller ?? this.activator;
+            const pool = player.manaPool;
+            return GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, pool, spend) && afterSuccess(payParts(), () => {
                 spend.forEach((n, i) => { pool[i] -= n; });
                 return true;
             });

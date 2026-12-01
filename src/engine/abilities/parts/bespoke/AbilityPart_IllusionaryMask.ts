@@ -1,3 +1,4 @@
+import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { DamageReplacementKind } from "@engine/effects/DamagePrevention";
@@ -25,7 +26,7 @@ export class AbilityPart_IllusionaryMask extends AbilityPart_Effect {
         if (!(source instanceof StackAbility) || !ManaUtility.isAmount(spent)) return;
         const player = source.controller;
         const eligible = (card: CardObject) => card.zone === player.hand && card.hasType(CardType.Creature)
-            && !!card.cost && ManaUtility.canPay(card.cost, [...spent]);
+            && !!card.cost && GameEvent_CheckManaSpending.forPlayer(player).canPay(card.cost, [...spent]);
         const options = player.hand.objects.filter(eligible);
         if (!options.length) return;
         game.requestResolutionChoice({

@@ -1302,3 +1302,69 @@ describe("Illusionary Mask", () => {
         stop();
     });
 });
+
+describe("Sunglasses of Urza", () => {
+    test("only its controller can autotap a Plains for Lightning Bolt, even while Sunglasses is tapped", () => {
+        const glasses = permanent("Sunglasses of Urza");
+        glasses.tapped = true;
+        const plains = permanent("Plains");
+        permanent("Plains", opponent);
+        const bolt = inHand("Lightning Bolt");
+        expect(playerActionManager.canPayForSpell(inHand("Lightning Bolt", opponent), opponent)).toBe(false);
+        new PlayerActions.PlayCard(bolt).perform(player);
+        game.pendingTargeter.onTargeted([opponent]);
+        expect(plains.tapped).toBe(true);
+        expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+        passPriorityRound();
+        expect(opponent.life).toBe(17);
+        moveTestCard(glasses, player.graveyard);
+        player.manaPool[ManaColour.W] = 1;
+        expect(playerActionManager.canPayForSpell(inHand("Lightning Bolt"), player)).toBe(false);
+    });
+
+    test.each([["Pay {W}", ManaColour.R], ["Pay {R}", ManaColour.W]] as const)(
+        "Dragon Whelp offers both colours and debits the selected one (%s)", (label, left) => {
+            permanent("Sunglasses of Urza");
+            const whelp = permanent("Dragon Whelp");
+            player.manaPool[ManaColour.W] = player.manaPool[ManaColour.R] = 1;
+            activate(whelp, 1);
+            const choice = game.pendingOptionChoice;
+            expect(choice.options.toSorted()).toEqual(["Pay {R}", "Pay {W}"]);
+            choice.submit(player, choice.options.indexOf(label));
+            expect(player.manaPool[left]).toBe(1);
+            expect(player.manaPool.reduce((sum, n) => sum + n)).toBe(1);
+            passPriorityRound();
+            expect(whelp.getPowerToughness().power).toBe(3);
+        });
+
+    test("changing either colour word changes the displayed permission and the payment", () => {
+        const glasses = permanent("Sunglasses of Urza");
+        gameEventManager.effects.layers.register({ select: () => [glasses], changes: [
+            replaceRulesWord({ kind: WordKind.Colour, from: "W", to: "G" }),
+            replaceRulesWord({ kind: WordKind.Colour, from: "R", to: "U" }),
+        ] });
+        expect(glasses.abilities[0].getRulesText()).toBe("You may spend green mana as though it were blue mana.");
+        player.manaPool[ManaColour.W] = 1;
+        expect(playerActionManager.canPayForSpell(inHand("Lightning Bolt"), player)).toBe(false);
+        const merfolk = inHand("Merfolk of the Pearl Trident");
+        expect(playerActionManager.canPayForSpell(merfolk, player)).toBe(false);
+        player.manaPool[ManaColour.G] = 1;
+        new PlayerActions.PlayCard(merfolk).perform(player);
+        expect(player.manaPool).toEqual([1, 0, 0, 0, 0, 0]);
+    });
+
+    test("Illusionary Mask records the actual colour spent on X", () => {
+        permanent("Sunglasses of Urza");
+        const mask = permanent("Illusionary Mask");
+        const goblins = inHand("Mons's Goblin Raiders");
+        player.manaPool[ManaColour.W] = 1;
+        activate(mask);
+        game.pendingXChoice.submit(player, 1);
+        const choice = game.pendingManaSpendChoice;
+        expect(choice.canPay([0, 0, 0, 1, 0, 0])).toBe(false);
+        choice.submit(player, [1, 0, 0, 0, 0, 0]);
+        expect(player.manaPool[ManaColour.W]).toBe(0);
+        passPriorityRound();
+        expect(game.pendingResolutionChoice.options).toContain(goblins);
+    });
+});

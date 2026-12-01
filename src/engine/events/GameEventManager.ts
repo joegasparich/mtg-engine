@@ -44,6 +44,7 @@ export enum GameEventType {
     DeclareBlocker,
     CheckBlockLimit,
     CheckManaCost,
+    CheckManaSpending,
     CheckTappedMana,
     CheckRequiredBlock,
     CheckRequiredAttack,
