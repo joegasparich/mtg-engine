@@ -5,7 +5,7 @@ import { CardFont,cardFont } from "./cardFonts";
 const backgrounds: Record<string, string> = {
     W: "#f8f1cf", U: "#a9d8eb", B: "#b5aaa3", R: "#eba68c", G: "#9bc4a8", Q: "#302e2c",
 };
-const symbolNames: Record<string, string> = { W: "White mana", U: "Blue mana", B: "Black mana", R: "Red mana",
+export const symbolNames: Record<string, string> = { W: "White mana", U: "Blue mana", B: "Black mana", R: "Red mana",
     G: "Green mana", C: "Colorless mana", T: "Tap", Q: "Untap" };
 const paths = new Map<string, Path2D>();
 

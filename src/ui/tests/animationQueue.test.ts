@@ -29,3 +29,24 @@ test.each([true, false])("reduced motion or opening a choice finishes all cues e
     expect(seen).toEqual(["flip", "leave"]);
     expect(queue.busy).toBe(false);
 });
+
+test("an intervening animation separates matching groups, including while earlier playback is running", () => {
+    const queue = new AnimationQueue(() => false);
+    const payment = Symbol();
+    const order: string[] = [];
+    const cue = (name: string) => ({ duration: 100, start: () => {
+        order.push(name);
+        return () => {};
+    } });
+    queue.enqueue(cue("cast"));
+    queue.enqueueTogether(payment, cue("land 1"));
+    queue.enqueueTogether(payment, cue("land 2"));
+    queue.enqueue(cue("reveal"));
+    queue.enqueueTogether(payment, cue("land 3"));
+    queue.advance(100);
+    expect(order).toEqual(["cast", "land 1", "land 2"]);
+    queue.advance(100);
+    expect(order.at(-1)).toBe("reveal");
+    queue.finish();
+    expect(order.at(-1)).toBe("land 3");
+});

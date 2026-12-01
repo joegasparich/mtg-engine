@@ -2,6 +2,7 @@ import { createDelayedAbility } from "@engine/abilities/createDelayedAbility";
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { GameEvent_GoToStep,GameEvent_TapCard } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { TriggeredStackAbility } from "@engine/GameObject";
 import { StepIndex } from "@engine/Step";
@@ -44,6 +45,9 @@ test.each([false, true])("a delayed trigger captures named values and chooses it
     else
         passPriorityRound();
     expect(opponent.life).toBe(countered ? 20 : 23);
+    expect(game.observe(opponent).recentPublicActions).toContainEqual(expect.objectContaining({
+        type: GameRecordType.TriggerTargetsChosen, player: player.id, targets: [expect.objectContaining({ id: opponent.id })],
+    }));
 
     // Reach the same player's next end step; removing the trigger does not arm it again.
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
@@ -51,6 +55,7 @@ test.each([false, true])("a delayed trigger captures named values and chooses it
     expect(game.currentTurnPlayer()).toBe(player);
     expect(game.pendingTargeter).toBeNull();
     expect(game.stack.objects).toHaveLength(0);
+    expect(game.observe(opponent).recentPublicActions).toEqual([]);
 });
 
 test("a spell countered before resolution never creates its delayed ability", () => {

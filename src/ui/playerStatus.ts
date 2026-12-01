@@ -3,7 +3,8 @@ import type Player from "@engine/Player";
 
 export function playerStatusText(player: Player) {
     const counts = Array.from(player.counters, ([kind, count]) => `${count} × ${kind}`);
-    return [`Player ${player.id} · ${player.life} life`, ...counts].join(" · ");
+    const name = player.id === 0 ? "You" : "OpenAI";
+    return [`${name} · ${player.life} life`, ...counts].join(" · ");
 }
 
 export function createPlayerStatusLabel(player: Player, schedule = (apply: () => void) => apply()) {

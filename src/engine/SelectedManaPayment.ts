@@ -36,6 +36,13 @@ type Funds = { pool: ManaAmount; produced: ManaAmount };
 
 const empty = (): ManaAmount => [0, 0, 0, 0, 0, 0];
 
+function poolAfterActivations(initial: ManaAmount, activations: readonly ManaActivation[]) {
+    const pool: ManaAmount = [...initial];
+    for (const { spend, adds } of activations)
+        pool.forEach((n, i) => { pool[i] = n - spend[i] + adds[i]; });
+    return pool;
+}
+
 function afterActivation(funds: Funds, source: Source, spend: ManaAmount): Funds {
     const pool = empty();
     const produced = empty();
@@ -113,6 +120,15 @@ export class ManaPaymentSelection {
 
     private get automatic() { return this.mode === ManaSelectionMode.Automatic; }
 
+    describeAutoPayMana() {
+        const { total } = manaBounds(this.initial.pool, this.sources);
+        const sources = Array.from(Map.groupBy(this.sources, source => source.permanent), ([permanent, plans]) => ({
+            id: permanent.id, name: permanent.displayName,
+            tapOutputs: [...new Set(plans.map(plan => ManaUtility.formatAmount(plan.adds)))],
+        }));
+        return { total, floating: ManaUtility.formatAmount(this.initial.pool) || "{0}", sources };
+    }
+
     static forInstruction(player: Player, instruction: PlayInstruction, reserved?: CardObject) {
         return new ManaPaymentSelection(player, instruction.allowManaSource, reserved,
             instruction.mustSpendProducedMana ? ManaSelectionMode.SpendProduced : ManaSelectionMode.Unrestricted);
@@ -181,6 +197,24 @@ export class ManaPaymentSelection {
         }
         // Automatic sources have no activation cost beyond tapping, so they can tap in preference order.
         return best.sort((a, b) => (this.tapWeights.get(a.permanent) ?? 0) - (this.tapWeights.get(b.permanent) ?? 0));
+    }
+
+    // Forecast one automatic payment on the current board without activating any source.
+    previewAutoPayment(cost: Readonly<ManaCost>) {
+        if (!this.automatic) return;
+        const activations = this.findActivations(cost);
+        if (!activations) return;
+        const floating = poolAfterActivations(this.initial.pool, activations);
+        const spend = this.spending.automaticPayment(cost, floating);
+        if (!spend) return;
+        spend.forEach((n, i) => { floating[i] -= n; });
+        const tapped = new Set(activations.map(a => a.permanent));
+        const remaining = this.sources.filter(source => !tapped.has(source.permanent));
+        return {
+            floating, tapped: Array.from(tapped, permanent => permanent.id), remaining: manaBounds(floating, remaining),
+            canFund: (responseCost: Readonly<ManaCost>, pool: ManaAmount) =>
+                !!this.planFrom(responseCost, { pool, produced: empty() }, remaining, new Set()),
+        };
     }
 
     private planFrom(cost: Readonly<ManaCost>, funds: Funds, sources: Source[], misses: Set<string>, budget = Infinity): ManaActivation[] | undefined {
@@ -256,9 +290,7 @@ export class ManaPaymentSelection {
         if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(initial.pool, this.sources).byType)) {
             const activations = this.findActivations(cost, initial);
             if (!activations) return;
-            const pool: ManaAmount = [...initial.pool];
-            for (const { spend, adds } of activations)
-                pool.forEach((n, i) => { pool[i] = n - spend[i] + adds[i]; });
+            const pool = poolAfterActivations(initial.pool, activations);
             const spend = this.spending.automaticPayment(cost, pool);
             if (spend) finish({ activations, spend });
             return;

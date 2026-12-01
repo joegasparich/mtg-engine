@@ -16,7 +16,7 @@ import { spellModeText } from "~/rulesWords";
 export class PlayerAction_PlayCard extends PlayerAction {
     private mayDeclineManaAbilities = false;
 
-    constructor(card: CardObject, private readonly instruction?: PlayInstruction) { super(card); }
+    constructor(card: CardObject, private readonly instruction?: PlayInstruction) { super(card, card.def.priorityPhases); }
 
     label() {
         return `Play ${this.object.name}`;

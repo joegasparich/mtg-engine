@@ -1,11 +1,14 @@
 import { ManaUtility } from "@engine/mana";
 import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
+import { cardImage } from "./cardImage";
+import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { game } from "@engine/Game";
 import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { type CardObject,Permanent } from "@engine/GameObject";
+import { ZoneKind } from "@engine/Zone";
 import { UICardSelection } from "@ui/UICardSelection";
 import type UIRoot from "@ui/UIRoot";
 type Choice = Extract<PlayerDecision, { choiceKind: ResolutionChoiceKind }>;
@@ -19,7 +22,6 @@ export class UIResolutionChoice {
     private readonly orbThrow?: UIChaosOrbThrow;
     private firstInput?: HTMLInputElement;
 
-    get player() { return this.choice.player; }
 
     labelFor(card: CardObject) {
         if (this.choice.kind === DecisionKind.Cards) return this.choice.options[this.board.options.indexOf(card)]?.label;
@@ -32,6 +34,7 @@ export class UIResolutionChoice {
         this.panel.className = "card-selection-panel resolution-choice-panel";
         this.panel.setAttribute("aria-labelledby", heading.id);
         this.panel.append(heading);
+        dragDecisionPanel(this.panel, heading);
 
         if (choice.kind === DecisionKind.Cards && board?.presentation === CardChoicePresentation.ChaosOrbThrow) {
             this.orbThrow = new UIChaosOrbThrow(root, board.source, choice.prompt, this.panel,
@@ -108,12 +111,7 @@ export class UIResolutionChoice {
         this.panel.append(prompt);
 
         if (choice.presentation === CardChoicePresentation.Look) {
-            const list = document.createElement("ul");
-            for (const card of choice.options) {
-                const item = document.createElement("li");
-                item.textContent = card.label;
-                list.append(item);
-            }
+            const list = this.cardOptionsList(choice);
             if (!choice.options.length) prompt.textContent += " is empty.";
             this.confirm.textContent = "Done";
             this.confirm.addEventListener("click", () => this.submit([]));
@@ -137,19 +135,8 @@ export class UIResolutionChoice {
             this.cardSelection.setCards(board.options);
             if (choice.presentation === CardChoicePresentation.SingleCardOnBoard) return;
 
-            const list = this.optionsList = document.createElement("ul");
-            list.className = "resolution-card-options";
-            for (const [index, entry] of choice.options.entries()) {
-                const item = document.createElement("li");
-                const option = document.createElement("button");
-                const player = entry.card?.controller ?? entry.owner;
-                const tapped = entry.card?.tapped ? ", tapped" : "";
-                option.textContent = `${entry.label} · Player ${player}, ${entry.zone ?? "left its zone"}${tapped}`;
-                option.addEventListener("click", () => this.submit([index]));
-                item.append(option);
-                list.append(item);
-            }
-            this.panel.append(list);
+            this.optionsList = this.cardOptionsList(choice, index => this.submit([index]));
+            this.panel.append(this.optionsList);
             return;
         }
 
@@ -175,6 +162,34 @@ export class UIResolutionChoice {
         this.confirm.addEventListener("click", () => this.selectCards(this.cardSelection.selection));
         this.panel.append(this.confirm);
         this.update();
+    }
+
+    private cardOptionsList(choice: Extract<Choice, { kind: DecisionKind.Cards }>, select?: (index: number) => void) {
+        const list = document.createElement("ul");
+        const library = choice.options.length > 0 && this.board?.lookAtOptions
+            && choice.options.every(entry => entry.zone === ZoneKind.Library && entry.card);
+        if (library) {
+            this.panel.classList.add("library-choice-panel");
+            list.className = "card-pile-grid";
+        } else if (select) list.className = "resolution-card-options";
+
+        choice.options.forEach((entry, index) => {
+            const item = document.createElement("li");
+            const content = select ? document.createElement("button") : item;
+            if (library) {
+                content.append(cardImage(this.board.options[index]), entry.label);
+            } else if (select) {
+                const player = entry.card?.controller ?? entry.owner;
+                const tapped = entry.card?.tapped ? ", tapped" : "";
+                content.textContent = `${entry.label} · Player ${player}, ${entry.zone ?? "left its zone"}${tapped}`;
+            } else content.textContent = entry.label;
+            if (select) {
+                content.addEventListener("click", () => select(index));
+                item.append(content);
+            }
+            list.append(item);
+        });
+        return list;
     }
 
     private addNumberForm(choice: Extract<Choice, { kind: DecisionKind.Number }>) {

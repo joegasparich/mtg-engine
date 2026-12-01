@@ -1,4 +1,4 @@
-import type { CardObject,Permanent,Spell } from "@engine/GameObject";
+import type { CardObject,Permanent,Spell,TriggeredStackAbility } from "@engine/GameObject";
 import type { CounterHolder,CounterKind } from "@engine/Counters";
 import type { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import type Player from "@engine/Player";
@@ -10,6 +10,7 @@ import type { GameEvent } from "./GameEventManager";
 import type { CardState } from "@engine/CardState";
 import type { Ability } from "@engine/abilities/Ability";
 import type { ManaAmount } from "@engine/mana";
+import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 
 export enum GameRecordType {
@@ -17,6 +18,7 @@ export enum GameRecordType {
     SpellCast = "SpellCast",
     TurnStarted = "TurnStarted",
     AbilityActivated = "AbilityActivated",
+    TriggerTargetsChosen = "TriggerTargetsChosen",
     Attacks = "Attacks",
     BecomesBlockedBy = "BecomesBlockedBy",
     TappedForMana = "TappedForMana",
@@ -49,6 +51,8 @@ interface AbilityActivated {
     readonly type: GameRecordType.AbilityActivated;
     readonly player: Player;
     readonly ability: Ability;
+    readonly sourceName: string;
+    readonly targets: readonly ActionTarget[];
 }
 
 export interface DamageDealt {
@@ -142,6 +146,7 @@ type CountersChanged = CounterChange & (
 );
 
 export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
+    | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
     | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);

@@ -1,11 +1,14 @@
 import { Container,Point,RenderLayer } from "pixi.js";
+import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
+import { GameEvent_UntapForTurn } from "@engine/events/GameEvent_UntapForTurn";
 import { makeAbility } from "@engine/abilities";
 import Game,{ game } from "@engine/Game";
 import { type CardObject } from "@engine/GameObject";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
-import { DamageKind,GameEvent_DealDamage,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import { DamageKind,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import type { ZoneChanged } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
-import { addTestCard,GRIZZLY_BEARS,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
 import UICard from "@ui/UICard";
 import { uiRoot } from "@ui/UIRoot";
@@ -53,6 +56,47 @@ function boardFixture() {
 }
 afterEach(() => vi.restoreAllMocks());
 
+test("opening hands animate one card per player per round, then later draws play in order", () => {
+    Game.init();
+    const deck = Array<number>(10).fill(FOREST);
+    const players = [game.addPlayer(deck), game.addPlayer(deck)];
+    const queue = new AnimationQueue(() => false);
+    const started: CardObject[] = [];
+    const captured: CardObject[] = [];
+    Object.assign(uiRoot, {
+        animations: queue,
+        zoneAnimation: ({ newObject }: ZoneChanged) => {
+            captured.push(newObject);
+            return { duration: 110, start: () => {
+                started.push(newObject);
+                return () => {};
+            } };
+        },
+    });
+    const board = new BoardAnimations(uiRoot);
+    gameEventManager.records.onBatch(records => board.batch(records));
+    game.startGame({ allowAutoSkip: false });
+    const hands = players.map(player => player.hand.objects.slice());
+    expect(hands.map(hand => hand.length)).toEqual([7, 7]);
+    expect(captured).toEqual(hands.flat());
+
+    // A normal draw for each player arrives while opening-hand playback is still pending.
+    for (const player of players) gameEventManager.addEvent(new GameEvent_DrawCards(player, 1));
+    const expected: CardObject[] = [];
+    for (let i = 0; i < 7; i++) {
+        queue.advance(i === 0 ? 0 : 110);
+        expected.push(hands[0][i], hands[1][i]);
+        expect(started).toEqual(expected);
+    }
+    for (const player of players) {
+        queue.advance(110);
+        expected.push(player.hand.objects[7]);
+        expect(started).toEqual(expected);
+    }
+    queue.advance(110);
+    expect(queue.busy).toBe(false);
+});
+
 test("a face-down permanent visibly reveals, taps, takes damage and leaves in order even when it is already dead", async () => {
     const { creature, source, queue, mount, leave, board } = boardFixture();
     creature.faceDown = true;
@@ -99,7 +143,7 @@ test("simultaneous noncombat hits fly together to the final recipients and a pre
     expect(board.layer.children).toHaveLength(2);
     expect(showPlayerImpact).not.toHaveBeenCalled();
     queue.advance(280);
-    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "Player 1 · 19 life");
+    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "OpenAI · 19 life");
     expect(board.layer.children.map(ring => ring.x).sort((a, b) => a - b)).toEqual([110, 400]);
     queue.finish();
     expect(board.layer.children).toHaveLength(0);
@@ -176,4 +220,26 @@ test("each blocker advances toward its attacker in the same declaration batch", 
     queue.finish();
     expect(sourceView.animationOffset.x).toBeCloseTo(0);
     expect(otherView.animationOffset.x).toBeCloseTo(0);
+});
+
+test("casting with two Forests animates both mana taps and source highlights together, then untaps both together", () => {
+    const { owner, mount, board, queue } = boardFixture();
+    const lands = [0, 1].map(() => addTestCard(cardData[FOREST], owner, owner.battlefield));
+    const views = lands.map((land, index) => mount(land, 100 * index));
+    const bears = addTestCard(cardData[GRIZZLY_BEARS], owner, owner.hand);
+    const stop = gameEventManager.effects.onApplied(source => board.source(source));
+    try {
+        new PlayerAction_PlayCard(bears).perform(owner);
+        expect(game.stack.objects[0]).toMatchObject({ card: bears.card });
+        queue.advance(95);
+        expect(views.map(view => view.angle)).toEqual([45, 45]);
+        expect(board.layer.children).toHaveLength(2);
+        queue.advance(145);
+        expect(queue.busy).toBe(false);
+        gameEventManager.addEvent(new GameEvent_UntapForTurn(owner));
+        queue.advance(95);
+        expect(views.map(view => view.angle)).toEqual([45, 45]);
+        queue.advance(95);
+        expect(views.map(view => view.angle)).toEqual([0, 0]);
+    } finally { stop(); }
 });

@@ -78,8 +78,8 @@ export namespace ManaUtility {
     }
 
     const symbols = ["W", "U", "B", "R", "G", "C"];
-    export function formatAmount(mana: ManaAmount) {
-        return mana.map((amount, colour) => amount > 10 ? `${amount}×{${symbols[colour]}}` : `{${symbols[colour]}}`.repeat(amount)).join("");
+    export function formatAmount(mana: Readonly<ManaAmount>, { repeatLimit = 10 } = {}) {
+        return mana.map((amount, colour) => amount > repeatLimit ? `${amount}×{${symbols[colour]}}` : `{${symbols[colour]}}`.repeat(amount)).join("");
     }
 
     export function asGeneric(mana: Readonly<ManaAmount>): number {

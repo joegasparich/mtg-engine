@@ -1,8 +1,10 @@
 import type Game from "@engine/Game";
 import { ActionKind,DecisionKind,type DecisionAnswer,type PlayerDecision } from "@engine/PlayerDecision";
 import { SubjectKind } from "@engine/PlayerObservation";
+import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
 import { CardChoicePresentation } from "@engine/events/GameEvent_ResolutionChoice";
+import { manaInformation } from "./spellPaymentPreviews";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
 
@@ -36,14 +38,36 @@ function targetLabel(option: { kind: SubjectKind; id: number; label: string }, v
     return `${side}${option.label} (${object.zone} #${option.id}${stats}${damage})`;
 }
 
-function instructions(decision: PlayerDecision, objects: Map<number, VisibleObject>) {
-    const goal = `You are Player ${decision.chooser}. Choose the play most likely to win from your side of the board.`;
+function phaseGuidance(view: Observation): string {
+    const phase = Step.phaseIndex(view.step);
+    const ownTurn = view.turnPlayer === view.viewer;
+    if (phase === PhaseIndex.Combat) {
+        let advice = "Assess whether combat favors your side. Use the current attackers and blockers, legal blocks, keywords and available tricks to estimate damage to each player, which creatures survive, and the risk of a lethal counterattack.";
+        if (!ownTurn && view.step === StepIndex.DeclareBlockers)
+            advice += "If possible configure blocks so that your blockers survive. Consider whether it's worth losing your blocker. Ensure you are blocking lethal damage";
+        return advice;
+    }
+    if (phase !== PhaseIndex.Main && phase !== PhaseIndex.SecondMain) return "";
+    const advice = ownTurn
+        ? "Consider which instant-speed spells or abilities you want available on the opponent's turn and how much mana of each color to leave untapped."
+        : "Consider which instant-speed responses you may still need this turn and reserve the mana and colors to pay for them.";
+    if (phase === PhaseIndex.SecondMain) return ownTurn
+        ? `${advice} This is your last main phase. Weigh holding mana against developing your board now, especially if your hand has no worthwhile response.` : advice;
+    const timing = ownTurn
+        ? "Before casting, weigh the benefit of acting before combat against waiting until your second main phase. Waiting can conceal information and let combat results inform your play."
+        : "Consider whether responding before the opponent attacks improves combat for you or whether the play can wait until their second main phase.";
+    return `${timing} ${advice}`;
+}
+
+function instructions(decision: PlayerDecision, view: Observation, objects: Map<number, VisibleObject>) {
+    const goal = [`You are Player ${decision.chooser}. Choose the play most likely to win from your side of the board.`, phaseGuidance(view)].filter(Boolean).join(" ");
     if (decision.kind === DecisionKind.Actions)
         return [
             goal,
             "Compare acting now with passing and keeping your resources. Pass priority when waiting is as good or better.",
             "Develop your mana and board, look for lethal damage, and save removal and combat tricks for a worthwhile exchange.",
             "Before casting a targeted spell, identify its target and what the spell achieves.",
+            "availableMana.total includes floating mana and usable mana sources with triggered bonuses. Each source can tap for one of its listed outputs. Payment previews estimate ordinary auto-pay before resolution at X=0 and the minimum target count. Each listed instant is individually affordable by mana, subject to targets and other costs. Independent color maxima can share a source.",
             "Auto-pay taps lands when you choose a spell or ability. If you have no immediate use for mana, prefer passing with lands untapped. This keeps your opponent guessing about instant-speed responses. Float mana manually when doing so has a concrete benefit.",
             "Confirm combat once satisfied with your attackers or blockers.",
         ].join(" ");
@@ -125,6 +149,7 @@ function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate>
 function buildRequest(game: Game, decision: PlayerDecision, entries: DecisionCandidate[], custom: boolean) {
     const observation = game.observe(decision.chooser);
     const objects = visibleObjects(observation);
+    const mana = manaInformation(game, decision);
     const targets = !custom && decision.kind === DecisionKind.Targets
         ? decision.options.map(option => targetLabel(option, observation, objects)) : undefined;
     const choices = entries.map(({ label, answer }, index) => {
@@ -136,8 +161,12 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: DecisionCan
             if (option.source !== undefined) {
                 const source = objects.get(option.source);
                 if (source && option.kind === ActionKind.Activate) label = `${source.name}: ${label}`;
-                if (source && option.kind === ActionKind.Play && Array.isArray(source.rules))
-                    description = source.rules.join(" ") || undefined;
+                if (source && option.kind === ActionKind.Play && Array.isArray(source.rules)) {
+                    const preview = mana.spellPaymentPreviews?.find(p => p.spell.id === source.id);
+                    const payment = preview?.totalManaLeft === undefined ? undefined
+                        : `Auto-pay can fund this cast now and leave an estimated ${preview.totalManaLeft} mana available.`;
+                    description = [...source.rules, payment].filter(Boolean).join(" ") || undefined;
+                }
                 label += ` (#${option.source})`;
             }
         } else if (targets && Array.isArray(answer)) {
@@ -149,9 +178,9 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: DecisionCan
     return {
         model: "gpt-6-luna",
         input: [{ role: "user" as const, content: [{ type: "input_json" as const, data: {
-            observation, decision, candidates: custom ? entries : undefined,
+            observation, decision, ...mana, candidates: custom ? entries : undefined,
         } }] }],
-        questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: instructions(decision, objects), choices }],
+        questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: instructions(decision, observation, objects), choices }],
     };
 }
 
@@ -177,14 +206,17 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
     const request = entries.length === 1 ? null : buildRequest(game, decision, entries, candidates !== undefined);
     const question = request?.questions[0];
     const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i].answer]));
+    const answerForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown }[] }) => {
+        if (!question || !Array.isArray(response?.answers)) return undefined;
+        const matches = response.answers.filter(item => item?.type === "choice" && item.name === question.name);
+        if (matches.length === 1 && typeof matches[0].choice === "string") return answers.get(matches[0].choice);
+    };
     return {
-        request,
+        request, answerForResponse, onlyAnswer: entries.length === 1 ? entries[0].answer : undefined,
         submitOnlyChoice: () => entries.length === 1 && game.submitDecision(seat, decision.id, entries[0].answer),
-        submitResponse: (response: { answers?: readonly { type: string; name?: string; choice?: unknown }[] }) => {
-            if (!request || !Array.isArray(response?.answers)) return false;
-            const matches = response.answers.filter(item => item?.type === "choice" && item.name === question.name);
-            if (matches.length !== 1 || typeof matches[0].choice !== "string" || !answers.has(matches[0].choice)) return false;
-            return game.submitDecision(seat, decision.id, answers.get(matches[0].choice));
+        submitResponse: (response: Parameters<typeof answerForResponse>[0]) => {
+            const answer = answerForResponse(response);
+            return answer !== undefined && game.submitDecision(seat, decision.id, answer);
         },
     };
 }

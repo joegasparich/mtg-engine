@@ -2,11 +2,13 @@ import * as PIXI from "pixi.js";
 
 import Player from "@engine/Player";
 import { UIBattlefield } from "@ui/UIBattlefield";
+import { CARD_HEIGHT } from "@ui/UICard";
 import { UIHand } from "@ui/UIHand";
 
 export class UIPlayer extends PIXI.Container {
     player: Player;
 
+    readonly handArea = new PIXI.Container();
     hand: UIHand;
     battlefield: UIBattlefield;
 
@@ -17,11 +19,12 @@ export class UIPlayer extends PIXI.Container {
         this.position = position;
         this.angle = rotation;
 
-        this.hand = new UIHand(player.hand);
         this.battlefield = new UIBattlefield(player.battlefield);
+        this.hand = new UIHand(player.hand, halfWidth =>
+            this.battlefield.updatePositions(CARD_HEIGHT + 30 - this.handArea.y, halfWidth));
 
         this.addChild(this.battlefield);
-        this.addChild(this.hand);
-        this.hand.position = new PIXI.Point(0, 0);
+        this.handArea.addChild(this.hand);
+        this.addChild(this.handArea);
     }
 }

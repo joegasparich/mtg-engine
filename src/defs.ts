@@ -1,8 +1,12 @@
 import { ManaColour,type ManaCost,ManaUtility } from "@engine/mana";
 import type { GrammarKey } from "@engine/abilities";
 import type { NumericComparison } from "@engine/abilities/NumericComparison";
+import type { PhaseIndex } from "@engine/Step";
 
 type ClassName = string;
+
+// Omitted tags never request a Smart priority stop.
+export type PriorityPhases = "All" | readonly (keyof typeof PhaseIndex)[];
 
 type ArtBounds = { x: number; y: number; width: number; height: number };
 
@@ -12,6 +16,7 @@ export interface CardDef {
     artCrop?: { regular: ArtBounds; token?: ArtBounds },
     artist: string,
     flavorText?: string,
+    aiTips?: readonly string[],
     powerToughnessText?: string,
     types: readonly CardType[],
     subtypes?: string[],
@@ -21,6 +26,7 @@ export interface CardDef {
     power: number,
     toughness: number,
     abilities: AbilityDef[],
+    priorityPhases?: PriorityPhases,
     spellModes?: readonly SpellModeDef[],
 }
 
@@ -96,6 +102,7 @@ export enum AbilityActivator {
 export type AbilityDef = {
     initialSlate?: Readonly<Record<string, readonly unknown[]>>;
     rulesText?: string;
+    priorityPhases?: PriorityPhases;
     activateString?: string;
     activator?: AbilityActivator;
     keyword?: Keyword;

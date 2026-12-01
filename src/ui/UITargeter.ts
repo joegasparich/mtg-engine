@@ -8,7 +8,8 @@ import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { autobind } from "@utility/typeUtility";
-import { drawArrow } from "./drawUtility";
+import { drawArrow,targetingArrowStyle } from "./drawUtility";
+import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import UICard,{ CARD_WIDTH } from "./UICard";
 import { UICardSelection } from "./UICardSelection";
 import uiEventManager,{ UIEvent_CardClicked,UIEventType } from "./UIEventManager";
@@ -88,10 +89,8 @@ export class UITargeter {
             }
             // An inherited target may already have left its zone.
             if (!tip) { arrow.clear(); return; }
-            drawArrow(arrow, this.source.getGlobalPosition(), tip, {
-                color: 0xff0000, lineWidth: 5, arrowheadLength: 25, arrowheadAngle: Math.PI / 6,
-                alpha: !target && this.selectedArrows.size > 0 ? 0.4 : 0.8,
-            });
+            const style = !target && this.selectedArrows.size > 0 ? { ...targetingArrowStyle, alpha: 0.4 } : targetingArrowStyle;
+            drawArrow(arrow, this.source.getGlobalPosition(), tip, style);
         };
         return arrow;
     }
@@ -164,6 +163,7 @@ export class UITargeter {
         const heading = document.createElement("h2");
         heading.textContent = count === 1 ? `Choose a target for ${source.displayName}` : `${source.displayName} · Target ${chosen.length + 1} of ${count}`;
         this.controls.replaceChildren(heading);
+        dragDecisionPanel(this.controls, heading);
         const button = (label: string, click: () => void, disabled = false) => {
             const control = document.createElement("button");
             control.textContent = label;

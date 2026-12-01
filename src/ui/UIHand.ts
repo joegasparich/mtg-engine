@@ -10,7 +10,7 @@ const MAX_CARD_SPACING = 64;
 const MAX_FAN_ANGLE = 0.20; // Radians from the center of the hand to either end.
 
 export class UIHand extends UIZone {
-    constructor(hand: Hand) {
+    constructor(hand: Hand, private readonly onLayout: (halfWidth: number) => void) {
         super(hand);
     }
 
@@ -36,6 +36,9 @@ export class UIHand extends UIZone {
         const edgeDrop = FAN_RADIUS * (1 - Math.cos(halfAngle));
         const edgeHalfHeight = (CARD_HEIGHT * Math.cos(halfAngle) + CARD_WIDTH * Math.sin(halfAngle)) / 2;
         const centerY = -Math.max(CARD_HEIGHT / 2 + 24, edgeDrop + edgeHalfHeight + 8);
+
+        const edgeHalfWidth = (CARD_WIDTH * Math.cos(halfAngle) + CARD_HEIGHT * Math.sin(halfAngle)) / 2;
+        this.onLayout(FAN_RADIUS * Math.sin(halfAngle) + edgeHalfWidth);
 
         this.children.forEach((view, index) => {
             const angle = halfCount > 0 ? (index - halfCount) / halfCount * halfAngle : 0;

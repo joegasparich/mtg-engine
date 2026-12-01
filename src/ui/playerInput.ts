@@ -1,6 +1,7 @@
 import gameEventManager from "@engine/events/GameEventManager";
 import type Player from "@engine/Player";
 import Game,{ game } from "@engine/Game";
+import { CombatManager } from "@engine/CombatManager";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 
 const humanPlayers = new WeakMap<Game, Player>();
@@ -45,4 +46,32 @@ export function actionMenu() {
 export function advanceGame() {
     actionMenu()?.options.find(option => option.kind === ActionKind.Pass || option.kind === ActionKind.Advance
         || option.kind === ActionKind.Confirm)?.select();
+}
+
+let endingTurn: { player: Player; turnNumber: number } | undefined;
+
+export function canRequestEndTurn() {
+    return humanHasDecision() && game.decisionPlayer === game.currentTurnPlayer()
+        && !game.hasPendingPlayerInput
+        && !CombatManager.declaredAnyAttackers && CombatManager.attackingCreatures.size === 0
+        && CombatManager.blockingCreatures.size === 0
+        && (!game.declarationPlayer || actionMenu()?.options.some(option => option.kind === ActionKind.Confirm));
+}
+
+export function requestEndTurn() {
+    if (!canRequestEndTurn()) return;
+    endingTurn = { player: game.currentTurnPlayer(), turnNumber: game.turnNumber };
+    advanceGame();
+}
+
+export function continueEndTurn() {
+    if (!endingTurn) return;
+    if (game.isOver || game.turnNumber !== endingTurn.turnNumber || game.currentTurnPlayer() !== endingTurn.player) {
+        endingTurn = undefined;
+        return;
+    }
+    if (game.decisionPlayer !== endingTurn.player || game.hasPendingPlayerInput) return;
+    // Leave an attack declaration the player has started editing for them to confirm.
+    if (game.declarationPlayer && actionMenu()?.options.some(option => option.kind === ActionKind.Withdraw)) return;
+    advanceGame();
 }

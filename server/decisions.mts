@@ -1,9 +1,11 @@
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
+import { latestGameWriter } from "./latestGame.mjs";
 
 // The playtest server owns the credential. Only a local browser can use this relay.
-export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch): Connect.NextHandleFunction {
+export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch, writeLog?: ReturnType<typeof latestGameWriter>): Connect.NextHandleFunction {
     return async (req, res, next) => {
-        if (req.url?.split("?")[0] !== "/api/decisions") return next();
+        const route = req.url?.split("?")[0];
+        if (route !== "/api/decisions" && !(route === "/api/game-log" && writeLog)) return next();
         const reply = (status: number, data: unknown) => {
             res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
             res.end(JSON.stringify(data));
@@ -19,21 +21,27 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         if (req.headers["content-type"]?.split(";")[0] !== "application/json")
             return reply(415, { error: "Expected a JSON decision request." });
 
-        const key = getKey();
-        if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
         let request;
         try {
             const chunks: Buffer[] = [];
             let length = 0;
             for await (const chunk of req) {
                 length += chunk.length;
-                if (length > 2_000_000) return reply(413, { error: "Decision payload is too large." });
+                if (length > (route === "/api/game-log" ? 4_000_000 : 2_000_000)) return reply(413, { error: "Payload is too large." });
                 chunks.push(chunk);
             }
             request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         } catch {
             return reply(400, { error: "Invalid decision payload." });
         }
+        if (route === "/api/game-log") {
+            try {
+                const status = writeLog(request);
+                return reply(status, { saved: status === 200 });
+            } catch { return reply(500, { error: "Could not write the latest game log." }); }
+        }
+        const key = getKey();
+        if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
         if (request?.model !== "gpt-6-luna" || !Array.isArray(request.input) || request.questions?.length !== 1
             || request.questions[0]?.type !== "choice")
             return reply(400, { error: "Expected one fixed-choice game decision." });
@@ -58,12 +66,17 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
 
 export function decisionsPlugin(): Plugin {
     let config: ResolvedConfig;
-    const middleware = decisionsMiddleware(() =>
-        process.env.OPENAI_API_KEY || loadEnv(config.mode, config.envDir || config.root, "OPENAI_API_KEY").OPENAI_API_KEY);
+    const middleware = () => decisionsMiddleware(() =>
+        process.env.OPENAI_API_KEY || loadEnv(config.mode, config.envDir || config.root, "OPENAI_API_KEY").OPENAI_API_KEY,
+        fetch, latestGameWriter(config.root));
     return {
         name: "mtg-decisions",
-        configResolved(resolved) { config = resolved; },
-        configureServer(server) { server.middlewares.use(middleware); },
-        configurePreviewServer(server) { server.middlewares.use(middleware); },
+        config: () => ({ server: { watch: { ignored: ["**/logs/latest-game.jsonl*"] } } }),
+        configResolved(resolved) {
+            config = resolved;
+            config.server.fs.deny.push("**/logs/latest-game.jsonl*");
+        },
+        configureServer(server) { server.middlewares.use(middleware()); },
+        configurePreviewServer(server) { server.middlewares.use(middleware()); },
     };
 }

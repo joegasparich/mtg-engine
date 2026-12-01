@@ -5,7 +5,7 @@ import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
 import { StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
-import Player from "@engine/Player";
+import Player,{ AutoPassMode } from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,BASIC_DECK,FOREST,GRIZZLY_BEARS,MONS_GOBLIN_RAIDERS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { ZoneKind } from "@engine/Zone";
@@ -330,14 +330,14 @@ test("auto-skip sees lands untap before checking the next player's spells", () =
     expect(playerActionManager.getAvailableActions(opponent).has(goblin)).toBe(true);
 });
 
-test.each([false, true])("empty turns pause in both main phases and at end of turn with dev auto-pass %s", autoPassPriority => {
+test.each(Object.values(AutoPassMode))("empty turns pause in both main phases and at end of turn with auto-pass %s", mode => {
     player.library.objects.length = 0;
     const opponent = game.addPlayer([]);
     const steps: StepIndex[] = [];
     const recordStep = (event: GameEvent_StepStart) => steps.push(event.stepIndex);
     gameEventManager.onPerformed(GameEventType.StepStart, recordStep);
     try {
-        game.autoPassPriority = autoPassPriority;
+        player.autoPassMode = mode;
         startTestGame({allowAutoSkip: true});
         stockLibrary(opponent);
         expect(game.currentTurnPlayer()).toBe(player);

@@ -24,7 +24,7 @@ import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
 import { Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 
-import { observeGame } from "@engine/PlayerObservation";
+import { observeGame,publicAction } from "@engine/PlayerObservation";
 import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
 
 class GameOptions {
@@ -41,6 +41,7 @@ export type SpecialAction = {
 
 export default class Game {
     options: GameOptions;
+    dealingOpeningHands = false;
 
     players: Player[] = [];
     stack = new Stack();
@@ -52,6 +53,7 @@ export default class Game {
     private regularTurnPlayerID = 0;
     private readonly extraTurns: Player[] = [];
     turnNumber = 0;
+    readonly recentPublicActions: (ReturnType<typeof publicAction> & { step: string })[] = [];
     currentStepIndex = 0;
     private unlimitedMana = false;
     get infiniteMana() { return this.unlimitedMana; }
@@ -59,7 +61,6 @@ export default class Game {
         if (value !== this.unlimitedMana) gameEventManager.revision++;
         this.unlimitedMana = value;
     }
-    autoPassPriority = false;
     pendingTargeter: Targeter | null = null;
     private priority: Player | null = null;
     private pendingPriority: Player | null = null;
@@ -225,6 +226,14 @@ export default class Game {
                     ? { visibility: CardChoiceVisibility.Private } : { visibility: CardChoiceVisibility.Public, earlierChoices: [] }),
             }, ([card]) => next(card), card => !card.retired),
             (owner, zone, cards, resume) => game.orderZone(owner, zone, cards, resume));
+        gameEventManager.records.onBatch(records => {
+            for (const record of records) {
+                const action = publicAction(record);
+                if (action) game.recentPublicActions.push({ ...action, step: Step.toString(game.currentStepIndex) });
+            }
+            if (game.recentPublicActions.length > 32)
+                game.recentPublicActions.splice(0, game.recentPublicActions.length - 32);
+        });
         gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject, newObject }) => {
             game.objectsToCease.delete(oldObject);
             if (shouldCeaseToExist(newObject)) game.objectsToCease.add(newObject);
@@ -416,9 +425,12 @@ export default class Game {
             player.library.shuffle();
         }
 
-        // Draw 7
-        for (const player of this.players) {
-            gameEventManager.addEvent(new GameEvent_DrawCards(player, 7));
+        this.dealingOpeningHands = true;
+        try {
+            for (const player of this.players)
+                gameEventManager.addEvent(new GameEvent_DrawCards(player, 7));
+        } finally {
+            this.dealingOpeningHands = false;
         }
 
         this.currentTurnPlayerID = 0;
@@ -598,6 +610,7 @@ export default class Game {
             this.currentTurnPlayerID = player.id;
             this.turnNumber = number;
             gameEventManager.records.startTurn();
+            this.recentPublicActions.length = 0;
             player.lastTurnStartedAt = number;
             // 614.10b: Actions following skipped turns happen first in the next turn actually taken.
             gameEventManager.addEvents(firstActions);
@@ -654,7 +667,7 @@ export default class Game {
             const mainPhase = this.currentStepIndex === StepIndex.Main || this.currentStepIndex === StepIndex.SecondMain;
             const awaitingMainPhasePass = mainPhase && player === this.currentTurnPlayer() && !this.stack.objects.length;
             return !awaitingMainPhasePass && !this.canEndTurn
-                && (this.autoPassPriority || !playerActionManager.playerHasActions(player, true))
+                && playerActionManager.shouldAutoPassPriority(player)
                 && this.passPriority(player);
         }
         return this.advance(null);

@@ -8,6 +8,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a {color:B} source of your choice would deal damage to you this turn, prevent that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent damage from a {color:B} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },

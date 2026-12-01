@@ -5,12 +5,40 @@ import Player from "@engine/Player";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { ZoneKind } from "@engine/Zone";
 import { Step } from "@engine/Step";
+import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
+import { keywordRemindersFor } from "~/keywordReminders";
 import { spellModeText } from "~/rulesWords";
 
 export enum SubjectKind { Player = "player", Object = "object" }
 
 export function subject(target: ActionTarget) {
     return { kind: target instanceof Player ? SubjectKind.Player : SubjectKind.Object, id: target.id };
+}
+
+function publicTarget(target: ActionTarget) {
+    if (target instanceof Player) return { ...subject(target), name: `Player ${target.id}` };
+    if (!target.zone || target.zone.kind === ZoneKind.Hand || target.zone.kind === ZoneKind.Library)
+        return { name: "Unknown object" };
+    const name = target instanceof StackAbility ? "Stack ability" : target instanceof CardObject ? target.displayName : undefined;
+    return { ...subject(target), name };
+}
+
+// Snapshot public choices at announcement so later zone changes cannot rewrite their names or targets.
+export function publicAction(record: GameRecord) {
+    switch (record.type) {
+        case GameRecordType.SpellCast:
+            return { type: record.type, player: record.player.id, source: publicTarget(record.spell), targets: record.spell.targets.map(publicTarget) };
+        case GameRecordType.SpellCopied:
+            return { type: record.type, player: record.copy.caster.id, source: publicTarget(record.copy), targets: record.copy.targets.map(publicTarget) };
+        case GameRecordType.AbilityActivated:
+            return { type: record.type, player: record.player.id, source: { ...subject(record.ability.source), name: record.sourceName },
+                ability: record.ability.activateString || record.ability.getRulesText(), targets: record.targets.map(publicTarget) };
+        case GameRecordType.TriggerTargetsChosen:
+            return { type: record.type, player: record.trigger.controller.id, source: publicTarget(record.trigger.source),
+                ability: record.trigger.ability.getRulesText(), targets: record.trigger.targets.map(publicTarget) };
+        case GameRecordType.LandPlayed:
+            return { type: record.type, player: record.player.id, source: publicTarget(record.land) };
+    }
 }
 
 // CR 400.2, 402.3, 708.5 and 724.4: Looking permissions depend on the viewer.
@@ -29,6 +57,7 @@ export function canSeeCard(game: Game, viewer: Player | null, card: CardObject, 
 export function observeCard(game: Game, viewer: Player, card: CardObject) {
     if (!canSeeCard(game, viewer, card)) return;
     const state = card.characteristics;
+    const reminders = keywordRemindersFor(state);
     const permanent = card instanceof Permanent ? card : undefined;
     const spell = card instanceof Spell ? card : undefined;
     return {
@@ -41,6 +70,8 @@ export function observeCard(game: Game, viewer: Player, card: CardObject) {
         rules: state.abilities.map(ability => ability.getRulesText(state.wordReplacements)).filter(Boolean),
         modes: state.definition.spellModes?.map(mode => spellModeText(mode, state.wordReplacements)),
         keywords: state.abilities.flatMap(ability => ability.def.keyword ? [ability.def.keyword] : []),
+        keywordReminders: reminders.size ? Object.fromEntries(reminders) : undefined,
+        aiTips: state.definition.aiTips?.slice(),
         counters: Object.fromEntries(card.counters), tapped: permanent?.tapped, damage: permanent?.damageTaken,
         attachedTo: permanent?.attachedTo?.id, controlledSinceTurnStart: permanent?.controlledSinceTurnStart,
         chosenX: spell?.chosenX, chosenMode: spell?.chosenMode, targets: spell?.targets.map(subject),
@@ -58,6 +89,7 @@ export function observeGame(game: Game, viewer: Player) {
     const looking = look?.lookAtOptions && canInspect(game, viewer, look.player) ? look.options : [];
     return {
         lookingAt: looking.map(card),
+        recentPublicActions: structuredClone(game.recentPublicActions),
         viewer: viewer.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
         priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
         chooser: game.decisionPlayer?.id, isOver: game.isOver,

@@ -85,14 +85,13 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     width: min(740px, calc(100vw - 32px));
     max-width: none;
     padding: clamp(12px, 3vw, 24px);
+    max-height: calc(100dvh - 16px);
+    --default-panel-x: 50vw;
 }
 .card-pile-dialog.targeting-cards {
     z-index: 1;
-    position: fixed;
-    inset: 50% 12px auto auto;
-    transform: translateY(-50%);
-    margin: 0;
-    width: min(48vw, 740px);
+    --default-panel-x: 60vw;
+    width: min(480px, calc(100vw - 32px));
 }
 .card-pile-dialog header {
     display: flex;
@@ -145,12 +144,19 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     clip-path: inset(50%);
 }
 
-.card-selection-panel {
+.card-selection-panel, .card-pile-dialog {
     position: fixed;
+    inset: 0 auto auto 0;
+    margin: 0;
+    /* Percentages refer to the panel's own size, including after a choice changes. */
+    translate: clamp(8px, calc(var(--panel-x, var(--default-panel-x, 60vw)) - 50%), calc(100vw - 100% - 8px))
+               clamp(8px, calc(var(--panel-y, 50dvh) - 50%), calc(100dvh - 100% - 8px));
+}
+.card-selection-panel {
     z-index: 1;
-    top: 20px;
-    left: 20px;
     width: min(220px, calc(100vw - 70px));
+    max-height: calc(100dvh - 64px);
+    overflow: auto;
     padding: 12px;
     border: 1px solid #54726d;
     border-radius: 12px;
@@ -160,12 +166,23 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 }
 
 .card-selection-panel h2 { margin: 0 0 5px; font-size: 16px; color: #f6b96c; }
+.card-selection-panel h2, .card-pile-dialog h2 {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+.card-selection-panel h2:active, .card-pile-dialog h2:active { cursor: grabbing; }
 .card-selection-panel p { margin: 0 0 8px; font-size: 12px; line-height: 1.4; }
 .card-selection-panel [role="status"] { font-weight: 700; }
 .card-selection-panel button { margin: 0 5px 4px 0; padding: 6px 8px; font-size: 12px; }
 .card-selection-panel button:last-child { background: #28554e; border-color: #83e6de; }
 .card-selection-panel button:last-child:hover { background: #34665e; }
 .card-selection-panel button:disabled { opacity: .55; cursor: default; transform: none; }
+.library-choice-panel {
+    box-sizing: border-box;
+    width: min(740px, calc(100vw - 32px));
+}
+.library-choice-panel .card-pile-grid button { padding: 0 0 4px; margin: 0; }
 
 .resolution-card-options {
     display: grid;
@@ -196,13 +213,8 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 
 .player-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .player-status .taking-damage { color: #ffbd86; text-shadow: 0 0 6px #fa7947; }
-.mana-pool {
-    order: 1;
-    max-width: 26ch;
-    padding-top: 6px;
-    border-top: 1px solid #54726d;
-    line-height: 1.4;
-}
+.life-totals > div:empty { display: none; }
+.life-totals button { pointer-events: auto; }
 .player-piles {
     position: fixed;
     left: clamp(6px, 1.2vw, 20px);
@@ -251,11 +263,13 @@ button.board-pile:hover { transform: none; background: none; color: #fff; }
 button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 .pile-exile {
     position: fixed;
-    right: clamp(10px, 2vw, 28px);
+    left: clamp(6px, 1.2vw, 20px);
     top: 50%;
     translate: 0 -50%;
 }
-.pile-exile .pile-surface, .pile-exile.empty .pile-surface {
+/* Keep the destination measurable for the first card's flight into exile. */
+.pile-exile.empty { visibility: hidden; }
+.pile-exile .pile-surface {
     width: clamp(36px, 4.5vw, 52px);
     aspect-ratio: 1;
     border-radius: 50%;
@@ -267,19 +281,37 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
     font-size: clamp(16px, 2vw, 22px);
 }
 
-.combat-panel {
-    max-height: calc(100dvh - 64px);
-    overflow-y: auto;
+.turn-controls {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    translate: -50% 0;
+    height: 58px;
+    box-sizing: border-box;
+    padding: 3px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+    font-size: 13px;
+    color: #e6eee9;
 }
-
-.resolution-choice-panel {
-    max-height: calc(100dvh - 64px);
-    overflow-y: auto;
+.turn-info > span:not(:empty)::before { content: " - "; }
+.turn-actions {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
 }
+.turn-actions > button {
+    padding: 4px 10px;
+}
+.turn-actions > span:empty { display: none; }
 
 .special-action-controls {
     position: fixed;
-    top: 220px;
+    top: 265px;
     left: 25px;
     display: grid;
     gap: 6px;
@@ -315,8 +347,11 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
     display: grid;
     gap: 6px;
 }
+@media (max-width: 700px) {
+    .testing-controls, .player-piles.bottom { bottom: 64px; }
+}
 
-.testing-toggle {
+.testing-controls > label {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -330,6 +365,14 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 }
 
 .testing-toggle input { margin: 0; accent-color: #83e6de; }
+.testing-controls select {
+    margin-left: auto;
+    font: inherit;
+    color: inherit;
+    background: #081b24;
+    border: 1px solid #54726d;
+    border-radius: 4px;
+}
 
 .keyword-reminders:popover-open {
     position: fixed;

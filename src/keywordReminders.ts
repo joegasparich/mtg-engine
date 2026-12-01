@@ -3,7 +3,7 @@ import { BasicLandType,Keyword,cardColours,colourNames } from "~/defs";
 import { keywordData } from "~/index";
 import { renderRulesText } from "~/rulesWords";
 
-// CR 702. These explanations belong to the hover UI, separate from the card's rules text.
+// CR 702. The hover UI and player observations use these explanations alongside the card's rules text.
 const reminders: Record<Keyword, string> = {
     [Keyword.Banding]: "Creatures with banding and up to one without it can attack as a band. If one is blocked, all are blocked. When a creature with banding blocks or is blocked, you choose how the opposing creatures assign their combat damage.",
     [Keyword.Defender]: "This creature can’t attack.",

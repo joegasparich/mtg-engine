@@ -124,7 +124,11 @@ export class Stack extends Zone<Spell | StackAbility> {
             return false;
         do {
             const trigger = this.waitingTriggers.shift();
-            trigger.chooseTriggerTargets(() => this.onEnter(trigger));
+            trigger.chooseTriggerTargets(() => {
+                this.onEnter(trigger);
+                if (trigger.targets.length)
+                    gameEventManager.records.publish([{ type: GameRecordType.TriggerTargetsChosen, trigger }], []);
+            });
         } while (this.waitingTriggers.length && !game.hasPendingPlayerInput);
         return true;
     }

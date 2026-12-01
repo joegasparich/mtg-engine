@@ -71,6 +71,10 @@ interface DrawArrowOptions {
     alpha?: number; // Alpha for the stroke
 }
 
+export const targetingArrowStyle = {
+    color: 0xff0000, lineWidth: 5, arrowheadLength: 25, arrowheadAngle: Math.PI / 6, alpha: 0.8,
+};
+
 export function drawArrow(
     graphics: PIXI.Graphics,
     worldP1: PIXI.PointData, // Starting point of the arrow in world coordinates

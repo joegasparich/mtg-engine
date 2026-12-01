@@ -1,17 +1,63 @@
-import { ManaColour, type ManaAmount } from "@engine/mana";
+import { CanvasSource,Sprite,Texture } from "pixi.js";
+import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { ManaUtility } from "@engine/mana";
+import type Player from "@engine/Player";
+import { cardTextRuns,drawCardSymbol,symbolNames } from "./cardSymbols";
 
-const manaTypes = [
-    [ManaColour.W, "white"],
-    [ManaColour.U, "blue"],
-    [ManaColour.B, "black"],
-    [ManaColour.R, "red"],
-    [ManaColour.G, "green"],
-    [ManaColour.Colourless, "colourless"],
-] as const;
+const iconSize = 17;
+const gap = 3;
+const height = iconSize + 8;
+const font = "600 17px system-ui, sans-serif";
 
-export function formatManaPool(pool: Readonly<ManaAmount>): string {
-    const amounts = manaTypes
-        .filter(([colour]) => pool[colour] > 0)
-        .map(([colour, name]) => `${pool[colour]} ${name}`);
-    return amounts.join(" · ") || "Empty";
+export function createManaPoolDisplay(player: Player) {
+    const source = new CanvasSource({ width: 1, height, resolution: window.devicePixelRatio || 1 });
+    const display = new Sprite(new Texture({ source, dynamic: true }));
+    display.anchor.set(0.5, 1);
+    display.y = -232;
+    display.eventMode = "none";
+    const status = document.createElement("div");
+    status.className = "visually-hidden";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-label", "Your mana pool");
+    document.body.append(status);
+
+    let previous: string;
+    const refresh = () => {
+        const text = ManaUtility.formatAmount(player.manaPool, { repeatLimit: 2 });
+        if (text === previous) return;
+        previous = text;
+        const runs = cardTextRuns(text);
+        status.textContent = runs.map(run => symbolNames[run.symbol] ?? run.text).join(" ");
+        display.visible = runs.length > 0;
+        if (!display.visible) return;
+
+        const ctx = source.context2D;
+        ctx.font = font;
+        const widths = runs.map(run => run.symbol ? iconSize : ctx.measureText(run.text).width);
+        const width = Math.ceil(16 + widths.reduce((sum, w) => sum + w, 0) + gap * (runs.length - 1));
+        source.resize(width, height);
+        ctx.setTransform(source.resolution, 0, 0, source.resolution, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = "#081b24ed";
+        ctx.beginPath();
+        ctx.roundRect(0, 0, width, height, 12);
+        ctx.fill();
+        ctx.font = font;
+        ctx.fillStyle = "#e6eee9";
+        ctx.textBaseline = "middle";
+        let x = 8;
+        runs.forEach((run, index) => {
+            if (run.symbol) drawCardSymbol(ctx, run.symbol, x, 4, iconSize);
+            else ctx.fillText(run.text, x, height / 2);
+            x += widths[index] + gap;
+        });
+        source.update();
+    };
+    refresh();
+    const unsubscribe = gameEventManager.onGamePerformed(GameEventType.All, refresh);
+    display.once("destroyed", () => {
+        unsubscribe();
+        status.remove();
+    });
+    return display;
 }

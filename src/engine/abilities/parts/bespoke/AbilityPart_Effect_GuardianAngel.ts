@@ -9,6 +9,7 @@ import { AbilityPart_Effect } from "../effect/AbilityPart_Effect";
 const preventDamageSignal = "PREVENT_DAMAGE";
 const paymentCost = "{1}";
 const paymentAbility: AbilityDef = {
+    priorityPhases: ["Combat"],
     parts: {
         AbilityPart_Activate_Mana: { cost: paymentCost, outSignal: preventDamageSignal },
         AbilityPart_Effect_PreventDamage: { target: "RECIPIENT", amount: "SHIELD_AMOUNT", inSignal: preventDamageSignal },

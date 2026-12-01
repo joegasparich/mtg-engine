@@ -20,6 +20,8 @@ interface PlayingBatch {
 export class AnimationQueue {
     private readonly waiting: BoardAnimation[][] = [];
     private current?: PlayingBatch;
+    private openGroup?: { key: symbol; batch: BoardAnimation[] };
+    private openingDeal?: { nextRound: Map<number, number>; rounds: BoardAnimation[][] };
 
     constructor(private readonly reducedMotion: () => boolean) {}
 
@@ -27,19 +29,50 @@ export class AnimationQueue {
 
     enqueue(...batch: BoardAnimation[]) {
         if (!batch.length) return;
+        this.openGroup = undefined;
+        this.openingDeal = undefined;
         this.waiting.push(batch);
         if (!this.current) this.advance(0);
+    }
+
+    // Consecutive cues with the same key share a clock until playback or another cue intervenes.
+    enqueueTogether(key: symbol | undefined, ...animations: BoardAnimation[]) {
+        if (!key) return this.enqueue(...animations);
+        if (!animations.length) return;
+        this.openingDeal = undefined;
+        if (this.openGroup?.key === key) {
+            this.openGroup.batch.push(...animations);
+        } else {
+            this.openGroup = { key, batch: animations };
+            this.waiting.push(animations);
+        }
+    }
+
+    enqueueOpeningDraw(playerId: number, animation: BoardAnimation) {
+        this.openGroup = undefined;
+        // The engine deals one hand at a time. Queue each player's nth card in the nth round.
+        const deal = this.openingDeal ??= { nextRound: new Map<number, number>(), rounds: [] };
+        const index = deal.nextRound.get(playerId) ?? 0;
+        if (index === deal.rounds.length) {
+            const round: BoardAnimation[] = [];
+            deal.rounds.push(round);
+            this.waiting.push(round);
+        }
+        deal.rounds[index].push(animation);
+        deal.nextRound.set(playerId, index + 1);
     }
 
     finish() { this.advance(Infinity); }
 
     advance(milliseconds: number) {
+        this.openingDeal = undefined;
         const reduced = this.reducedMotion();
         while (this.busy) {
             if (!this.current) {
                 const batch = this.waiting[0];
                 if (milliseconds !== Infinity && !reduced && batch.some(item => item.ready && !item.ready())) return;
                 this.waiting.shift();
+                if (this.openGroup?.batch === batch) this.openGroup = undefined;
                 const current: PlayingBatch = { elapsed: 0, duration: 0, reduced, frames: [] };
                 this.current = current;
                 for (const animation of batch) {

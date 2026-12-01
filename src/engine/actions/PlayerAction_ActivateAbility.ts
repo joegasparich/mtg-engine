@@ -14,7 +14,7 @@ export class PlayerAction_ActivateAbility extends PlayerAction<Permanent> {
     ability: Ability;
 
     constructor(permanent: Permanent, ability: Ability) {
-        super(permanent);
+        super(permanent, ability.def.priorityPhases);
 
         this.ability = ability;
     }

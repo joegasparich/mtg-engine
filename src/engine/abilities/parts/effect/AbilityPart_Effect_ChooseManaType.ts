@@ -60,7 +60,7 @@ export class AbilityPart_Effect_ChooseManaType extends AbilityPart_Effect {
         effect.continueResolution(() => {
             const choice: OptionChoice = {
                 kind: ResolutionChoiceKind.Option, player, sourceName: ability.source.name,
-                prompt: "Choose a mana type.", options: options.map(ManaUtility.formatAmount),
+                prompt: "Choose a mana type.", options: options.map(amount => ManaUtility.formatAmount(amount)),
                 submit: (actor, index) => game.submitResolutionChoice(choice, actor,
                     () => Number.isInteger(index) && !!options[index], () => choose(options[index])),
             };

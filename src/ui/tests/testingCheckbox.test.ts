@@ -17,8 +17,8 @@ test("reloading restores each checkbox and its game setting without firing chang
     const changed = vi.fn();
     const load = () => {
         inputs.length = 0;
-        const settings = { infiniteMana: false, autoPassPriority: false, manualGraveyardOrdering: false };
-        for (const key of ["infiniteMana", "autoPassPriority", "manualGraveyardOrdering"] as const)
+        const settings = { infiniteMana: false, manualGraveyardOrdering: false };
+        for (const key of ["infiniteMana", "manualGraveyardOrdering"] as const)
             createTestingCheckbox(key, settings, key, changed);
         return settings;
     };
@@ -30,10 +30,10 @@ test("reloading restores each checkbox and its game setting without firing chang
         }
         inputs[1].checked = false;
         inputs[1].dispatchEvent(new Event("change"));
-        expect(first).toEqual({ infiniteMana: true, autoPassPriority: false, manualGraveyardOrdering: true });
+        expect(first).toEqual({ infiniteMana: true, manualGraveyardOrdering: false });
         expect(load()).toEqual(first);
-        expect(inputs.map(input => input.checked)).toEqual([true, false, true]);
-        expect(changed).toHaveBeenCalledTimes(4);
+        expect(inputs.map(input => input.checked)).toEqual([true, false]);
+        expect(changed).toHaveBeenCalledTimes(3);
     } finally {
         vi.unstubAllGlobals();
     }

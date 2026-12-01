@@ -13,10 +13,10 @@ import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargetin
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { ManaColour,ManaCost,ManaUtility } from "@engine/mana";
-import Player from "@engine/Player";
-import { StepIndex } from "@engine/Step";
+import Player,{ AutoPassMode } from "@engine/Player";
+import { PhaseIndex,Step,StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
-import { CardType } from "~/defs";
+import { CardType,type PriorityPhases } from "~/defs";
 
 export enum TargetType {
     None = 0,
@@ -70,9 +70,11 @@ export function targetCandidates(request: Targeter): ActionTarget[] {
     return [...new Set([...eligible, ...request.originalTargets ?? []])];
 }
 
+type FundingActivation = { readonly source: Permanent; readonly payment: symbol };
+
 class PlayerActionManager {
     // 605.3a: While autopay taps mana sources, this player may activate mana abilities even during resolution.
-    private manaPaymentPlayer?: Player;
+    private manaPayment?: { player: Player; activation?: FundingActivation };
 
     constructor() {
         gameEventManager.onPerformed(GameEventType.All, () => {
@@ -100,6 +102,18 @@ class PlayerActionManager {
 
     public playerHasActions(actor: Player, ignoreManaAbilities = false) {
         return game.getSpecialActions(actor).length > 0 || this.getAvailableActions(actor, ignoreManaAbilities).size > 0;
+    }
+
+    shouldAutoPassPriority(player: Player) {
+        if (player.autoPassMode === AutoPassMode.All) return true;
+        if (player.autoPassMode === AutoPassMode.None) return !this.playerHasActions(player, true);
+
+        const phase = Step.phaseIndex(game.currentStepIndex);
+        const matches = (tags?: PriorityPhases) => tags === "All" || tags?.some(tag => PhaseIndex[tag] === phase);
+        if (game.getSpecialActions(player).some(action => matches(action.ability.def.priorityPhases))) return false;
+        for (const actions of this.getAvailableActions(player, true).values())
+            if (actions.some(action => matches(action.priorityPhases))) return false;
+        return true;
     }
 
     public getCardActions(object: CardObject, actor: Player, ignoreManaAbilities = false): PlayerAction[] {
@@ -210,15 +224,21 @@ class PlayerActionManager {
             }));
     }
 
-    duringManaPayment<T>(player: Player, pay: () => T): T {
-        const previous = this.manaPaymentPlayer;
-        this.manaPaymentPlayer = player;
+    duringManaPayment<T>(player: Player, pay: () => T, activation?: FundingActivation): T {
+        const previous = this.manaPayment;
+        if (previous?.player === player && !activation) return pay();
+        this.manaPayment = { player, activation };
         try { return pay(); }
-        finally { this.manaPaymentPlayer = previous; }
+        finally { this.manaPayment = previous; }
     }
 
     public isPayingManaCost(actor: Player): boolean {
-        return this.manaPaymentPlayer === actor;
+        return this.manaPayment?.player === actor;
+    }
+
+    manaPaymentFor(source: CardObject) {
+        const activation = this.manaPayment?.activation;
+        if (activation && activation.source === source) return activation.payment;
     }
 
     public autoPay(object: CardObject, actor: Player) {
@@ -233,8 +253,11 @@ class PlayerActionManager {
     }
 
     private activateManaSources(player: Player, activations: SelectedManaPayment["activations"]) {
-        return performEach(activations, ({ permanent, ability, spend, adds }) => this.duringManaPayment(player, () => gameEventManager.performForPayment(
-            new GameEvent_ActivateAbility(player, permanent, ability, [], { spend, expectedMana: adds }))));
+        const payment = Symbol("mana payment");
+        return performEach(activations, ({ permanent, ability, spend, adds }) => {
+            const event = new GameEvent_ActivateAbility(player, permanent, ability, [], { spend, expectedMana: adds });
+            return this.duringManaPayment(player, () => gameEventManager.performForPayment(event), { source: permanent, payment });
+        });
     }
 
     public startTargeting(source: CardObject, targetTypes: readonly TargetTypeKeys[], count: number,

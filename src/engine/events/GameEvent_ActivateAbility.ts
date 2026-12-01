@@ -68,16 +68,17 @@ export class GameEvent_ActivateAbility extends GameEvent {
                 .find(plan => plan.mana.every((n, i) => n === expectedMana[i]));
             if (!this.manaPlan) return false;
         }
+        const sourceName = this.permanent.displayName;
         const paid = this.ability.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX);
-        return afterSuccess(paid, () => this.finishActivation(chosenX, record));
+        return afterSuccess(paid, () => this.finishActivation(chosenX, sourceName, record));
     }
 
-    private finishActivation(chosenX: number, record: AppendGameRecord): boolean {
+    private finishActivation(chosenX: number, sourceName: string, record: AppendGameRecord): boolean {
         if (game.priorityPlayer === this.player)
             game.notePriorityAction();
 
         // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
-        record({ type: GameRecordType.AbilityActivated, ability: this.ability, player: this.player });
+        record({ type: GameRecordType.AbilityActivated, ability: this.ability, player: this.player, sourceName, targets: this.targets });
 
         const inputs: Ability["slate"] = {};
         if (this.ability.variableManaSymbols) inputs.X = [chosenX];

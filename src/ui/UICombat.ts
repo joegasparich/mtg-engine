@@ -2,7 +2,7 @@ import { GameRecordType } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
-import { actionMenu,advanceGame,humanHasDecision } from "./playerInput";
+import { actionMenu,advanceGame,canRequestEndTurn,humanHasDecision,requestEndTurn } from "./playerInput";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { CombatManager } from "@engine/CombatManager";
 import type { CombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
@@ -11,7 +11,8 @@ import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager"
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
 import { Step,StepIndex } from "@engine/Step";
-import { drawArrow } from "@ui/drawUtility";
+import { drawArrow,targetingArrowStyle } from "@ui/drawUtility";
+import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import type UICard from "@ui/UICard";
 import { UICardSelection } from "@ui/UICardSelection";
 import UIRoot,{ pixi } from "@ui/UIRoot";
@@ -26,6 +27,7 @@ const LABEL_COLOUR = 0xe7edf0;
 export class UICombat {
     private readonly overlay = new PIXI.Container();
     private readonly links = new PIXI.Container<PIXI.Graphics>();
+    private readonly blockerArrow = new PIXI.Graphics();
     private readonly badges = new Map<Permanent, PIXI.Container>();
     private readonly attackNumbers = new Map<Permanent, number>();
     private readonly blockNumbers = new Map<Permanent, number>();
@@ -40,6 +42,7 @@ export class UICombat {
     private readonly cancelBand = document.createElement('button');
     private readonly bandList = document.createElement('div');
     private readonly confirm = document.createElement('button');
+    private readonly endTurn = document.createElement('button');
     private readonly damageForm = document.createElement('form');
     private displayedDamageChoice?: CombatDamageChoice;
     private formingBand = false;
@@ -64,7 +67,7 @@ export class UICombat {
 
     constructor(private readonly root: UIRoot) {
         this.overlay.eventMode = 'none';
-        this.overlay.addChild(this.links);
+        this.overlay.addChild(this.links, this.blockerArrow);
         pixi.stage.addChild(this.overlay);
         pixi.ticker.add(this.positionOverlay);
 
@@ -72,6 +75,7 @@ export class UICombat {
         this.status.setAttribute('role', 'status');
         this.panel.className = 'card-selection-panel combat-panel';
         this.panel.setAttribute('aria-labelledby', this.heading.id);
+        dragDecisionPanel(this.panel, this.heading);
         this.panel.hidden = true;
         this.removeBlock.textContent = 'Remove block';
         this.removeBlock.addEventListener('click', this.withdrawBlock);
@@ -81,8 +85,11 @@ export class UICombat {
         this.bandList.className = 'combat-band-list';
         this.damageForm.className = 'combat-damage-form';
         this.confirm.addEventListener('click', advanceGame);
+        this.endTurn.textContent = 'End';
+        this.endTurn.setAttribute('aria-label', 'End turn');
+        this.endTurn.addEventListener('click', requestEndTurn);
         this.panel.append(this.heading, this.status, this.instruction, this.removeBlock,
-            this.bandList, this.formBand, this.cancelBand, this.confirm, this.damageForm);
+            this.bandList, this.formBand, this.cancelBand, this.confirm, this.endTurn, this.damageForm);
         document.body.append(this.panel);
 
         gameEventManager.onPerformed(GameEventType.StepStart, () => {
@@ -232,6 +239,7 @@ export class UICombat {
         this.formBand.hidden = !attacking || (!this.formingBand && this.formBand.disabled);
         this.cancelBand.hidden = !attacking || !this.formingBand;
         this.confirm.hidden = !declaring || this.formingBand;
+        this.endTurn.hidden = !attacking || this.formingBand || !canRequestEndTurn();
         this.damageForm.hidden = !damageChoice;
         this.syncDamageChoice(damageChoice);
         if (!declaring)
@@ -465,6 +473,12 @@ export class UICombat {
 
     @autobind
     private positionOverlay() {
+        const blockerView = this.selectedBlocker && this.legalTargets.size > 0
+            ? this.root.getCardView(this.selectedBlocker) : undefined;
+        this.blockerArrow.visible = !!blockerView?.parent;
+        if (this.blockerArrow.visible)
+            drawArrow(this.blockerArrow, blockerView.getGlobalPosition(), this.root.mousePos, targetingArrowStyle);
+
         for (const [permanent, badge] of this.badges) {
             const view = this.root.getCardView(permanent);
             badge.visible = Boolean(view?.parent);

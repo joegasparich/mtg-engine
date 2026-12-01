@@ -5,6 +5,7 @@ import playerActionManager from "@engine/actions/PlayerActionManager";
 import { GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_GoToNextStep } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
+import { AutoPassMode } from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,BASIC_DECK,ANCESTRAL_RECALL,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { cardData } from "~/index";
@@ -60,7 +61,7 @@ test("passes priority in turn order and resolves one object at a time in stack o
     expect(game.priorityPlayer).toBe(player);
 });
 
-test.each([false, true])("auto-skip finds an opponent's playable instant, then dev auto-pass %s", forcePass => {
+test.each(Object.values(AutoPassMode))("a player can change auto-pass to %s while holding priority with a draw spell", mode => {
     game.addPlayer([]);
     const opponent = game.addPlayer([]);
     const island = addTestCard(cardData.find(card => card.name === "Island"), opponent, opponent.battlefield);
@@ -70,8 +71,8 @@ test.each([false, true])("auto-skip finds an opponent's playable instant, then d
     expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
     expect(game.priorityPlayer).toBe(opponent);
 
-    if (forcePass) {
-        game.autoPassPriority = true;
+    opponent.autoPassMode = mode;
+    if (mode !== AutoPassMode.None) {
         game.checkState();
         expect(recall.zone).toBe(opponent.hand);
         expect(island.tapped).toBe(false);
@@ -175,4 +176,58 @@ test.each(["cleanup", "new game"])("disposes registered special-action ability p
 
     expect(cleanup).toHaveBeenCalledExactlyOnceWith(ability);
     expect(game.getSpecialActions(player)).toEqual([]);
+});
+
+test.each(["Giant Growth", "Frozen Shade"])("Smart holds for %s only during combat", name => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    opponent.autoPassMode = AutoPassMode.Smart;
+    game.infiniteMana = true;
+    addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    addTestCard(cardData.find(card => card.name === name), opponent,
+        name === "Frozen Shade" ? opponent.battlefield : opponent.hand);
+    startTestGame({ allowAutoSkip: true });
+    expect(game.currentStepIndex).toBe(StepIndex.Main);
+    expect(game.priorityPlayer).toBe(player);
+
+    gameEventManager.addEvent(new GameEvent_Advance(player));
+    expect(game.currentStepIndex).toBe(StepIndex.BeginningOfCombat);
+    expect(game.priorityPlayer).toBe(opponent);
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    expect(game.declarationPlayer).toBe(player);
+});
+
+test("Smart waits for an affordable counterspell only when there is a legal target", () => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    opponent.autoPassMode = AutoPassMode.Smart;
+    addTestCard(cardData.find(card => card.name === "Counterspell"), opponent, opponent.hand);
+    const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
+    game.infiniteMana = true;
+    startTestGame({ allowAutoSkip: true });
+    expect(game.currentStepIndex).toBe(StepIndex.Main);
+    new PlayerActions.PlayCard(bears).perform(player);
+    expect(game.priorityPlayer).toBe(opponent);
+    expect(game.stack.objects).toHaveLength(1);
+    game.infiniteMana = false;
+    game.checkState();
+    expect(game.stack.objects).toHaveLength(0);
+    expect(game.priorityPlayer).toBe(player);
+});
+
+test.each([AutoPassMode.Smart, AutoPassMode.All])("the other player keeps their own priority stops with %s selected", mode => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    player.autoPassMode = mode;
+    game.infiniteMana = true;
+    addTestCard(cardData.find(card => card.name === "Lightning Bolt"), player, player.hand);
+    addTestCard(cardData[ANCESTRAL_RECALL], opponent, opponent.hand);
+    startTestGame({ allowAutoSkip: true });
+    if (mode === AutoPassMode.Smart) {
+        expect(game.priorityPlayer).toBe(player);
+        expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
+        gameEventManager.addEvent(new GameEvent_Advance(player));
+    }
+    expect(game.priorityPlayer).toBe(opponent);
+    expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
 });

@@ -6,10 +6,17 @@ import { Battlefield,Graveyard,Hand,Library } from "@engine/Zone";
 import type { ManaAmount } from "@engine/mana";
 import { cardData } from "~/index";
 
+export enum AutoPassMode {
+    None = "None",
+    Smart = "Smart",
+    All = "All",
+}
+
 export default class Player {
     id: number;
 
     get counters() { return countersOn(this); }
+    autoPassMode = AutoPassMode.None;
     life = 20;
     lossReason?: GameLossReason;
     attemptedDrawFromEmptyLibrary = false;

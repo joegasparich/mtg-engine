@@ -1,5 +1,5 @@
 import type { Characteristics } from "@engine/effects/Layers";
-import { keywordRemindersFor } from "./keywordReminders";
+import { keywordRemindersFor } from "~/keywordReminders";
 
 const GAP = 8;
 const MARGIN = 8;

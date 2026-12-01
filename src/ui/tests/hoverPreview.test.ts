@@ -8,7 +8,7 @@ import { cardData } from "~/index";
 import { BasicLandType,Keyword } from "~/defs";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
-import { keywordRemindersFor } from "@ui/keywordReminders";
+import { keywordRemindersFor } from "~/keywordReminders";
 import * as artwork from "@ui/cardFace";
 import { uiRoot } from "@ui/UIRoot";
 import UICard from "@ui/UICard";

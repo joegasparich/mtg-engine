@@ -1,8 +1,10 @@
-import { cardBackUrl,createFaceCanvas,faceValues,frameLayers,loadCardFace } from "./cardFace";
+import { cardBackUrl } from "./cardFace";
+import { cardImage } from "./cardImage";
 import { Matrix,Point } from "pixi.js";
 import { CARD_WIDTH } from "./UICard";
 import type { UITargeter } from "./UITargeter";
 import { UIKeywordReminders } from "./UIKeywordReminders";
+import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
 import { Exile,Graveyard,Library,type Zone } from "@engine/Zone";
@@ -15,19 +17,6 @@ type CardPile = {
     caption: HTMLElement;
     cards: readonly CardObject[];
 };
-
-function cardImage(card: CardObject) {
-    const image = createFaceCanvas();
-    const state = card.characteristics;
-    const def = state.definition;
-    const values = faceValues(def, state);
-    image.setAttribute("role", "img");
-    image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
-    void loadCardFace(def, frameLayers(def, state, card.card.kind)).then(face => {
-        if (face && image.isConnected) face.draw(image, values);
-    });
-    return image;
-}
 
 export class UICardPiles {
     private readonly piles: CardPile[] = [];
@@ -69,6 +58,7 @@ export class UICardPiles {
 
         const header = document.createElement("header");
         header.append(this.heading, this.closeButton);
+        dragDecisionPanel(this.dialog, this.heading);
         this.dialog.append(header, this.prompt, this.pileChoices, this.empty, this.grid);
         document.body.append(this.dialog);
     }

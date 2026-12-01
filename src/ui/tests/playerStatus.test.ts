@@ -18,13 +18,13 @@ test("Channel immediately updates the displayed life total for each payment whil
         const casterLabel = createPlayerStatusLabel(caster);
         const opponentLabel = createPlayerStatusLabel(opponent);
         const [action] = game.getSpecialActions(caster);
-        expect(casterLabel.textContent).toBe("Player 0 · 20 life");
+        expect(casterLabel.textContent).toBe("You · 20 life");
         for (const payments of [1, 2]) {
             game.takeSpecialAction(caster, action);
             expect(game.priorityPlayer).toBe(caster);
-            expect(casterLabel.textContent).toBe(`Player 0 · ${20 - payments} life`);
+            expect(casterLabel.textContent).toBe(`You · ${20 - payments} life`);
             expect(caster.manaPool[ManaColour.Colourless]).toBe(payments);
-            expect(opponentLabel.textContent).toBe("Player 1 · 20 life");
+            expect(opponentLabel.textContent).toBe("OpenAI · 20 life");
         }
     } finally {
         vi.unstubAllGlobals();

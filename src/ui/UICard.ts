@@ -21,6 +21,7 @@ export const CARD_WIDTH = 125;
 export const CARD_HEIGHT = 175;
 const COPY_PREVIEW_GAP = 12;
 const PREVIEW_MARGIN = 8;
+const HOVER_SCALE = 1.8;
 const ATTACK_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
@@ -66,7 +67,7 @@ export default class UICard extends PIXI.Container {
     private combatRole: 'attack' | 'block' | null = null;
     private combatTarget: UICard | undefined;
     private combatColour?: number | null;
-    private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean };
+    private press?: { pointerId: number; origin: PIXI.Point; dragging: boolean; clearDropHighlight?: () => void };
 
     public layout(x: number, y: number, angle = 0) {
         this.resting = { x, y, angle };
@@ -381,6 +382,7 @@ export default class UICard extends PIXI.Container {
         this.updateFace(this.object, characteristics);
         const ease = 0.18;
         const group = this.battlefieldGroup;
+        if (group?.permanent === this) group.updateTypes(characteristics.types);
         const dragging = group?.dragging ?? this.press?.dragging;
         const attackAngle = this.combatRole === 'attack' ? ATTACK_ANGLE : 0;
         const restingAngle = this.appearance.tapped ? 90 : this.resting.angle + attackAngle;
@@ -400,11 +402,12 @@ export default class UICard extends PIXI.Container {
         this.motion += (1 - this.motion) * ease;
         const copyPreview = preview && !this.appearance.faceDown && this.face !== faceDownCreature && !!this.originalFace;
         const previewScale = copyPreview || (preview && this.reminders.reservedWidth)
-            ? Math.min(1.5, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
+            ? Math.min(HOVER_SCALE, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
                     / ((copyPreview ? 2 : 1) * CARD_WIDTH),
                 (pixi.screen.height - 2 * PREVIEW_MARGIN) / CARD_HEIGHT)
-            : 1.5;
-        const size = (preview ? previewScale : 1) * this.motion;
+            : HOVER_SCALE;
+        const boardScale = group?.scale.x ?? 1;
+        const size = (preview ? previewScale / boardScale : 1) * this.motion;
         this.art.width += (CARD_WIDTH * size - this.art.width) * ease;
         this.art.height += (CARD_HEIGHT * size - this.art.height) * ease;
 
@@ -413,9 +416,10 @@ export default class UICard extends PIXI.Container {
         if (copyPreview) {
             // Keep both faces on screen.
             const center = this.getGlobalPosition();
-            const half = this.art.width / 2;
+            const half = this.art.width * boardScale / 2;
+            const halfHeight = this.art.height * boardScale / 2;
             center.x = Math.max(PREVIEW_MARGIN + half, Math.min(center.x, pixi.screen.width - PREVIEW_MARGIN - COPY_PREVIEW_GAP - 3 * half));
-            center.y = Math.max(PREVIEW_MARGIN + this.art.height / 2, Math.min(center.y, pixi.screen.height - PREVIEW_MARGIN - this.art.height / 2));
+            center.y = Math.max(PREVIEW_MARGIN + halfHeight, Math.min(center.y, pixi.screen.height - PREVIEW_MARGIN - halfHeight));
             this.toLocal(center, undefined, this.artwork.position);
         } else if (group?.permanent === this && group.children.length > 1) {
             // Keep the expanded face clear of the Aura title strips, even on a tapped or tilted host.
@@ -452,7 +456,7 @@ export default class UICard extends PIXI.Container {
             if (copyPreview) {
                 this.originalFace.width = this.art.width;
                 this.originalFace.height = this.art.height;
-                this.originalFace.x = this.art.width + COPY_PREVIEW_GAP;
+                this.originalFace.x = this.art.width + COPY_PREVIEW_GAP / boardScale;
             }
         }
         this.updateCounters();
@@ -534,6 +538,9 @@ export default class UICard extends PIXI.Container {
             }
             this.press.dragging = true;
             this.cursor = 'grabbing';
+            const battlefield = this.battlefieldGroup?.battlefield
+                ?? (this.handPlayAction() ? uiRoot.playerToUIPlayer.get(this.object.owner)?.battlefield : undefined);
+            this.press.clearDropHighlight = battlefield?.highlightDropArea();
             if (!this.battlefieldGroup) {
                 this.hovered = false;
                 this.alpha = 0.85;
@@ -571,6 +578,7 @@ export default class UICard extends PIXI.Container {
         if (!this.press)
             return;
 
+        this.press.clearDropHighlight?.();
         this.press = undefined;
         this.battlefieldGroup?.cancelDrag(this);
         pixi.stage.off('globalpointermove', this.onDrag);
@@ -586,6 +594,11 @@ export default class UICard extends PIXI.Container {
         this.setHovered(false);
         this.artwork.position.set(0);
         this.artwork.angle = 0;
+    }
+
+    private handPlayAction() {
+        if (this.object.zone instanceof Hand)
+            return actionMenu()?.options.find(action => action.kind === ActionKind.Play && action.source === this.object.id);
     }
 
     private finishPress(event: PIXI.FederatedPointerEvent, releasedOnCard: boolean) {
@@ -614,11 +627,8 @@ export default class UICard extends PIXI.Container {
         if (!battlefield?.containsDrop(drop))
             return;
 
-        if (this.object.zone instanceof Hand) {
-            const action = actionMenu()?.options.find(action => action.kind === ActionKind.Play && action.source === this.object.id);
-            if (!action)
-                return;
-
+        const action = this.handPlayAction();
+        if (action) {
             this.parent.toLocal(drop, null, this.position);
             this.battlefieldDrop = drop;
             action.select();

@@ -4,7 +4,9 @@ import { decisionsMiddleware } from "../../server/decisions.mjs";
 import Game,{ game } from "@engine/Game";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 import { SubjectKind } from "@engine/PlayerObservation";
-import { addTestCard,startMainPhase } from "@engine/tests/testData";
+import { GameRecordType } from "@engine/events/GameRecord";
+import { StepIndex } from "@engine/Step";
+import { addTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { actionMenu,setHumanPlayer,viewingPlayer } from "@ui/playerInput";
 import { cardData } from "~/index";
 import { DecisionsPlayer } from "./decisionsPlayer";
@@ -22,6 +24,47 @@ function table() {
     startMainPhase();
     return { human, ai };
 }
+
+test.each([
+    [StepIndex.Main, true, true, false],
+    [StepIndex.BeginningOfCombat, false, false, true],
+    [StepIndex.SecondMain, false, true, false],
+    [StepIndex.End, false, false, false],
+] as const)("step %i supplies tactical guidance for either chooser", (step, beforeCombat, main, combat) => {
+    const { human, ai } = table();
+    if (step !== StepIndex.Main) game.goToStep(step);
+    expect(game.currentStepIndex).toBe(step);
+    for (const player of [human, ai]) {
+        game.requestOptionalChoice({ player, sourceName: "Test", prompt: "Take the action?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
+        const decision = game.currentDecision(player);
+        const { instructions } = prepareOpenAIDecision(game, player.id, decision.id).request.questions[0];
+        expect(instructions.includes("second main phase")).toBe(beforeCombat);
+        expect(instructions.includes(player === human ? "available on the opponent's turn" : "responses you may still need this turn")).toBe(main);
+        expect(instructions.includes("whether combat favors your side")).toBe(combat);
+        expect(game.submitDecision(player, decision.id, 0)).toBe(true);
+    }
+});
+
+test("the AI receives current keyword reminders and configured tips only for visible card faces", () => {
+    const { human, ai } = table();
+    const tip = "Test advice for Serra Angel";
+    const angel = { ...def("Serra Angel"), aiTips: [tip] };
+    addTestCard(angel, ai, ai.hand);
+    const masked = addTestCard(angel, ai, ai.battlefield);
+    masked.faceDown = true;
+    const knight = addTestCard(def("Black Knight"), human, human.battlefield);
+    addTestCard(def("Forest"), human, human.battlefield);
+    const payload = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id).request.input[0].content[0].data;
+    const visible = payload.observation.players[human.id].battlefield.find(card => card.id === knight.id);
+    expect(visible.keywordReminders).toMatchObject({
+        "First strike": expect.stringContaining("combat damage"), "Protection from white": expect.stringContaining("targeted"),
+    });
+    expect(JSON.stringify(payload)).not.toMatch(/Test advice|Serra Angel|Vigilance/);
+
+    game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
+    const ownView = prepareOpenAIDecision(game, ai.id, game.currentDecision(ai).id).request.input[0].content[0].data.observation;
+    expect(ownView.players[ai.id].hand[0]).toMatchObject({ aiTips: [tip], keywordReminders: { Flying: expect.stringContaining("block") } });
+});
 
 test("Player 1 sees the effect of Bolt and can distinguish either side's identically named creature", () => {
     const { human, ai } = table();
@@ -62,6 +105,57 @@ test("Player 1 sees the effect of Bolt and can distinguish either side's identic
     choose(menu(), "Opponent's Grizzly Bears");
     expect(game.observe(ai).stack[0].targets).toEqual([{ kind: SubjectKind.Object, id: enemy.id }]);
     expect(mountains.filter(land => land.tapped)).toHaveLength(1);
+    expect(game.observe(human).recentPublicActions).toMatchObject([
+        { type: GameRecordType.AbilityActivated, player: ai.id, source: { name: "Mountain" } },
+        { type: GameRecordType.SpellCast, player: ai.id, source: { name: "Lightning Bolt" }, targets: [{ id: enemy.id, name: "Grizzly Bears" }] },
+    ]);
+});
+
+test.each([false, true])("three Forests and two Wild Growths offer and pay for Giant Spider (stacked = %s)", stacked => {
+    const { human } = table();
+    const forests = Array.from({ length: 3 }, () => addTestCard(def("Forest"), human, human.battlefield));
+    for (let i = 0; i < 2; i++) {
+        const growth = addTestCard(def("Wild Growth"), human, human.hand);
+        expect(game.stack.spellCast(human, growth, [forests[stacked ? 0 : i]])).toBe(true);
+        passPriorityRound();
+    }
+    const spider = addTestCard(def("Giant Spider"), human, human.hand);
+    const prepared = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id);
+    const q = prepared.request.questions[0];
+    const choice = q.choices.find(option => option.value.includes("Play Giant Spider"));
+    expect(choice).toBeDefined();
+    expect(choice.description).toContain("leave an estimated 1 mana available");
+    const data = prepared.request.input[0].content[0].data;
+    expect(data.availableMana).toMatchObject({ total: 5, floating: "{0}" });
+    expect(data.availableMana.sources.map(s => s.tapOutputs)).toEqual(stacked
+        ? [["{G}{G}{G}"], ["{G}"], ["{G}"]] : [["{G}{G}"], ["{G}{G}"], ["{G}"]]);
+    expect(data.spellPaymentPreviews.find(p => p.spell.id === spider.id)).toMatchObject({ totalManaLeft: 1 });
+    expect(prepared.submitResponse({ answers: [{ type: "choice", name: q.name, choice: choice.value }] })).toBe(true);
+    expect(game.stack.objects[0]).toMatchObject({ card: spider.card });
+    passPriorityRound();
+    expect(human.battlefield.objects.some(card => card.card === spider.card)).toBe(true);
+});
+
+test("a spell preview respects colored sources, surplus mana and the end of the step", () => {
+    const { human, ai } = table();
+    const ring = addTestCard(def("Sol Ring"), human, human.battlefield);
+    addTestCard(def("Island"), human, human.battlefield);
+    // A cost of three uses both sources. A cost of {1}{U} leaves one floating colorless.
+    const spell = addTestCard(def("Disrupting Scepter"), human, human.hand);
+    const short = addTestCard({ ...def("Sol Ring"), cost: "{U}{1}" }, human, human.hand);
+    addTestCard({ ...def("Giant Growth"), name: "One generic response", cost: "{1}" }, human, human.hand);
+    addTestCard(def("Lightning Bolt"), human, human.hand);
+    addTestCard(def("Ancestral Recall"), ai, ai.hand);
+    const snapshot = game.observe(human);
+    const req = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id).request;
+    const previews = req.input[0].content[0].data.spellPaymentPreviews;
+    expect(previews.find(p => p.spell.id === spell.id)).toMatchObject({ totalManaLeft: 0, affordableInstants: [] });
+    expect(previews.find(p => p.spell.id === short.id)).toMatchObject({
+        totalManaLeft: 1, floatingMana: "{C}", affordableInstants: ["One generic response"], affordableAfterManaEmpties: [],
+    });
+    expect(JSON.stringify(req)).not.toContain("Ancestral Recall");
+    expect(game.observe(human)).toEqual(snapshot);
+    expect(ring.tapped).toBe(false);
 });
 
 test.each([ActionKind.Pass, ActionKind.Activate])("Player 1 can choose %s with only a Forest available", async kind => {
@@ -79,10 +173,22 @@ test.each([ActionKind.Pass, ActionKind.Activate])("Player 1 can choose %s with o
         const selected = kind === ActionKind.Pass ? pass : tap;
         return { answers: [{ type: "choice", name: q.name, choice: selected.value }] };
     });
-    await new DecisionsPlayer(game, ai.id, send, vi.fn()).tick();
-    expect(send).toHaveBeenCalledOnce();
-    expect(forest.tapped).toBe(kind === ActionKind.Activate);
-    if (kind === ActionKind.Pass) expect(game.currentDecision(ai)).toBeNull();
+    vi.useFakeTimers();
+    try {
+        const controller = new DecisionsPlayer(game, ai.id, send, vi.fn());
+        const pending = controller.tick();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(send).toHaveBeenCalledOnce();
+        if (kind === ActionKind.Activate) {
+            await controller.tick();
+            await vi.advanceTimersByTimeAsync(499);
+            expect(forest.tapped).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(forest.tapped).toBe(true);
+        } else expect(game.currentDecision(ai)).toBeNull();
+        await pending;
+        expect(send).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
 });
 
 test("passing with playable removal preserves the card and untapped mana", () => {

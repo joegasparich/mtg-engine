@@ -1,4 +1,5 @@
 import { Container,Graphics,Point,type PointData } from "pixi.js";
+import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent,StackAbility } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
@@ -35,7 +36,7 @@ export class BoardAnimations {
     source(source: CardObject) {
         const resolving = game.stack.resolvingObject;
         const ability = resolving instanceof StackAbility && resolving.source === source ? resolving : undefined;
-        this.root.animations.enqueue({ duration: 240, reducedDuration: 140, start: reduced => {
+        this.root.animations.enqueueTogether(playerActionManager.manaPaymentFor(source), { duration: 240, reducedDuration: 140, start: reduced => {
             const view = this.root.getCardView(source);
             view?.clearPreview();
             const position = this.position(source, ability);
@@ -56,6 +57,14 @@ export class BoardAnimations {
     }
 
     batch(records: readonly GameRecord[]) {
+        const only = records.length === 1 ? records[0] : undefined;
+        if (game.dealingOpeningHands && only?.type === GameRecordType.ZoneChanged) {
+            const player = only.newObject.owner;
+            if (only.oldZone === player.library && only.newZone === player.hand) {
+                this.root.animations.enqueueOpeningDraw(player.id, this.root.zoneAnimation(only));
+                return;
+            }
+        }
         const animations: BoardAnimation[] = [];
         const attacks = new Map<Permanent, Subject[]>();
         const strikes = new Map<CardObject, Subject[]>();
@@ -111,7 +120,8 @@ export class BoardAnimations {
                 return t => { offset.position.set(from.x * (1 - t), from.y * (1 - t)); };
             } });
         }
-        this.root.animations.enqueue(...animations);
+        const payment = only?.type === GameRecordType.BecomesTapped ? playerActionManager.manaPaymentFor(only.permanent) : undefined;
+        this.root.animations.enqueueTogether(payment, ...animations);
         this.root.animations.enqueue(...impacts);
     }
 

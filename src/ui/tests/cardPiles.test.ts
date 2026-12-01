@@ -2,7 +2,9 @@ import { Container,Point } from "pixi.js";
 import Game,{ game } from "@engine/Game";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
-import { FOREST,GRIZZLY_BEARS,moveTestCard } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
+import { cardData } from "~/index";
 import { AnimationQueue } from "@ui/animationQueue";
 import UIRoot,{ pixi } from "@ui/UIRoot";
 import { UICardPiles } from "@ui/UICardPiles";
@@ -78,4 +80,22 @@ test("a library card travels back-up to the graveyard, reveals on arrival, then 
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     }
+});
+
+test("draws travel quickly and nonpermanent spells take longer to enter the stack", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    addTestCard(cardData[GRIZZLY_BEARS], player, player.library);
+    const bolt = addTestCard(cardData.find(card => card.name === "Lightning Bolt"), player, player.hand);
+    const wheel = addTestCard(cardData.find(card => card.name === "Wheel of Fortune"), player, player.hand);
+    const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), { cardPiles: { capturePile: vi.fn() } });
+    const durations: number[] = [];
+    gameEventManager.records.on(GameRecordType.ZoneChanged, event => durations.push(root.zoneAnimation(event).duration));
+    gameEventManager.addEvent(new GameEvent_DrawCard(player));
+    const bears = player.hand.objects.at(-1);
+    for (const card of [bolt, wheel, bears])
+        expect(game.stack.spellCast(player, card, card === bolt ? [opponent] : [])).toBe(true);
+    expect(durations).toEqual([110, 550, 550, 250]);
 });

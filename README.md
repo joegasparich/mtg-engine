@@ -12,6 +12,8 @@ Use Node 24 (`nvm use`); the minimum supported version is Node 22.17.
 
 Install dependencies with `npm ci`. To play against OpenAI, set `OPENAI_API_KEY` in the project’s `.env.local` or export it in the shell that starts Vite. Run `npm start` and open the local URL it prints. You play the bottom seat (Player 0). The Decisions API plays the top seat (Player 1) using its own view of the game. Forced moves resolve locally. If a request fails, the game pauses at that decision and shows a retry button.
 
+The local playtest saves the latest game to `logs/latest-game.jsonl`. Opening draws and a skipped opening main phase stay in memory. The first public play, declared attack or block, or start of the second turn creates the file and replaces the previous game. Each decision ID links the AI’s actual prompt, legal choices and payment previews to the returned choice and whether the engine accepted it. Forced decisions and errors are recorded too.
+
 - `npm run check`: type checking, lint, and all tests.
 - `npm test`: tests in watch mode.
 - `npm run build`: create a production build in `dist/`.

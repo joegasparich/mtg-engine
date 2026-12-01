@@ -124,6 +124,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/9/8/98fba951-c5bb-497c-9292-ce1b2a1e1247.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{W}",
         "abilities": [
             {
@@ -167,6 +168,7 @@
             },
             {
                 "rulesText": "{W}: Enchanted creature gets +1/+1 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{W}: Enchanted creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
@@ -253,6 +255,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a {color:U} source of your choice would deal damage to you this turn, prevent that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent damage from a {color:U} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -271,6 +274,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a {color:G} source of your choice would deal damage to you this turn, prevent that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent damage from a {color:G} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -289,6 +293,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a {color:R} source of your choice would deal damage to you this turn, prevent that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent damage from a {color:R} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -307,6 +312,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a {color:W} source of your choice would deal damage to you this turn, prevent that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent damage from a {color:W} source",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -401,6 +407,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/f/a/fa5466cc-aa57-4a7f-8b21-d92b2fe02e13.jpg",
         "artist": "Mark Poole",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{W}",
         "abilities": [
             {
@@ -424,6 +431,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/7/2722d7e2-61c6-4934-9c21-875ee78fd06c.jpg",
         "artist": "Amy Weber",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{1}{W}",
         "abilities": [
             {
@@ -516,6 +524,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/0/f/0f84d676-5327-454c-a033-b4498a9d28e2.jpg",
         "artist": "Anson Maddocks",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{X}{W}",
         "abilities": [
             {
@@ -539,6 +548,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/e/2/e28de37e-84d5-4dc7-b36c-e14da5924729.jpg",
         "artist": "Dan Frazier",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{W}",
         "abilities": [],
         "spellModes": [
@@ -591,6 +601,7 @@
             },
             {
                 "rulesText": "{W}: Enchanted creature gets +0/+1 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{W}: Enchanted creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}" },
@@ -722,6 +733,7 @@
         "abilities": [
             {
                 "rulesText": "{W}{W}, {T}: Destroy target {color:B} permanent.",
+                "priorityPhases": "All",
                 "activateString": "{W}{W}, {T}: Destroy target {color:B} permanent",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}{W}" },
@@ -759,6 +771,7 @@
         "abilities": [
             {
                 "rulesText": "{0}: The next 1 damage that would be dealt to this creature this turn is dealt to its owner instead. Only this creature's owner may activate this ability.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{0}: Redirect the next 1 damage to its owner",
                 "activator": "Owner",
                 "parts": {
@@ -861,6 +874,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/943baea8-b173-4863-a3ab-dd217d483cd9.jpg",
         "artist": "Dameon Willich",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{1}{W}{W}",
         "abilities": [
             {
@@ -882,6 +896,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/d/0/d0ba7b76-f3d0-47d0-8a35-0c08e67200fb.jpg",
         "artist": "Douglas Shuler",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{W}",
         "abilities": [
             {
@@ -916,6 +931,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Prevent the next 1 damage that would be dealt to any target this turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{T}: Prevent the next 1 damage to any target",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -960,6 +976,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/3/8/386ea9eb-abc1-4862-aa2d-8fb808d79490.jpg",
         "artist": "Jeff A. Menges",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{W}",
         "abilities": [
             {
@@ -1156,6 +1173,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/0/20d666ef-39bf-4fbf-8201-5f1056539da2.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{U}",
         "abilities": [],
         "spellModes": [
@@ -1280,6 +1298,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0df55e3f-14de-46ef-b6b1-616618724d9e.jpg",
         "artist": "Mark Poole",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{U}{U}",
         "abilities": [{
             "rulesText": "Counter target spell.",
@@ -1386,6 +1405,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/c/b/cb3f4b11-ad1b-48e2-a500-787d351b0174.jpg",
         "artist": "Mark Poole",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{U}",
         "abilities": [{
             "rulesText": "Target creature gains flying until end of turn.",
@@ -1564,7 +1584,7 @@
                     "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
-            { "rulesText": "{T}: This creature deals 1 damage to any target.", "activateString": "{T}: Deal 1 damage to any target", "parts": {
+            { "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "All", "activateString": "{T}: Deal 1 damage to any target", "parts": {
                 "AbilityPart_Activate_Tap": {},
                 "AbilityPart_Target": {
                     "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
@@ -1607,6 +1627,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/1/b/1b342dd3-09b9-4108-bf12-a65d4cef4eb9.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{X}{U}",
         "abilities": [{ "rulesText": "Counter target spell unless its controller pays {X}. If that player doesn't, they tap all lands with mana abilities they control and lose all unspent mana.", "parts": {
             "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"] },
@@ -1637,7 +1658,7 @@
         "cost": "{2}{U}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "rulesText": "{T}: This creature deals 1 damage to any target.", "activateString": "{T}: Deal 1 damage to any target", "parts": {
+        "abilities": [{ "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "All", "activateString": "{T}: Deal 1 damage to any target", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": {
                 "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
@@ -1650,6 +1671,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a6a86e6e-bfff-46af-9d36-c912901fea92.jpg",
         "artist": "Douglas Shuler",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{2}{U}",
         "abilities": [{ "rulesText": "Psionic Blast deals 4 damage to any target and 2 damage to you.", "parts": {
             "AbilityPart_Target": {
@@ -1708,6 +1730,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/d/9/d992b336-3b6e-43e1-8662-d85664349b44.jpg",
         "artist": "Anson Maddocks",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{U}",
         "abilities": [{ "rulesText": "Cast this spell only during an opponent's turn, before attackers are declared.\nCreatures the active player controls attack this turn if able.\nAt the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn.", "parts": {
             "AbilityPart_CastDuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
@@ -1746,6 +1769,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/8/4/845734da-ab03-4dbc-bb5f-96481d3b8e88.jpg",
         "artist": "Brian Snõddy",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{X}{U}",
         "abilities": [{ "rulesText": "Counter target spell with mana value X.", "parts": {
             "AbilityPart_Target": { "saveAs": "SPELL", "validTargets": ["Spell"], "predicate": { "manaValueEquals": "THIS.chosenX" } },
@@ -1827,6 +1851,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/5/7/576e811f-26a3-4a7c-bd13-3b1cc3e184eb.jpg",
         "artist": "Rob Alexander",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{U}",
         "abilities": [{ "rulesText": "You may tap or untap target artifact, creature, or land.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "anyOf": [{ "cardType": "Artifact" }, { "cardType": "Creature" }, { "cardType": "Land" }] } },
@@ -1844,6 +1869,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8512f2c1-6361-4b79-843f-80b6bceeeb99.jpg",
         "artist": "Douglas Shuler",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{U}",
         "abilities": [{ "rulesText": "Return target creature to its owner's hand.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
@@ -1945,7 +1971,7 @@
         "toughness": 5,
         "abilities": [
             { "keyword": "defender" },
-            { "rulesText": "{U}: This creature gets +1/+0 until end of turn.", "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
+            { "rulesText": "{U}: This creature gets +1/+0 until end of turn.", "priorityPhases": ["Combat"], "activateString": "{U}: This creature gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{U}" },
                 "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 }
             } }
@@ -2047,6 +2073,7 @@
         "abilities": [
             {
                 "rulesText": "{B}{B}: Counter target {color:G} spell.",
+                "priorityPhases": "All",
                 "activateString": "{B}{B}: Counter target {color:G} spell",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}{B}" },
@@ -2085,6 +2112,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target land.",
+                "priorityPhases": "All",
                 "activateString": "{T}: Destroy target land",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2160,6 +2188,7 @@
         "abilities": [
             {
                 "rulesText": "{B}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2211,6 +2240,7 @@
         "abilities": [
             {
                 "rulesText": "{B}: This creature gets +1/+1 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{B}: This creature gets +1/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}" },
@@ -2235,6 +2265,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/6/7/67ec17e1-174b-4d07-a27f-91a333c4b2fb.jpg",
         "artist": "Mark Poole",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{X}{B}",
         "abilities": [{ "rulesText": "Target creature gets +X/+0 until end of turn.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
@@ -2358,7 +2389,7 @@
         "cost": "{2}{B}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "rulesText": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.", "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
+        "abilities": [{ "rulesText": "{T}: Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn. That creature attacks this turn if able. Destroy it at the beginning of the next end step if it didn't attack this turn. Activate only during an opponent's turn, before attackers are declared.", "priorityPhases": ["Combat"], "activateString": "{T}: Force target non-Wall creature to attack", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Activate_DuringSteps": { "turn": "Opponents", "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat"] },
             "AbilityPart_Target": {
@@ -2429,7 +2460,7 @@
                 "AbilityPart_Condition": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "none": true },
                 "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
             } },
-            { "rulesText": "{B}: This enchantment deals 1 damage to each creature and each player.", "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
+            { "rulesText": "{B}: This enchantment deals 1 damage to each creature and each player.", "priorityPhases": "All", "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{B}" },
                 "AbilityPart_SelectObjects": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
                 "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
@@ -2485,6 +2516,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target tapped creature.",
+                "priorityPhases": "All",
                 "activateString": "{T}: Destroy target tapped creature",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2535,7 +2567,7 @@
                 },
                 "AbilityPart_Effect_ChangeCounters": { "inSignal": "COUNTED", "recipient": "THIS", "kind": "corpse", "amount": "DEATHS" }
             } },
-            { "rulesText": "Remove a corpse counter from this creature: Regenerate this creature.", "activateString": "Remove a corpse counter: Regenerate Scavenging Ghoul", "parts": {
+            { "rulesText": "Remove a corpse counter from this creature: Regenerate this creature.", "priorityPhases": ["Combat"], "activateString": "Remove a corpse counter: Regenerate Scavenging Ghoul", "parts": {
                 "AbilityPart_Activate_RemoveCounters": { "kind": "corpse" },
                 "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
             } }
@@ -2564,6 +2596,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/3/5/35c3a78d-cc79-4187-929a-8aa1d1469990.jpg",
         "artist": "Mark Poole",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{1}{B}",
         "abilities": [{ "rulesText": "You gain life equal to the damage dealt to you this turn. Simulacrum deals damage to target creature you control equal to the damage dealt to you this turn.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield", "controlledBy": "THIS.controller", "predicate": { "cardType": "Creature" } },
@@ -2593,6 +2626,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21004958-2c7e-4a55-bc80-411c4d780106.jpg",
         "artist": "Ron Spencer",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{1}{B}",
         "abilities": [{ "rulesText": "Destroy target nonartifact, non{color:B} creature. It can't be regenerated.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield",
@@ -2633,6 +2667,7 @@
             { "keyword": "defender" },
             {
                 "rulesText": "{B}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2688,6 +2723,7 @@
             { "keyword": "flying" },
             {
                 "rulesText": "{B}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{B}: Regenerate this creature",
                 "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
             }
@@ -2741,6 +2777,7 @@
                         "permanentsFrom": "ZOMBIES",
                         "grant": {
                             "rulesText": "{B}: Regenerate this permanent.",
+                            "priorityPhases": ["Combat"],
                             "activateString": "{B}: Regenerate this permanent",
                             "parts": { "AbilityPart_Activate_Mana": { "cost": "{B}" }, "AbilityPart_Effect_Regenerate": { "recipient": "THIS" } }
                         }
@@ -2812,7 +2849,7 @@
         "toughness": 3,
         "abilities": [
             { "keyword": "flying" },
-            { "rulesText": "{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.", "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
+            { "rulesText": "{R}: This creature gets +1/+0 until end of turn. If this ability has been activated four or more times this turn, sacrifice this creature at the beginning of the next end step.", "priorityPhases": ["Combat"], "activateString": "{R}: Dragon Whelp gets +1/+0 until end of turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{R}" },
                 "AbilityPart_ModifyPowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "THIS", "power": 1 },
                 "AbilityPart_CountEvents": {
@@ -2839,6 +2876,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target Wall.",
+                "priorityPhases": "All",
                 "activateString": "{T}: Destroy target Wall",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2857,7 +2895,7 @@
         "cost": "{2}{R}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "rulesText": "{T}: Target creature with power 2 or less can't be blocked this turn.", "activateString": "{T}: Target creature with power 2 or less can't be blocked this turn", "parts": {
+        "abilities": [{ "rulesText": "{T}: Target creature with power 2 or less can't be blocked this turn.", "priorityPhases": ["Combat"], "activateString": "{T}: Target creature with power 2 or less can't be blocked this turn", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": 2 } } },
@@ -2915,6 +2953,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/7/e/7eb71ac4-796d-4011-9002-1129bc09c284.jpg",
         "artist": "Anson Maddocks",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{R}",
         "abilities": [{ "rulesText": "Cast this spell only during the declare blockers step.\nRemove target creature defending player controls from combat. Creatures it was blocking that had become blocked by only that creature this combat become unblocked. You may have it block an attacking creature of your choice.", "parts": {
             "AbilityPart_CastDuringSteps": { "steps": ["DeclareBlockers"] },
@@ -2961,6 +3000,7 @@
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             {
                 "rulesText": "{R}: Enchanted creature gets +1/+0 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: Enchanted creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3019,6 +3059,7 @@
         "abilities": [
             {
                 "rulesText": "{R}: This creature gains flying until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: Gain flying until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3072,6 +3113,7 @@
             { "keyword": "flying" },
             {
                 "rulesText": "{R}: This creature gets +0/+1 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: This creature gets +0/+1 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3158,6 +3200,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg",
         "artist": "Christopher Rush",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{R}",
         "abilities": [
             {
@@ -3224,6 +3267,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
+                "priorityPhases": "All",
                 "activateString": "{T}: Deal 2 damage to any target and 3 damage to you",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -3287,6 +3331,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/7/7/776ad9be-3309-4f1d-9f27-6219d9477662.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{R}",
         "abilities": [],
         "spellModes": [
@@ -3338,7 +3383,7 @@
         "abilities": [
             { "rulesText": "This creature enters with X +1/+1 counters on it.", "parts": { "AbilityPart_EntersWithCounters": { "kind": "+1/+1", "amount": "X" } } },
             { "rulesText": "For each 1 damage that would be dealt to this creature, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and prevent that 1 damage.", "parts": { "AbilityPart_PreventDamageWithCounters": { "kind": "+1/+1" } } },
-            { "rulesText": "{R}: Prevent the next 1 damage that would be dealt to this creature this turn.", "activateString": "{R}: Prevent the next 1 damage to Rock Hydra this turn", "parts": {
+            { "rulesText": "{R}: Prevent the next 1 damage that would be dealt to this creature this turn.", "priorityPhases": ["Combat"], "activateString": "{R}: Prevent the next 1 damage to Rock Hydra this turn", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{R}" },
                 "AbilityPart_Effect_PreventDamage": { "target": "THIS", "amount": 1 }
             } },
@@ -3378,6 +3423,7 @@
             },
             {
                 "rulesText": "{B}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{B}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{B}" },
@@ -3391,6 +3437,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/5/0/50dc7fc1-cb6a-4c68-b993-1a25cf16226e.jpg",
         "artist": "Amy Weber",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{1}{R}",
         "abilities": [
             {
@@ -3416,6 +3463,7 @@
             { "keyword": "flying" },
             {
                 "rulesText": "{R}: This creature gets +1/+0 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3444,7 +3492,7 @@
         "cost": "{2}{R}{R}",
         "power": 3,
         "toughness": 4,
-        "abilities": [{ "rulesText": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.", "activateString": "{T}: Give target creature you control flying until end of turn", "parts": {
+        "abilities": [{ "rulesText": "{T}: Target creature you control with toughness less than this creature's power gains flying until end of turn. Destroy that creature at the beginning of the next end step.", "priorityPhases": ["Combat"], "activateString": "{T}: Give target creature you control flying until end of turn", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": { "zone": "battlefield", "controlledBy": "CONTROLLER", "saveAs": "CREATURE",
                 "predicate": { "cardType": "Creature", "toughness": { "operator": "<", "compareTo": "THIS.power" } } },
@@ -3476,6 +3524,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b21ebc9f-a93e-4d18-b3e8-8459e3abbf31.jpg",
         "artist": "Dan Frazier",
         "types": ["Instant"],
+        "priorityPhases": "All",
         "cost": "{R}",
         "abilities": [
             {
@@ -3518,6 +3567,7 @@
         "abilities": [
             {
                 "rulesText": "{R}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3540,6 +3590,7 @@
             { "keyword": "defender" },
             {
                 "rulesText": "{R}: This creature gets +1/+0 until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{R}: This creature gets +1/+0 until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
@@ -3600,6 +3651,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/e/1/e173c8ce-2352-405e-ad00-e3bb94ced1ad.jpg",
         "artist": "Dan Frazier",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{G}",
         "abilities": [
             {
@@ -3666,6 +3718,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/3/8/3838c2a3-7fab-4976-9c1b-2891aee24e52.jpg",
         "artist": "Jesper Myrfors",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{G}",
         "abilities": [
             { "rulesText": "Cast this spell only during your declare attackers step.", "parts": {
@@ -3758,6 +3811,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cfba606d-bb55-43ba-aa0c-299649958788.jpg",
         "artist": "Jesper Myrfors",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{G}",
         "abilities": [
             {
@@ -3847,6 +3901,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/3/6/367dbefe-3366-408e-9fcf-7dc00f8cc201.jpg",
         "artist": "Sandra Everingham",
         "types": ["Instant"],
+        "priorityPhases": ["Combat"],
         "cost": "{G}",
         "abilities": [
             {
@@ -3942,6 +3997,7 @@
                 "AbilityPart_IgnoreSummoningSickness": { "permanentsFrom": "THIS.attachedTo", "action": "Attack" }
             } },
             { "rulesText": "{0}: Untap enchanted creature. Activate only during your turn and only once each turn.",
+              "priorityPhases": ["Combat"],
               "activateString": "{0}: Untap enchanted creature", "parts": {
                 "AbilityPart_Activate_DuringSteps": { "turn": "Yours" },
                 "AbilityPart_Activate_OnceEachTurn": {},
@@ -4014,6 +4070,7 @@
         "abilities": [
             {
                 "rulesText": "{G}{G}: Counter target {color:B} spell.",
+                "priorityPhases": "All",
                 "activateString": "{G}{G}: Counter target {color:B} spell",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{G}{G}" },
@@ -4109,6 +4166,7 @@
             },
             {
                 "rulesText": "{G}: Regenerate enchanted creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{G}: Regenerate enchanted creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{G}" },
@@ -4327,6 +4385,7 @@
             { "keyword": "defender" },
             {
                 "rulesText": "{G}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{G}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{G}" },
@@ -4552,6 +4611,7 @@
         "cost": "{2}",
         "abilities": [
             { "rulesText": "{1}, {T}: If this artifact is on the battlefield, flip it onto the battlefield from a height of at least one foot. If this artifact turns over completely at least once during the flip, destroy all nontoken permanents it touches. Then destroy this artifact.",
+              "priorityPhases": "All",
               "activateString": "{1}, {T}: Flip this artifact", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{1}" },
                 "AbilityPart_Activate_Tap": {},
@@ -4596,6 +4656,7 @@
         "abilities": [
             {
                 "rulesText": "{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{3}, {T}: Prevent the next 2 damage that would be dealt to you this turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{3}" },
@@ -4716,6 +4777,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time an unblocked creature of your choice would deal combat damage to you this turn, prevent all but 1 of that damage.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Prevent all but 1 combat damage from an unblocked creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -4777,6 +4839,7 @@
         "abilities": [
             {
                 "rulesText": "{1}, {T}: Target creature gains banding until end of turn.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}, {T}: Target creature gains banding until end of turn",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -4813,6 +4876,7 @@
         "abilities": [
             {
                 "rulesText": "{1}, {T}: Tap target artifact, creature, or land.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}, {T}: Tap target artifact, creature, or land",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -4885,6 +4949,7 @@
         "abilities": [
             {
                 "rulesText": "{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Redirect damage from target creature to you",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -4906,6 +4971,7 @@
         "cost": "{4}",
         "abilities": [{
             "rulesText": "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat. Activate only during combat.",
+            "priorityPhases": ["Combat"],
             "activateString": "{2}: Become a 3/6 Golem",
             "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{2}" },
@@ -4999,6 +5065,7 @@
             { "keyword": "defender" },
             {
                 "rulesText": "{1}: Regenerate this creature.",
+                "priorityPhases": ["Combat"],
                 "activateString": "{1}: Regenerate this creature",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -5168,6 +5235,7 @@
             { "rulesText": "This artifact enters tapped.", "parts": { "AbilityPart_EntersTapped": {} } },
             {
                 "rulesText": "{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
+                "priorityPhases": "All",
                 "activateString": "{1}, {T}: Destroy all artifacts, creatures, and enchantments",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -5203,6 +5271,7 @@
         "abilities": [
             {
                 "rulesText": "{3}, {T}: This artifact deals 1 damage to any target.",
+                "priorityPhases": "All",
                 "activateString": "{3}, {T}: This artifact deals 1 damage to any target",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{3}" },
