@@ -1,4 +1,5 @@
 import { DecisionsPlayer,requestDecision } from "~/ai/decisionsPlayer";
+import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
 import { PlaytestLog } from "~/ai/playtestLog";
 import { advanceGame,setHumanPlayer } from "@ui/playerInput";
 import Game,{ game } from "@engine/Game";
@@ -38,5 +39,5 @@ export async function startGame() {
     const opponent = new DecisionsPlayer(game, ai.id, requestDecision, status, { ...controls, log });
     pixi.ticker.add(() => { void opponent.tick(); });
 
-    game.startGame({allowAutoSkip: true});
+    game.startGame({ allowAutoSkip: true, mulligans: true, holdPriority: player => player === ai && hasCombatShortcutDecision(game, ai.id) });
 }

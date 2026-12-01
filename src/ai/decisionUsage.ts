@@ -11,8 +11,7 @@ export type DecisionUsage = {
 // https://developers.openai.com/api/docs/pricing and /api/docs/guides/decisions
 const rates = {
     [DecisionModel.Decisions]: { input: 0.10, read: 0.01, write: 0.125, output: 0 },
-    [DecisionModel.Terra]: { input: 1, read: 0.05, write: 1.25, output: 5 },
-    [DecisionModel.Sol]: { input: 2, read: 0.10, write: 2.50, output: 10 },
+    [DecisionModel.Responses]: { input: 1, read: 0.05, write: 1.25, output: 5 },
 };
 
 export function estimatedDecisionCostUSD(usage: DecisionUsage, model: DecisionModel) {

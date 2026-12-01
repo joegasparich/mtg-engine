@@ -5,8 +5,13 @@ import type { PhaseIndex } from "@engine/Step";
 
 type ClassName = string;
 
+export enum PriorityCategory {
+    All = "All",
+    Removal = "Removal",
+}
+
 // Omitted tags never request a Smart priority stop.
-export type PriorityPhases = "All" | readonly (keyof typeof PhaseIndex)[];
+export type PriorityPhases = PriorityCategory | readonly (keyof typeof PhaseIndex)[];
 
 type ArtBounds = { x: number; y: number; width: number; height: number };
 

@@ -6,8 +6,8 @@ import { SubjectKind } from "@engine/PlayerObservation";
 import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
 import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import { DecisionModel,dynamicModel,type DecisionModelSelection,type DecisionExplanation } from "./decisionModel.mjs";
-import { endTurnAction,TurnShortcut,type TurnPlan } from "./turnShortcut";
+import { DecisionModel,type DecisionModelSelection,type DecisionExplanation } from "./decisionModel.mjs";
+import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
@@ -68,6 +68,12 @@ const numberQuantities: Partial<Record<ResolutionChoiceKind, string>> = {
 };
 
 function instructions(decision: PlayerDecision, view: Observation, objects: Map<number, VisibleObject>) {
+    if (view.step === StepIndex.OpeningHand && "prompt" in decision) {
+        const action = decision.kind === DecisionKind.Cards
+            ? "Put excess mana sources, redundant spells, or expensive off-color cards on the bottom first."
+            : "Weigh the cost of losing another card against the chance of a more playable hand.";
+        return `${decision.prompt} Look for reliable mana sources that produce the colors your early spells need. Check which spells you can actually cast on turns one through three. Count mana creatures and rocks only if you can cast them. ${action}`;
+    }
     if (decision.kind === DecisionKind.Actions) {
         if (view.declarationPlayer != null) {
             if (view.step === StepIndex.DeclareAttackers)
@@ -193,6 +199,8 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         ? decision.options.map(option => targetLabel(option, observation, objects)) : undefined;
     const choices = entries.map(({ label, answer, shortcut }, index) => {
         let description: string | undefined;
+        if (shortcut === TurnShortcut.SkipCombat)
+            description = "Choose this if you plan no attacks, blocks, or other plays this combat. An opposing spell ends the shortcut. Required combat actions are handled automatically.";
         if (!shortcut && !options.candidates && decision.kind === DecisionKind.Actions && typeof answer === "number") {
             const option = decision.options[answer];
             if (option.kind === ActionKind.Pass)
@@ -259,7 +267,8 @@ type DecisionOptions = {
     selection?: DecisionModelSelection;
     scratchpad?: string;
     history?: readonly DecisionExplanation[];
-    onEndTurn?: (plan: TurnPlan) => void;
+    onShortcut?: (plan: TurnPlan) => void;
+    skipCombat?: boolean;
 };
 
 // Prepare locally, then let the playtest relay call the selected model.
@@ -270,14 +279,24 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
     if (decision.kind === DecisionKind.Cards && decision.presentation === CardChoicePresentation.ChaosOrbThrow)
         throw new Error("Chaos Orb requires a physical throw result");
     const entries: MenuEntry[] = [];
-    const turn = game.turnNumber;
-    const endAction = options.onEndTurn && !options.candidates ? endTurnAction(game, decision) : undefined;
     const selection = options.selection ?? DecisionModel.Decisions;
-    const planning = selection === DecisionModel.Terra || selection === DecisionModel.Sol;
-    const shortcuts = endAction === undefined ? [] : planning ? [TurnShortcut.EndTurn] : Object.values(TurnShortcut);
-    const reasoningModel = selection === dynamicModel ? DecisionModel.Terra : planning ? selection : undefined;
+    const planning = selection === DecisionModel.Responses;
+    const shortcuts: { shortcut: TurnShortcut; answer: number }[] = [];
+    if (options.onShortcut && !options.candidates && !options.skipCombat && decision.kind === DecisionKind.Actions) {
+        const endAction = endTurnAction(game, decision);
+        if (endAction !== undefined) {
+            shortcuts.push({ shortcut: TurnShortcut.EndTurn, answer: endAction });
+            if (!planning) shortcuts.push({ shortcut: TurnShortcut.EndTurnAndSkip, answer: endAction });
+        }
+        if (game.currentStepIndex === StepIndex.BeginningOfCombat && !game.stack.objects.length) {
+            const pass = decision.options.findIndex(option => option.kind === ActionKind.Pass);
+            if (pass >= 0) shortcuts.push({ shortcut: TurnShortcut.SkipCombat, answer: pass });
+        }
+    }
+    const reasoningModel = selection === DecisionModel.Decisions ? undefined : DecisionModel.Responses;
     // Keep the same numbered game options when the reasoning model takes over a full menu.
-    const limit = maxChoices - shortcuts.length - (reasoningModel ? 1 : 0);
+    // During a skipped combat, settle required effect and damage choices with the first legal answer.
+    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (reasoningModel ? 1 : 0);
     const seen = new Set<string>();
     let examined = 0;
     for (const entry of options.candidates ?? menuCandidates(decision)) {
@@ -288,7 +307,7 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
         }
         if (entries.length === limit || ++examined >= 8192) break;
     }
-    for (const shortcut of shortcuts) entries.push({ label: shortcut, answer: endAction, shortcut });
+    for (const entry of shortcuts) entries.push({ ...entry, label: entry.shortcut });
     if (!entries.length) throw new Error("No legal AI candidate found for this decision.");
     const request = entries.length === 1 ? null : buildRequest(game, decision, entries, options);
     const question = request?.questions[0];
@@ -300,7 +319,7 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
             planning ? `Use the scratchpad for this window. Pick "${handoffChoice}" if the board has changed enough to reconsider your plan or the choice is difficult.`
                 : `Prefer "${handoffChoice}" whenever two plays look reasonable or you are unsure which is best.`,
         ].join(" ");
-        question.choices.push({ value: handoffChoice, description: `Let ${reasoningModel === DecisionModel.Sol ? "Sol" : "Terra"} compare the plays and make this decision.` });
+        question.choices.push({ value: handoffChoice, description: "Let Responses compare the plays and make this decision." });
     }
     const choiceForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown; reason?: string; scratchpad?: string | null }[] }) => {
         if (!question || !Array.isArray(response?.answers)) return undefined;
@@ -314,8 +333,9 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
         return {
             answer: entry.answer, shortcut: entry.shortcut, choice, reason, scratchpad,
             submit: () => {
+                const plan = entry.shortcut && turnPlan(game, entry.shortcut);
                 if (!game.submitDecision(seat, decision.id, entry.answer)) return false;
-                if (entry.shortcut) options.onEndTurn({ shortcut: entry.shortcut, turn });
+                if (plan) options.onShortcut(plan);
                 return true;
             },
         };

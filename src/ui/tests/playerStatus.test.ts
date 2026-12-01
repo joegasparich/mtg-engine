@@ -57,7 +57,7 @@ test("Channel immediately updates the displayed life total for each payment whil
     }
 });
 
-test.each([[DecisionModel.Terra, 0.000199], [DecisionModel.Sol, 0.000398]])("includes billed output and cache rates for %s", (model, expected) => {
+test("includes billed output and cache rates for Responses", () => {
     expect(estimatedDecisionCostUSD({ input_tokens: 100, output_tokens: 20, total_tokens: 120,
-        input_tokens_details: { cached_tokens: 5, cache_write_tokens: 15 } }, model)).toBeCloseTo(expected, 10);
+        input_tokens_details: { cached_tokens: 5, cache_write_tokens: 15 } }, DecisionModel.Responses)).toBeCloseTo(0.000199, 10);
 });

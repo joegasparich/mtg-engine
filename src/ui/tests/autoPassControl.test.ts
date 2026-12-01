@@ -1,31 +1,53 @@
 import Player,{ AutoPassMode } from "@engine/Player";
-import { createAutoPassControl } from "@ui/autoPassControl";
+import { createAutoPassControls } from "@ui/autoPassControl";
 
-test("auto-pass offers three modes, applies changes immediately and restores the selection", () => {
+test.each([false, true])("Skip priority overrides Smart priority across reloads (previous controls saved: %s)", previous => {
     const saved = new Map<string, string>();
+    if (previous) saved.set("mtg-engine.autoPassMode", AutoPassMode.Smart);
     vi.stubGlobal("localStorage", {
-        getItem: (key: string) => saved.get(key),
+        getItem: (key: string) => saved.get(key) ?? null,
+        removeItem: (key: string) => saved.delete(key),
         setItem: (key: string, value: string) => saved.set(key, value),
     });
-    const select = Object.assign(new EventTarget(), { value: "", selectedIndex: 0, append: vi.fn() });
-    vi.stubGlobal("document", { createElement: (tag: string) =>
-        tag === "select" ? select : { append: vi.fn() } });
+    class Input extends EventTarget {
+        checked = false;
+        toggle() {
+            this.checked = !this.checked;
+            this.dispatchEvent(new Event("change"));
+        }
+    }
+    const inputs: Input[] = [];
+    vi.stubGlobal("document", { createElement: (tag: string) => {
+        if (tag === "label") return { append: vi.fn() };
+        const input = new Input();
+        inputs.push(input);
+        return input;
+    } });
     try {
         const changed = vi.fn();
         const player = new Player(0, []);
-        createAutoPassControl(player, changed);
-        expect(select.value).toBe(AutoPassMode.None);
-        expect(select.append.mock.calls.map(([option]) => option.value)).toEqual(["None", "Smart", "All"]);
-        select.selectedIndex = 1;
-        select.dispatchEvent(new Event("change"));
-        expect(player.autoPassMode).toBe(AutoPassMode.Smart);
+        createAutoPassControls(player, changed);
+        const [skip, smart] = inputs;
+        expect([skip.checked, smart.checked]).toEqual([previous, previous]);
+        if (!previous) {
+            expect(player.autoPassMode).toBe(AutoPassMode.None);
+            smart.toggle();
+            expect(player.autoPassMode).toBe(AutoPassMode.Smart);
+            skip.toggle();
+        }
+        expect(player.autoPassMode).toBe(AutoPassMode.All);
 
-        const nextGamePlayer = new Player(0, []);
-        createAutoPassControl(nextGamePlayer, changed);
-        expect(nextGamePlayer.autoPassMode).toBe(AutoPassMode.Smart);
-        expect(select.value).toBe(AutoPassMode.Smart);
-        expect(changed).toHaveBeenCalledTimes(1);
-    } finally {
-        vi.unstubAllGlobals();
-    }
+        const next = new Player(0, []);
+        createAutoPassControls(next, changed);
+        expect(inputs.slice(2).map(input => input.checked)).toEqual([true, true]);
+        expect(next.autoPassMode).toBe(AutoPassMode.All);
+        inputs[3].toggle();
+        expect(next.autoPassMode).toBe(AutoPassMode.All);
+        inputs[3].toggle();
+        inputs[2].toggle();
+        expect(next.autoPassMode).toBe(AutoPassMode.Smart);
+        inputs[3].toggle();
+        expect(next.autoPassMode).toBe(AutoPassMode.None);
+        expect(changed).toHaveBeenCalledTimes(previous ? 4 : 6);
+    } finally { vi.unstubAllGlobals(); }
 });

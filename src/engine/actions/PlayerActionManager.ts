@@ -16,7 +16,7 @@ import { ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player,{ AutoPassMode } from "@engine/Player";
 import { PhaseIndex,Step,StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
-import { CardType,type PriorityPhases } from "~/defs";
+import { CardType,PriorityCategory,type PriorityPhases } from "~/defs";
 
 export enum TargetType {
     None = 0,
@@ -110,10 +110,27 @@ class PlayerActionManager {
         if (player.autoPassMode === AutoPassMode.None) return !this.playerHasActions(player, true);
 
         const phase = Step.phaseIndex(game.currentStepIndex);
-        const matches = (tags?: PriorityPhases) => tags === "All" || tags?.some(tag => PhaseIndex[tag] === phase);
-        if (game.getSpecialActions(player).some(action => matches(action.ability.def.priorityPhases))) return false;
-        for (const actions of this.getAvailableActions(player, true).values())
-            if (actions.some(action => matches(action.priorityPhases))) return false;
+        const removalTarget = (target: ActionTarget) =>
+            !(target instanceof Permanent && target.controller === player && target.hasType(CardType.Creature));
+        const holds = (tags: PriorityPhases | undefined, hasRemovalTarget: () => boolean) => {
+            if (tags === PriorityCategory.All) return true;
+            if (tags === PriorityCategory.Removal) return hasRemovalTarget();
+            return tags?.some(tag => PhaseIndex[tag] === phase);
+        };
+        for (const { ability } of game.getSpecialActions(player))
+            if (holds(ability.def.priorityPhases, () => ability.targeter?.hasLegalTargetMatching(removalTarget) ?? true)) return false;
+
+        for (const actions of this.getAvailableActions(player, true).values()) {
+            if (actions.some(action => holds(action.priorityPhases, () => {
+                if (action instanceof PlayerActions.ActivateAbility)
+                    return action.ability.targeter?.hasLegalTargetMatching(removalTarget) ?? true;
+                const card = action.object;
+                const hasTarget = (mode?: number) => card.getSpellTargeter(mode)?.hasLegalTargetMatching(removalTarget) ?? true;
+                return card.def.spellModes
+                    ? card.def.spellModes.some((_, mode) => card.canChooseSpellMode(mode) && hasTarget(mode))
+                    : hasTarget();
+            }))) return false;
+        }
         return true;
     }
 

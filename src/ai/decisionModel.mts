@@ -1,7 +1,6 @@
 export enum DecisionModel {
     Decisions = "gpt-6-luna",
-    Terra = "gpt-6.1-terra",
-    Sol = "gpt-6.2-sol",
+    Responses = "gpt-6.1-terra",
 }
 
 export const dynamicModel = "Dynamic";

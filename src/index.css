@@ -232,7 +232,7 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .life-totals > div:empty { display: none; }
 .life-totals button { pointer-events: auto; }
 .life-totals summary { pointer-events: auto; cursor: pointer; }
-.ai-explanations {
+.ai-explanations, .ai-scratchpad {
     width: min(290px, 62vw);
     max-height: 32vh;
     overflow-y: auto;
@@ -243,6 +243,7 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     list-style: none;
 }
 .ai-explanations li + li { margin-top: 8px; }
+.ai-scratchpad { white-space: pre-wrap; }
 .life-totals details > div { white-space: pre-line; }
 .player-piles {
     position: fixed;
@@ -333,6 +334,7 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
     justify-content: center;
     gap: 6px;
 }
+.turn-actions > label { display: flex; align-items: center; }
 .turn-actions > button {
     padding: 4px 10px;
 }

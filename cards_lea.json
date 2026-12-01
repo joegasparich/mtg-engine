@@ -431,7 +431,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/7/2722d7e2-61c6-4934-9c21-875ee78fd06c.jpg",
         "artist": "Amy Weber",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{1}{W}",
         "abilities": [
             {
@@ -733,7 +733,7 @@
         "abilities": [
             {
                 "rulesText": "{W}{W}, {T}: Destroy target {color:B} permanent.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{W}{W}, {T}: Destroy target {color:B} permanent",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{W}{W}" },
@@ -976,7 +976,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/3/8/386ea9eb-abc1-4862-aa2d-8fb808d79490.jpg",
         "artist": "Jeff A. Menges",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{W}",
         "abilities": [
             {
@@ -1173,7 +1173,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/0/20d666ef-39bf-4fbf-8201-5f1056539da2.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{U}",
         "abilities": [],
         "spellModes": [
@@ -1584,7 +1584,7 @@
                     "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" }
                 }
             } },
-            { "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "All", "activateString": "{T}: Deal 1 damage to any target", "parts": {
+            { "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "Removal", "activateString": "{T}: Deal 1 damage to any target", "parts": {
                 "AbilityPart_Activate_Tap": {},
                 "AbilityPart_Target": {
                     "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
@@ -1658,7 +1658,7 @@
         "cost": "{2}{U}",
         "power": 1,
         "toughness": 1,
-        "abilities": [{ "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "All", "activateString": "{T}: Deal 1 damage to any target", "parts": {
+        "abilities": [{ "rulesText": "{T}: This creature deals 1 damage to any target.", "priorityPhases": "Removal", "activateString": "{T}: Deal 1 damage to any target", "parts": {
             "AbilityPart_Activate_Tap": {},
             "AbilityPart_Target": {
                 "saveAs": "RECIPIENT", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" }
@@ -1671,7 +1671,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a6a86e6e-bfff-46af-9d36-c912901fea92.jpg",
         "artist": "Douglas Shuler",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{2}{U}",
         "abilities": [{ "rulesText": "Psionic Blast deals 4 damage to any target and 2 damage to you.", "parts": {
             "AbilityPart_Target": {
@@ -1869,7 +1869,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8512f2c1-6361-4b79-843f-80b6bceeeb99.jpg",
         "artist": "Douglas Shuler",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{U}",
         "abilities": [{ "rulesText": "Return target creature to its owner's hand.", "parts": {
             "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
@@ -2112,7 +2112,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target land.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{T}: Destroy target land",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2460,7 +2460,7 @@
                 "AbilityPart_Condition": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "none": true },
                 "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
             } },
-            { "rulesText": "{B}: This enchantment deals 1 damage to each creature and each player.", "priorityPhases": "All", "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
+            { "rulesText": "{B}: This enchantment deals 1 damage to each creature and each player.", "priorityPhases": "Removal", "activateString": "{B}: Deal 1 damage to each creature and each player", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{B}" },
                 "AbilityPart_SelectObjects": { "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURES", "outSignal": "SELECT_PLAYERS" },
                 "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
@@ -2516,7 +2516,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target tapped creature.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{T}: Destroy target tapped creature",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -2626,7 +2626,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21004958-2c7e-4a55-bc80-411c4d780106.jpg",
         "artist": "Ron Spencer",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{1}{B}",
         "abilities": [{ "rulesText": "Destroy target nonartifact, non{color:B} creature. It can't be regenerated.", "parts": {
             "AbilityPart_Target": { "saveAs": "CREATURE", "zone": "battlefield",
@@ -2876,7 +2876,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: Destroy target Wall.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{T}: Destroy target Wall",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -3200,7 +3200,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d573ef03-4730-45aa-93dd-e45ac1dbaf4a.jpg",
         "artist": "Christopher Rush",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{R}",
         "abilities": [
             {
@@ -3267,7 +3267,7 @@
         "abilities": [
             {
                 "rulesText": "{T}: This creature deals 2 damage to any target and 3 damage to you.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{T}: Deal 2 damage to any target and 3 damage to you",
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
@@ -3331,7 +3331,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/7/7/776ad9be-3309-4f1d-9f27-6219d9477662.jpg",
         "artist": "Richard Thomas",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{R}",
         "abilities": [],
         "spellModes": [
@@ -3437,7 +3437,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/5/0/50dc7fc1-cb6a-4c68-b993-1a25cf16226e.jpg",
         "artist": "Amy Weber",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{1}{R}",
         "abilities": [
             {
@@ -3524,7 +3524,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b21ebc9f-a93e-4d18-b3e8-8459e3abbf31.jpg",
         "artist": "Dan Frazier",
         "types": ["Instant"],
-        "priorityPhases": "All",
+        "priorityPhases": "Removal",
         "cost": "{R}",
         "abilities": [
             {
@@ -4611,7 +4611,7 @@
         "cost": "{2}",
         "abilities": [
             { "rulesText": "{1}, {T}: If this artifact is on the battlefield, flip it onto the battlefield from a height of at least one foot. If this artifact turns over completely at least once during the flip, destroy all nontoken permanents it touches. Then destroy this artifact.",
-              "priorityPhases": "All",
+              "priorityPhases": "Removal",
               "activateString": "{1}, {T}: Flip this artifact", "parts": {
                 "AbilityPart_Activate_Mana": { "cost": "{1}" },
                 "AbilityPart_Activate_Tap": {},
@@ -5235,7 +5235,7 @@
             { "rulesText": "This artifact enters tapped.", "parts": { "AbilityPart_EntersTapped": {} } },
             {
                 "rulesText": "{1}, {T}: Destroy all artifacts, creatures, and enchantments.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{1}, {T}: Destroy all artifacts, creatures, and enchantments",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{1}" },
@@ -5271,7 +5271,7 @@
         "abilities": [
             {
                 "rulesText": "{3}, {T}: This artifact deals 1 damage to any target.",
-                "priorityPhases": "All",
+                "priorityPhases": "Removal",
                 "activateString": "{3}, {T}: This artifact deals 1 damage to any target",
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{3}" },

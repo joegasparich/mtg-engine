@@ -2,7 +2,9 @@ import { DecisionModel,dynamicModel,type DecisionModelSelection } from "~/ai/dec
 
 export function createDecisionModelControl() {
     const key = "mtg-engine.decisionModel";
-    const models: [string, DecisionModelSelection][] = [...Object.entries(DecisionModel), [dynamicModel, dynamicModel]];
+    const models: [string, DecisionModelSelection][] = [
+        ["Decisions", DecisionModel.Decisions], [dynamicModel, dynamicModel], ["Responses", DecisionModel.Responses],
+    ];
     let model: DecisionModelSelection = DecisionModel.Decisions;
     try {
         const saved = localStorage.getItem(key);

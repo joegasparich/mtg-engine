@@ -7,7 +7,7 @@ import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEve
 import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
-import { Battlefield,type Graveyard,type Zone } from "@engine/Zone";
+import { Battlefield,type Graveyard,ZoneKind,type Zone } from "@engine/Zone";
 import { type AppendGameRecord,GameRecordType,type ZoneChanged } from "./GameRecord";
 
 // CR 603.10a: Read the battlefield before any move, then confirm which moves actually occurred.
@@ -31,6 +31,7 @@ export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((
 }
 
 type ZoneChangeOptions = {
+    bottomOfLibrary?: boolean;
     faceDown?: { readonly description: string };
     controller?: Player;
     attachedTo?: CardObject;
@@ -174,7 +175,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
             oldObject.resolvedPermanent = this.newObject;
 
         if (this.timestamp !== undefined) this.newObject.timestamp = this.timestamp;
-        this.newZone.onEnter(this.newObject);
+        const bottom = options?.bottomOfLibrary && this.newZone.kind === ZoneKind.Library;
+        this.newZone.onEnter(this.newObject, bottom ? 0 : undefined);
         const newObject = this.newObject;
         const destination = this.newZone;
         record(() => ({ type: GameRecordType.ZoneChanged, oldObject, oldZone: origin, before,

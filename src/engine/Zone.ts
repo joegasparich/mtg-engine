@@ -15,10 +15,10 @@ export abstract class Zone<T extends GameObject = GameObject> {
     name: string;
     readonly objects: T[] = [];
 
-    onEnter(object: T) {
+    onEnter(object: T, index = this.objects.length) {
         if (object.zone || object.retired)
             throw new Error("Only a fresh rules object can enter a zone");
-        this.objects.push(object);
+        this.objects.splice(index, 0, object);
         object.enterZone(this);
     }
 

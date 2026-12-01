@@ -123,10 +123,13 @@ export class CombatManager {
     }
 
     static canConfirmAttackers() {
+        return CombatManager.validBands(CombatManager.attackingPlayer, CombatManager.bands) && !CombatManager.nextRequiredAttacker();
+    }
+
+    static nextRequiredAttacker() {
         const player = CombatManager.attackingPlayer;
         const defender = CombatManager.defendingPlayer;
-        if (!CombatManager.validBands(player, CombatManager.bands)) return false;
-        if (!defender) return true;
+        if (!defender) return;
 
         // 508.1c–d: An attack requirement can only compel a legal attack.
         for (const creature of player.battlefield.objects) {
@@ -134,9 +137,8 @@ export class CombatManager {
                 continue;
             const check = new GameEvent_CheckRequiredAttack(creature);
             gameEventManager.checkEvent(check);
-            if (check.required) return false;
+            if (check.required) return creature;
         }
-        return true;
     }
 
     static confirmAttackers() {
@@ -187,21 +189,21 @@ export class CombatManager {
             if (assigned && (assigned.size > limit || [...assigned].some(attacker => !legal.includes(attacker))))
                 return false;
 
-            // CR 509.1c: Each requirement counts, even when several require the same block.
-            const requirements: number[] = [];
-            let satisfied = 0;
-            for (const attacker of legal) {
-                const check = new GameEvent_CheckRequiredBlock(blocker, attacker);
-                gameEventManager.checkEvent(check);
-                if (check.requirements) requirements.push(check.requirements);
-                if (assigned?.has(attacker)) satisfied += check.requirements;
-            }
-            const maximum = requirements.sort((a, b) => b - a).slice(0, limit)
-                .reduce((sum, count) => sum + count, 0);
-            if (satisfied < maximum)
+            if (CombatManager.nextRequiredBlock(blocker, legal, limit))
                 return false;
         }
         return true;
+    }
+
+    static nextRequiredBlock(blocker: Permanent, legal = CombatManager.potentialBlockTargetsFor(blocker), limit = CombatManager.blockLimit(blocker)) {
+        const assigned = CombatManager.blockingCreatures.get(blocker);
+        // CR 509.1c: Maximize satisfied requirements. Prefer existing blocks when tied.
+        return legal.map(attacker => {
+            const check = new GameEvent_CheckRequiredBlock(blocker, attacker);
+            gameEventManager.checkEvent(check);
+            return { attacker, count: check.requirements, assigned: !!assigned?.has(attacker) };
+        }).sort((a, b) => b.count - a.count || Number(b.assigned) - Number(a.assigned))
+            .slice(0, limit).find(block => block.count > 0 && !block.assigned)?.attacker;
     }
 
     static confirmBlocks() {

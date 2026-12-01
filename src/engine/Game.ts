@@ -1,4 +1,5 @@
 import { afterSuccess } from "@engine/ActionResult";
+import { chooseOpeningHands,openingHandSize } from "@engine/mulligans";
 import type { Ability } from "@engine/abilities";
 import playerActionManager,{ Targeter } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CeaseToExist,shouldCeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
@@ -29,6 +30,8 @@ import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
 
 class GameOptions {
     allowAutoSkip = false;
+    holdPriority?: (player: Player) => boolean;
+    mulligans?: boolean;
 }
 
 export type SpecialAction = {
@@ -423,6 +426,7 @@ export default class Game {
     startGame(options?: GameOptions) {
         this.options = options ?? new GameOptions();
         this.pendingTargeter = null;
+        if (this.options.mulligans) this.currentStepIndex = StepIndex.OpeningHand;
 
         gameEventManager.addEvent(new GameEvent_Log(GameEventType.Log, "Game started"));
 
@@ -434,7 +438,7 @@ export default class Game {
         this.dealingOpeningHands = true;
         try {
             for (const player of this.players)
-                gameEventManager.addEvent(new GameEvent_DrawCards(player, 7));
+                gameEventManager.addEvent(new GameEvent_DrawCards(player, openingHandSize));
         } finally {
             this.dealingOpeningHands = false;
         }
@@ -443,9 +447,13 @@ export default class Game {
         this.regularTurnPlayerID = 0;
         this.extraTurns.length = 0;
         this.turnNumber = 0;
-        this.requestTurn(this.players[0], 0, []);
-        this.autoAdvance = this.options.allowAutoSkip;
-        this.checkState();
+        const begin = () => {
+            this.requestTurn(this.players[0], 0, []);
+            this.autoAdvance = this.options.allowAutoSkip;
+            this.checkState();
+        };
+        if (this.options.mulligans) chooseOpeningHands(this, begin);
+        else begin();
     }
 
     advance(player: Player | null): boolean {
@@ -676,7 +684,7 @@ export default class Game {
             const mainPhase = this.currentStepIndex === StepIndex.Main || this.currentStepIndex === StepIndex.SecondMain;
             const awaitingMainPhasePass = mainPhase && player === this.currentTurnPlayer() && !this.stack.objects.length;
             return !awaitingMainPhasePass && !this.canEndTurn
-                && playerActionManager.shouldAutoPassPriority(player)
+                && !this.options.holdPriority?.(player) && playerActionManager.shouldAutoPassPriority(player)
                 && this.passPriority(player);
         }
         return this.advance(null);
@@ -725,7 +733,7 @@ export default class Game {
             return true;
 
         // 502.4: The untap step has no priority check. Cleanup still checks under 514.3a.
-        if (this.options && this.currentStepIndex === StepIndex.Untap)
+        if (this.options && (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.OpeningHand))
             return false;
 
         const actions: GameEvent[] = [];

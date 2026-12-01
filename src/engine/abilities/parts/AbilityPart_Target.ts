@@ -122,6 +122,12 @@ export class AbilityPart_Target extends AbilityPart {
             choose, canPayForCount);
     }
 
+    hasLegalTargetMatching(matches: (target: ActionTarget) => boolean): boolean {
+        for (const candidate of this.candidates())
+            if (matches(candidate) && this.canTarget(candidate)) return true;
+        return false;
+    }
+
     hasLegalTargets(instruction?: PlayInstruction): boolean {
         const required = this.requiredCount;
         if (required === 0)

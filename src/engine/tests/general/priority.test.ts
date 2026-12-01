@@ -215,6 +215,30 @@ test("Smart waits for an affordable counterspell only when there is a legal targ
     expect(game.priorityPlayer).toBe(player);
 });
 
+test.each([
+    ["Blue Elemental Blast", "Gray Ogre"],
+    ["Red Elemental Blast", "Air Elemental"],
+])("Smart holds for %s when its counter mode can target the spell on the stack", (blastName, matchingName) => {
+    const caster = game.addPlayer([]);
+    const responder = game.addPlayer([]);
+    responder.autoPassMode = AutoPassMode.Smart;
+    game.infiniteMana = true;
+    const blast = addTestCard(cardData.find(card => card.name === blastName), responder, responder.hand);
+    const matching = cardData.find(card => card.name === matchingName);
+    addTestCard(matching, responder, responder.battlefield);
+    const legalSpell = addTestCard(matching, caster, caster.hand);
+    const wrongColour = addTestCard(cardData[GRIZZLY_BEARS], caster, caster.hand);
+    startTestGame({ allowAutoSkip: true });
+
+    new PlayerActions.PlayCard(wrongColour).perform(caster);
+    expect(caster.battlefield.objects.some(permanent => permanent.card === wrongColour.card)).toBe(true);
+    new PlayerActions.PlayCard(legalSpell).perform(caster);
+    expect(game.priorityPlayer).toBe(responder);
+    expect(game.stack.objects).toMatchObject([{ card: legalSpell.card }]);
+    expect(blast.canChooseSpellMode(0)).toBe(true);
+    expect(playerActionManager.getCardActions(blast, responder)).toHaveLength(1);
+});
+
 test.each([AutoPassMode.Smart, AutoPassMode.All])("the other player keeps their own priority stops with %s selected", mode => {
     const player = game.addPlayer([]);
     const opponent = game.addPlayer([]);
@@ -230,4 +254,27 @@ test.each([AutoPassMode.Smart, AutoPassMode.All])("the other player keeps their 
     }
     expect(game.priorityPlayer).toBe(opponent);
     expect(game.currentStepIndex).toBe(StepIndex.Upkeep);
+});
+
+test.each([
+    ["Terror", "Grizzly Bears", "Black Knight", "Gray Ogre"],
+    ["Blue Elemental Blast", "Gray Ogre", "Grizzly Bears", "Gray Ogre"],
+    ["Royal Assassin", "Grizzly Bears", "Grizzly Bears", "Gray Ogre"],
+])("Smart skips %s when its only legal target is a friendly creature", (removal, own, illegal, legal) => {
+    const player = game.addPlayer([]);
+    const opponent = game.addPlayer([]);
+    const activated = removal === "Royal Assassin";
+    const source = addTestCard(cardData.find(card => card.name === removal), player,
+        activated ? player.battlefield : player.hand);
+    const friendly = addTestCard(cardData.find(card => card.name === own), player, player.battlefield);
+    startMainPhase();
+    game.infiniteMana = true;
+    player.autoPassMode = AutoPassMode.Smart;
+    if (activated) friendly.tapped = true;
+    addTestCard(cardData.find(card => card.name === illegal), opponent, opponent.battlefield);
+    expect(playerActionManager.getCardActions(source, player)).toHaveLength(1);
+    expect(playerActionManager.shouldAutoPassPriority(player)).toBe(true);
+    const enemy = addTestCard(cardData.find(card => card.name === legal), opponent, opponent.battlefield);
+    if (activated) enemy.tapped = true;
+    expect(playerActionManager.shouldAutoPassPriority(player)).toBe(false);
 });

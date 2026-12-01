@@ -4,8 +4,12 @@ import { StepIndex } from "@engine/Step";
 import { addTestCard,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { cardData } from "~/index";
 import { DecisionsPlayer } from "./decisionsPlayer";
+import { DecisionModel,dynamicModel,type DecisionModelSelection } from "./decisionModel.mjs";
 import type { prepareOpenAIDecision } from "./openaiDecisions";
-import { TurnShortcut } from "./turnShortcut";
+import { hasCombatShortcutDecision,TurnShortcut } from "./turnShortcut";
+import { GameEvent_CheckRequiredBlock } from "@engine/events/GameEvent_CardInteractionChecks";
+import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
+import gameEventManager from "@engine/events/GameEventManager";
 
 type Request = ReturnType<typeof prepareOpenAIDecision>["request"];
 const card = (name: string) => cardData.find(def => def.name === name);
@@ -17,7 +21,7 @@ function act(kind: ActionKind, source?: number) {
     expect(game.submitDecision(decision.chooser, decision.id, index)).toBe(true);
 }
 
-function table(shortcut: TurnShortcut, requiredAttacker = false) {
+function table(shortcut: TurnShortcut, requiredAttacker = false, selection: DecisionModelSelection = DecisionModel.Decisions) {
     Game.init();
     const ai = game.addPlayer([]);
     const human = game.addPlayer([]);
@@ -35,11 +39,11 @@ function table(shortcut: TurnShortcut, requiredAttacker = false) {
             ?? q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: chosen.value }] };
     });
-    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn());
+    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getModel: () => selection });
     return { ai, human, send, controller, juggernaut };
 }
 
-test.each(Object.values(TurnShortcut))("%s passes locally through the AI turn and respects the selected opponent stop", async shortcut => {
+test.each([TurnShortcut.EndTurn, TurnShortcut.EndTurnAndSkip])("%s passes locally through the AI turn and respects the selected opponent stop", async shortcut => {
     const { ai, human, send, controller } = table(shortcut);
     await controller.tick();
     expect(send).toHaveBeenCalledTimes(1);
@@ -66,6 +70,112 @@ test.each(Object.values(TurnShortcut))("%s passes locally through the AI turn an
     expect(game.currentTurnPlayer()).toBe(ai);
     await controller.tick();
     expect(send).toHaveBeenCalledTimes(expectedCalls + 1);
+});
+
+test.each([DecisionModel.Decisions, dynamicModel, DecisionModel.Responses] as const)("%s can skip just combat and still act in second main", async selection => {
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, selection);
+    await controller.tick();
+    expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.includes(TurnShortcut.SkipCombat))).toBe(false);
+    act(ActionKind.Pass);
+    expect(game.currentStepIndex).toBe(StepIndex.BeginningOfCombat);
+    await controller.tick();
+    expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.endsWith(TurnShortcut.SkipCombat))).toBe(true);
+    for (let i = 0; i < 30 && game.currentStepIndex !== StepIndex.SecondMain; i++) {
+        if (game.decisionPlayer === ai) await controller.tick();
+        else act(ActionKind.Pass);
+    }
+    expect(game.currentStepIndex).toBe(StepIndex.SecondMain);
+    expect(human.life).toBe(20);
+    expect(send).toHaveBeenCalledTimes(2);
+    await controller.tick();
+    expect(send).toHaveBeenCalledTimes(3);
+});
+
+test.each([false, true])("skipping a defending combat handles blocks locally (required block: %s)", async required => {
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, dynamicModel);
+    const attacker = addTestCard(card("Grizzly Bears"), human, human.battlefield);
+    game.goToStep(StepIndex.Main);
+    game.goToStep(StepIndex.BeginningOfCombat);
+    gameEventManager.onCheck(({ events }) => {
+        for (const event of events)
+            if (required && event instanceof GameEvent_CheckRequiredBlock && event.attacker === attacker) event.requirements++;
+    });
+    act(ActionKind.Pass);
+    await controller.tick();
+    act(ActionKind.Attack, attacker.id);
+    act(ActionKind.Confirm);
+    for (let i = 0; i < 30 && game.currentStepIndex !== StepIndex.SecondMain; i++) {
+        if (game.decisionPlayer === ai) await controller.tick();
+        else act(ActionKind.Pass);
+    }
+    expect(game.currentStepIndex).toBe(StepIndex.SecondMain);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(ai.life).toBe(required ? 20 : 18);
+});
+
+test("skipping combat declares only compulsory attackers", async () => {
+    const { ai, human, controller, send } = table(TurnShortcut.SkipCombat, true);
+    game.goToStep(StepIndex.BeginningOfCombat);
+    for (let i = 0; i < 30 && game.currentStepIndex !== StepIndex.SecondMain; i++) {
+        if (game.decisionPlayer === ai) await controller.tick();
+        else act(game.declarationPlayer ? ActionKind.Confirm : ActionKind.Pass);
+    }
+    expect(game.currentStepIndex).toBe(StepIndex.SecondMain);
+    expect(human.life).toBe(15);
+    expect(send).toHaveBeenCalledTimes(1);
+});
+
+test("an opponent cast cancels the skip for the rest of combat", async () => {
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat, false, DecisionModel.Responses);
+    game.goToStep(StepIndex.BeginningOfCombat);
+    await controller.tick();
+    game.infiniteMana = true;
+    const bolt = addTestCard(card("Lightning Bolt"), human, human.hand);
+    act(ActionKind.Play, bolt.id);
+    const targets = game.currentDecision(human.id);
+    expect(targets?.kind).toBe(DecisionKind.Targets);
+    if (targets.kind !== DecisionKind.Targets) throw new Error("Expected Lightning Bolt targets");
+    expect(game.submitDecision(human.id, targets.id, [targets.options.findIndex(option => option.label === `Player ${ai.id}`)])).toBe(true);
+    act(ActionKind.Pass);
+    await controller.tick();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.lastCall[0]).toMatchObject({ model: DecisionModel.Responses });
+    expect(send.mock.lastCall[0].questions[0].instructions).toContain("Lightning Bolt");
+    expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.includes(TurnShortcut.SkipCombat))).toBe(false);
+    expect(ai.life).toBe(17);
+    game.goToStep(StepIndex.DeclareAttackers);
+    await controller.tick();
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.lastCall[0].questions[0].choices.some(c => c.value.includes("as an attacker"))).toBe(true);
+});
+
+test("a mana ability leaves the shortcut active and optional combat effects are declined locally", async () => {
+    const { ai, human, send, controller } = table(TurnShortcut.SkipCombat);
+    const land = addTestCard(card("Forest"), human, human.battlefield);
+    game.goToStep(StepIndex.BeginningOfCombat);
+    await controller.tick();
+    act(ActionKind.Activate, land.id);
+    const picked = vi.fn();
+    game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, picked);
+    await controller.tick();
+    expect(picked).toHaveBeenCalledExactlyOnceWith(OptionalDecision.Decline);
+    act(ActionKind.Pass);
+    await controller.tick();
+    expect(send).toHaveBeenCalledTimes(1);
+});
+
+test("auto-pass offers the opening combat shortcut with an attacker and no instant-speed play", async () => {
+    const { ai, send, controller } = table(TurnShortcut.SkipCombat);
+    ai.battlefield.objects.find(object => object.name === "Island").tapped = true;
+    game.options.allowAutoSkip = true;
+    game.options.holdPriority = player => player === ai && hasCombatShortcutDecision(game, ai.id);
+    act(ActionKind.Pass);
+    expect(game.currentStepIndex).toBe(StepIndex.BeginningOfCombat);
+    expect(game.priorityPlayer).toBe(ai);
+    await controller.tick();
+    await controller.tick();
+    expect(game.currentStepIndex).toBe(StepIndex.SecondMain);
+    expect(send).toHaveBeenCalledTimes(1);
 });
 
 test("opponent step skipping still asks after a land play, a spell, and its resolution", async () => {

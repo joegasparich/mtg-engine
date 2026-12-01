@@ -21,7 +21,7 @@ import { createManaPoolDisplay } from "@ui/manaPool";
 import { createDecisionUsageCounter,createPlayerStatusLabel } from "@ui/playerStatus";
 import type { DecisionExplanation } from "~/ai/decisionModel.mjs";
 import { createDecisionModelControl } from "@ui/decisionModelControl";
-import { createAutoPassControl } from "@ui/autoPassControl";
+import { createAutoPassControls } from "@ui/autoPassControl";
 import { createTestingCheckbox } from "@ui/testingCheckbox";
 import { UITargeter } from "@ui/UITargeter";
 import UICard,{ type CardAppearance,cardAppearance } from "@ui/UICard";
@@ -139,6 +139,7 @@ export default class UIRoot extends PIXI.Container {
         this.lifeTotalsPanel.append(this.revealedCards);
         document.body.append(this.lifeTotalsPanel);
 
+        const { skipLabel, smartLabel } = createAutoPassControls(this.viewingPlayer, () => game.checkState());
         const devControls = document.createElement('div');
         devControls.className = 'testing-controls';
         devControls.append(
@@ -146,7 +147,7 @@ export default class UIRoot extends PIXI.Container {
                 this.syncSpecialActions();
             }),
             this.modelControl.label,
-            createAutoPassControl(this.viewingPlayer, () => game.checkState()),
+            smartLabel,
             createTestingCheckbox("Show opponent’s hand (testing)", this, "showOpponentHand"),
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
@@ -214,7 +215,7 @@ export default class UIRoot extends PIXI.Container {
         turnInfo.append(turnLabel, currentStepLabel);
         const turnActions = document.createElement('div');
         turnActions.className = 'turn-actions';
-        turnActions.append(advanceButton, endTurnButton, targetPrompt);
+        turnActions.append(advanceButton, endTurnButton, skipLabel, targetPrompt);
         this.turnControls.append(turnInfo, turnActions);
         document.body.append(this.turnControls);
         pixi.ticker.add(continueEndTurn);
@@ -234,16 +235,18 @@ export default class UIRoot extends PIXI.Container {
 
         const syncTurnControls = () => {
             const turn = game.currentTurnPlayer();
-            this.turnTint.visible = !!turn && !!game.options && !game.isOver && game.currentStepIndex !== StepIndex.BetweenTurns;
+            this.turnTint.visible = !!turn && !!game.options && !game.isOver && game.currentStepIndex >= StepIndex.Untap;
             this.turnTint.anchor.y = turn === this.players[0]?.player ? 0 : 1;
             this.phaseLabel.text = this.turnTint.visible ? Step.toStringPhase(Step.phaseIndex(game.currentStepIndex)) : "";
             if (game.isOver) {
                 const winner = game.players.find(player => player.lossReason === undefined);
                 turnLabel.textContent = winner ? (winner.id === 0 ? "You win" : "OpenAI wins") : "Draw";
+            } else if (game.currentStepIndex === StepIndex.OpeningHand) {
+                turnLabel.textContent = "Opening hand";
             } else if (turn) {
                 turnLabel.textContent = turn.id === 0 ? "Your turn" : "OpenAI’s turn";
             }
-            currentStepLabel.textContent = game.isOver ? "" : Step.toString(game.currentStepIndex);
+            currentStepLabel.textContent = game.isOver || game.currentStepIndex === StepIndex.OpeningHand ? "" : Step.toString(game.currentStepIndex);
             const human = humanHasDecision();
             const targeting = human && game.pendingTargeter;
             targetPrompt.textContent = targeting?.required
@@ -383,12 +386,22 @@ export default class UIRoot extends PIXI.Container {
             list.prepend(row);
             explanations.hidden = false;
         };
-        this.lifeTotalsPanel.append(counter.element, explanations, status, button);
+        const scratchpad = document.createElement("details");
+        const scratchpadSummary = document.createElement("summary");
+        scratchpadSummary.textContent = "AI scratchpad (testing)";
+        const plan = document.createElement("p");
+        plan.className = "ai-scratchpad";
+        const onScratchpadChange = (notes: string) => {
+            plan.textContent = notes || "No plan recorded.";
+        };
+        onScratchpadChange("");
+        scratchpad.append(scratchpadSummary, plan);
+        this.lifeTotalsPanel.append(counter.element, explanations, scratchpad, status, button);
         const setStatus = (message: string, failed: boolean) => {
             status.textContent = message;
             button.hidden = !failed;
         };
-        return { status: setStatus, recordUsage: counter.recordUsage, getModel: this.modelControl.getModel, onExplanation };
+        return { status: setStatus, recordUsage: counter.recordUsage, getModel: this.modelControl.getModel, onExplanation, onScratchpadChange };
     }
 
     onPlayerAdded(player: Player) {

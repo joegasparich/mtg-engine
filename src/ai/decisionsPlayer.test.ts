@@ -354,12 +354,13 @@ test("the local relay supplies the server credential and returns the answers and
     }));
 });
 
-test("accepted explanations follow the AI across models and failed attempts stay out of the next request", async () => {
+test("accepted explanations follow the AI across decisions and failed attempts stay out of the next request", async () => {
     const { ai } = table();
     const explain = vi.fn();
+    const onScratchpadChange = vi.fn();
     const meter = vi.fn();
     const status = vi.fn();
-    let model = DecisionModel.Terra;
+    const model = DecisionModel.Responses;
     const replies = [
         { option: 2, reason: "Save the mana.", scratchpad: "Hold removal for their end step." }, { option: 99, reason: "Invalid move.", scratchpad: "Bad plan." },
         { option: 1, reason: "The opponent is tapped out.", scratchpad: null }, { option: 1, reason: "Press the advantage.", scratchpad: "" }, { option: 1, reason: "Develop the board.", scratchpad: null },
@@ -391,12 +392,11 @@ test("accepted explanations follow the AI across models and failed attempts stay
         return JSON.parse(reply.end.mock.lastCall[0]);
     };
     const controller = new DecisionsPlayer(game, ai.id, send, status, {
-        getModel: () => model, onExplanation: explain, recordUsage: meter,
+        getModel: () => model, onExplanation: explain, recordUsage: meter, onScratchpadChange,
     });
     const ask = () => game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     ask();
     await controller.tick();
-    model = DecisionModel.Sol;
     ask();
     await controller.tick();
     expect(status).toHaveBeenLastCalledWith(expect.stringContaining("unusable choice"), true);
@@ -406,13 +406,12 @@ test("accepted explanations follow the AI across models and failed attempts stay
     await controller.tick();
 
     expect(upstream.mock.calls.map(([url]) => url)).toEqual(Array(4).fill("https://api.openai.com/v1/responses"));
-    expect(upstream.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual([
-        DecisionModel.Terra, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Sol,
-    ]);
-    expect(meter.mock.calls.map(([, billedModel]) => billedModel)).toEqual([DecisionModel.Terra, ...Array(3).fill(DecisionModel.Sol)]);
+    expect(upstream.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual(Array(4).fill(model));
+    expect(meter.mock.calls.map(([, billedModel]) => billedModel)).toEqual(Array(4).fill(model));
     const entries = explain.mock.calls.map(([entry]) => entry);
     expect(entries.map(entry => entry.reason)).toEqual(["Save the mana.", "The opponent is tapped out.", "Press the advantage."]);
     expect(histories).toEqual([[], [entries[0]], [entries[0]], entries.slice(0, 2)]);
+    expect(onScratchpadChange.mock.calls).toEqual([["Hold removal for their end step."], [""]]);
     expect(entries[0]).toMatchObject({ step: "Main", source: "Test", prompt: "Act?", choice: "2. Yes" });
 
     ask();
@@ -421,24 +420,24 @@ test("accepted explanations follow the AI across models and failed attempts stay
     expect(plans).toEqual(["", ...Array(3).fill("Hold removal for their end step."), ""]);
 });
 
-test("Dynamic hands a choice to Terra once, retries Terra, and starts the next choice with Decisions", async () => {
+test("Dynamic hands a choice to Responses once, retries Responses, and starts the next choice with Decisions", async () => {
     const { ai } = table();
     const meter = vi.fn();
     const explain = vi.fn();
     const picked = vi.fn();
     const status = vi.fn();
     const ask = () => game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, picked);
-    let failTerra = true;
+    let failResponses = true;
     const send = vi.fn(async (request: Request) => {
         const q = request.questions[0];
         const escalate = q.choices.find(c => c.value.endsWith(". Think harder"));
-        if (request.model === DecisionModel.Terra && failTerra) {
-            failTerra = false;
+        if (request.model === DecisionModel.Responses && failResponses) {
+            failResponses = false;
             throw new Error("Try again");
         }
         const choice = request.model === DecisionModel.Decisions && !picked.mock.calls.length ? escalate : q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: choice.value,
-            reason: request.model === DecisionModel.Terra ? "Save the card." : undefined }], usage };
+            reason: request.model === DecisionModel.Responses ? "Save the card." : undefined }], usage };
     });
     const controller = new DecisionsPlayer(game, ai.id, send, status, { getModel: () => dynamicModel, recordUsage: meter, onExplanation: explain });
     ask();
@@ -455,7 +454,7 @@ test("Dynamic hands a choice to Terra once, retries Terra, and starts the next c
     ask();
     await controller.tick();
     const requests = send.mock.calls.map(([request]) => request);
-    expect(requests.map(r => r.model)).toEqual([DecisionModel.Decisions, DecisionModel.Terra, DecisionModel.Terra, DecisionModel.Decisions]);
+    expect(requests.map(r => r.model)).toEqual([DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Decisions]);
     const [first, delegated, retry, next] = requests;
     const firstQuestion = first.questions[0];
     expect(firstQuestion.instructions).toContain(`Prefer "${firstQuestion.choices.at(-1).value}"`);
@@ -466,7 +465,7 @@ test("Dynamic hands a choice to Terra once, retries Terra, and starts the next c
     expect(delegated.input).toEqual(first.input);
     expect(retry).toEqual(delegated);
     expect(next.input[1].content[1].data.previousChoices).toEqual([explain.mock.calls[0][0]]);
-    expect(meter.mock.calls.map(([, model]) => model)).toEqual([DecisionModel.Decisions, DecisionModel.Terra, DecisionModel.Decisions]);
+    expect(meter.mock.calls.map(([, model]) => model)).toEqual([DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Decisions]);
 
     const source = addTestCard(def("Hill Giant"), ai, ai.battlefield);
     game.requestCombatDamageChoice({ player: ai, source, recipients: [source, ai], total: 3 }, false, a => a[0] === 2, picked);
@@ -492,7 +491,7 @@ test("a stale Think harder reply never escalates the next decision", async () =>
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Decisions, DecisionModel.Decisions]);
 });
 
-test("Dynamic lets Terra assign and confirm attackers and blockers, even after End my turn", async () => {
+test("Dynamic lets Responses assign and confirm attackers and blockers, even after End my turn", async () => {
     Game.init();
     const attacker = game.addPlayer([]);
     const defender = game.addPlayer([]);
@@ -530,11 +529,11 @@ test("Dynamic lets Terra assign and confirm attackers and blockers, even after E
     expect(prompts[3]).toMatch(/^Assign blockers/);
     expect(prompts[5]).not.toContain("Assign blockers");
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([
-        DecisionModel.Decisions, DecisionModel.Terra, DecisionModel.Terra, DecisionModel.Terra, DecisionModel.Terra, DecisionModel.Decisions,
+        DecisionModel.Decisions, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Responses, DecisionModel.Decisions,
     ]);
 });
 
-test("a creature without a legal attack does not send Dynamic to Terra", async () => {
+test("a creature without a legal attack does not send Dynamic to Responses", async () => {
     const { human } = table();
     addTestCard(def("Grizzly Bears"), human, human.battlefield); // Summoning sickness.
     game.goToStep(StepIndex.DeclareAttackers);
@@ -546,7 +545,8 @@ test("a creature without a legal attack does not send Dynamic to Terra", async (
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Decisions]);
 });
 
-test.each([DecisionModel.Terra, DecisionModel.Sol])("%s uses Decisions for combat windows and damage, and can take back the same choice", async model => {
+test("Responses uses Decisions for combat windows and damage, and can take back the same choice", async () => {
+    const model = DecisionModel.Responses;
     const { human, ai } = table();
     game.infiniteMana = true;
     const bear = addTestCard(def("Grizzly Bears"), human, human.battlefield);
@@ -599,4 +599,38 @@ test.each([DecisionModel.Terra, DecisionModel.Sol])("%s uses Decisions for comba
     await controller.tick();
     expect(send.mock.lastCall[0].model).toBe(DecisionModel.Decisions);
     expect(send.mock.lastCall[0].questions[0].choices.at(-1).value).toContain("Think harder");
+});
+
+test("the AI waits for the human's final hand, then evaluates its own redraw and bottom choice", async () => {
+    Game.init();
+    const deck = (name: string) => Array<number>(12).fill(cardData.indexOf(def(name)));
+    const human = game.addPlayer(deck("Mountain"));
+    const ai = game.addPlayer(deck("Forest"));
+    let calls = 0;
+    const send = vi.fn(async (request: Request) => {
+        const question = request.questions[0];
+        const choice = question.choices[calls++ === 0 ? 1 : 0];
+        return { answers: [{ type: "choice", name: question.name, choice: choice.value }] };
+    });
+    const opponent = new DecisionsPlayer(game, ai.id, send, vi.fn());
+    game.startGame({ allowAutoSkip: true, mulligans: true });
+    await opponent.tick();
+    game.submitDecision(human, game.currentDecision(human).id, 1);
+    await opponent.tick();
+    game.submitDecision(human, game.currentDecision(human).id, 0);
+    await opponent.tick();
+    expect(send).not.toHaveBeenCalled();
+    game.submitDecision(human, game.currentDecision(human).id, [0]);
+    for (let n = 0; n < 3; n++) await opponent.tick();
+    expect(send).toHaveBeenCalledTimes(3);
+    const requests = send.mock.calls.map(([request]) => request);
+    for (const request of requests) {
+        expect(request.questions[0].instructions).toMatch(/mana sources.*colors.*early spells/);
+        expect(request.input[1].content[0].text).toContain("Forest");
+        expect(JSON.stringify(request)).not.toContain("Mountain");
+    }
+    expect(requests[1].questions[0].choices[0].value).toContain("Keep 6");
+    expect(requests[2].questions[0].instructions).toContain("bottom");
+    expect(ai.hand.objects).toHaveLength(6);
+    expect(game.currentStepIndex).not.toBe(StepIndex.OpeningHand);
 });

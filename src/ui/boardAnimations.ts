@@ -3,6 +3,7 @@ import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent,StackAbility } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import Player from "@engine/Player";
+import { StepIndex } from "@engine/Step";
 import { type DamageRecipient,DamageKind } from "@engine/events/GameEvent_DealDamage";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
 import type UIRoot from "./UIRoot";
@@ -12,6 +13,7 @@ import { frameLayers,loadCardFace } from "./cardFace";
 import { playerStatusText } from "./playerStatus";
 
 type Subject = CardObject | Player;
+const mulliganReturn = Symbol("mulligan return");
 const fire = 0xffa45f;
 const teal = 0x85ede1;
 
@@ -58,10 +60,14 @@ export class BoardAnimations {
 
     batch(records: readonly GameRecord[]) {
         const only = records.length === 1 ? records[0] : undefined;
-        if (game.dealingOpeningHands && only?.type === GameRecordType.ZoneChanged) {
+        if (only?.type === GameRecordType.ZoneChanged) {
             const player = only.newObject.owner;
-            if (only.oldZone === player.library && only.newZone === player.hand) {
+            if (game.dealingOpeningHands && only.oldZone === player.library && only.newZone === player.hand) {
                 this.root.animations.enqueueOpeningDraw(player.id, this.root.zoneAnimation(only));
+                return;
+            }
+            if (game.currentStepIndex === StepIndex.OpeningHand && only.oldZone === player.hand && only.newZone === player.library) {
+                this.root.animations.enqueueTogether(mulliganReturn, this.root.zoneAnimation(only));
                 return;
             }
         }

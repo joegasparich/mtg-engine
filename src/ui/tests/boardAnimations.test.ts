@@ -1,5 +1,6 @@
 import { Container,Point,RenderLayer } from "pixi.js";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
+import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_UntapForTurn } from "@engine/events/GameEvent_UntapForTurn";
 import { makeAbility } from "@engine/abilities";
 import Game,{ game } from "@engine/Game";
@@ -95,6 +96,45 @@ test("opening hands animate one card per player per round, then later draws play
         expect(started).toEqual(expected);
     }
     queue.advance(110);
+    expect(queue.busy).toBe(false);
+});
+
+test("mulligan returns animate together before the first redraw, including cards bottomed on keep", () => {
+    Game.init();
+    const player = game.addPlayer(Array<number>(12).fill(FOREST));
+    const queue = new AnimationQueue(() => false);
+    const started: ZoneChanged[] = [];
+    Object.assign(uiRoot, {
+        animations: queue,
+        zoneAnimation: (move: ZoneChanged) => ({ duration: 100, start: () => {
+            started.push(move);
+            return () => {};
+        } }),
+    });
+    const board = new BoardAnimations(uiRoot);
+    gameEventManager.records.onBatch(records => board.batch(records));
+    game.startGame({ allowAutoSkip: false, mulligans: true });
+    queue.finish();
+    for (let redraw = 0; redraw < 2; redraw++) {
+        started.length = 0;
+        const hand = [...player.hand.objects];
+        game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+        queue.advance(0);
+        expect(started.map(move => move.oldObject)).toEqual(hand);
+        queue.advance(99);
+        expect(started).toHaveLength(7);
+        queue.advance(1);
+        expect(started).toHaveLength(8);
+        expect(started[7].newZone).toBe(player.hand);
+        queue.finish();
+    }
+    started.length = 0;
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Decline);
+    const selected = player.hand.objects.slice(0, 2);
+    game.pendingResolutionChoice.submit(player, selected);
+    queue.advance(0);
+    expect(started.map(move => move.oldObject)).toEqual(selected);
+    queue.advance(100);
     expect(queue.busy).toBe(false);
 });
 
