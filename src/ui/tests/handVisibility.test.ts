@@ -5,12 +5,13 @@ import gameEventManager from "@engine/events/GameEventManager";
 import { CardChoicePresentation,CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
 import { addTestCard,moveTestCard,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
+import { uiRoot } from "@ui/UIRoot";
 import UICard from "@ui/UICard";
 import * as artwork from "@ui/cardFace";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } },
-    uiRoot: { cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
+    uiRoot: { showOpponentHand: false, cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
 }));
 
 function table() {
@@ -78,4 +79,21 @@ test("a private look shows only the permitted card and conceals it again when th
     other.setObject(graveyardCard);
     await render();
     expect(other.art.texture).toBe(faceTexture);
+});
+
+test("the testing toggle reveals the opponent’s hand only on screen and conceals it when switched off", async () => {
+    const { a, b, back, faceTexture, hand, render } = table();
+    const other = hand(b, "Forest");
+    await render();
+    expect(other.art.texture).toBe(back);
+    try {
+        uiRoot.showOpponentHand = true;
+        await render();
+        expect(other.art.texture).toBe(faceTexture);
+        expect(game.observe(a).players[b.id].hand).toBeUndefined();
+    } finally {
+        uiRoot.showOpponentHand = false;
+    }
+    await render();
+    expect(other.art.texture).toBe(back);
 });

@@ -56,6 +56,7 @@ const playerRotations = [
 ];
 
 export default class UIRoot extends PIXI.Container {
+    showOpponentHand = false;
     players: UIPlayer[] = [];
     playerToUIPlayer = new Map<Player, UIPlayer>();
     uiPlayerToPlayer = new Map<UIPlayer, Player>();
@@ -106,7 +107,7 @@ export default class UIRoot extends PIXI.Container {
         this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
         this.zones.set(game.stack, this.stack);
         gameEventManager.onPerformed(GameEventType.CeaseToExist, ({ object, zone }: GameEvent_CeaseToExist) => {
-            const updateCounts = this.cardPiles.captureCounts(zone);
+            const updatePile = this.cardPiles.capturePile(zone);
             this.animations.enqueue(atPlayback(() => {
                 const view = this.getCardView(object);
                 if (view) {
@@ -114,7 +115,7 @@ export default class UIRoot extends PIXI.Container {
                     this.cardToUICard.delete(object.card.id);
                     view.destroy({ children: true });
                 }
-                updateCounts();
+                updatePile();
             }));
         });
         pixi.stage.addChild(this.stack, this.boardAnimations.layer);
@@ -126,7 +127,8 @@ export default class UIRoot extends PIXI.Container {
         this.manaPool.setAttribute('role', 'status');
         const perspective = document.createElement('strong');
         perspective.setAttribute('role', 'status');
-        this.lifeTotalsPanel.append(perspective, this.cardPiles.addPile(game.exile, 'Exile'));
+        this.lifeTotalsPanel.append(perspective);
+        document.body.append(this.cardPiles.addPile(game.exile, 'Exile'));
         this.revealedCards.setAttribute("role", "status");
         this.lifeTotalsPanel.append(this.manaPool, this.revealedCards);
         document.body.append(this.lifeTotalsPanel);
@@ -138,6 +140,7 @@ export default class UIRoot extends PIXI.Container {
                 this.syncSpecialActions();
             }),
             createTestingCheckbox('Auto-pass priority (testing)', game, 'autoPassPriority', () => game.checkState()),
+            createTestingCheckbox("Show opponent’s hand (testing)", this, "showOpponentHand"),
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
         document.body.append(devControls);
@@ -372,7 +375,14 @@ export default class UIRoot extends PIXI.Container {
         status.className = 'player-status';
         const label = createPlayerStatusLabel(player, apply => this.animations.enqueue(atPlayback(apply)));
         this.statusLabels.set(player, label);
-        status.append(label, this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
+        status.append(label);
+        const piles = document.createElement('div');
+        piles.className = `player-piles ${this.players.length === 1 ? 'bottom' : 'top'}`;
+        piles.setAttribute('role', 'group');
+        piles.setAttribute('aria-label', `Player ${player.id}’s piles`);
+        piles.append(this.cardPiles.addPile(player.library, `Player ${player.id}’s library`),
+            this.cardPiles.addPile(player.graveyard, `Player ${player.id}’s graveyard`));
+        document.body.append(piles);
         this.lifeTotalsPanel.append(status);
         this.layoutBoard();
     }
@@ -423,7 +433,9 @@ export default class UIRoot extends PIXI.Container {
     zoneAnimation(event: ZoneChanged): BoardAnimation {
         const { newObject, newZone, oldObject, oldZone } = event;
         const appearance = cardAppearance(newObject, newZone.kind);
-        const updateCounts = this.cardPiles.captureCounts(oldZone, newZone);
+        const departure = cardAppearance(oldObject, oldZone?.kind);
+        const leavePile = this.cardPiles.capturePile(oldZone);
+        const enterPile = this.cardPiles.capturePile(newZone);
         const reveal = oldObject.faceDown && !appearance.faceDown;
         const attachedTo = newObject instanceof Permanent ? newObject.attachedTo : undefined;
         return { duration: 250, start: () => {
@@ -437,11 +449,11 @@ export default class UIRoot extends PIXI.Container {
             const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(oldZone);
             const host = this.getCardView(attachedTo)?.battlefieldGroup;
             const destination = this.zones.get(newZone);
-            const origin = view?.parent ? view.getGlobalPosition() : this.zonePosition(oldZone, oldObject.owner);
-            const transform = view?.parent && view.getGlobalTransform();
+            const transform = view?.parent ? view.getGlobalTransform() : this.cardPiles.pileTransform(oldZone);
+            const origin = transform && new PIXI.Point(transform.tx, transform.ty);
             if (origin) this.boardAnimations.remember(oldObject, origin);
             if (view?.parent && source) source.removeCard(view);
-
+            leavePile();
 
             if (destination) {
                 if (view) view.setObject(newObject, appearance);
@@ -451,22 +463,21 @@ export default class UIRoot extends PIXI.Container {
                     if (origin) host.toLocal(origin, undefined, view.position);
                 } else destination.addCard(view, origin);
                 if (newZone !== game.stack) view.battlefieldDrop = undefined;
-                updateCounts();
                 return view.moveIntoPlace(transform);
             }
 
-            if (!view) { updateCounts(); return; }
-            const pile = this.zonePosition(newZone, newObject.owner);
-            if (!origin || !transform || !pile) {
-                view.setObject(newObject, appearance);
-                updateCounts();
+            const pile = this.cardPiles.pileTransform(newZone);
+            if (!transform || !pile) {
+                view?.setObject(newObject, appearance);
+                enterPile();
                 return;
             }
-            // Keep the departing object and its public face until the pile receives it.
+            // A card can travel directly between piles without ever having had a board view.
+            view ??= this.createCardView(oldObject, departure);
             this.boardAnimations.layer.addChild(view);
-            return view.moveToPile(origin, pile, transform, () => {
+            return view.moveToPile(transform, pile, () => {
                 view.setObject(newObject, appearance);
-                updateCounts();
+                enterPile();
             });
         } };
     }
@@ -480,11 +491,9 @@ export default class UIRoot extends PIXI.Container {
         return !!this.targetPicker && !(this.targetPicker.request.targetType & TargetType.Spell);
     }
 
-    zonePosition(zone: Zone | undefined, owner: Player) {
-        // The library has no pile control. Deal from the edge of its owner's side of the table.
-        if (zone?.kind === ZoneKind.Library)
-            return this.playerToUIPlayer.get(owner)?.hand.toGlobal(new PIXI.Point(pixi.screen.width * 0.44, -88));
-        return this.cardPiles.pilePosition(zone);
+    zonePosition(zone?: Zone) {
+        const transform = this.cardPiles.pileTransform(zone);
+        if (transform) return new PIXI.Point(transform.tx, transform.ty);
     }
 
     getPileCardPosition(card: CardObject) { return this.cardPiles.cardPosition(card); }

@@ -7,7 +7,7 @@ import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
-import { Hand } from "@engine/Zone";
+import { Hand,ZoneKind } from "@engine/Zone";
 import { UIKeywordReminders } from "./UIKeywordReminders";
 import { showCustomContextMenu } from "@ui/contextMenu";
 import type { BattlefieldCardGroup } from "@ui/UIBattlefield";
@@ -180,18 +180,18 @@ export default class UICard extends PIXI.Container {
         };
     }
 
-    moveToPile(origin: PIXI.PointData, destination: PIXI.PointData, transform: PIXI.Matrix, arrive: () => void) {
+    moveToPile(from: PIXI.Matrix, to: PIXI.Matrix, arrive: () => void) {
         this.travelling = true;
-        this.rotation = Math.atan2(transform.b, transform.a);
-        const scale = Math.hypot(transform.a, transform.b);
+        const rotation = Math.atan2(from.b, from.a);
+        const startScale = Math.hypot(from.a, from.b);
         return (progress: number) => {
-            this.position.set(origin.x + (destination.x - origin.x) * progress, origin.y + (destination.y - origin.y) * progress);
-            this.scale.set(scale * (1 - 0.78 * progress));
-            this.alpha = 1 - progress;
+            const t = progress * progress * (3 - 2 * progress);
+            this.position.set(from.tx + (to.tx - from.tx) * t, from.ty + (to.ty - from.ty) * t);
+            this.rotation = rotation * (1 - t);
+            this.scale.set(startScale + (to.a - startScale) * t);
             if (progress === 1) {
                 this.travelling = false;
                 this.removeFromParent();
-                this.alpha = 1;
                 this.scale.set(1);
                 arrive();
             }
@@ -202,8 +202,13 @@ export default class UICard extends PIXI.Container {
         return !canSeeCard(game, uiRoot?.viewingPlayer, this.object, this.appearance.zone);
     }
 
+    private get hideFace() {
+        if (uiRoot?.showOpponentHand && uiRoot.viewingPlayer && this.appearance.zone === ZoneKind.Hand) return false;
+        return this.concealed;
+    }
+
     private updateFace(object: CardObject, state: Readonly<Characteristics>) {
-        if (this.concealed) {
+        if (this.hideFace) {
             if (!this.showingBack) {
                 this.showingBack = true;
                 this.leaveZone();
@@ -287,7 +292,7 @@ export default class UICard extends PIXI.Container {
     }
 
     private setHovered(hovered: boolean) {
-        if (hovered && (this.concealed || this.battlefieldGroup?.dragging))
+        if (hovered && (this.hideFace || this.battlefieldGroup?.dragging))
             return;
 
         this.hovered = hovered;

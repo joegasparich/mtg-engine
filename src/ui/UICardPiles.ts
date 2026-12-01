@@ -1,12 +1,33 @@
-import { createFaceCanvas,faceValues,frameLayers,loadCardFace } from "./cardFace";
-import { Point } from "pixi.js";
+import { cardBackUrl,createFaceCanvas,faceValues,frameLayers,loadCardFace } from "./cardFace";
+import { Matrix,Point } from "pixi.js";
+import { CARD_WIDTH } from "./UICard";
 import type { UITargeter } from "./UITargeter";
 import { UIKeywordReminders } from "./UIKeywordReminders";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
-import { Exile,type Zone } from "@engine/Zone";
+import { Exile,Graveyard,Library,type Zone } from "@engine/Zone";
 
-type CardPile = { zone: Zone<CardObject>; label: string; button: HTMLButtonElement };
+type CardPile = {
+    zone: Zone<CardObject>;
+    label: string;
+    control: HTMLElement;
+    surface: HTMLElement;
+    caption: HTMLElement;
+    cards: readonly CardObject[];
+};
+
+function cardImage(card: CardObject) {
+    const image = createFaceCanvas();
+    const state = card.characteristics;
+    const def = state.definition;
+    const values = faceValues(def, state);
+    image.setAttribute("role", "img");
+    image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
+    void loadCardFace(def, frameLayers(def, state, card.card.kind)).then(face => {
+        if (face && image.isConnected) face.draw(image, values);
+    });
+    return image;
+}
 
 export class UICardPiles {
     private readonly piles: CardPile[] = [];
@@ -53,23 +74,54 @@ export class UICardPiles {
     }
 
     addPile(zone: Zone<CardObject>, label: string) {
-        const button = document.createElement("button");
-        button.className = "card-pile-button";
-        button.setAttribute("aria-haspopup", "dialog");
-        // 404.2 and 406.3: Any player may examine a graveyard or face-up exiled cards.
-        const pile = { zone, label, button };
-        button.addEventListener("click", () => this.open(pile));
+        const control = document.createElement(zone instanceof Library ? "div" : "button");
+        const surface = document.createElement("span");
+        const caption = document.createElement("span");
+        control.className = `board-pile pile-${zone.kind}`;
+        surface.className = "pile-surface";
+        caption.className = "pile-caption";
+        control.append(surface, caption);
+        const pile: CardPile = { zone, label, control, surface, caption, cards: [] };
+        if (zone instanceof Library) {
+            const back = document.createElement("img");
+            back.src = cardBackUrl;
+            back.alt = "";
+            surface.append(back);
+            control.setAttribute("role", "img");
+        } else {
+            // CR 404.2 and 406.3: Any player may examine a graveyard or face-up exiled cards.
+            control.setAttribute("aria-haspopup", "dialog");
+            control.addEventListener("click", () => this.open(pile));
+        }
         this.piles.push(pile);
-        this.updateButton(pile);
-        return button;
+        this.capturePile(zone)();
+        return control;
     }
 
-    captureCounts(...zones: Zone[]) {
-        const changed = this.piles.filter(pile => zones.includes(pile.zone))
-            .map(pile => ({ pile, count: pile.zone.objects.length }));
+    capturePile(zone?: Zone) {
+        const pile = this.piles.find(pile => pile.zone === zone);
+        if (!pile) return () => {};
+        const count = pile.zone.objects.length;
+        const cards = zone instanceof Library ? [] : pile.zone.objects.slice();
+        const top = zone instanceof Graveyard ? cards.at(-1) : undefined;
         return () => {
-            for (const { pile, count } of changed) this.updateButton(pile, count);
-            if (this.pile && zones.includes(this.pile.zone)) this.renderPile();
+            const { surface, caption, control } = pile;
+            const label = `${pile.label} (${count})${top ? ` · ${top.displayName}` : ""}`;
+            control.setAttribute("aria-label", label);
+            control.title = label;
+            control.classList.toggle("empty", count === 0);
+            control.classList.toggle("stacked", count > 1);
+            if (zone instanceof Exile) {
+                surface.textContent = String(count);
+                caption.textContent = zone.name;
+            } else {
+                caption.textContent = `${zone.name} · ${count}`;
+                if (zone instanceof Graveyard && pile.cards.at(-1) !== top) {
+                    surface.replaceChildren(...(top ? [cardImage(top)] : []));
+                }
+            }
+            pile.cards = cards;
+            if (this.pile === pile) this.renderPile();
         };
     }
 
@@ -77,7 +129,7 @@ export class UICardPiles {
         this.close();
         this.targeter = targeter;
         targeter.onSelectionChanged = () => { if (this.pile) this.renderPile(); };
-        this.targetPiles = this.piles.filter(pile => pile.zone.objects.some(card => targeter.canSelect(card)));
+        this.targetPiles = this.piles.filter(pile => !(pile.zone instanceof Library) && pile.zone.objects.some(card => targeter.canSelect(card)));
         if (this.targetPiles.length) this.open(this.targetPiles[0]);
         else if (targeter.request.onCancelled) targeter.cancel();
     }
@@ -86,20 +138,22 @@ export class UICardPiles {
         if (this.targeter) this.close();
     }
 
-    pilePosition(zone: Zone) {
+    pileTransform(zone?: Zone) {
         const pile = this.piles.find(pile => pile.zone === zone);
-        if (pile) return elementPosition(pile.button);
+        if (!pile) return;
+        const bounds = pile.surface.getBoundingClientRect();
+        const center = new Point();
+        pixi.renderer.events.mapPositionToPoint(center, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        const edge = new Point();
+        pixi.renderer.events.mapPositionToPoint(edge, bounds.right, bounds.y + bounds.height / 2);
+        const scale = (edge.x - center.x) * 2 / CARD_WIDTH;
+        return new Matrix(scale, 0, 0, scale, center.x, center.y);
     }
 
     cardPosition(card: CardObject) {
         const button = this.grid.querySelector<HTMLButtonElement>(`[data-target-id="${card.id}"]`);
         if (!button || !this.dialog.open) return;
         return elementPosition(button);
-    }
-
-    private updateButton({ button, zone, label }: CardPile, count = zone.objects.length) {
-        button.textContent = `${zone.name} (${count})`;
-        button.setAttribute("aria-label", `${label} (${count})`);
     }
 
     private open(pile: CardPile) {
@@ -142,18 +196,13 @@ export class UICardPiles {
     private renderPile() {
         this.hideReminders();
         const { pile, targeter } = this;
-        const cards = pile.zone.objects;
+        const cards = pile.cards;
         this.empty.hidden = cards.length > 0;
         this.grid.setAttribute("aria-label", `${pile.label}, newest first`);
         // 404.1: The most recently added card is on top of the graveyard.
         this.grid.replaceChildren(...cards.slice().reverse().map(card => {
             const item = document.createElement("li");
-            const image = createFaceCanvas();
-            image.setAttribute("role", "img");
-            const state = card.characteristics;
-            const def = state.definition;
-            const values = faceValues(def, state);
-            image.setAttribute("aria-label", [values.name, values.rulesText].filter(Boolean).join(". "));
+            const image = cardImage(card);
             item.addEventListener("pointerenter", () => {
                 this.hideReminders();
                 this.hoveredImage = image;
@@ -165,11 +214,6 @@ export class UICardPiles {
             item.addEventListener("pointerleave", () => {
                 if (this.hoveredImage === image) this.hideReminders();
             });
-            loadCardFace(def, frameLayers(def, state, card.card.kind)).then(face => {
-                if (face && image.isConnected)
-                    face.draw(image, values);
-            });
-
             if (!targeter) {
                 item.append(image);
                 if (pile.zone instanceof Exile)

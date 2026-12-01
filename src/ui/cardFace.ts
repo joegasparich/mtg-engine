@@ -10,7 +10,7 @@ import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
 import { CardFont,cardFont,loadCardFonts } from "./cardFonts";
 
 // Standard Magic back with transparent corners, from Scryfall.
-const cardBackUrl = `${import.meta.env.BASE_URL}chaos-orb/card-back.webp`;
+export const cardBackUrl = `${import.meta.env.BASE_URL}chaos-orb/card-back.webp`;
 export function loadCardBack() {
     return loadImageFromExternalUrl(cardBackUrl);
 }
