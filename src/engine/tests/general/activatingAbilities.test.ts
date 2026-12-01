@@ -85,6 +85,26 @@ test("two queued activations cannot pay with the same tap", () => {
     expect(activations[0].player).toBe(player);
 });
 
+test("a once-per-turn restriction belongs to the ability through control changes and resets on reentry", () => {
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [
+        { parts: { AbilityPart_Activate_OnceEachTurn: {} } },
+        { parts: { AbilityPart_Activate_OnceEachTurn: {} } },
+    ] }, player, player.battlefield);
+    const [first, second] = source.abilities;
+    gameEventManager.addEvents([
+        new GameEvent_ActivateAbility(player, source, first),
+        new GameEvent_ActivateAbility(player, source, first),
+    ]);
+    expect(game.stack.objects).toHaveLength(1);
+    source.controller = opponent;
+    expect(first.canActivate()).toBe(false);
+    expect(second.canActivate()).toBe(true);
+    const returned = moveTestCard(moveTestCard(source, player.hand), player.battlefield);
+    expect(returned.abilities[0].canActivate()).toBe(true);
+});
+
 test("a filtering mana ability can pay its activation cost from the pool and a land", () => {
     startMainPhase();
     const filter = addTestCard({

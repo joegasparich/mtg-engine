@@ -5,7 +5,7 @@ import { AbilityPart_Activate } from "./AbilityPart_Activate";
 
 @RegisterAbilityPart
 export class AbilityPart_Activate_DuringSteps extends AbilityPart_Activate {
-    steps: (keyof typeof StepIndex)[];
+    steps?: (keyof typeof StepIndex)[];
     turn?: TurnRestriction;
 
     canActivate() {

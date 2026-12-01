@@ -1,5 +1,5 @@
 import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding";
-import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
@@ -290,7 +290,7 @@ export class CombatManager {
         if (!attacker.hasType(CardType.Creature))
             return false;
 
-        if (attacker.tapped || attacker.hasSummoningSickness)
+        if (attacker.tapped || attacker.hasSummoningSickness(SummoningSicknessAction.Attack))
             return false;
 
         // 508.1c: Check restrictions on declaring this creature as an attacker.

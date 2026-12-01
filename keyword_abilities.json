@@ -41,7 +41,7 @@
         "keyword": "haste",
         "rulesText": "Haste",
         "parts": {
-            "AbilityPart_Haste": {}
+            "AbilityPart_IgnoreSummoningSickness": { "permanentsFrom": "THIS" }
         }
     },
     "indestructible": {

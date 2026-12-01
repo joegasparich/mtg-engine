@@ -29,10 +29,15 @@ export class GameEvent_DeclareAttacker extends GameEvent {
     }
 }
 
+export enum SummoningSicknessAction {
+    Attack = "Attack",
+    PayTapCost = "PayTapCost",
+}
+
 export class GameEvent_CheckSummoningSickness extends GameEvent {
     type = GameEventType.CheckSummoningSickness;
 
-    constructor(readonly creature: Permanent) {
+    constructor(readonly creature: Permanent, readonly action: SummoningSicknessAction) {
         super();
     }
 }

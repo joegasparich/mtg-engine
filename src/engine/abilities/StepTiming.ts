@@ -7,9 +7,9 @@ export enum TurnRestriction {
     Opponents = "Opponents",
 }
 
-export function isDuringSteps(steps: readonly (keyof typeof StepIndex)[], player: Player, turn?: TurnRestriction) {
+export function isDuringSteps(steps: readonly (keyof typeof StepIndex)[] | undefined, player: Player, turn?: TurnRestriction) {
     const activePlayer = game.currentTurnPlayer();
     if (turn === TurnRestriction.Yours && player !== activePlayer) return false;
     if (turn === TurnRestriction.Opponents && player === activePlayer) return false;
-    return steps.some(step => StepIndex[step] === game.currentStepIndex);
+    return steps === undefined || steps.some(step => StepIndex[step] === game.currentStepIndex);
 }

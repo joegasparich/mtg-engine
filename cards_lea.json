@@ -3928,6 +3928,28 @@
         ]
     },
     {
+        "name": "Instill Energy",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/b/5bd38716-874c-4e3c-a315-837839a6258c.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{G}",
+        "abilities": [
+            { "rulesText": "Enchant creature", "parts": {
+                "SimpleAura": { "predicate": { "cardType": "Creature" } }
+            } },
+            { "rulesText": "Enchanted creature can attack as though it had haste.", "parts": {
+                "AbilityPart_IgnoreSummoningSickness": { "permanentsFrom": "THIS.attachedTo", "action": "Attack" }
+            } },
+            { "rulesText": "{0}: Untap enchanted creature. Activate only during your turn and only once each turn.",
+              "activateString": "{0}: Untap enchanted creature", "parts": {
+                "AbilityPart_Activate_DuringSteps": { "turn": "Yours" },
+                "AbilityPart_Activate_OnceEachTurn": {},
+                "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "THIS.attachedTo" }
+            } }
+        ]
+    },
+    {
         "name": "Ironroot Treefolk",
         "image_url": "https://cards.scryfall.io/art_crop/front/b/9/b93c5869-7777-44bb-967a-e9439b25ced4.jpg",
         "artist": "Jesper Myrfors",

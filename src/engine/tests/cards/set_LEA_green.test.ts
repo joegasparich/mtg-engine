@@ -172,6 +172,62 @@ test("Ley Druid can untap another player's land", () => {
     expect(land.tapped).toBe(false);
 });
 
+describe("Instill Energy", () => {
+    test("a newly enchanted creature can attack immediately and still cannot pay a tap cost", () => {
+        startMainPhase();
+        const elves = permanent("Llanowar Elves");
+        const other = permanent("Grizzly Bears");
+        const aura = enchant("Instill Energy", elves);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+        expect(elves.hasKeyword(Keyword.Haste)).toBe(false);
+        expect(elves.abilities[0].canActivate()).toBe(false);
+        expect(CombatManager.canAttack(other)).toBe(false);
+        expect(CombatManager.canAttack(elves)).toBe(true);
+        aura.attachedTo = other;
+        expect(CombatManager.canAttack(elves)).toBe(false);
+        new PlayerActions.DeclareAttacker(other).perform(caster, [opponent]);
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        expect(other.tapped).toBe(true);
+    });
+
+    test("each Aura can untap an opponent's creature once during its own controller's turn", () => {
+        startMainPhase();
+        const bear = permanent("Grizzly Bears", opponent);
+        const first = enchant("Instill Energy", bear);
+        const second = enchant("Instill Energy", bear);
+        bear.tapped = true;
+        activate(first);
+        expect(bear.tapped).toBe(true);
+        expect(playerActionManager.getCardActions(first, caster)).toHaveLength(0);
+        expect(playerActionManager.getCardActions(second, caster)).toHaveLength(1);
+        passPriorityRound();
+        expect(bear.tapped).toBe(false);
+
+        stockLibrary(opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.currentTurnPlayer()).toBe(opponent);
+        expect(first.abilities.find(ability => ability.activatable).canActivate()).toBe(false);
+        expect(playerActionManager.getCardActions(second, opponent)).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.currentTurnPlayer()).toBe(caster);
+        expect(playerActionManager.getCardActions(first, caster)).toHaveLength(1);
+    });
+
+    test("a pending untap uses the Aura's last attachment if it leaves the battlefield", () => {
+        startMainPhase();
+        const original = permanent("Grizzly Bears");
+        const next = permanent("Llanowar Elves");
+        const aura = enchant("Instill Energy", original);
+        original.tapped = next.tapped = true;
+        activate(aura);
+        aura.attachedTo = next;
+        moveTestCard(aura, caster.graveyard);
+        passPriorityRound();
+        expect(original.tapped).toBe(true);
+        expect(next.tapped).toBe(false);
+    });
+});
+
 test("Lifeforce counters a black spell for two green mana", () => {
     startMainPhase();
     const lifeforce = permanent("Lifeforce");

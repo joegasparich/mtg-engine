@@ -11,7 +11,7 @@ import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
 import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
-import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
@@ -379,14 +379,14 @@ export class Permanent extends CardObject {
         return this.controlledSinceTurn < this.controller.lastTurnStartedAt;
     }
 
-    get hasSummoningSickness() {
+    hasSummoningSickness(action: SummoningSicknessAction) {
         // CR 302.6: The control-duration restriction applies to attacks and tap costs.
         return this.hasType(CardType.Creature) && !this.controlledSinceTurnStart
-            && gameEventManager.checkEvent(new GameEvent_CheckSummoningSickness(this));
+            && gameEventManager.checkEvent(new GameEvent_CheckSummoningSickness(this, action));
     }
 
     get canPayTapCost() {
-        return this.zone instanceof Battlefield && !this.tapped && !this.hasSummoningSickness;
+        return this.zone instanceof Battlefield && !this.tapped && !this.hasSummoningSickness(SummoningSicknessAction.PayTapCost);
     }
 
     get attachedTo() { return this.attachment; }
