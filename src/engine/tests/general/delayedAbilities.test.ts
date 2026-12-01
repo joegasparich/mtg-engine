@@ -1,6 +1,6 @@
 import { createDelayedAbility } from "@engine/abilities/createDelayedAbility";
 import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_GoToStep } from "@engine/events";
+import { GameEvent_GoToStep,GameEvent_TapCard } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { TriggeredStackAbility } from "@engine/GameObject";
@@ -67,4 +67,27 @@ test("a spell countered before resolution never creates its delayed ability", ()
     expect(player.graveyard.objects.map(object => object.card)).toContain(card.card);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
     expect(game.stack.objects).toHaveLength(0);
+});
+
+test("a delayed effect checks the remembered permanent's state when its trigger resolves", () => {
+    Game.init();
+    const player = game.addPlayer(BASIC_DECK);
+    game.addPlayer(BASIC_DECK);
+    startMainPhase();
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {} }] }, player, player.battlefield);
+    const subject = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    const creator = source.abilities[0];
+    creator.slate.SUBJECT = [subject];
+    createDelayedAbility(creator, { parts: {
+        AbilityPart_Trigger_StepStart: { step: "End" },
+        AbilityPart_SelectObjects: { target: "SUBJECT", predicate: { tapped: true }, saveAs: "TAPPED", outSignal: "DESTROY" },
+        AbilityPart_Effect_DestroyPermanents: { inSignal: "DESTROY", permanentsFrom: "TAPPED" },
+    } }, ["SUBJECT"]);
+
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toHaveLength(1);
+    expect(subject.tapped).toBe(false);
+    gameEventManager.addEvent(new GameEvent_TapCard(subject));
+    passPriorityRound();
+    expect(player.graveyard.objects.map(object => object.card)).toContain(subject.card);
 });

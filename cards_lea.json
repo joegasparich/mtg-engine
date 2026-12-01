@@ -3543,6 +3543,171 @@
         } }]
     },
     {
+        "name": "Berserk",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/1/e173c8ce-2352-405e-ad00-e3bb94ced1ad.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "Cast this spell only before the combat damage step.\nTarget creature gains trample and gets +X/+0 until end of turn, where X is its power. At the beginning of the next end step, destroy that creature if it attacked this turn.",
+                "parts": {
+                    "AbilityPart_CastDuringSteps": {
+                        "steps": ["Upkeep", "Draw", "Main", "BeginningOfCombat", "DeclareAttackers", "DeclareBlockers"]
+                    },
+                    "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_GrantAbilityUntilEndOfTurn": { "inSignal": "SPELL_RESOLVE", "target": "CREATURE", "grant": { "keyword": "trample" } },
+                    "AbilityPart_CompareValue": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "value": "CREATURE.power",
+                        "operator": ">",
+                        "compareTo": 0,
+                        "outSignal": "PUMP"
+                    },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "inSignal": "PUMP", "recipient": "CREATURE", "power": "CREATURE.power" },
+                    "AbilityPart_Effect_CreateDelayedAbility": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "passValues": ["CREATURE"],
+                        "delayedAbility": {
+                            "parts": {
+                                "AbilityPart_Trigger_StepStart": { "step": "End" },
+                                "AbilityPart_SelectObjects": {
+                                    "target": "CREATURE",
+                                    "predicate": { "attackedThisTurn": true },
+                                    "saveAs": "ATTACKER",
+                                    "outSignal": "DESTROY"
+                                },
+                                "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "ATTACKER" }
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Birds of Paradise",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/5/55fe6449-1f23-43dc-adee-d144cd505b5c.jpg",
+        "artist": "Mark Poole",
+        "types": ["Creature"],
+        "subtypes": ["Bird"],
+        "cost": "{G}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "rulesText": "{T}: Add one mana of any color.",
+                "activateString": "{T}: Add one mana of any color",
+                "isManaAbility": true,
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_ChooseColour": { "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN" },
+                    "AbilityPart_Effect_AddMana": { "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Craw Wurm",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/f/bfed1a95-bd67-4e16-a781-81866028af2f.jpg",
+        "artist": "Daniel Gelon",
+        "flavorText": "The most terrifying thing about the Craw Wurm is probably the horrible crashing sound it makes as it speeds through the forest. This noise is so loud it echoes through the trees and seems to come from all directions at once.",
+        "types": ["Creature"],
+        "subtypes": ["Wurm"],
+        "cost": "{4}{G}{G}",
+        "power": 6,
+        "toughness": 4,
+        "abilities": []
+    },
+    {
+        "name": "Elvish Archers",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/c/1cb9d405-f2b5-4e10-a405-feafd2a87d90.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "I tell you, there was so many arrows flying about you couldn't hardly see the sun. So I says to young Angus, \"Well, at least now we're fighting in the shade!\"",
+        "types": ["Creature"],
+        "subtypes": ["Elf", "Archer"],
+        "cost": "{1}{G}",
+        "power": 2,
+        "toughness": 1,
+        "abilities": [{ "keyword": "first strike" }]
+    },
+    {
+        "name": "Force of Nature",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21551cb6-3a53-42dd-9bbd-4bc56304d6d3.jpg",
+        "artist": "Douglas Shuler",
+        "types": ["Creature"],
+        "subtypes": ["Elemental"],
+        "cost": "{2}{G}{G}{G}{G}",
+        "power": 8,
+        "toughness": 8,
+        "abilities": [
+            { "keyword": "trample" },
+            {
+                "rulesText": "At the beginning of your upkeep, this creature deals 8 damage to you unless you pay {G}{G}{G}{G}.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller", "savePlayerAs": "UPKEEP_PLAYER" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "player": "UPKEEP_PLAYER", "cost": "{G}{G}{G}{G}", "onDeclineSignal": "DAMAGE" },
+                    "AbilityPart_Effect_DealDamage": {
+                        "inSignal": "DAMAGE",
+                        "source": "THIS",
+                        "assignments": [
+                            { "target": "UPKEEP_PLAYER", "amount": 8 }
+                        ]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Fungusaur",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/a/5ad89f0d-b09b-40a0-84d6-3ee60dec7e23.jpg",
+        "artist": "Daniel Gelon",
+        "flavorText": "Rather than sheltering her young, the female Fungusaur often injures her own offspring, thereby ensuring their rapid growth.",
+        "types": ["Creature"],
+        "subtypes": ["Fungus", "Dinosaur"],
+        "cost": "{3}{G}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "rulesText": "Whenever this creature is dealt damage, put a +1/+1 counter on it.",
+                "parts": {
+                    "AbilityPart_Trigger_IsDealtDamage": { "recipient": "THIS", "storeAmountAs": "DAMAGE" },
+                    "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "+1/+1" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Giant Growth",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/6/367dbefe-3366-408e-9fcf-7dc00f8cc201.jpg",
+        "artist": "Sandra Everingham",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "Target creature gets +3/+3 until end of turn.",
+                "parts": {
+                    "AbilityPart_Target": { "zone": "battlefield", "saveAs": "CREATURE", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_ModifyPowerToughnessUntilEndOfTurn": { "inSignal": "SPELL_RESOLVE", "recipient": "CREATURE", "power": 3, "toughness": 3 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Giant Spider",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/7/77636b4c-faea-4bf5-b88c-dd5bb88dc930.jpg",
+        "artist": "Sandra Everingham",
+        "flavorText": "While it possesses potent venom, the Giant Spider often chooses not to paralyze its victims. Perhaps the creature enjoys the gentle rocking motion caused by its captives' struggles to escape its web.",
+        "types": ["Creature"],
+        "subtypes": ["Spider"],
+        "cost": "{3}{G}",
+        "power": 2,
+        "toughness": 4,
+        "abilities": [{ "keyword": "reach" }]
+    },
+    {
         "name": "Grizzly Bears",
         "image_url": "https://cards.scryfall.io/art_crop/front/c/e/ce2d603a-3231-4a8c-bf39-1617586ea870.jpg",
         "artist": "Jeff A. Menges",
@@ -3552,6 +3717,392 @@
         "cost": "{1}{G}",
         "power": 2,
         "toughness": 2
+    },
+    {
+        "name": "Hurricane",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/2/52f5a19f-16e4-4d35-89e1-969ac8202f88.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Sorcery"],
+        "cost": "{X}{G}",
+        "abilities": [
+            {
+                "rulesText": "Hurricane deals X damage to each creature with flying and each player.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "keyword": "flying" },
+                        "saveAs": "CREATURES",
+                        "outSignal": "SELECT_PLAYERS"
+                    },
+                    "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+                    "AbilityPart_Effect_DealDamage": {
+                        "inSignal": "DAMAGE",
+                        "source": "THIS",
+                        "assignments": [
+                            { "target": "CREATURES", "amount": "THIS.chosenX" },
+                            { "target": "PLAYERS", "amount": "THIS.chosenX" }
+                        ]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Ice Storm",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/9/9914836e-2fa6-4390-94b2-431427848a54.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Sorcery"],
+        "cost": "{2}{G}",
+        "abilities": [
+            {
+                "rulesText": "Destroy target land.",
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Permanent"], "predicate": { "cardType": "Land" } },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Ironroot Treefolk",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/9/b93c5869-7777-44bb-967a-e9439b25ced4.jpg",
+        "artist": "Jesper Myrfors",
+        "flavorText": "The mating habits of Treefolk, particularly the stalwart Ironroot Treefolk, are truly absurd. Molasses comes to mind. It's amazing the species can survive at all given such protracted periods of mate selection, conjugation, and gestation.",
+        "types": ["Creature"],
+        "subtypes": ["Treefolk"],
+        "cost": "{4}{G}",
+        "power": 3,
+        "toughness": 5,
+        "abilities": []
+    },
+    {
+        "name": "Ley Druid",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/9/f9232508-d363-4ef3-987a-741f6bff331f.jpg",
+        "artist": "Sandra Everingham",
+        "flavorText": "After years of training, the Druid becomes one with nature, drawing power from the land and returning it when needed.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Druid"],
+        "cost": "{2}{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Untap target land.",
+                "activateString": "{T}: Untap target land",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "zone": "battlefield", "saveAs": "LAND", "predicate": { "cardType": "Land" } },
+                    "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "LAND" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Lifeforce",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/2/e292577e-6232-44fa-a9c2-cc09949c6ed3.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Enchantment"],
+        "cost": "{G}{G}",
+        "abilities": [
+            {
+                "rulesText": "{G}{G}: Counter target {color:B} spell.",
+                "activateString": "{G}{G}: Counter target {color:B} spell",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{G}{G}" },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell"], "predicate": { "colour": "B" } },
+                    "AbilityPart_Effect_ChangeZones": { "target": "TARGET", "destination": "graveyard" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Lifelace",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/8/38cb601b-a35c-412e-b386-e77dad3daa54.jpg",
+        "artist": "Amy Weber",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "Target spell or permanent becomes {color:G}.",
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] },
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "G" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Llanowar Elves",
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/4/d4f1cc9e-4f99-4c26-ac1b-8ef069fa8ceb.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "Whenever the Llanowar Elves gather the fruits of their forest, they leave one plant of each type untouched, considering that nature's portion.",
+        "types": ["Creature"],
+        "subtypes": ["Elf", "Druid"],
+        "cost": "{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {G}.",
+                "activateString": "{T}: Add {G}",
+                "isManaAbility": true,
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{G}" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Regeneration",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/7/b7b7aa34-b4f8-41b4-82ce-ab2e204c3bf4.jpg",
+        "artist": "Quinton Hoover",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{G}",
+        "abilities": [
+            {
+                "rulesText": "Enchant creature",
+                "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } }
+            },
+            {
+                "rulesText": "{G}: Regenerate enchanted creature.",
+                "activateString": "{G}: Regenerate enchanted creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{G}" },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "THIS.attachedTo" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Regrowth",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/a/badc73ec-3728-4246-90c7-5f4eb7051ed5.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Sorcery"],
+        "cost": "{1}{G}",
+        "abilities": [
+            {
+                "rulesText": "Return target card from your graveyard to your hand.",
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "CARD", "zone": "graveyard", "zoneOf": "THIS.controller" },
+                    "AbilityPart_Effect_ChangeZones": { "inSignal": "SPELL_RESOLVE", "target": "CARD", "destination": "hand" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Scryb Sprites",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/d/6d929c38-91e6-457c-937a-d1884f4bba44.jpg",
+        "artist": "Amy Weber",
+        "flavorText": "The only sound was the gentle clicking of the Faeries' wings. Then those intruders who were still standing turned and fled. One thing was certain: they didn't think the Scryb were very funny anymore.",
+        "types": ["Creature"],
+        "subtypes": ["Faerie"],
+        "cost": "{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Shanodin Dryads",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/1/814cf35c-f1ad-4bf4-8c10-a5592c3b1be8.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "Moving without sound, swift figures pass through branches and undergrowth completely unhindered. One with the trees around them, the Dryads of Shanodin Forest are seen only when they wish to be.",
+        "types": ["Creature"],
+        "subtypes": ["Nymph", "Dryad"],
+        "cost": "{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{land:Forest:walk:capital}",
+                "parts": { "AbilityPart_Landwalk": { "landType": "Forest" } }
+            }
+        ]
+    },
+    {
+        "name": "Stream of Life",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/a/aa1c4d4b-2645-4cd9-823e-3c9bb2eb48f9.jpg",
+        "artist": "Mark Poole",
+        "types": ["Sorcery"],
+        "cost": "{X}{G}",
+        "abilities": [
+            {
+                "rulesText": "Target player gains X life.",
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "PLAYER", "validTargets": ["Player"] },
+                    "AbilityPart_ReadValue": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "value": "THIS.chosenX",
+                        "saveAs": "X",
+                        "outSignal": "GAIN_LIFE"
+                    },
+                    "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "PLAYER", "amount": "X" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Timber Wolves",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bc2570a4-eef9-430d-b6c2-cd51d29b9d01.jpg",
+        "artist": "Melissa A. Benson",
+        "flavorText": "Though many think of Wolves as solitary predators, they are actually extremely social animals. During a hunt they often call to each other, which can be quite unsettling for their prey.",
+        "types": ["Creature"],
+        "subtypes": ["Wolf"],
+        "cost": "{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "keyword": "banding" }]
+    },
+    {
+        "name": "Tranquility",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/7/774cc5a6-3a69-4812-add4-eb5eb6389238.jpg",
+        "artist": "Douglas Shuler",
+        "types": ["Sorcery"],
+        "cost": "{2}{G}",
+        "abilities": [
+            {
+                "rulesText": "Destroy all enchantments.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "saveAs": "ENCHANTMENTS",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Enchantment" },
+                        "outSignal": "DESTROY_ENCHANTMENTS"
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY_ENCHANTMENTS", "permanentsFrom": "ENCHANTMENTS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Tsunami",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/e/9ed67d61-cf47-446b-b454-eb404a8686b7.jpg",
+        "artist": "Richard Thomas",
+        "types": ["Sorcery"],
+        "cost": "{3}{G}",
+        "abilities": [
+            {
+                "rulesText": "Destroy all {land:Island:plural}.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardSubtype": "Island" },
+                        "saveAs": "ISLANDS",
+                        "outSignal": "DESTROY"
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "ISLANDS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wall of Brambles",
+        "image_url": "https://cards.scryfall.io/art_crop/front/a/f/af2a4558-db6e-41b2-aff6-b164d93282a0.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "\"What else, when chaos draws all forces inward to shape a single leaf.\" —Conrad Aiken",
+        "types": ["Creature"],
+        "subtypes": ["Plant", "Wall"],
+        "cost": "{2}{G}",
+        "power": 2,
+        "toughness": 3,
+        "abilities": [
+            { "keyword": "defender" },
+            {
+                "rulesText": "{G}: Regenerate this creature.",
+                "activateString": "{G}: Regenerate this creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{G}" },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wall of Ice",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/c/cc743a03-867c-4bb0-8fb0-2bcaa0a8a756.jpg",
+        "artist": "Richard Thomas",
+        "flavorText": "\"And through the drifts the snowy cliffs/ Did send a dismal sheen:/ Nor shapes of men nor beasts we ken—/ The ice was all between.\"/\n—Samuel Coleridge, \"The Rime of the Ancient Mariner\"",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{2}{G}",
+        "power": 0,
+        "toughness": 7,
+        "abilities": [{ "keyword": "defender" }]
+    },
+    {
+        "name": "Wall of Wood",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/d/8df80424-3bd9-4982-ad79-e55d9ba3b43d.jpg",
+        "artist": "Mark Tedin",
+        "flavorText": "Everybody knows that to ward off trouble, you knock on wood. But usually it's better to make a wall out of the wood and let trouble do the knocking.",
+        "types": ["Creature"],
+        "subtypes": ["Wall"],
+        "cost": "{G}",
+        "power": 0,
+        "toughness": 3,
+        "abilities": [{ "keyword": "defender" }]
+    },
+    {
+        "name": "Wanderlust",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/2/220a03ca-8c9b-4acb-821d-f6577fbb20fb.jpg",
+        "artist": "Cornelius Brudi",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{2}{G}",
+        "abilities": [
+            {
+                "rulesText": "Enchant creature",
+                "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } }
+            },
+            {
+                "rulesText": "At the beginning of the upkeep of enchanted creature's controller, this Aura deals 1 damage to that player.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": {
+                        "step": "Upkeep",
+                        "player": "THIS.attachedTo.controller",
+                        "savePlayerAs": "UPKEEP_PLAYER"
+                    },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1}] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "War Mammoth",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/8/c8d6081e-f686-4263-a0a2-21c0d9af5fdb.jpg",
+        "artist": "Jeff A. Menges",
+        "flavorText": "I didn't think Mammoths could ever hold a candle to a well-trained battle horse. Then one day I turned my back on a drunken soldier. His blow never landed; Mi'cha flung the brute over ten meters.",
+        "types": ["Creature"],
+        "subtypes": ["Elephant"],
+        "cost": "{3}{G}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [{ "keyword": "trample" }]
+    },
+    {
+        "name": "Web",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/7/37c7890a-86dc-4a97-a7ce-1436fa22d0c0.jpg",
+        "artist": "Rob Alexander",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "Enchant creature",
+                "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } }
+            },
+            {
+                "rulesText": "Enchanted creature gets +0/+2 and has reach.",
+                "parts": {
+                    "AbilityPart_SelectObjectsContinuously": { "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
+                    "AbilityPart_GrantAbilityContinuously": { "permanentsFrom": "ENCHANTED_CREATURE", "grant": { "keyword": "reach" } },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "ENCHANTED_CREATURE", "toughness": 2 }
+                }
+            }
+        ]
     },
     {
         "name": "Black Lotus",
