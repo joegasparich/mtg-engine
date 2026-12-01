@@ -1,7 +1,7 @@
 import { makeAbility } from "@engine/abilities";
 import { CopyUtility } from "@engine/CopyUtility";
 import { CounterKind,CounterOperation } from "@engine/Counters";
-import { GameEvent_ChangeCounters,GameRecordType } from "@engine/events";
+import { GameEvent_ChangeCounters,GameRecordType,OptionalDecision } from "@engine/events";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
@@ -105,6 +105,36 @@ test("an activation cost must remove the full number and obey removal restrictio
     expect(ability.canActivate()).toBe(true);
     expect(ability.payActivationCost()).toBe(true);
     expect(source.counters.size).toBe(0);
+});
+
+test("an optional counter payment requires the full legal cost on the original permanent", () => {
+    const [player] = game.players;
+    const source = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    const ability = makeAbility({ parts: {
+        AbilityPart_Effect_ChooseCounterPayment: { kind: CounterKind.Corpse, amount: 2, onPaySignal: "PAID" },
+        AbilityPart_SaveValue: { inSignal: "PAID", saveAs: "PAID", literal: true },
+    } }, source);
+    const put = () => gameEventManager.addEvent(new GameEvent_ChangeCounters(source, CounterKind.Corpse, CounterOperation.Put, 1));
+    put();
+    ability.fireSignal("default");
+    expect(game.pendingOptionalChoice).toBeNull();
+    put();
+    const prevent = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_ChangeCounters
+        && event.operation === CounterOperation.Remove);
+    gameEventManager.onCheck(prevent);
+    try {
+        ability.fireSignal("default");
+        expect(game.pendingOptionalChoice).toBeNull();
+    } finally { gameEventManager.offCheck(prevent); }
+    ability.fireSignal("default");
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+    expect(source.counters.size).toBe(0);
+    expect(ability.slate.PAID).toEqual([true]);
+    put();
+    put();
+    moveTestCard(source, player.graveyard);
+    ability.fireSignal("default");
+    expect(game.pendingOptionalChoice).toBeNull();
 });
 
 test("players and creature cards in other zones can receive counters independently", () => {

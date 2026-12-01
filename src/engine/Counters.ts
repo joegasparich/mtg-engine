@@ -7,6 +7,7 @@ import { CardType } from "~/defs";
 export enum CounterKind {
     Corpse = "corpse",
     PlusOnePlusOne = "+1/+1",
+    Vitality = "vitality",
 }
 
 export enum CounterOperation {

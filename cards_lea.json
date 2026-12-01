@@ -3962,6 +3962,28 @@
         "abilities": []
     },
     {
+        "name": "Kudzu",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b2b72dcd-9ea1-4729-baae-ecd262fdff67.jpg",
+        "artist": "Mark Poole",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{G}{G}",
+        "abilities": [
+            { "rulesText": "Enchant land", "parts": { "SimpleAura": { "predicate": { "cardType": "Land" } } } },
+            { "rulesText": "When enchanted land becomes tapped, destroy it. That land's controller may attach this Aura to a land of their choice.", "parts": {
+                "AbilityPart_Trigger_BecomesTapped": { "subject": "THIS.attachedTo", "storeAs": "TAPPED_LAND" },
+                "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TAPPED_LAND", "outSignal": "CHOOSE_LAND" },
+                "AbilityPart_ChooseObjects": {
+                    "inSignal": "CHOOSE_LAND", "player": "TAPPED_LAND.controller",
+                    "selection": { "zone": "battlefield", "predicate": { "cardType": "Land" } }, "attachmentFrom": "THIS",
+                    "optional": { "prompt": "Attach Kudzu to a land?", "acceptLabel": "Choose a land", "declineLabel": "Decline" },
+                    "prompt": "Choose a land for Kudzu to enchant.", "saveAs": "LAND", "outSignal": "ATTACH"
+                },
+                "AbilityPart_Attach": { "inSignal": "ATTACH", "target": "LAND" }
+            } }
+        ]
+    },
+    {
         "name": "Ley Druid",
         "image_url": "https://cards.scryfall.io/art_crop/front/f/9/f9232508-d363-4ef3-987a-741f6bff331f.jpg",
         "artist": "Sandra Everingham",
@@ -4015,6 +4037,26 @@
                     "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "G" }
                 }
             }
+        ]
+    },
+    {
+        "name": "Living Artifact",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/9/c9e753a2-a7d0-4d37-ae65-b5a1b5039a6e.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{G}",
+        "abilities": [
+            { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
+            { "rulesText": "Whenever you're dealt damage, put that many vitality counters on this Aura.", "parts": {
+                "AbilityPart_Trigger_IsDealtDamage": { "recipient": "THIS.controller", "storeAmountAs": "DAMAGE" },
+                "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "vitality", "amount": "DAMAGE" }
+            } },
+            { "rulesText": "At the beginning of your upkeep, you may remove a vitality counter from this Aura. If you do, you gain 1 life.", "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                "AbilityPart_Effect_ChooseCounterPayment": { "kind": "vitality", "onPaySignal": "GAIN_LIFE" },
+                "AbilityPart_Effect_GainLife": { "target": "CONTROLLER", "amount": 1, "inSignal": "GAIN_LIFE" }
+            } }
         ]
     },
     {

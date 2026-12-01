@@ -3,7 +3,7 @@ import { PlayerActions } from "@engine/actions";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
-import { DamageKind,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameRecordType } from "@engine/events";
+import { DamageKind,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType,OptionalDecision } from "@engine/events";
 import { ManaPaymentDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -225,6 +225,141 @@ describe("Instill Energy", () => {
         passPriorityRound();
         expect(original.tapped).toBe(true);
         expect(next.tapped).toBe(false);
+    });
+});
+
+describe("Kudzu", () => {
+    test("tapping for mana triggers destruction, then the land's last controller can move Kudzu", () => {
+        startMainPhase();
+        const land = permanent("Forest");
+        const next = permanent("Island");
+        const protectedLand = permanent("Plains", opponent);
+        enchant("Consecrate Land", protectedLand);
+        const kudzu = enchant("Kudzu", land);
+        activate(land);
+        expect(caster.manaPool[ManaColour.G]).toBe(1);
+        expect(game.stack.objects).toHaveLength(1);
+        land.controller = opponent;
+        passPriorityRound();
+        expect(caster.graveyard.objects.map(card => card.card)).toContain(land.card);
+        expect(caster.battlefield.objects).toContain(kudzu);
+        expect(game.pendingOptionalChoice.player).toBe(opponent);
+        game.pendingOptionalChoice.submit(opponent, OptionalDecision.Accept);
+        const choice = game.pendingResolutionChoice;
+        expect(choice.options).toEqual([next]);
+        choice.submit(opponent, [protectedLand]);
+        expect(game.pendingResolutionChoice).toBe(choice);
+        choice.submit(opponent, [next]);
+        expect(kudzu.attachedTo).toBe(next);
+        expect(kudzu.controller).toBe(caster);
+
+        const spare = permanent("Mountain");
+        gameEventManager.addEvent(new GameEvent_TapCard(next));
+        passPriorityRound();
+        expect(game.pendingOptionalChoice.player).toBe(caster);
+        game.pendingOptionalChoice.submit(caster, OptionalDecision.Decline);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual(expect.arrayContaining([next.card, kudzu.card]));
+        expect(caster.battlefield.objects).toContain(spare);
+    });
+
+    test("the land can survive destruction and its controller can still move Kudzu", () => {
+        startMainPhase();
+        const indestructible = permanent("Forest", opponent);
+        indestructible.grantAbility({ keyword: Keyword.Indestructible, parts: {} }, indestructible);
+        const next = permanent("Mountain");
+        const kudzu = enchant("Kudzu", indestructible);
+        gameEventManager.addEvent(new GameEvent_TapCard(indestructible));
+        passPriorityRound();
+        expect(opponent.battlefield.objects).toContain(indestructible);
+        game.pendingOptionalChoice.submit(opponent, OptionalDecision.Accept);
+        game.pendingResolutionChoice.submit(opponent, [next]);
+        expect(kudzu.attachedTo).toBe(next);
+    });
+
+    test("removing Kudzu leaves its pending destruction trigger intact", () => {
+        startMainPhase();
+        const land = permanent("Island", opponent);
+        permanent("Forest");
+        const kudzu = enchant("Kudzu", land);
+        gameEventManager.addEvent(new GameEvent_TapCard(land));
+        gameEventManager.addEvent(new GameEvent_DestroyPermanent(kudzu));
+        passPriorityRound();
+        expect(opponent.graveyard.objects.map(card => card.card)).toContain(land.card);
+        expect(caster.graveyard.objects.map(card => card.card)).toContain(kudzu.card);
+        expect(game.hasPendingPlayerInput).toBe(false);
+    });
+
+    test("Kudzu goes to the graveyard when no legal land remains", () => {
+        startMainPhase();
+        const land = permanent("Forest");
+        const kudzu = enchant("Kudzu", land);
+        gameEventManager.addEvent(new GameEvent_TapCard(land));
+        passPriorityRound();
+        expect(game.hasPendingPlayerInput).toBe(false);
+        expect(caster.graveyard.objects.map(card => card.card)).toEqual([land.card, kudzu.card]);
+    });
+});
+
+describe("Living Artifact", () => {
+    test("stores damage dealt to the Aura's controller, even when enchanting an opponent's artifact", () => {
+        startMainPhase();
+        const prism = permanent("Celestial Prism", opponent);
+        const bear = permanent("Grizzly Bears");
+        expect(game.stack.spellCast(caster, inHand("Living Artifact"), [bear])).toBe(false);
+        const aura = enchant("Living Artifact", prism);
+        gameEventManager.performSimultaneous([
+            new GameEvent_DealDamage(prism, caster, 2),
+            new GameEvent_DealDamage(bear, caster, 1),
+            new GameEvent_DealDamage(bear, opponent, 4),
+        ]);
+        game.checkState();
+        expect(game.stack.objects).toHaveLength(1);
+        expect(aura.counters.size).toBe(0);
+        passPriorityRound();
+        expect(aura.counters.get(CounterKind.Vitality)).toBe(3);
+        expect(prism.counters.size).toBe(0);
+        expect(game.stack.spellCast(caster, inHand("Fog"))).toBe(true);
+        passPriorityRound();
+        gameEventManager.addEvent(new GameEvent_DealDamage(bear, caster, 2, DamageKind.Combat));
+        expect(game.stack.objects).toHaveLength(0);
+        expect(caster.life).toBe(17);
+    });
+
+    test.each([OptionalDecision.Accept, OptionalDecision.Decline])("offers one counter for one life on its controller's upkeep (%s)", decision => {
+        startMainPhase();
+        const prism = permanent("Celestial Prism", opponent);
+        const aura = enchant("Living Artifact", prism);
+        gameEventManager.addEvent(new GameEvent_DealDamage(prism, caster, 3));
+        passPriorityRound();
+        stockLibrary(opponent);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.currentTurnPlayer()).toBe(opponent);
+        expect(game.stack.objects).toHaveLength(0);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        passPriorityRound();
+        const choice = game.pendingOptionalChoice;
+        expect(choice.player).toBe(caster);
+        choice.submit(opponent, decision);
+        expect(game.pendingOptionalChoice).toBe(choice);
+        choice.submit(caster, decision);
+        expect(aura.counters.get(CounterKind.Vitality)).toBe(decision === OptionalDecision.Accept ? 2 : 3);
+        expect(caster.life).toBe(decision === OptionalDecision.Accept ? 18 : 17);
+        expect(opponent.life).toBe(20);
+    });
+
+    test("an empty Aura triggers at upkeep and can spend a counter gained in response", () => {
+        startMainPhase();
+        const prism = permanent("Celestial Prism");
+        const aura = enchant("Living Artifact", prism);
+        game.addExtraTurn(caster);
+        gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.Upkeep));
+        expect(game.stack.objects).toHaveLength(1);
+        gameEventManager.addEvent(new GameEvent_DealDamage(prism, caster, 1));
+        passPriorityRound();
+        passPriorityRound();
+        game.pendingOptionalChoice.submit(caster, OptionalDecision.Accept);
+        expect(aura.counters.size).toBe(0);
+        expect(caster.life).toBe(20);
     });
 });
 

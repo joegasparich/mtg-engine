@@ -3,7 +3,7 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { selectObjectsFromZone,type ZoneSelection } from "@engine/abilities/ZoneSelection";
 import { CardChoicePresentation,CardChoiceVisibility,type OptionalChoiceDetails,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import { game } from "@engine/Game";
-import { CardObject } from "@engine/GameObject";
+import { CardObject,Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
@@ -11,6 +11,7 @@ import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 @RegisterAbilityPart
 export class AbilityPart_ChooseObjects extends AbilityPart_Effect {
     selection: ZoneSelection;
+    attachmentFrom?: GrammarKey;
     player?: GrammarKey;
     count: number | GrammarKey = 1;
     autoChooseIfForced = false;
@@ -35,8 +36,11 @@ export class AbilityPart_ChooseObjects extends AbilityPart_Effect {
             return;
         }
 
+        const attachment = this.attachmentFrom && resolveAbilityGrammar(this.attachmentFrom, ability);
+        // CR 303.4j, 608.2d: A choice to move an Aura can only offer legal attachments.
         const eligible = () => selectObjectsFromZone(ability, selection)
-            .filter((object): object is CardObject => object instanceof CardObject);
+            .filter((object): object is CardObject => object instanceof CardObject && (!this.attachmentFrom
+                || (attachment instanceof Permanent && attachment.zone?.kind === ZoneKind.Battlefield && attachment.canAttachTo(object))));
         const stillEligible = (card: CardObject) => eligible().includes(card);
         const sourceName = ability.source.name;
         const choose = (selected: readonly CardObject[] = []) => {

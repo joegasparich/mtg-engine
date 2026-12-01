@@ -13,17 +13,18 @@ declare global {
 }
 
 const playtestDeck = Object.entries({
-    Forest: 20,
-    "Instill Energy": 4,
+    Forest: 12,
+    Mountain: 8,
+    Taiga: 4,
+    "Living Artifact": 4,
+    "Celestial Prism": 4,
+    "Black Lotus": 4,
+    "Lightning Bolt": 4,
+    Earthquake: 4,
     "Llanowar Elves": 4,
-    "Ley Druid": 4,
     "Grizzly Bears": 4,
     "Scryb Sprites": 4,
-    "Giant Spider": 4,
-    "War Mammoth": 4,
     "Giant Growth": 4,
-    "Craw Wurm": 4,
-    "Tranquility": 4,
 }).flatMap(([name, copies]) => {
     const index = cardData.findIndex(card => card.name === name);
     if (index < 0)

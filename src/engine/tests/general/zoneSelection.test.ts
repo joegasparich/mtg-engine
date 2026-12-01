@@ -338,6 +338,30 @@ test.each([
     expect(ability.slate.CHOSEN).toEqual([]);
 });
 
+test("choosing an attachment recipient checks enchant restrictions and allows untargetable permanents", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const land = addTestCard(cardData[FOREST], player, player.battlefield);
+    const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
+        AbilityPart_Attach: { inSignal: "ATTACH", target: "CHOSEN", predicate: { cardType: CardType.Land } },
+        AbilityPart_ChooseObjects: { selection: { zone: ZoneKind.Battlefield }, attachmentFrom: "THIS",
+            prompt: "Choose a land.", saveAs: "CHOSEN", outSignal: "ATTACH" },
+    } }] }, player, player.battlefield);
+    addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    const forbidTarget = (check: EventCheck) => check.removeWhere(event => event instanceof GameEvent_CheckTarget && event.target === land);
+    gameEventManager.onCheck(forbidTarget);
+    try {
+        expect(gameEventManager.checkEvent(new GameEvent_CheckTarget(source, land))).toBe(false);
+        source.abilities[0].fireSignal("default");
+        const choice = game.pendingResolutionChoice;
+        expect(choice.options).toEqual([land]);
+        choice.submit(player, [land]);
+        expect(source.attachedTo).toBe(land);
+    } finally {
+        gameEventManager.offCheck(forbidTarget);
+    }
+});
+
 test("the controller can designate which opponent makes an object choice", () => {
     Game.init();
     const player = game.addPlayer([]);
