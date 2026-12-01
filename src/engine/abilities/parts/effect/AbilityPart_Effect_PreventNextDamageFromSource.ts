@@ -3,6 +3,7 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { DamagePreventionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
+import type { DamageKind } from "@engine/events/GameEvent_DealDamage";
 import gameEventManager from "@engine/events/GameEventManager";
 import { CardObject } from "@engine/GameObject";
 import type { CardPredicate } from "~/defs";
@@ -12,10 +13,12 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_PreventNextDamageFromSource extends AbilityPart_Effect {
     source: GrammarKey;
     predicate?: CardPredicate;
+    damageKind?: DamageKind;
+    allBut?: number;
     onPrevented?: { saveAs: string; outSignal: string };
 
     perform() {
-        const { ability, predicate, onPrevented } = this;
+        const { ability, predicate, damageKind, allBut, onPrevented } = this;
         const recipient = ability.controller ?? ability.source.controller;
         const source = resolveAbilityGrammar(this.source, ability);
         if (!recipient || !(source instanceof CardObject))
@@ -25,9 +28,9 @@ export class AbilityPart_Effect_PreventNextDamageFromSource extends AbilityPart_
         gameEventManager.startContinuousUntilEndOfTurn(ability, {
             kind: ContinuousEffectKind.DamageEffect,
             rule: {
-                kind: DamagePreventionKind.NextHit, recipient, source,
-                matches: hit => matchesCardPredicate(hit.source, this.predicate),
-                equivalenceKey: JSON.stringify(predicate),
+                kind: DamagePreventionKind.NextHit, recipient, source, allBut,
+                matches: hit => (!damageKind || hit.damageKind === damageKind) && matchesCardPredicate(hit.source, this.predicate),
+                equivalenceKey: JSON.stringify([predicate, damageKind]),
                 onPrevented: onPrevented && (amount => {
                     ability.slate[onPrevented.saveAs] = [amount];
                     ability.fireSignal(onPrevented.outSignal);

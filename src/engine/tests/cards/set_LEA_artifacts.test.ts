@@ -4,7 +4,7 @@ import Card,{ CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind,CounterOperation } from "@engine/Counters";
 import { replaceRulesWord } from "@engine/effects/TextChanges";
-import { DiscardCause,GameEvent_ActivateAbility,GameEvent_ChangeCounters,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { DamageKind,DiscardCause,GameEvent_ActivateAbility,GameEvent_ChangeCounters,GameEvent_DiscardCard,GameEvent_StepStart,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { CardChoicePresentation,CardChoiceVisibility,ManaPaymentDecision,OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
@@ -121,6 +121,77 @@ test("Conservator prevents the next two damage to its controller across separate
     gameEventManager.addEvent(new GameEvent_DealDamage(attacker, player, 1));
     gameEventManager.addEvent(new GameEvent_DealDamage(attacker, player, 3));
     expect([player.life, opponent.life]).toEqual([18, 19]);
+});
+
+test("Forcefield chooses an unblocked attacker on resolution and limits only its combat damage", () => {
+    const field = permanent("Forcefield", opponent);
+    const giant = permanent("Hill Giant");
+    const ogre = permanent("Gray Ogre");
+    const blocked = permanent("Fire Elemental");
+    const blocker = permanent("Living Wall", opponent);
+    stockLibrary(opponent);
+    stockLibrary(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of [giant, ogre, blocked])
+        new PlayerActions.DeclareAttacker(attacker).perform(player, [opponent]);
+    gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [blocked]);
+    gameEventManager.addEvent(new GameEvent_Advance(opponent));
+    gameEventManager.addEvent(new GameEvent_Advance(player));
+
+    opponent.manaPool[ManaColour.Colourless] = 1;
+    activate(field);
+    expect(game.pendingTargeter).toBeNull();
+    passPriorityRound();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toEqual([giant, ogre]);
+    choice.submit(opponent, [giant]);
+    expect(opponent.manaPool[ManaColour.Colourless]).toBe(0);
+    gameEventManager.addEvent(new GameEvent_DealDamage(giant, opponent, 2));
+    passPriorityRound();
+    expect(game.currentStepIndex).toBe(StepIndex.CombatDamage);
+    expect(opponent.life).toBe(15); // 2 noncombat, 1 from the Giant, 2 from the Ogre.
+    gameEventManager.addEvent(new GameEvent_DealDamage(giant, opponent, 3, DamageKind.Combat));
+    expect(opponent.life).toBe(12);
+});
+
+test("Jade Monolith targets a creature on activation and can choose a spell on resolution", () => {
+    const monolith = permanent("Jade Monolith");
+    const bear = permanent("Grizzly Bears", opponent);
+    expect(game.stack.spellCast(player, inHand("Lightning Bolt"), [bear])).toBe(true);
+    const bolt = game.stack.objects.at(-1);
+    if (!(bolt instanceof CardObject)) throw new Error("Expected Lightning Bolt on the stack");
+    player.manaPool[ManaColour.Colourless] = 1;
+    activate(monolith);
+    expect(game.pendingTargeter.validateTargets([monolith])).toBe(false);
+    game.pendingTargeter.onTargeted([bear]);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+    moveTestCard(monolith, player.graveyard);
+    passPriorityRound();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toContain(bolt);
+    choice.submit(player, [bolt]);
+    passPriorityRound();
+    expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toMatchObject([
+        { source: bolt, recipient: player, amount: 3 },
+    ]);
+    expect(player.life).toBe(17);
+    expect(bear.zone).toBe(opponent.battlefield);
+    expect(bear.damageTaken).toBe(0);
+});
+
+test("Jade Monolith skips the source choice if its target leaves before resolution", () => {
+    const monolith = permanent("Jade Monolith");
+    const bear = permanent("Grizzly Bears");
+    player.manaPool[ManaColour.Colourless] = 1;
+    activate(monolith);
+    game.pendingTargeter.onTargeted([bear]);
+    moveTestCard(bear, player.hand);
+    passPriorityRound();
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect(game.stack.objects).toHaveLength(0);
 });
 
 test("Copper Tablet damages only the player whose upkeep began, even while tapped", () => {

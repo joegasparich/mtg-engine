@@ -85,7 +85,7 @@ export class OneShotEffect {
 }
 
 export class EffectSystem {
-    readonly damagePrevention = new DamagePreventionSystem((hit, source) => this.canRemove(hit, source));
+    readonly damagePrevention = new DamagePreventionSystem((hit, source, replacement) => this.canRemove(hit, source, replacement));
     private readonly eventChecks = new Map<CheckListener, EventCheckOptions & { source?: CheckSource }>();
     private readonly checkOverrides = new Set<CheckRemovalOverride>();
     private readonly activeContinuousEffects = new Set<() => void>();

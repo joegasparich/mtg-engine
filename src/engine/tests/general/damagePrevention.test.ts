@@ -81,6 +81,28 @@ test("a finite shield carries over and observers see only damage that was actual
     expect(protectedPlayer.life).toBe(17);
 });
 
+test("an all-but-one shield remains until it actually prevents damage", () => {
+    const source = addTestCard(redCreature, opponent, opponent.battlefield);
+    const prevented = vi.fn();
+    gameEventManager.startContinuousUntilEndOfTurn(circle.abilities[0], {
+        kind: ContinuousEffectKind.DamageEffect,
+        rule: { kind: DamagePreventionKind.NextHit, recipient: protectedPlayer, source, allBut: 1, onPrevented: prevented },
+    });
+    shield(protectedPlayer, 2);
+    gameEventManager.addEvent(hit(source, 3));
+    const choice = game.pendingDamagePreventionChoice;
+    if (choice?.kind !== ResolutionChoiceKind.DamagePreventionOrder)
+        throw new Error("Expected competing prevention effects");
+    choice.submit(protectedPlayer, choice.options.findIndex(option => option.includes("2-point shield")));
+    expect(protectedPlayer.life).toBe(19);
+    expect(prevented).not.toHaveBeenCalled();
+    gameEventManager.addEvent(hit(source, 4));
+    expect(protectedPlayer.life).toBe(18);
+    expect(prevented).toHaveBeenCalledExactlyOnceWith(3);
+    gameEventManager.addEvent(hit(source, 4));
+    expect(protectedPlayer.life).toBe(14);
+});
+
 test("a one-point shield waits for damage to its recipient and expires unused at cleanup", () => {
     const attacker = addTestCard(redCreature, opponent, opponent.battlefield);
     shield(protectedPlayer, 1);

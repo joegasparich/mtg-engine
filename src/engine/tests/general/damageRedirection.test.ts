@@ -2,14 +2,14 @@ import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { type DamageDealt,GameRecordType } from "@engine/events/GameRecord";
 import { makeAbility } from "@engine/abilities";
 import { DamageAllocationAction,DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
-import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
-import { DamageKind,GameEvent_DealDamage,ResolutionChoiceKind } from "@engine/events";
+import { type CheckRemovalOverride,ContinuousEffectKind } from "@engine/effects/EffectSystem";
+import { DamageKind,GameEvent_Cleanup,GameEvent_DealDamage,ResolutionChoiceKind } from "@engine/events";
 import type { DamageRecipient } from "@engine/events/GameEvent_DealDamage";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import type { Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { addTestCard,GRIZZLY_BEARS,moveTestCard,startMainPhase } from "@engine/tests/testData";
+import { addTestCard,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { cardData } from "~/index";
 
 const bear = cardData[GRIZZLY_BEARS];
@@ -43,6 +43,52 @@ function prevent(recipient: Permanent | Player, amount = 1) {
         rule: { kind: DamagePreventionKind.Points, target: recipient, amount },
     });
 }
+
+test("source-specific redirection follows a chosen spell into play for one hit and expires at cleanup", () => {
+    const card = addTestCard(bear, owner, owner.hand);
+    expect(game.stack.spellCast(owner, card)).toBe(true);
+    const spell = game.stack.objects.at(-1);
+    const ability = makeAbility({ parts: {
+        AbilityPart_Effect_RedirectDamage: { duration: EffectDuration.UntilEndOfTurn, from: "FROM", to: "TO", nextHitFrom: "SOURCE" },
+    } }, creature);
+    ability.slate.FROM = [creature];
+    ability.slate.TO = [owner];
+    ability.slate.SOURCE = [spell];
+    ability.fireSignal("default");
+    passPriorityRound();
+    const attacker = owner.battlefield.objects.at(-1);
+    expect(gameEventManager.effects.getEventCheckReferences()).toContain(attacker);
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 1));
+    gameEventManager.addEvent(new GameEvent_DealDamage(attacker, source, 1));
+    gameEventManager.addEvent(new GameEvent_DealDamage(attacker, creature, 3, DamageKind.Combat));
+    gameEventManager.addEvent(new GameEvent_DealDamage(attacker, creature, 2));
+    expect([owner.life, creature.damageTaken, source.damageTaken]).toEqual([17, 3, 1]);
+    expect(gameEventManager.effects.getEventCheckReferences()).not.toContain(attacker);
+
+    ability.fireSignal("default");
+    gameEventManager.addEvent(new GameEvent_Cleanup(owner));
+    gameEventManager.addEvent(new GameEvent_DealDamage(attacker, creature, 3));
+    expect([owner.life, creature.damageTaken]).toEqual([17, 3]);
+});
+
+test("one-hit redirection can send unpreventable damage to a protected player", () => {
+    gameEventManager.startContinuousUntilEndOfTurn(creature.abilities[0], {
+        kind: ContinuousEffectKind.DamageEffect,
+        rule: { kind: DamageRedirectionKind.NextHit, recipient: creature, destination: owner, source },
+    });
+    prevent(owner, 3);
+    const unpreventable: CheckRemovalOverride = (event, _by, replacement) =>
+        event instanceof GameEvent_DealDamage && event.source === source && !replacement;
+    gameEventManager.onCheckRemovalOverride(unpreventable);
+    try {
+        gameEventManager.addEvent(new GameEvent_DealDamage(source, creature, 3));
+        expect([creature.damageTaken, owner.life]).toEqual([0, 17]);
+    } finally {
+        gameEventManager.offCheckRemovalOverride(unpreventable);
+    }
+    gameEventManager.addEvent(new GameEvent_DealDamage(source, owner, 3));
+    expect(owner.life).toBe(17);
+});
 
 test("a damage trigger reads both slate selections and captures each matching source/recipient pair", () => {
     const watcher = addTestCard({ ...bear, abilities: [{ parts: {

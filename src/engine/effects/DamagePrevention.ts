@@ -12,12 +12,14 @@ export enum DamagePreventionKind {
 
 export enum DamageRedirectionKind {
     Points = "RedirectPoints",
+    NextHit = "RedirectNextHit",
     EveryHit = "RedirectEveryHit",
 }
 
 type DamageMatch = (hit: Pick<GameEvent_DealDamage, "source" | "recipient" | "damageKind">) => boolean;
 
 export type DamageRedirection =
+    | { kind: DamageRedirectionKind.NextHit; recipient: DamageRecipient; destination: DamageRecipient; source: CardObject }
     | { kind: DamageRedirectionKind.Points; recipient: DamageRecipient; destination: DamageRecipient; amount: number }
     | { kind: DamageRedirectionKind.EveryHit; readonly destination: DamageRecipient | undefined; matches: DamageMatch };
 
@@ -33,6 +35,7 @@ export type DamagePrevention =
         kind: DamagePreventionKind.NextHit;
         recipient: DamageRecipient;
         source: CardObject;
+        allBut?: number;
         matches?: DamageMatch;
         onPrevented?: (amount: number) => void;
         // Share a key only when the matching conditions are identical for the same ability definition.
@@ -61,7 +64,7 @@ function isPoints(effect: DamageEffect) {
 export class DamagePreventionSystem {
     private readonly rules = new Set<Registration>();
 
-    constructor(private readonly canModify: (hit: GameEvent_DealDamage, source: CheckSource) => boolean) {}
+    constructor(private readonly canModify: (hit: GameEvent_DealDamage, source: CheckSource, replacement?: GameEvent_DealDamage) => boolean) {}
 
     register(effect: DamageEffect, by: CheckSource): () => void {
         const remaining = "amount" in effect ? effect.amount : 1;
@@ -74,7 +77,7 @@ export class DamagePreventionSystem {
     getSourceReferences(): CardObject[] {
         const references: CardObject[] = [];
         for (const { effect } of this.rules) {
-            if (effect.kind === DamagePreventionKind.NextHit) {
+            if ("source" in effect) {
                 references.push(effect.source);
                 if (effect.source.resolvedDamageSource)
                     references.push(effect.source.resolvedDamageSource);
@@ -126,7 +129,7 @@ export class DamagePreventionSystem {
                 if (capacity <= 0)
                     continue;
                 const applicable = hits.filter(hit => hit.amount > 0 && hit.event.affectedPlayer === player
-                    && !hit.appliedOnce.has(rule) && this.matches(rule, hit.event, events[hit.originalIndex]));
+                    && !hit.appliedOnce.has(rule) && this.matches(rule, hit.event, events[hit.originalIndex], hit.amount));
                 if (!applicable.length)
                     continue;
 
@@ -168,14 +171,16 @@ export class DamagePreventionSystem {
 
             if (!isPoints(effect)) {
                 const [hit] = eligible;
+                let amount = hit.amount;
                 if (effect.kind === DamagePreventionKind.NextHit) {
+                    amount -= effect.allBut ?? 0;
                     const { onPrevented } = effect;
-                    const { amount } = hit;
                     if (consume && onPrevented)
                         afterDamage.push(() => onPrevented(amount));
-                    remaining.set(rule, 0);
                 }
-                spend(hit, hit.amount);
+                if (effect.kind === DamagePreventionKind.NextHit || effect.kind === DamageRedirectionKind.NextHit)
+                    remaining.set(rule, 0);
+                spend(hit, amount);
                 return true;
             }
 
@@ -263,24 +268,26 @@ export class DamagePreventionSystem {
         advance();
     }
 
-    private matches({ effect, by }: Registration, hit: GameEvent_DealDamage, originalEvent: GameEvent_DealDamage): boolean {
+    private matches({ effect, by }: Registration, hit: GameEvent_DealDamage, originalEvent: GameEvent_DealDamage, amount = hit.amount): boolean {
         if (effect.kind === DamagePreventionKind.PerPoint)
             return hit.recipient === effect.recipient;
-        if (!this.canModify(hit, by))
+        // CR 609.7a: A chosen permanent spell also identifies the permanent it becomes.
+        if ("source" in effect && hit.source !== effect.source && hit.source !== effect.source.resolvedDamageSource)
             return false;
         if ("destination" in effect) {
             const { destination } = effect;
             return !!destination && destination !== hit.recipient && hit.canDealDamage(destination)
-                && (effect.kind === DamageRedirectionKind.Points ? hit.recipient === effect.recipient : effect.matches(hit));
+                && (effect.kind === DamageRedirectionKind.EveryHit ? effect.matches(hit) : hit.recipient === effect.recipient)
+                && this.canModify(hit, by, hit.withRecipient(destination, amount));
         }
+        if (!this.canModify(hit, by))
+            return false;
         // CR 614.9, 615.1: Redirected portions still belong to the original damage event.
         if (effect.kind === DamagePreventionKind.Points)
             return effect.target === hit.recipient || effect.target === originalEvent;
 
-        // 609.7a: A next-hit shield can follow a spell into the permanent it becomes.
-        if (effect.kind === DamagePreventionKind.NextHit
-            && (hit.recipient !== effect.recipient
-                || (hit.source !== effect.source && hit.source !== effect.source.resolvedDamageSource)))
+        // CR 609.7b: If the shield would prevent nothing, it remains available.
+        if (effect.kind === DamagePreventionKind.NextHit && (hit.recipient !== effect.recipient || amount <= (effect.allBut ?? 0)))
             return false;
 
         // 609.7b and 615.9: Recheck the source's required qualities as damage would be dealt.
@@ -316,7 +323,7 @@ export class DamagePreventionSystem {
         if (first.kind === DamagePreventionKind.NextHit && second.kind === DamagePreventionKind.NextHit) {
             const sameKey = first.equivalenceKey !== undefined
                 && first.equivalenceKey === second.equivalenceKey
-                && first.onPrevented === second.onPrevented
+                && first.allBut === second.allBut && first.onPrevented === second.onPrevented
                 && a.rule.by.ability?.def === b.rule.by.ability?.def;
             return (a.rule === b.rule || sameKey)
                 && first.recipient === second.recipient && first.source === second.source
@@ -330,7 +337,7 @@ export class DamagePreventionSystem {
         const { event, amount } = hits[0];
         if (rule.effect.kind === DamagePreventionKind.PerPoint)
             return `${name} · ${rule.effect.label}`;
-        if (rule.effect.kind === DamageRedirectionKind.EveryHit) {
+        if (rule.effect.kind === DamageRedirectionKind.EveryHit || rule.effect.kind === DamageRedirectionKind.NextHit) {
             const { destination } = rule.effect;
             const to = "card" in destination ? destination.logName : event.getRecipientName(destination);
             return `${name} · redirect ${amount} damage from ${event.source.logName} to ${to}`;
@@ -340,6 +347,7 @@ export class DamagePreventionSystem {
         if (rule.effect.kind === DamagePreventionKind.Points)
             return "recipient" in rule.effect.target ? `${name} · prevent up to ${capacity} of this damage`
                 : `${name} · ${capacity}-point shield for ${event.recipientName}`;
-        return `${name} · prevent ${amount} damage from ${event.source.name} to ${event.recipientName}`;
+        const prevented = amount - (rule.effect.kind === DamagePreventionKind.NextHit ? rule.effect.allBut ?? 0 : 0);
+        return `${name} · prevent ${prevented} damage from ${event.source.name} to ${event.recipientName}`;
     }
 }

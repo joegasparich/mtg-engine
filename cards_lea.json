@@ -4708,6 +4708,26 @@
         ]
     },
     {
+        "name": "Forcefield",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/f/3f2004c1-8efe-407f-bf48-27b807422eea.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [
+            {
+                "rulesText": "{1}: The next time an unblocked creature of your choice would deal combat damage to you this turn, prevent all but 1 of that damage.",
+                "activateString": "{1}: Prevent all but 1 combat damage from an unblocked creature",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Effect_ChooseDamageSource": { "predicate": { "unblocked": true }, "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_PreventNextDamageFromSource": {
+                        "inSignal": "SOURCE_CHOSEN", "source": "SOURCE", "predicate": { "unblocked": true }, "damageKind": "Combat", "allBut": 1
+                    }
+                }
+            }
+        ]
+    },
+    {
         "name": "Gauntlet of Might",
         "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da248001-ed75-4b68-9532-37d3cd5afc4c.jpg",
         "artist": "Christopher Rush",
@@ -4837,6 +4857,27 @@
                     "AbilityPart_Trigger_SpellCast": { "predicate": { "colour": "W" } },
                     "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "GAIN_LIFE" },
                     "AbilityPart_Effect_GainLife": { "inSignal": "GAIN_LIFE", "target": "CONTROLLER", "amount": 1 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Jade Monolith",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/a/4a77e0f1-449d-4a7d-9fa0-ba7598f7a73a.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{1}: The next time a source of your choice would deal damage to target creature this turn, that source deals that damage to you instead.",
+                "activateString": "{1}: Redirect damage from target creature to you",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Target": { "saveAs": "CREATURE", "validTargets": ["Permanent"], "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_ChooseDamageSource": { "saveAs": "SOURCE", "outSignal": "SOURCE_CHOSEN" },
+                    "AbilityPart_Effect_RedirectDamage": {
+                        "inSignal": "SOURCE_CHOSEN", "duration": "UntilEndOfTurn", "from": "CREATURE", "to": "CONTROLLER", "nextHitFrom": "SOURCE"
+                    }
                 }
             }
         ]
