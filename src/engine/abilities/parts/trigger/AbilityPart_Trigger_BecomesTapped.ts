@@ -11,6 +11,7 @@ import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 export class AbilityPart_Trigger_BecomesTapped extends AbilityPart_Trigger {
     subject?: GrammarKey;
     storeAs?: GrammarKey;
+    storeControllerAs?: GrammarKey;
     predicate?: CardPredicate;
     opponentOnly = false;
     private stopListening?: () => void;
@@ -22,7 +23,10 @@ export class AbilityPart_Trigger_BecomesTapped extends AbilityPart_Trigger {
 
         // 603.10: Check the permanent's current characteristics and controller after the event.
         this.stopListening ??= gameEventManager.records.on(GameRecordType.BecomesTapped,
-            ({ permanent }) => this.onTrigger(this.storeAs ? { [this.storeAs]: [permanent] } : {}), {
+            ({ permanent }) => this.onTrigger({
+                ...(this.storeAs ? { [this.storeAs]: [permanent] } : {}),
+                ...(this.storeControllerAs ? { [this.storeControllerAs]: [permanent.controller] } : {}),
+            }), {
                 matches: ({ permanent }) => (!this.subject || permanent === resolveAbilityGrammar(this.subject, ability))
                     && matchesCardPredicate(permanent, this.predicate)
                     && (!this.opponentOnly || permanent.controller !== ability.source.controller),

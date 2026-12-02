@@ -1,7 +1,7 @@
 import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { afterSuccess,observeResult,performEach,type ActionResult } from "@engine/ActionResult";
 import type { PlayInstruction } from "@engine/CastingCost";
-import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
+import { ManaPaymentSelection,type RequiredManaSpend,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { PlayerActions } from "@engine/actions/index";
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import type { TargetZone } from "@engine/abilities/parts/AbilityPart_Target";
@@ -12,7 +12,7 @@ import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost"
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { type ManaAmount,ManaColour,type ManaPaymentCost,ManaUtility } from "@engine/mana";
+import { ManaColour,type ManaPaymentCost,ManaUtility } from "@engine/mana";
 import Player,{ AutoPassMode } from "@engine/Player";
 import { PhaseIndex,Step,StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
@@ -211,6 +211,12 @@ class PlayerActionManager {
         if (colour !== ManaColour.Generic)
             budget = Math.min(budget, selection.spending.availableAs(byType, colour) - fixedCost[colour]);
         let max = Math.floor(budget / symbols);
+        // CR 601.2f, 602.2b: A reduction can make a higher X affordable after the cost is determined.
+        while (max < Number.MAX_SAFE_INTEGER) {
+            const next = costForX(max + 1);
+            if (ManaUtility.getManaValue(next) > total || !selection.spending.canPay(next, byType)) break;
+            max++;
+        }
         while (max >= 0 && !selection.canPay(costForX(max))) max--;
         return max;
     }
@@ -232,7 +238,7 @@ class PlayerActionManager {
     }
 
     paySelectedMana(player: Player, cost: ManaPaymentCost, payment: SelectedManaPayment, payOtherCosts: () => ActionResult,
-        requiredSpend?: Readonly<ManaAmount>): ActionResult {
+        requiredSpend?: RequiredManaSpend): ActionResult {
         const fund = () => this.activateManaSources(player, payment.activations);
         let special: ActionResult = true;
         if (payment.special) {
@@ -242,7 +248,7 @@ class PlayerActionManager {
         }
         return afterSuccess(afterSuccess(special, fund), () =>
             GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, player.spendableMana(cost.spell), payment.spend)
-            && (!requiredSpend || player.unrestrictedMana().every((amount, type) => amount >= requiredSpend[type]))
+            && (!requiredSpend || player.unrestrictedMana().every((amount, type) => amount >= requiredSpend.unrestricted[type]))
             && afterSuccess(this.duringManaPayment(player, payOtherCosts), () => {
                 player.spendMana(payment.spend, cost.spell, requiredSpend);
                 return true;

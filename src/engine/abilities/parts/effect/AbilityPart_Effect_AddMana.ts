@@ -1,4 +1,5 @@
 import type { ManaOutput } from "@engine/abilities/Ability";
+import { selectObjectsFromZone,type ZoneSelection } from "@engine/abilities/ZoneSelection";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_AddMana } from "@engine/events/GameEvent_AddMana";
 import Player from "@engine/Player";
@@ -16,11 +17,16 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
     colourFrom?: GrammarKey;
     amount: number | GrammarKey = 1;
     spellRestriction?: CardPredicate;
+    bonus?: { amount: number; requires: readonly ZoneSelection[] };
 
     private manaAmount(): ManaAmount | undefined {
-        const amount = typeof this.amount === "number" ? this.amount : resolveAbilityGrammar(this.amount, this.ability);
-        if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0)
+        const base = typeof this.amount === "number" ? this.amount : resolveAbilityGrammar(this.amount, this.ability);
+        if (typeof base !== "number" || !Number.isSafeInteger(base) || base < 0)
             return;
+        const bonus = this.bonus?.requires.every(selection => selectObjectsFromZone(this.ability, selection).length > 0)
+            ? this.bonus.amount : 0;
+        const amount = base + bonus;
+        if (!amount) return;
 
         let mana: Readonly<ManaAmount>;
         if (this.manaFrom) {
@@ -45,9 +51,10 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
     }
 
     manaOutputs(player: Player, signal: string): ManaOutput[] {
-        if (this.spellRestriction || signal !== this.inSignal || resolveAbilityGrammar(this.target, this.ability) !== player) return [];
+        if (signal !== this.inSignal || resolveAbilityGrammar(this.target, this.ability) !== player) return [];
         const mana = this.manaAmount();
-        return mana ? [{ mana, choices: [] }] : [];
+        return mana ? [{ mana, choices: [],
+            restricted: this.spellRestriction ? [{ mana, predicate: this.spellRestriction }] : undefined }] : [];
     }
 
     perform(effect: OneShotEffect) {

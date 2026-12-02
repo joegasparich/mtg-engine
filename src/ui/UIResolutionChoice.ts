@@ -206,7 +206,8 @@ export class UIResolutionChoice {
             [ResolutionChoiceKind.TargetCount]: `Number of targets (0–${choice.max})`,
             [ResolutionChoiceKind.ManaAmountPayment]: "Mana to pay",
         };
-        const input = this.addNumberInput(form, labels[choice.choiceKind], choice.max, choice.min);
+        const label = choice.prompt === ResolutionChoiceKind[choice.choiceKind] ? labels[choice.choiceKind] : choice.prompt;
+        const input = this.addNumberInput(form, label, choice.max, choice.min);
         this.confirm.textContent = choice.choiceKind === ResolutionChoiceKind.ManaAmountPayment ? "Confirm payment" : "Continue";
         if (choice.cancellable) {
             const cancel = document.createElement("button");

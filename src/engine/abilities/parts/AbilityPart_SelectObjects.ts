@@ -18,6 +18,8 @@ export class AbilityPart_SelectObjects extends AbilityPart_SlateValue implements
     zone?: ObjectSelection["zone"];
     zoneOf?: GrammarKey;
     controlledBy?: ObjectSelection["controlledBy"];
+    ownedBy?: GrammarKey;
+    opponentsOf?: GrammarKey;
     predicate?: CardPredicate;
     excludeSource?: boolean;
     combatRelation?: CombatRelation;

@@ -358,7 +358,7 @@
         "abilities": [
             {
                 "rulesText": "This creature doesn't untap during your untap step.",
-                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS" } }
             },
             {
                 "rulesText": "At the beginning of your upkeep, you may pay {U}{U}{U}. If you do, untap this creature.",
@@ -1009,7 +1009,7 @@
                         "predicate": { "cardType": "Creature", "colour": "U" },
                         "saveAs": "CREATURES"
                     },
-                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "CREATURES" }
+                    "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "CREATURES" }
                 }
             },
             {
@@ -1521,7 +1521,7 @@
         "abilities": [
             {
                 "rulesText": "This creature doesn't untap during your untap step.",
-                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS" } }
             },
             {
                 "rulesText": "At the beginning of your upkeep, you may pay {1}. If you do, untap this creature.",

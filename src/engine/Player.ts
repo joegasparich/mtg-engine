@@ -3,6 +3,7 @@ import { countersOn } from "@engine/Counters";
 import Card from "@engine/Card";
 import { CardObject } from "@engine/GameObject";
 import type { CardState } from "@engine/CardState";
+import type { RequiredManaSpend } from "@engine/SelectedManaPayment";
 import { ManaRestrictions } from "@engine/ManaRestrictions";
 import { Battlefield,Graveyard,Hand,Library } from "@engine/Zone";
 import { type ManaAmount,ManaUtility } from "@engine/mana";
@@ -55,10 +56,10 @@ export default class Player {
 
     manaRestrictionsSnapshot() { return this.restrictedMana.copy(); }
 
-    spendMana(spend: Readonly<ManaAmount>, spell?: CardState, mustSpend?: Readonly<ManaAmount>) {
+    spendMana(spend: Readonly<ManaAmount>, spell?: CardState, mustSpend?: RequiredManaSpend) {
         // Word of Command may require spending mana produced during the payment.
-        const flexible = mustSpend ? spend.map((n, i) => n - mustSpend[i]) as ManaAmount : spend;
-        this.restrictedMana.spend(flexible, spell);
+        const flexible = mustSpend ? spend.map((n, i) => n - mustSpend.unrestricted[i]) as ManaAmount : spend;
+        this.restrictedMana.spend(flexible, spell, mustSpend?.restricted);
         spend.forEach((amount, type) => { this.manaPool[type] -= amount; });
     }
 

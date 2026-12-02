@@ -5,13 +5,13 @@ import { GameEvent_UntapCard } from "@engine/events/GameEvent_UntapCard";
 import { game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
-import { AbilityPart_ContinuousEffect } from "./AbilityPart_ContinuousEffect";
+import { AbilityPart_RuleEffect } from "./AbilityPart_RuleEffect";
 
 @RegisterAbilityPart
-export class AbilityPart_PreventUntapDuringUntapStep extends AbilityPart_ContinuousEffect {
+export class AbilityPart_PreventUntapDuringUntapStep extends AbilityPart_RuleEffect {
     permanentsFrom: string;
 
-    protected getContinuousEffect(): ContinuousEffect {
+    protected rule(): ContinuousEffect {
         // 502.3: Effects can keep individual permanents tapped during their controller's untap step.
         return {
             kind: ContinuousEffectKind.EventCheck,

@@ -1,18 +1,20 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Arabian Nights Artifacts",
-    guidance: "Ramp into the artifacts. Activate Aladdin's Lamp in upkeep or before a draw from Jandor's Ring. Use Pyramids against Wild Growth or in response to Desert Twister targeting a land. Use Diamond Valley to sacrifice a Djinn or an Elf that has already tapped for mana.",
+    name: "Antiquities Artifact Workshop",
+    guidance: "Use Mishra's Workshop to cast artifacts and assemble the three Urza lands for unrestricted mana. Remove and reclaim Tetravus counters on upkeep. Exile a creature with Tawnos's Coffin and untap the Coffin to bring it back with its counters. Use Power Artifact to discount the Coffin or Candelabra of Tawnos, and use Candelabra to untap Urza lands after tapping them for mana.",
     cards: {
-        "Aladdin's Lamp": 5,
-        "Bottle of Suleiman": 5,
-        "Jandor's Ring": 5,
-        Pyramids: 5,
-        "Diamond Valley": 5,
-        "Sol Ring": 5,
-        "Llanowar Elves": 5,
-        "Wild Growth": 4,
-        "Desert Twister": 4,
-        Forest: 17,
+        Tetravus: 5,
+        Triskelion: 5,
+        "Tawnos's Coffin": 5,
+        "Candelabra of Tawnos": 4,
+        "Ashnod's Altar": 4,
+        "Power Artifact": 4,
+        "Mishra's Factory": 4,
+        "Mishra's Workshop": 5,
+        "Urza's Mine": 4,
+        "Urza's Power Plant": 4,
+        "Urza's Tower": 4,
+        Island: 12,
     },
 };

@@ -13,6 +13,8 @@ export type ZoneSelection = {
     zoneOf?: GrammarKey;
     // Filter each object's controller independently of where the engine stores it.
     controlledBy?: GrammarKey | { firstOf: readonly GrammarKey[] };
+    ownedBy?: GrammarKey;
+    opponentsOf?: GrammarKey;
     predicate?: CardPredicate;
     excludeSource?: boolean;
 };
@@ -30,11 +32,12 @@ function selectedController(ability: Ability, reference: ZoneSelection["controll
 }
 
 export function selectObjects(ability: Ability, selection: ObjectSelection) {
-    const { target, zone, zoneOf, controlledBy, predicate, excludeSource } = selection;
+    const { target, zone, zoneOf, controlledBy, ownedBy, opponentsOf, predicate, excludeSource } = selection;
     if ((target === undefined) === (zone === undefined))
         throw new Error("An object selector requires exactly one of 'target' and 'zone'");
     if (zone !== undefined) {
-        const fromZone = (kind: ZoneKind) => selectObjectsFromZone(ability, { zone: kind, zoneOf, controlledBy, predicate, excludeSource });
+        const fromZone = (kind: ZoneKind) => selectObjectsFromZone(ability,
+            { zone: kind, zoneOf, controlledBy, ownedBy, opponentsOf, predicate, excludeSource });
         return typeof zone === "string" ? fromZone(zone) : [...new Set(zone)].flatMap(fromZone);
     }
 
@@ -51,10 +54,13 @@ export function selectObjects(ability: Ability, selection: ObjectSelection) {
 }
 
 export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection): GameObject[] {
-    const { controlledBy, predicate } = selection;
+    const { controlledBy, ownedBy, opponentsOf, predicate } = selection;
     const controller = selectedController(ability, controlledBy);
     if (controlledBy && !controller)
         return [];
+    const owner = ownedBy && resolveAbilityGrammar(ownedBy, ability);
+    const opposing = opponentsOf && resolveAbilityGrammar(opponentsOf, ability);
+    const opponents = opposing instanceof Player ? game.opponentsOf(opposing) : [];
 
     // During layer 2 the controller can already have changed while the physical partition
     // still belongs to the previous controller. Both partitions are the same battlefield.
@@ -65,6 +71,8 @@ export function selectObjectsFromZone(ability: Ability, selection: ZoneSelection
         (!selection.excludeSource || object !== ability.source)
         && (!battlefieldScope || (object instanceof Permanent && object.controller === scope))
         && (!controller || ("controller" in object && object.controller === controller))
+        && (!ownedBy || (object instanceof CardObject && object.owner === owner))
+        && (!opponentsOf || (object instanceof CardObject && opponents.includes(object.controller)))
         && (!predicate || (object instanceof CardObject && matchesCardPredicate(object, predicate)))));
 }
 

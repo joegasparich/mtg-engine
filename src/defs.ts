@@ -20,6 +20,7 @@ export enum CardSet {
     Beta = "leb",
     Unlimited = "2ed",
     ArabianNights = "arn",
+    Antiquities = "atq",
     MagicPlayerRewards2003 = "p03",
     ThirtiethAnniversaryTokens = "t30a",
 }
@@ -85,6 +86,9 @@ export enum BasicLandType {
 
 export enum NonbasicLandType {
     Desert = "Desert",
+    UrzasMine = "Urza's Mine",
+    UrzasPowerPlant = "Urza's Power-Plant",
+    UrzasTower = "Urza's Tower",
 }
 
 export const cardColours = ["W", "U", "B", "R", "G"] as const;
@@ -98,6 +102,7 @@ export function isCardColour(value: unknown): value is CardColour {
 
 export type CardPredicate = {
     cardName?: string;
+    originalSet?: CardSet;
     manaValueEquals?: number | GrammarKey;
     power?: NumericComparison;
     toughness?: NumericComparison;

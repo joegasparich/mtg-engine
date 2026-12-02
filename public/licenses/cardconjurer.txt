@@ -4,7 +4,7 @@ https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d82149
 Modern M15 token frames from the same Card Conjurer revision
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/token/m15/regular
 
-Expansion symbols from the same revision (lea, leb, arn, and 8ed for the P03 Rukh token)
+Expansion symbols from the same revision (lea, leb, arn, atq, and 8ed for the P03 Rukh token)
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/setSymbols/official
 
 The T30A Wasp uses the 30a-c.svg symbol from the updated Card Conjurer collection

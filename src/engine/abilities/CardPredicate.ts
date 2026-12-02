@@ -1,6 +1,7 @@
 import { type CardState,readCardState } from "@engine/CardState";
 import { CardObject } from "@engine/GameObject";
 import type { CardPredicate } from "~/defs";
+import { cardData } from "~/index";
 import { matchesComparison } from "./NumericComparison";
 
 // Fields are conjunctive. Groups match when at least one (anyOf) or no (noneOf) alternative matches.
@@ -15,6 +16,7 @@ export function matchesCardPredicate(card: CardObject | CardState, predicate: Ca
         && (!predicate.power || matchesComparison(state.power, predicate.power))
         && (!predicate.toughness || matchesComparison(state.toughness, predicate.toughness))
         && (cardName === undefined || state.name === cardName)
+        && (!predicate.originalSet || cardData.find(definition => definition.name === state.name)?.printing?.set === predicate.originalSet)
         && (!cardType || state.types.includes(cardType))
         && (!predicate.keyword || state.keywords.includes(predicate.keyword))
         && (!anyOf || anyOf.some(alternative => matchesCardPredicate(state, alternative)))

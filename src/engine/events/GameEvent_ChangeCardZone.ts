@@ -3,6 +3,8 @@ import { type CardState,snapshotCardState } from "@engine/CardState";
 import type { ActionTarget } from "@engine/actions";
 import { CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
+import { type CounterKind,CounterOperation } from "@engine/Counters";
+import { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -41,6 +43,8 @@ type ZoneChangeOptions = {
     chosenX?: number;
     chosenMode?: number;
     additionalCostCard?: CardObject;
+    entersTapped?: boolean;
+    entryCounters?: ReadonlyMap<CounterKind, number>;
 };
 
 export class GameEvent_ChangeCardZone extends GameEvent {
@@ -112,7 +116,9 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         entering.faceDown = spell?.faceDown ?? false;
         entering.faceDownInfo = spell?.faceDownInfo;
         spell?.carryResolutionEffectsTo(entering);
-        const entryEvents: GameEvent[] = [];
+        if (this.options?.entersTapped) entering.tapped = true;
+        const entryEvents: GameEvent[] = Array.from(this.options?.entryCounters ?? [], ([kind, count]) =>
+            new GameEvent_ChangeCounters(entering, kind, CounterOperation.Put, count));
 
         // 614.5, 616.1c,f: Each replacement gets one opportunity. Copying can supply new ones.
         const applied = new Set<AbilityPart>();

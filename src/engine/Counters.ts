@@ -6,6 +6,7 @@ import { CardType } from "~/defs";
 
 export enum CounterKind {
     Corpse = "corpse",
+    Doom = "doom",
     Mire = "mire",
     MinusOneMinusOne = "-1/-1",
     PlusOnePlusZero = "+1/+0",

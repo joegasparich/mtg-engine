@@ -150,6 +150,7 @@ export type NumberResolutionChoice = {
     readonly required?: boolean;
     readonly player: Player;
     readonly sourceName: string;
+    readonly prompt?: string;
     readonly min?: number;
     readonly max: number;
     canChoose(value: number): boolean;

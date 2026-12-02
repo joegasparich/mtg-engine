@@ -1,4 +1,5 @@
 import { type Ability,type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import { chooseActivationCardCost } from "@engine/abilities/activationCardChoice";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
@@ -40,12 +41,12 @@ export class AbilityPart_Effect_ActivateManaAbilities extends AbilityPart_Effect
                 return;
             }
 
-            const activate = ({ permanent, ability }: ManaActivation) => {
+            const activate = ({ permanent, ability }: ManaActivation) => chooseActivationCardCost(ability, player, costCard => {
                 remaining.delete(permanent);
                 effect.performImmediate(new GameEvent_ActivateAbility(player, permanent, ability, [],
-                    { timing: AbilityActivationTiming.InstructedDuringResolution }));
+                    { timing: AbilityActivationTiming.InstructedDuringResolution, costCard }));
                 effect.continueResolution(next);
-            };
+            });
 
             // Avoid asking for an order when each land can only use its intrinsic basic-land mana ability.
             const onePerPermanent = new Set(options.map(({ permanent }) => permanent)).size === options.length;

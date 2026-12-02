@@ -13,6 +13,7 @@ import type { ManaAmount } from "@engine/mana";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 import type { CoinSide } from "./GameEvent_CoinFlipped";
+import type { CardType } from "~/defs";
 
 export enum GameRecordType {
     LandPlayed = "LandPlayed",
@@ -60,6 +61,8 @@ interface AbilityActivated {
     readonly player: Player;
     readonly ability: Ability;
     readonly sourceName: string;
+    readonly sourceState: CardState;
+    readonly tapsSource: boolean;
     readonly targets: readonly ActionTarget[];
     readonly stackAbility?: StackAbility;
 }
@@ -67,6 +70,7 @@ interface AbilityActivated {
 export interface DamageDealt {
     readonly type: GameRecordType.DamageDealt;
     readonly source: CardObject;
+    readonly sourceTypes: readonly CardType[];
     readonly recipient: DamageRecipient;
     readonly amount: number;
     readonly cause: GameEvent_DealDamage;

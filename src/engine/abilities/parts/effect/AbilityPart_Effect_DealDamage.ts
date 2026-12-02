@@ -1,5 +1,7 @@
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { type DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
+import gameEventManager from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { CardObject,Permanent } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { type GrammarKey,resolveAbilityGrammar } from "../..";
@@ -15,6 +17,7 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
     assignments: readonly DamageAssignment[];
     saveAs?: string;
     beforeDamageSignal?: string;
+    onDamageToRecipientSignal?: string;
 
     perform(effect: OneShotEffect) {
         const source = resolveAbilityGrammar(this.source, this.ability);
@@ -40,9 +43,18 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
             return;
         if (this.beforeDamageSignal)
             this.ability.fireSignal(this.beforeDamageSignal);
+        let dealtToRecipient = false;
+        const stop = this.onDamageToRecipientSignal && gameEventManager.records.on(GameRecordType.DamageDealt, record => {
+            // CR 120.8: Prevented damage and damage redirected away from the intended recipient do not count.
+            if (record.cause.effect === effect && amounts.has(record.recipient)) dealtToRecipient = true;
+        });
         if (events.length === 1)
             effect.emit(events[0]);
         else
             effect.performSimultaneous(events);
+        if (stop) effect.continueResolution(() => {
+            stop();
+            if (dealtToRecipient) this.ability.fireSignal(this.onDamageToRecipientSignal);
+        });
     }
 }

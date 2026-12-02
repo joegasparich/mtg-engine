@@ -2588,7 +2588,7 @@
                 "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "THIS.attachedTo" }
             } },
             { "rulesText": "Enchanted creature doesn't untap during its controller's untap step.", "parts": {
-                "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS.attachedTo" }
+                "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS.attachedTo" }
             } },
             { "rulesText": "At the beginning of the upkeep of enchanted creature's controller, that player may pay {4}. If the player does, untap the creature.", "parts": {
                 "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.attachedTo.controller", "savePlayerAs": "UPKEEP_PLAYER" },
@@ -4783,7 +4783,7 @@
             {
                 "rulesText": "This artifact doesn't untap during your untap step.",
                 "parts": {
-                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" }
+                    "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS" }
                 }
             },
             {
@@ -5337,7 +5337,7 @@
         "cost": "{1}",
         "abilities": [
             { "rulesText": "You have no maximum hand size.", "parts": {
-                "AbilityPart_NoMaximumHandSize": { "continuous": true }
+                "AbilityPart_SetMaximumHandSize": { "continuous": true, "player": "THIS.controller" }
             } },
             { "rulesText": "If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard.", "parts": {
                 "AbilityPart_DiscardToLibrary": { "continuous": true }
@@ -5379,7 +5379,7 @@
             {
                 "rulesText": "This artifact doesn't untap during your untap step.",
                 "parts": {
-                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" }
+                    "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS" }
                 }
             },
             {
@@ -5426,7 +5426,7 @@
                         "predicate": { "cardType": "Creature", "power": { "operator": ">", "compareTo": 2 } },
                         "saveAs": "CREATURES"
                     },
-                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "CREATURES" }
+                    "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "CREATURES" }
                 }
             }
         ]
@@ -5687,7 +5687,7 @@
             { "rulesText": "This artifact enters tapped.", "parts": { "AbilityPart_EntersTapped": {} } },
             {
                 "rulesText": "This artifact doesn't untap during your untap step.",
-                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "continuous": true, "permanentsFrom": "THIS" } }
             },
             {
                 "rulesText": "If you would begin your turn while this artifact is tapped, you may skip that turn instead. If you do, untap this artifact.",

@@ -174,7 +174,17 @@ export class GameEvent_StepEnd extends GameEvent {
 
 export class GameEvent_CheckMaximumHandSize extends GameEvent {
     type = GameEventType.CheckMaximumHandSize;
-    limit = 7;
+    private maximum = 7;
+    private timestamp = -Infinity;
+
+    get limit() { return this.maximum; }
+
+    setLimit(limit: number, timestamp: number) {
+        // CR 613.11: Apply continuous effects that modify game rules in timestamp order.
+        if (timestamp < this.timestamp) return;
+        this.timestamp = timestamp;
+        this.maximum = limit;
+    }
 
     constructor(readonly player: Player) { super(); }
 }

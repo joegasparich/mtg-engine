@@ -11,6 +11,7 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
     permanentsFrom: GrammarKey;
     player?: GrammarKey;
+    eachController = false;
     saveAs?: string;
     outSignal?: string;
 
@@ -20,8 +21,8 @@ export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
         if (!(player instanceof Player)) return;
 
         const permanents = new Set(getObjectsFromSlateInZones(ability, this.permanentsFrom, Battlefield));
-        const sacrifices = [...permanents].filter(permanent => permanent.controller === player)
-            .map(permanent => new GameEvent_SacrificePermanent(player, permanent));
+        const sacrifices = [...permanents].filter(permanent => this.eachController || permanent.controller === player)
+            .map(permanent => new GameEvent_SacrificePermanent(permanent.controller, permanent));
         if (sacrifices.length === 1)
             effect.emit(sacrifices[0]);
         else if (sacrifices.length)

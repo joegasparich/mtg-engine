@@ -231,7 +231,7 @@ function resolutionDecision(game: Game, choice: ResolutionChoice, chooser: Playe
         case ResolutionChoiceKind.CounterCount:
         case ResolutionChoiceKind.TargetCount:
         case ResolutionChoiceKind.ManaAmountPayment: {
-            const prompt = ResolutionChoiceKind[choice.kind];
+            const prompt = (choice.kind !== ResolutionChoiceKind.ManaAmountPayment && choice.prompt) || ResolutionChoiceKind[choice.kind];
             const cancellable = choice.kind !== ResolutionChoiceKind.ManaAmountPayment && !choice.required;
             const min = choice.kind === ResolutionChoiceKind.ManaAmountPayment ? 0 : choice.min ?? 0;
             return { view: { ...base, kind: DecisionKind.Number as const, prompt, min, max: choice.max, cancellable },

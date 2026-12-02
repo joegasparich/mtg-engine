@@ -2,11 +2,16 @@ import type { CardObject,Permanent } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { GameEvent,GameEventType } from "./GameEventManager";
 
+export enum TargetingSource {
+    Spell,
+    Ability,
+}
+
 export class GameEvent_CheckTarget extends GameEvent {
     type = GameEventType.CheckTarget;
     label = "";
 
-    constructor(readonly source: CardObject, readonly target: CardObject) {
+    constructor(readonly source: CardObject, readonly target: CardObject, readonly sourceKind = TargetingSource.Spell) {
         super();
     }
 }

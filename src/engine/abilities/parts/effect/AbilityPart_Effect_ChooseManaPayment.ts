@@ -1,6 +1,7 @@
 import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { observeResult } from "@engine/ActionResult";
 import { type AbilityAmount,resolveAbilityAmount } from "@engine/abilities/AbilityAmount";
+import { chooseActivationCardCost } from "@engine/abilities/activationCardChoice";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { AbilityActivationTiming,GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
@@ -47,7 +48,9 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         const cost = times === 1 ? baseCost : baseCost.map(amount => amount * times) as ManaCost;
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
-        if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
+        const hasCardCost = player.battlefield.objects.some(permanent => permanent.abilities.some(ability =>
+            ability.def.isManaAbility && ability.activationCardCost && permanent.canActivate(ability, player, true)));
+        if (!game.infiniteMana && (hasCardCost || game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
             || GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost, player.spendableMana()))) {
             this.choosePaymentSources(effect, player, cost, signalResult);
             return;
@@ -102,11 +105,11 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
                     if (!ability.def.isManaAbility || !permanent.canActivate(ability, player, true)) continue;
                     options.push({
                         label: `${permanent.logName} · ${ability.activateString ?? "Activate mana ability"}`,
-                        select: () => {
+                        select: () => chooseActivationCardCost(ability, player, costCard => {
                             effect.performImmediate(new GameEvent_ActivateAbility(player, permanent, ability, [],
-                                { timing: AbilityActivationTiming.InstructedDuringResolution }));
+                                { timing: AbilityActivationTiming.InstructedDuringResolution, costCard }));
                             effect.continueResolution(next);
-                        },
+                        }),
                     });
                 }
             }

@@ -1,9 +1,10 @@
 import { Ability } from "@engine/abilities";
+import { chooseActivationCardCost } from "@engine/abilities/activationCardChoice";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import { game } from "@engine/Game";
 import { type ManaAmount,ManaUtility } from "@engine/mana";
-import { CardChoicePresentation,CardChoiceVisibility,type ManaSpendChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
+import { type ManaSpendChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { GameEvent_ActivateAbility } from "@engine/events";
@@ -43,7 +44,8 @@ export class PlayerAction_ActivateAbility extends PlayerAction<Permanent> {
         if (!symbols) return this.chooseTargets(player, ability, mode, 0);
         const selection = ability.activationPaymentSelection(player);
         const cost = (x: number) => ability.activationManaCost(undefined, x);
-        const max = playerActionManager.maxAffordableVariablePayment(selection, symbols, cost);
+        const max = Math.min(playerActionManager.maxAffordableVariablePayment(selection, symbols, cost),
+            ability.targeter?.maxTargetsForChosenX ?? Infinity);
         const min = ability.minimumX;
         if (max >= min)
             game.requestNumberChoice({ kind: ResolutionChoiceKind.X, player, sourceName: this.object.name, min, max },
@@ -76,20 +78,9 @@ export class PlayerAction_ActivateAbility extends PlayerAction<Permanent> {
                 ability.activationPaymentSelection(player).choose(cost, this.object.name, commit);
             else ManaPaymentSelection.offerForAutoPay(player, cost, this.object.name, commit, reserved);
         };
-        const chooseCost = (targets: readonly ActionTarget[] = []) => this.chooseCostCard(player, ability, card => pay(targets, card));
+        const chooseCost = (targets: readonly ActionTarget[] = []) => chooseActivationCardCost(ability, player, card => pay(targets, card), true);
         // 602.2b and 601.2c: Choose targets before paying activation costs.
-        if (ability.targeter) ability.targeter.chooseTargets(player, chooseCost);
+        if (ability.targeter) ability.targeter.chooseTargets(player, chooseCost, { x: chosenX });
         else chooseCost();
-    }
-
-    private chooseCostCard(player: Player, ability: Ability, pay: (card?: CardObject) => void) {
-        const cost = ability.activationCardCost;
-        if (!cost) return pay();
-        const options = cost.options();
-        if (!options.length) return;
-        game.requestResolutionChoice({
-            player, sourceName: this.object.name, prompt: cost.prompt, options, count: 1, cancellable: true,
-            visibility: CardChoiceVisibility.Public, earlierChoices: [], presentation: CardChoicePresentation.SingleCardOnBoard,
-        }, ([card]) => { if (card) pay(card); }, card => cost.options().includes(card));
     }
 }

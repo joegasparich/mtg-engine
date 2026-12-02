@@ -1,6 +1,8 @@
 import Game,{ game } from "@engine/Game";
 import { ManaColour,type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
+import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
+import { readCardState } from "@engine/CardState";
 import playerActionManager from "@engine/actions/PlayerActionManager";
 import { addTestCard,startMainPhase } from "@engine/tests/testData";
 import { CardType,type AbilityDef } from "~/defs";
@@ -161,4 +163,28 @@ test("a coloured X bound includes all usable mana and reserves the fixed cost", 
     const spell = addTestCard({ ...land, types: [CardType.Sorcery], cost: "{X}{R}", xPaymentColour: "R" }, player, player.hand);
     player.manaPool[ManaColour.W] = 4;
     expect(playerActionManager.maxAffordableX(spell, player)).toBe(3);
+});
+
+test("a casting instruction spends newly produced restricted mana before older matching mana", () => {
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const narrow = { cardType: CardType.Artifact, anyOf: [{ cardType: CardType.Creature }] };
+    const source = addTestCard({ ...land, subtypes: [], abilities: [{ isManaAbility: true, parts: {
+        AbilityPart_Activate_Tap: {},
+        AbilityPart_Effect_AddMana: { target: "THIS.controller", mana: "{C}{C}", spellRestriction: narrow },
+    } }] }, player, player.battlefield);
+    const unrestrictedArtifact = addTestCard(cardData.find(card => card.name === "Millstone"), player, player.hand);
+    const artifactCreature = addTestCard({ ...cardData.find(card => card.name === "Yotian Soldier"), cost: "{2}" }, player, player.hand);
+    const cost = GameEvent_CheckManaCost.forSpell(artifactCreature);
+    player.addMana([0, 0, 0, 0, 0, 1], { cardType: CardType.Artifact });
+    const selection = new ManaPaymentSelection(player, () => true);
+    expect(selection.canPay(GameEvent_CheckManaCost.forSpell(unrestrictedArtifact))).toBe(false);
+    let payment: SelectedManaPayment;
+    selection.choose(cost, artifactCreature.name, selected => { payment = selected; });
+    expect(payment.activations.map(activation => activation.permanent)).toEqual([source]);
+    const required = selection.requiredSpend(cost, payment);
+    expect(required).toEqual({ unrestricted: zero, restricted: [0, 0, 0, 0, 0, 2] });
+    expect(playerActionManager.paySelectedMana(player, cost, payment, () => true, required)).toBe(true);
+    expect(player.spendableMana(readCardState(unrestrictedArtifact))[ManaColour.Colourless]).toBe(1);
+    expect(player.spendableMana()[ManaColour.Colourless]).toBe(0);
 });

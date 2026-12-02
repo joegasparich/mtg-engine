@@ -349,6 +349,12 @@ export class Permanent extends CardObject {
     get printedFace() { return this.faceDown ? faceDownCreature : this.copiedFace ?? this.card.def; }
     get isCopy() { return this.copiedFace !== undefined; }
 
+    applyCopiableEntryChanges(values: Partial<Pick<Characteristics, "power" | "toughness" | "subtypes" | "abilities">>) {
+        // CR 208.2b, 707.2: Entry choices that set P/T are part of the permanent's copiable values.
+        this.addObjectEffect([change(Layer.Copy, () => [values] as const,
+            (state, characteristics) => { Object.assign(state, characteristics); })]);
+    }
+
     private removeCopyEffect?: () => void;
 
     installCopy(face: Readonly<CardDef>, copy: Characteristics, timestamp: number) {

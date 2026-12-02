@@ -4,4 +4,5 @@ export enum EffectDuration {
     UntilNextUpkeep = "UntilNextUpkeep",
     UntilSourceLeaves = "UntilSourceLeaves",
     WhileSourceControlled = "WhileSourceControlled",
+    WhileSourceTapped = "WhileSourceTapped",
 }

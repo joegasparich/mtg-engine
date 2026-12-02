@@ -13,6 +13,7 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_ChangeZones extends AbilityPart_Effect {
     target: GrammarKey;
     destination: Exclude<ZoneKind, ZoneKind.Stack>;
+    orderOnTop = false;
     outSignal?: string;
 
     perform(effect: OneShotEffect) {
@@ -35,8 +36,11 @@ export class AbilityPart_Effect_ChangeZones extends AbilityPart_Effect {
         if (this.destination !== ZoneKind.Battlefield) {
             // 400.3: Cards go to their owner's library, hand, or graveyard.
             const zone = this.destination === ZoneKind.Exile ? game.exile : card.owner[this.destination];
-            if (zone && zone !== card.zone)
-                return new GameEvent_ChangeCardZone(card, zone);
+            if (zone && zone !== card.zone) {
+                const move = new GameEvent_ChangeCardZone(card, zone);
+                move.putsOnTopOfLibrary = this.orderOnTop && this.destination === ZoneKind.Library;
+                return move;
+            }
             return;
         }
 

@@ -9,6 +9,7 @@ import { abilityRulesText,renderRulesText,type WordReplacement } from "~/rulesWo
 import type { CardObject } from "@engine/GameObject";
 import gameEventManager from "@engine/events/GameEventManager";
 import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
+import type { RestrictedMana } from "@engine/ManaRestrictions";
 import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
 import { ManaPaymentSelection,ManaSelectionMode,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import type Player from "@engine/Player";
@@ -22,6 +23,7 @@ import { makeAbility } from ".";
 export interface ManaOutput {
     mana: ManaAmount;
     choices: readonly ManaAmount[];
+    restricted?: readonly RestrictedMana[];
 }
 
 interface AbilitySlate {
@@ -297,17 +299,22 @@ export class Ability {
             outputs = outputs.flatMap(output => options.map(option => {
                 const mana: ManaAmount = [...output.mana];
                 ManaUtility.addMana(mana, option.mana);
-                return { mana, choices: [...output.choices, ...option.choices] };
+                const restricted = output.restricted || option.restricted
+                    ? [...(output.restricted ?? []), ...(option.restricted ?? [])] : undefined;
+                return { mana, choices: [...output.choices, ...option.choices], restricted };
             }));
         }
         return outputs;
     }
 
-    getPotentialMana(): ManaAmount {
+    getPotentialManaOutput(): ManaOutput | undefined {
         if (this.activatable) {
             const options = this.manaOutputOptions(this.activator, this.activationSignal);
-            if (options.length === 1) return options[0].mana;
+            if (options.length === 1) return options[0];
         }
-        return [0, 0, 0, 0, 0, 0];
+    }
+
+    getPotentialMana(): ManaAmount {
+        return this.getPotentialManaOutput()?.mana ?? [0, 0, 0, 0, 0, 0];
     }
 }

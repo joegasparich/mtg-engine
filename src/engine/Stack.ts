@@ -10,9 +10,9 @@ import { type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent
 import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
-import { ManaPaymentSelection } from "@engine/SelectedManaPayment";
+import { ManaPaymentSelection,type RequiredManaSpend } from "@engine/SelectedManaPayment";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
-import { type ManaAmount,ManaColour } from "@engine/mana";
+import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Zone,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
@@ -68,7 +68,7 @@ export class Stack extends Zone<Spell | StackAbility> {
             return false;
         const manaCost = GameEvent_CheckManaCost.forSpell(proposed, chosenX, targets.length);
         if (instruction && (instruction.source !== this.resolvingObject || instruction.card !== handObject)) return false;
-        let requiredSpend: ManaAmount | undefined;
+        let requiredSpend: RequiredManaSpend | undefined;
         if (!game.infiniteMana && (instruction || payment.selectedMana)) {
             const selection = instruction ? ManaPaymentSelection.forInstruction(caster, instruction, payment.card)
                 : ManaPaymentSelection.forAutoPay(caster, payment.card);

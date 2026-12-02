@@ -3,10 +3,10 @@ import type { CardState } from "@engine/CardState";
 import { type ManaAmount,ManaUtility } from "@engine/mana";
 import type { CardPredicate } from "~/defs";
 
-type Deposit = { readonly predicate: CardPredicate; readonly mana: ManaAmount };
+export type RestrictedMana = { readonly predicate: CardPredicate; readonly mana: ManaAmount };
 
 export class ManaRestrictions {
-    constructor(private deposits: Deposit[] = []) {}
+    constructor(private deposits: RestrictedMana[] = []) {}
 
     add(mana: Readonly<ManaAmount>, predicate: CardPredicate) {
         this.deposits.push({ mana: [...mana], predicate: structuredClone(predicate) });
@@ -37,17 +37,26 @@ export class ManaRestrictions {
     }
 
     // CR 106.6: Permissions apply to individual amounts of mana and leave the mana's colour intact.
-    spend(spend: Readonly<ManaAmount>, spell?: CardState): Readonly<ManaAmount> {
+    spend(spend: Readonly<ManaAmount>, spell?: CardState, required?: Readonly<ManaAmount>): Readonly<ManaAmount> {
         const matching = this.matching(spell);
         if (!matching.length) return spend;
         const unrestricted: ManaAmount = [...spend];
-        for (const { mana } of matching) {
-            for (let type = 0; type < mana.length; type++) {
-                const paid = Math.min(mana[type], unrestricted[type]);
-                mana[type] -= paid;
-                unrestricted[type] -= paid;
+        const pay = (deposits: readonly RestrictedMana[], remaining: ManaAmount) => {
+            for (const { mana } of deposits) {
+                for (let type = 0; type < mana.length; type++) {
+                    const paid = Math.min(mana[type], remaining[type]);
+                    mana[type] -= paid;
+                    remaining[type] -= paid;
+                }
             }
+        };
+        if (required?.some(Boolean)) {
+            // A casting instruction can require the matching mana deposited during this payment.
+            const olderMana = [...required] as ManaAmount;
+            pay(matching.toReversed(), olderMana);
+            unrestricted.forEach((amount, i) => { unrestricted[i] = amount - required[i] + olderMana[i]; });
         }
+        pay(matching, unrestricted);
         this.deposits = this.deposits.filter(deposit => deposit.mana.some(Boolean));
         return unrestricted;
     }

@@ -9,11 +9,13 @@ import { AbilityPart_EventTrigger,type PrepareTrigger } from "./AbilityPart_Even
 @RegisterAbilityPart
 export class AbilityPart_Trigger_SpellCast extends AbilityPart_EventTrigger {
     player?: GrammarKey;
+    opponentOnly = false;
     predicate?: CardPredicate;
 
     protected subscribe(prepare: PrepareTrigger) {
         return gameEventManager.records.on(GameRecordType.SpellCast, ({ player, spell }) => {
             if ((!this.player || player === resolveAbilityGrammar(this.player, this.ability))
+                && (!this.opponentOnly || player !== this.ability.source.controller)
                 && matchesCardPredicate(spell, this.predicate))
                 prepare()();
         });

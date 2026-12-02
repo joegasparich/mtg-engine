@@ -10,6 +10,7 @@ import { GameEvent_CheckTappedMana,type ManaProductionPlan } from "./GameEvent_C
 import type { GameEvent_AddMana } from "./GameEvent_AddMana";
 import Player from "@engine/Player";
 import { type AppendGameRecord,type GameRecord,GameRecordType } from "./GameRecord";
+import { snapshotCardState } from "@engine/CardState";
 
 export enum AbilityActivationTiming {
     Normal,
@@ -65,7 +66,7 @@ export class GameEvent_ActivateAbility extends GameEvent {
             return false;
 
         const targeter = activation.targeter;
-        if (targeter ? !targeter.validateTargets(this.targets) : this.targets.length > 0)
+        if (targeter ? !targeter.validateTargets(this.targets, chosenX) : this.targets.length > 0)
             return false;
 
         if (expectedMana) {
@@ -84,7 +85,8 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
         // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
         const activation = {
-            type: GameRecordType.AbilityActivated as const, ability: this.ability, player: this.player, sourceName, targets: this.targets,
+            type: GameRecordType.AbilityActivated as const, ability: this.ability, player: this.player, sourceName,
+            sourceState: snapshotCardState(this.permanent), tapsSource: resolving.tapsSource, targets: this.targets,
         };
 
         const inputs: Ability["slate"] = { ACTIVATED_ABILITY: [this.ability] };

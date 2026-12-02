@@ -6,11 +6,11 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { chooseOpponent,selectPlayers } from "@engine/abilities/PlayerSelection";
 import { getSelectionZones } from "@engine/abilities/ZoneSelection";
-import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_CheckTarget,TargetingSource } from "@engine/events/GameEvent_CardInteractionChecks";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { CardObject,Permanent,Spell } from "@engine/GameObject";
+import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import { targetName } from "@engine/PlayerObservation";
 import Player from "@engine/Player";
@@ -38,12 +38,16 @@ export type TargetConfig = {
     readonly zone?: TargetZone;
     readonly zoneOf?: GrammarKey;
     readonly controlledBy?: GrammarKey;
+    readonly ownedBy?: GrammarKey;
     readonly controlledByDefendingPlayer?: boolean;
     readonly excludeSource?: boolean;
     readonly opponentsOf?: GrammarKey;
     readonly predicate?: CardPredicate;
     readonly attachedTo?: CardPredicate;
+    readonly notTargetedByOtherSource?: CardPredicate;
 };
+
+type EarlierTargets = ReadonlyMap<GrammarKey, readonly ActionTarget[]>;
 
 type TargetChoiceOptions = {
     required?: boolean;
@@ -80,18 +84,24 @@ export class AbilityPart_Target extends AbilityPart {
 
     protected countFor({ count = 1 }: TargetConfig): number {
         if (count === TargetCount.Any) return 0;
-        const value = typeof count === "number" ? count : resolveAbilityGrammar(count, this.ability);
+        const value = typeof count === "number" ? count : count === "THIS.chosenX" && this.ability.slate.X
+            ? this.ability.slate.X[0] : resolveAbilityGrammar(count, this.ability);
         // 107.3g: Before a spell's X is announced, its value outside the stack is zero.
         return typeof value === "number" ? value : 0;
     }
 
-    private targetZones({ zone,zoneOf }: TargetConfig) {
+    private targetZones({ zone,zoneOf }: TargetConfig, earlier?: EarlierTargets) {
+        // A later target can be restricted to a zone belonging to an earlier player target.
+        if (zoneOf && earlier?.has(zoneOf) && (zone === ZoneKind.Graveyard || zone === ZoneKind.Battlefield)) {
+            const player = earlier.get(zoneOf)?.[0];
+            return player instanceof Player && game.remainingPlayers.includes(player) ? [player[zone]] : [];
+        }
         return Object.hasOwn(targetTypesByZone, zone) ? getSelectionZones(this.ability, { zone, zoneOf }) : [];
     }
 
-    private *candidates(config: TargetConfig): Iterable<ActionTarget> {
+    private *candidates(config: TargetConfig, earlier?: EarlierTargets): Iterable<ActionTarget> {
         if (config.zone) {
-            for (const zone of this.targetZones(config))
+            for (const zone of this.targetZones(config, earlier))
                 yield* zone.objects;
         } else {
             for (const player of game.remainingPlayers) {
@@ -100,6 +110,15 @@ export class AbilityPart_Target extends AbilityPart {
             }
             yield* game.stack.objects;
         }
+    }
+
+    private legalCount(config: TargetConfig, earlier?: EarlierTargets) {
+        return [...this.candidates(config, earlier)].filter(target => this.canTargetWith(config, target, earlier)).length;
+    }
+
+    get maxTargetsForChosenX(): number {
+        const groups = this.targets.filter(config => config.count === "THIS.chosenX");
+        return Math.min(Infinity, ...groups.map(config => this.legalCount(config)));
     }
 
     chooseTargets(player: Player, finish: (targets: readonly ActionTarget[]) => void,
@@ -112,13 +131,15 @@ export class AbilityPart_Target extends AbilityPart {
         // 603.3d: A trigger with insufficient legal targets is removed before priority.
         if (originalTargets ? !originals : !withX(() => this.hasLegalTargets())) return;
 
-        const chooseGroup = (index: number, chosen: readonly ActionTarget[], variableCount: number) => {
+        const chooseGroup = (index: number, earlier: EarlierTargets, variableCount: number) => {
             const config = this.targets[index];
+            const chosen = [...earlier.values()].flat();
             if (!config) {
                 if (canPayForCount(chosen.length)) finish(chosen);
                 return;
             }
-            const next = (group: readonly ActionTarget[]) => chooseGroup(index + 1, [...chosen, ...group], variableCount);
+            const next = (group: readonly ActionTarget[]) =>
+                chooseGroup(index + 1, new Map(earlier).set(config.saveAs, group), variableCount);
             const original = originals?.[index];
             const count = original?.length ?? (config === variable ? variableCount : withX(() => this.countFor(config)));
             if (count === 0) {
@@ -126,8 +147,11 @@ export class AbilityPart_Target extends AbilityPart {
                 return;
             }
 
-            const canSelectTarget = (target: ActionTarget) => withX(() => this.canTargetWith(config, target));
-            const candidates = () => this.candidates(config);
+            const canSelectTarget = (target: ActionTarget) => withX(() =>
+                this.canTargetWith(config, target, earlier)
+                && (!variable || variable.zoneOf !== config.saveAs
+                    || this.legalCount(variable, new Map(earlier).set(config.saveAs, [target])) >= variableCount));
+            const candidates = () => this.candidates(config, earlier);
 
             // 707.10c: Keep each copied group's count. The copy's controller may reselect its targets.
             if (original && ![...candidates()].some(target =>
@@ -140,7 +164,8 @@ export class AbilityPart_Target extends AbilityPart {
             const effect = chosen.length ? `${rulesText}\nEarlier targets: ${chosen.map(targetName).join(", ")}` : rulesText;
             const pick = (chooser: Player) => {
                 playerActionManager.startTargeting(source, config.zone ? targetTypesByZone[config.zone]?.() ?? [] : config.validTargets ?? [],
-                    count, targets => targets.length === count && withX(() => this.validateGroup(config, targets, original)),
+                    count, targets => targets.length === count && new Set(targets).size === count
+                        && targets.every((target, slot) => target === original?.[slot] || canSelectTarget(target)),
                     next, config.zone, { player: chooser, required: required || chooser !== player, candidates,
                         canSelectTarget, originalTargets: original, effect });
             };
@@ -149,7 +174,7 @@ export class AbilityPart_Target extends AbilityPart {
                 chooseOpponent(player, source.name, opponent => { if (opponent) pick(opponent); });
             else pick(player);
         };
-        const begin = (count: number) => chooseGroup(0, [], count);
+        const begin = (count: number) => chooseGroup(0, new Map(), count);
         if (originals || !variable) {
             if (canPayForCount(originalTargets?.length ?? requiredCount)) begin(0);
             return;
@@ -157,8 +182,11 @@ export class AbilityPart_Target extends AbilityPart {
 
         // 601.2c: Announce the number of targets before choosing any individual targets.
         const canPay = (count: number) => canPayForCount(requiredCount + count);
-        let max = variable.chooser === TargetChooser.Opponent && !game.opponentsOf(player).length ? 0
-            : withX(() => [...this.candidates(variable)].filter(target => this.canTargetWith(variable, target)).length);
+        const scope = this.targets.find(config => config.saveAs === variable.zoneOf);
+        let max = variable.chooser === TargetChooser.Opponent && !game.opponentsOf(player).length ? 0 : withX(() =>
+            scope ? Math.max(0, ...[...this.candidates(scope)].filter(target => this.canTargetWith(scope, target))
+                .map(target => this.legalCount(variable, new Map([[scope.saveAs, [target]]]))))
+                : this.legalCount(variable));
         while (max > 0 && !canPay(max)) max--;
         if (max === 0) {
             if (canPay(0)) begin(0);
@@ -215,24 +243,31 @@ export class AbilityPart_Target extends AbilityPart {
         });
     }
 
-    private validateGroup(config: TargetConfig, targets: readonly ActionTarget[], original?: readonly ActionTarget[]) {
-        // 115.3: Distinctness applies within each instance of "target".
-        // 115.7d–e: An unchanged target can be illegal in its original slot.
-        return new Set(targets).size === targets.length
-            && targets.every((target, index) => (original && target === original[index]) || this.canTargetWith(config, target));
+    validateTargets(targets: readonly ActionTarget[], x = this.ability.source.chosenX): boolean {
+        return this.ability.source.withCastingX(x, () => this.validateTargetGroups(targets));
     }
 
-    validateTargets(targets: readonly ActionTarget[]): boolean {
+    private validateTargetGroups(targets: readonly ActionTarget[]): boolean {
         const groups = this.groupTargets(targets);
-        return !!groups && this.targets.every((config, index) => this.validateGroup(config, groups[index]));
+        if (!groups) return false;
+        const earlier = new Map<GrammarKey, readonly ActionTarget[]>();
+        return this.targets.every((config, index) => {
+            const group = groups[index];
+            // 115.3: Distinctness applies within each instance of "target".
+            const legal = new Set(group).size === group.length && group.every(target => this.canTargetWith(config, target, earlier));
+            earlier.set(config.saveAs, group);
+            return legal;
+        });
     }
 
     applyLegalTargets(targets: readonly ActionTarget[]): boolean {
         const groups = this.groupTargets(targets);
         if (!groups) return false;
         let legalCount = 0;
+        const earlier = new Map<GrammarKey, readonly ActionTarget[]>();
         for (const [index, config] of this.targets.entries()) {
-            const legal = groups[index].filter(target => this.canTargetWith(config, target));
+            const legal = groups[index].filter(target => this.canTargetWith(config, target, earlier));
+            earlier.set(config.saveAs, groups[index]);
             this.ability.slate[config.saveAs] = legal;
             legalCount += legal.length;
         }
@@ -244,7 +279,7 @@ export class AbilityPart_Target extends AbilityPart {
         return this.targets.some(config => this.canTargetWith(config, target));
     }
 
-    protected canTargetWith(config: TargetConfig, target: ActionTarget): boolean {
+    protected canTargetWith(config: TargetConfig, target: ActionTarget, earlier?: EarlierTargets): boolean {
         if (config.excludeSource && target === this.ability.source) return false;
         if (config.opponentsOf) {
             const player = target instanceof Player ? target : target instanceof CardObject ? target.controller : undefined;
@@ -258,9 +293,14 @@ export class AbilityPart_Target extends AbilityPart {
             if (!controller || !(target instanceof CardObject) || target.controller !== controller)
                 return false;
         }
+        if (config.ownedBy && (!(target instanceof CardObject) || target.owner !== resolveAbilityGrammar(config.ownedBy, this.ability)))
+            return false;
+        if (config.notTargetedByOtherSource && game.stack.objects.some(object => object instanceof StackAbility
+            && object.source !== this.ability.source && object.targets.includes(target)
+            && matchesCardPredicate(object.source, config.notTargetedByOtherSource))) return false;
         if (config.zone) {
             // 109.2a and 608.2b: A card target must remain in the specified zone.
-            if (!(target instanceof CardObject) || !this.targetZones(config).includes(target.zone))
+            if (!(target instanceof CardObject) || !this.targetZones(config, earlier).includes(target.zone))
                 return false;
         } else {
             const targetType = getTargetTypeKey(target);
@@ -275,7 +315,9 @@ export class AbilityPart_Target extends AbilityPart {
                 return false;
         }
         // 115.5: A spell on the stack can't target itself.
+        const kind = this.ability.activatable || this.ability.triggered ? TargetingSource.Ability : TargetingSource.Spell;
         return target instanceof CardObject && (!(target instanceof Spell) || target !== this.ability.source)
-            && matchesCardPredicate(target, config.predicate) && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target));
+            && matchesCardPredicate(target, config.predicate)
+            && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target, kind));
     }
 }

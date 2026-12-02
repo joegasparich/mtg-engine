@@ -1,9 +1,11 @@
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
+import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { canReceiveDamage } from "@engine/events/GameEvent_DealDamage";
-import { CardObject } from "@engine/GameObject";
+import { CardObject,Permanent } from "@engine/GameObject";
+import type { CardPredicate } from "~/defs";
 import { AbilityPart_RuleEffect } from "../AbilityPart_RuleEffect";
 
 @RegisterAbilityPart
@@ -13,6 +15,8 @@ export class AbilityPart_Effect_RedirectDamage extends AbilityPart_RuleEffect {
     amount?: number;
     nextHitFrom?: GrammarKey;
     sourcesFrom?: GrammarKey;
+    sourcePredicate?: CardPredicate;
+    sourceUntapped = false;
     protected rule(): ContinuousEffect | undefined {
         const { ability, from, to, sourcesFrom } = this;
         if (this.continuous) {
@@ -25,7 +29,9 @@ export class AbilityPart_Effect_RedirectDamage extends AbilityPart_RuleEffect {
                         return canReceiveDamage(target) ? target : undefined;
                     },
                     matches: hit => hit.recipient === resolveAbilityGrammar(from, ability)
-                        && (!sourcesFrom || ability.slate[sourcesFrom]?.includes(hit.source) === true),
+                        && (!sourcesFrom || ability.slate[sourcesFrom]?.includes(hit.source) === true)
+                        && (!this.sourcePredicate || matchesCardPredicate(hit.source, this.sourcePredicate))
+                        && (!this.sourceUntapped || (ability.source instanceof Permanent && !ability.source.tapped)),
                 },
             };
         }

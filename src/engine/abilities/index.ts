@@ -90,7 +90,7 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     const [variable, ...properties] = key.split(".");
     let result: unknown = ability.readSlateValues(variable)[0];
     // 602.2a: During target selection the activating player will control the stack ability.
-    if (variable === "CONTROLLER" && !result && ability.activatable) result = ability.activator;
+    if (variable === "CONTROLLER" && !result) result = ability.activator;
     if (variable === "ACTIVE_PLAYER") result = game.currentTurnPlayer();
     for (const property of properties) {
         if (result instanceof Player && property === GrammarProperty.Life) {

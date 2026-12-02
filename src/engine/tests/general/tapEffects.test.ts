@@ -80,7 +80,7 @@ test("an untap-step restriction follows its selected permanents and ends with it
     const first = addTestCard(creature, player, player.battlefield);
     const second = addTestCard(creature, opponent, opponent.battlefield);
     const source = addTestCard({ ...creature, abilities: [{ parts: {
-        AbilityPart_PreventUntapDuringUntapStep: { permanentsFrom: "SELECTED" },
+        AbilityPart_PreventUntapDuringUntapStep: { continuous: true, permanentsFrom: "SELECTED" },
     } }] }, opponent, opponent.battlefield);
     const { slate } = source.abilities[0];
     slate.SELECTED = [first, second];
