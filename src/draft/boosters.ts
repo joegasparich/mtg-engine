@@ -18,6 +18,7 @@ const basics = Object.values(BasicLandType).map(name => cardData.find(card => ca
 const alpha = cardData.filter(card => card.printing?.set === CardSet.Alpha && !basics.includes(card));
 const beta = [...alpha, ...cardData.filter(card => card.printing?.set === CardSet.Beta)];
 const arabian = cardData.filter(card => card.printing?.set === CardSet.ArabianNights);
+const antiquities = cardData.filter(card => card.printing?.set === CardSet.Antiquities);
 const rarities = [CardRarity.Common, CardRarity.Uncommon, CardRarity.Rare];
 
 function coreSheets(cards: readonly CardDef[], landCounts: readonly number[][]) {
@@ -39,11 +40,39 @@ const arabianSheets = [
         .flatMap(card => Array<CardDef>(card.printing.rarity === CardRarity.Rare ? 2 : 3).fill(card)),
 ];
 
+// https://www.lethe.xyz/mtg/collation/atq.html
+// Sum the sheet positions of art variants into the single implemented printing. Bronze Tablet is absent from the catalogue.
+type SheetCounts = readonly [common: number, uncommon: number];
+const antiquitiesSheetCounts: Partial<Record<CardRarity, SheetCounts>> = {
+    [CardRarity.Common]: [4, 0],
+    [CardRarity.Uncommon]: [0, 3],
+    [CardRarity.Rare]: [0, 1],
+};
+const antiquitiesSheetExceptions: Readonly<Record<string, SheetCounts>> = {
+    "Cursed Rack": [1, 0],
+    "Feldon's Cane": [1, 0],
+    "Mishra's Factory": [1, 3],
+    "Strip Mine": [1, 3],
+    "Urza's Mine": [6, 0],
+    "Urza's Power Plant": [6, 0],
+    "Urza's Tower": [5, 0],
+    "Armageddon Clock": [0, 2],
+    "Ashnod's Altar": [0, 2],
+    "Ashnod's Battle Gear": [0, 2],
+    "Jalum Tome": [0, 2],
+};
+const antiquitiesSheets = ([PrintSheet.Common, PrintSheet.Uncommon] as const).map(sheet =>
+    antiquities.flatMap(card => {
+        const counts = antiquitiesSheetExceptions[card.name] ?? antiquitiesSheetCounts[card.printing.rarity];
+        return Array<CardDef>(counts[sheet]).fill(card);
+    }));
+
 const sheets: Readonly<Record<BoosterSet, readonly (readonly CardDef[])[]>> = {
     [CardSet.Alpha]: alphaSheets,
     [CardSet.Beta]: betaSheets,
     [CardSet.Unlimited]: betaSheets,
     [CardSet.ArabianNights]: arabianSheets,
+    [CardSet.Antiquities]: antiquitiesSheets,
 };
 
 export function generateBooster(set: BoosterSet, random: () => number = Math.random): BoosterCard[] {

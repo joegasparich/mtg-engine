@@ -1,0 +1,95 @@
+import type { DeckList } from "./deckCollections";
+
+// Antiquities built its themes around artifacts and the Brothers' War.
+// https://magic.wizards.com/en/news/making-magic/looking-back-part-1
+// https://magic.wizards.com/en/news/making-magic/act-of-war-part-1
+// Each list uses 40 cards from the implemented pool through Antiquities, with up to four copies per nonbasic.
+export const antiquitiesDecks: readonly DeckList[] = [
+    {
+        name: "Urza's War Machines",
+        guidance: "Use Mishra's Workshop and Sol Ring to cast early blockers while assembling the three Urza lands. Once all three are in play, use Candelabra of Tawnos to untap them for extra mana and finish with Tetravus, Triskelion, or Colossus of Sardia.",
+        cards: {
+            "Urza's Mine": 4,
+            "Urza's Power Plant": 4,
+            "Urza's Tower": 4,
+            "Mishra's Factory": 3,
+            "Mishra's Workshop": 3,
+            "Sol Ring": 2,
+            "Candelabra of Tawnos": 2,
+            Ornithopter: 2,
+            "Yotian Soldier": 3,
+            "Dragon Engine": 3,
+            "Su-Chi": 3,
+            Triskelion: 3,
+            Tetravus: 2,
+            "Colossus of Sardia": 2,
+        },
+    },
+    {
+        name: "Mishra's Salvage Crew",
+        guidance: "Attack early with Atog and Dragon Engine. Sacrifice artifacts after blocks to pump Atog or use Orcish Mechanics to finish a creature or player, and save Detonate for an opposing artifact that justifies both the mana and the damage.",
+        cards: {
+            Mountain: 17,
+            "Mishra's Factory": 2,
+            Atog: 4,
+            "Orcish Mechanics": 3,
+            "Dragon Engine": 3,
+            Ornithopter: 3,
+            "Su-Chi": 2,
+            Onulet: 2,
+            Detonate: 2,
+            "Lightning Bolt": 2,
+        },
+    },
+    {
+        name: "Argivian Restoration",
+        guidance: "Defend with Yotian Soldier and Argivian Blacksmith while Argivian Archaeologist returns useful artifacts. Use Tawnos's Coffin to set aside an opposing attacker or bring back your Triskelion with its saved counters plus a fresh set.",
+        cards: {
+            Plains: 9,
+            Island: 6,
+            Tundra: 4,
+            "Argivian Archaeologist": 3,
+            "Argivian Blacksmith": 2,
+            "Sage of Lat-Nam": 2,
+            Reconstruction: 2,
+            Ornithopter: 2,
+            "Yotian Soldier": 3,
+            "Clay Statue": 2,
+            Triskelion: 2,
+            "Tawnos's Coffin": 2,
+            "Swords to Plowshares": 1,
+        },
+    },
+    {
+        name: "Gate to Phyrexia",
+        guidance: "Sacrifice expendable creatures to Gate to Phyrexia during upkeep and use Priest of Yawgmoth to turn an artifact into mana for Yawgmoth Demon. Keep an artifact available for the Demon's upkeep and use Xenic Poltergeist to make opposing noncreature artifacts vulnerable to creature removal.",
+        cards: {
+            Swamp: 17,
+            "Strip Mine": 1,
+            "Stone-Throwing Devils": 3,
+            "Priest of Yawgmoth": 3,
+            "Gate to Phyrexia": 3,
+            Ornithopter: 3,
+            Onulet: 2,
+            "Su-Chi": 3,
+            "Xenic Poltergeist": 2,
+            "Yawgmoth Demon": 2,
+            Terror: 1,
+        },
+    },
+    {
+        name: "Argoth's Defiance",
+        guidance: "Accelerate with Llanowar Elves and Wild Growth, then attack with Argothian Pixies and Gaea's Avenger. Use Crumble on a key artifact and cast Titania's Song when shutting off artifact abilities or destroying zero-mana rocks outweighs the creatures it gives opponents.",
+        cards: {
+            Forest: 18,
+            "Llanowar Elves": 3,
+            "Wild Growth": 2,
+            "Argothian Pixies": 4,
+            "Citanul Druid": 3,
+            "Gaea's Avenger": 3,
+            "Argothian Treefolk": 3,
+            Crumble: 2,
+            "Titania's Song": 2,
+        },
+    },
+];

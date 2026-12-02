@@ -55,6 +55,8 @@ test.each([
     [4, false, true, DeckSet.ArabianNights],
     [4, true, true, DeckSet.AlphaBeta],
     [4, true, false, DeckSet.ArabianNights],
+    [2, false, true, DeckSet.Antiquities],
+    [4, false, true, DeckSet.Antiquities],
 ] as const)(
     "%i seats, bots only %s, chat %s starts with %s decks and sends the bots' opening hands on the first tick",
     async (count, botsOnly, chatEnabled, set) => {
@@ -191,6 +193,10 @@ test("match setup preferences survive refreshes before a match starts", async ()
         expect(first.deckSet.append.mock.calls).toEqual([
             [expect.objectContaining({ value: DeckSet.AlphaBeta, textContent: "Alpha/Beta" })],
             [expect.objectContaining({ value: DeckSet.ArabianNights, textContent: "Arabian Nights" })],
+            [expect.objectContaining({ value: DeckSet.Antiquities, textContent: "Antiquities" })],
+        ]);
+        expect(first.draftFormat.append.mock.calls).toContainEqual([
+            expect.objectContaining({ value: DraftFormat.Antiquities, textContent: "6 Antiquities · 48 picks" }),
         ]);
         expect(first.deckSet.value).toBe(DeckSet.AlphaBeta);
         first.players.value = "4";
