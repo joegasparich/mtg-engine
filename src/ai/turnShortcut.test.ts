@@ -1,4 +1,5 @@
 import Game,{ game } from "@engine/Game";
+import { CombatManager } from "@engine/CombatManager";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,startMainPhase,stockLibrary } from "@engine/tests/testData";
@@ -223,11 +224,16 @@ test("a compulsory attack and an extra AI turn both require fresh decisions", as
     const { ai, send, controller, juggernaut } = table(TurnShortcut.EndTurnAndSkip, true);
     await controller.tick();
     game.goToStep(StepIndex.DeclareAttackers);
+    const declaration = game.currentDecision(ai);
+    if (declaration.kind !== DecisionKind.Actions) throw new Error("Expected attacker declaration");
+    const optional = declaration.options.findIndex(option => option.kind === ActionKind.Attack && option.source !== juggernaut.id);
+    expect(optional).toBeGreaterThanOrEqual(0);
+    expect(game.canSubmitDecision(ai, declaration.id, { combat: [optional] })).toBe(false);
     await controller.tick();
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.lastCall[0].questions[0].choices.some(option => option.value.includes("End my turn"))).toBe(false);
-    if (!game.currentStep().canConfirm()) act(ActionKind.Attack, juggernaut.id);
-    act(ActionKind.Confirm);
+    expect(game.declarationPlayer).toBeNull();
+    expect(CombatManager.isAttacking(juggernaut)).toBe(true);
     game.addExtraTurn(ai);
     game.goToStep(StepIndex.Main);
     expect(game.currentTurnPlayer()).toBe(ai);

@@ -14,6 +14,9 @@ import { cardData } from "~/index";
 import { AIMode,DecisionModel,type DecisionExplanation } from "./decisionModel.mjs";
 import { DecisionsPlayer } from "./decisionsPlayer";
 import { prepareOpenAIDecision } from "./openaiDecisions";
+import { assignBotPersonalities } from "./botPersonalities";
+import { TableChat,type TableChatRequest } from "./tableChat";
+import { TableChatAction,TableChatMessageKind,type TableChatDraft } from "./tableChatProtocol.mjs";
 
 type Request = ReturnType<typeof prepareOpenAIDecision>["request"];
 type Answers = { answers: { type: string; name: string; choice: string }[] };
@@ -329,9 +332,10 @@ test("a stale remote choice never acts for the next chooser", async () => {
     expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Luna);
 });
 
-async function relayDecision(request: unknown, send: typeof fetch, key = "test-key", origin = "http://localhost:5173", host = "localhost:5173") {
+async function relayDecision(request: unknown, send: typeof fetch, key = "test-key",
+    origin = "http://localhost:5173", host = "localhost:5173", url = "/api/decisions") {
     const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(request))]), {
-        url: "/api/decisions", method: "POST", headers: { host, "content-type": "application/json", origin },
+        url, method: "POST", headers: { host, "content-type": "application/json", origin },
         socket: { remoteAddress: "127.0.0.1" },
     });
     const res = { writeHead: vi.fn(), end: vi.fn() };
@@ -356,8 +360,363 @@ test("the local relay supplies the server credential and returns the answers and
     }));
 });
 
-test.each(Object.values(DecisionModel))("%s uses Responses and carries accepted explanations across decisions", async model => {
+test("the full bot roster has one permanent name per personality", () => {
+    const seats = Array.from({ length: 11 }, (_, seat) => seat);
+    const roster = () => new Map([...assignBotPersonalities(seats).values()].map(({ name, role }) => [role, name]));
+    const first = roster();
+    expect(first.size).toBe(seats.length);
+    expect(new Set(first.values()).size).toBe(seats.length);
+    expect(roster()).toEqual(first);
+});
+
+test.each([AIMode.Decisions, AIMode.Responses] as const)("%s tells bots to negotiate before selecting removal", api => {
+    const { human, ai } = table();
+    game.infiniteMana = true;
+    addTestCard(def("Swords to Plowshares"), human, human.hand);
+    addTestCard(def("Grizzly Bears"), ai, ai.battlefield);
+    const decision = game.currentDecision(human);
+    const { request } = prepareOpenAIDecision(game, human.id, decision.id, { api, chat: { deals: [], canPost: true } });
+    const question = request.questions[0];
+    expect(question.instructions).toContain('choose "Send a message and wait 1 second for a response" before choosing to play the card');
+    expect(question.choices.some(choice => choice.value.includes("Play Swords to Plowshares"))).toBe(true);
+});
+
+test.each([true, false])("a chat question waits one second and returns to the same choice (answer in time: %s)", async timely => {
+    Game.init();
+    const personalities = assignBotPersonalities([0, 1, 2, 3]);
+    const [actor, target, , listener] = [...personalities.values()].map(({ name }) => game.addPlayer(BASIC_DECK, name));
+    startMainPhase();
+    addTestCard(def("Black Lotus"), actor, actor.hand);
+    const faceDown = addTestCard(def("Jade Statue"), listener, listener.battlefield);
+    faceDown.faceDown = true;
+    const comment = Promise.withResolvers<TableChatDraft>();
+    const sendChat = vi.fn(async (request: TableChatRequest) => request.action === TableChatAction.PostAndWait
+        ? { message: `${listener.name}, will you hold back if I attack ${target.name}?`, kind: TableChatMessageKind.Deal, usage }
+        : comment.promise);
+    const onMessage = vi.fn();
+    const recordUsage = vi.fn();
+    const chat = new TableChat(game, personalities, { onMessage, recordUsage }, sendChat);
+    const send = vi.fn<(request: Request) => Promise<Answers>>()
+        .mockImplementation(async request => {
+            const q = request.questions[0];
+            const choice = q.choices.find(option => option.value.endsWith("Send a message and wait 1 second for a response")) ?? q.choices[1];
+            return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
+        });
+    const mode = () => AIMode.Responses;
+    const status = vi.fn();
+    const bot = new DecisionsPlayer(game, actor.id, send, status, { tableChat: chat, personality: personalities.get(actor.id), getMode: mode });
+    const submit = vi.fn();
+    game.requestOptionalChoice({ player: actor, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, submit);
+    const { id } = game.currentDecision(actor);
+
+    vi.useFakeTimers();
+    try {
+        const waiting = bot.tick();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(status).toHaveBeenLastCalledWith("Waiting for table chat…", false);
+        expect(sendChat.mock.calls.map(([request]) => request.speaker.seat)).toEqual([actor.id, listener.id]);
+        expect(sendChat.mock.lastCall[0].action).toBe(TableChatAction.OptionalPost);
+        expect(recordUsage).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Sol);
+        for (const [request] of sendChat.mock.calls) {
+            expect(JSON.stringify(request)).not.toMatch(/Black Lotus|Jade Statue/);
+            expect(request.speaker).toEqual({ seat: request.speaker.seat, ...personalities.get(request.speaker.seat) });
+        }
+        expect(sendChat.mock.lastCall[0].messages).toEqual(chat.recentMessages());
+        expect(sendChat.mock.lastCall[0].invitation).toEqual(chat.recentMessages()[0]);
+        if (timely) comment.resolve({ message: "Deal. I’ll hold back this combat.", kind: TableChatMessageKind.DealResponse });
+        await vi.advanceTimersByTimeAsync(999);
+        await bot.tick();
+        expect(send).toHaveBeenCalledOnce();
+        expect(submit).not.toHaveBeenCalled();
+        expect(game.currentDecision(actor).id).toBe(id);
+
+        await vi.advanceTimersByTimeAsync(1);
+        await waiting;
+        await bot.tick();
+        const request = send.mock.lastCall[0];
+        const q = request.questions[0];
+        expect(q.name).toBe(`decision_${id}`);
+        expect(q.choices.map(choice => choice.value)).toEqual(["1. No", "2. Yes"]);
+        expect(request.input[1].content[1].data.tableChat).toEqual(chat.recentMessages());
+        expect(submit).toHaveBeenCalledExactlyOnceWith(0);
+        expect(onMessage).toHaveBeenCalledTimes(timely ? 2 : 1);
+
+        if (!timely) {
+            comment.resolve({ message: "Deal. I’ll hold back this combat.", kind: TableChatMessageKind.DealResponse });
+            await vi.advanceTimersByTimeAsync(0);
+        }
+        expect(chat.recentMessages()[1]).toEqual({ id: 2, seat: listener.id, name: listener.name,
+            text: "Deal. I’ll hold back this combat.", kind: TableChatMessageKind.DealResponse });
+        expect(sendChat).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+});
+
+test("a forced game choice offers chat once and proceeds even if speech fails", async () => {
     const { ai } = table();
+    const personalities = assignBotPersonalities([ai.id]);
+    const sendChat = vi.fn<(request: TableChatRequest) => Promise<TableChatDraft>>().mockRejectedValue(new Error("Chat unavailable"));
+    const chat = new TableChat(game, personalities, {}, sendChat);
+    const status = vi.fn();
+    const send = vi.fn(async (request: Request) => {
+        const q = request.questions[0];
+        expect(q.choices).toHaveLength(3);
+        const choice = q.choices.find(option => option.value.endsWith("Send a table chat message"));
+        return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
+    });
+    const bot = new DecisionsPlayer(game, ai.id, send, status, { tableChat: chat });
+    const source = addTestCard(def("Hill Giant"), ai, ai.battlefield);
+    const assign = vi.fn();
+    game.requestCombatDamageChoice({ player: ai, source, recipients: [source, ai], total: 3 }, false, a => a[0] === 2, assign);
+    const { id } = game.currentDecision(ai);
+    await bot.tick();
+    expect(game.currentDecision(ai).id).toBe(id);
+    expect(status.mock.calls.every(([, failed]) => !failed)).toBe(true);
+    await bot.tick();
+    expect(assign).toHaveBeenCalledExactlyOnceWith([2, 1]);
+    expect(send).toHaveBeenCalledOnce();
+    expect(sendChat).toHaveBeenCalledOnce();
+});
+
+test("banter stays in the visible feed while deals reach subsequent chat and gameplay prompts", async () => {
+    Game.init();
+    const personalities = assignBotPersonalities([0, 1, 2, 3]);
+    const seats = [...personalities.values()].map(({ name }) => game.addPlayer(BASIC_DECK, name));
+    startMainPhase();
+    const lateBanter = Promise.withResolvers<TableChatDraft>();
+    const send = vi.fn<(request: TableChatRequest) => Promise<TableChatDraft>>()
+        .mockResolvedValueOnce({ message: "That Forest looks suspiciously innocent.", kind: TableChatMessageKind.Comment })
+        .mockImplementationOnce(() => lateBanter.promise)
+        .mockResolvedValueOnce({ message: `${seats[3].name}, keep your attackers off me this turn and I'll leave your Elves alone.`, kind: TableChatMessageKind.Deal })
+        .mockResolvedValueOnce({ message: "Agreed. I’ll attack elsewhere.", kind: TableChatMessageKind.DealResponse });
+
+    vi.useFakeTimers();
+    try {
+        const chat = new TableChat(game, personalities, {}, send);
+        const decision = game.currentDecision(seats[0]);
+        chat.tick();
+        await vi.advanceTimersByTimeAsync(89_999);
+        chat.tick();
+        expect(send).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(1);
+        chat.tick();
+        chat.tick();
+        expect(send).toHaveBeenCalledOnce();
+        expect(send.mock.lastCall[0]).toMatchObject({ action: TableChatAction.Banter, speaker: { seat: seats[0].id } });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(chat.recentMessages()).toHaveLength(1);
+
+        await vi.advanceTimersByTimeAsync(89_999);
+        chat.tick();
+        expect(send).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(1);
+        chat.tick();
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.lastCall[0]).toMatchObject({ action: TableChatAction.Banter, speaker: { seat: seats[1].id } });
+
+        await vi.advanceTimersByTimeAsync(5_000);
+        const offer = await chat.post(seats[2].id, TableChatAction.Post, () => true);
+        lateBanter.resolve({ message: "That Mountain looks guilty.", kind: TableChatMessageKind.Comment });
+        await vi.advanceTimersByTimeAsync(85_000);
+        chat.tick();
+        expect(send.mock.calls.map(([request]) => request.action)).toEqual([
+            TableChatAction.Banter, TableChatAction.Banter, TableChatAction.Post, TableChatAction.OptionalPost,
+        ]);
+        expect(send.mock.lastCall[0]).toMatchObject({ speaker: { seat: seats[3].id }, invitation: offer, messages: [offer] });
+        const feed = chat.recentMessages();
+        expect(feed.map(message => message.kind)).toEqual([
+            TableChatMessageKind.Comment, TableChatMessageKind.Deal, TableChatMessageKind.DealResponse,
+        ]);
+        expect(chat.recentDeals()).toEqual(feed.slice(1));
+        expect(game.currentDecision(seats[0]).id).toBe(decision.id);
+
+        const decide = vi.fn(async (request: Request) => {
+            const q = request.questions[0];
+            const choice = q.choices.find(option => option.value.includes("Pass priority"));
+            return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
+        });
+        const bot = new DecisionsPlayer(game, seats[0].id, decide, vi.fn(), { tableChat: chat });
+        await bot.tick();
+        expect(decide.mock.lastCall[0].input[1].content[1].data.tableChat).toEqual(feed.slice(1));
+    } finally { vi.useRealTimers(); }
+});
+
+test("a regular table offer reaches one other bot while play continues", async () => {
+    Game.init();
+    const personalities = assignBotPersonalities([0, 1, 2, 3]);
+    const [actor, listener] = [...personalities.values()].map(({ name }) => game.addPlayer(BASIC_DECK, name));
+    startMainPhase();
+    const reply = Promise.withResolvers<TableChatDraft>();
+    const send = vi.fn(async (request: TableChatRequest) => request.action === TableChatAction.Post
+        ? { message: `${listener.name}, keep your creatures back and I'll leave your Elves alone.`, kind: TableChatMessageKind.Deal }
+        : reply.promise);
+    const chat = new TableChat(game, personalities, {}, send);
+    const offer = await chat.post(actor.id, TableChatAction.Post, () => true);
+    expect(send.mock.calls.map(([request]) => request.speaker.seat)).toEqual([actor.id, listener.id]);
+    expect(send.mock.lastCall[0].invitation).toEqual(offer);
+    const decision = game.currentDecision(actor);
+    if (decision.kind !== DecisionKind.Actions) throw new Error("Expected priority");
+    expect(game.submitDecision(actor, decision.id, decision.options.findIndex(option => option.kind === ActionKind.Pass))).toBe(true);
+    expect(chat.recentMessages()).toEqual([offer]);
+    reply.resolve({ message: "Deal. Leave the Elves alone.", kind: TableChatMessageKind.DealResponse });
+    await vi.waitFor(() => expect(chat.recentMessages().map(message => message.seat)).toEqual([actor.id, listener.id]));
+    expect(send).toHaveBeenCalledTimes(2);
+});
+
+test("targeted removal and counters prompt the actor and affected opponent while play continues", async () => {
+    Game.init();
+    const personalities = assignBotPersonalities([0, 1, 2, 3]);
+    const [caster, responder] = [...personalities.values()].map(({ name }) => game.addPlayer(BASIC_DECK, name));
+    startMainPhase();
+    game.infiniteMana = true;
+    const bears = addTestCard(def("Grizzly Bears"), responder, responder.battlefield);
+    const routine = addTestCard(def("Grizzly Bears"), caster, caster.hand);
+    const swords = addTestCard(def("Swords to Plowshares"), caster, caster.hand);
+    const counter = addTestCard(def("Counterspell"), responder, responder.hand);
+    addTestCard(def("Black Lotus"), responder, responder.hand);
+    const comment = Promise.withResolvers<TableChatDraft>();
+    const send = vi.fn<(request: TableChatRequest) => Promise<TableChatDraft>>()
+        .mockResolvedValue({ message: null, kind: null })
+        .mockImplementationOnce(() => comment.promise)
+        .mockResolvedValueOnce({ message: "My Bears? After I left you alone last turn?", kind: TableChatMessageKind.Comment });
+    const chat = new TableChat(game, personalities, {}, send);
+    expect(game.stack.spellCast(caster, routine)).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    passPriorityRound();
+    expect(game.stack.spellCast(caster, swords, [bears])).toBe(true);
+    const removalSpell = game.stack.objects.at(-1);
+    expect(game.stack.spellCast(responder, counter, [removalSpell])).toBe(true);
+    const [removal, removalReaction, response, counterReaction] = send.mock.calls.map(([request]) => request);
+    expect(removal).toMatchObject({ action: TableChatAction.BigPlay, speaker: { seat: caster.id },
+        play: { actor: caster.id, affectedSeats: [responder.id],
+            action: { type: GameRecordType.SpellCast, source: { name: swords.name }, targets: [{ name: bears.name }] } } });
+    expect(removalReaction).toMatchObject({ action: TableChatAction.OpponentPlay, speaker: { seat: responder.id }, play: removal.play });
+    expect(response).toMatchObject({ action: TableChatAction.BigPlay, speaker: { seat: responder.id },
+        play: { actor: responder.id, affectedSeats: [caster.id],
+            action: { type: GameRecordType.SpellCast, source: { name: counter.name }, targets: [{ name: swords.name }] } } });
+    expect(counterReaction).toMatchObject({ action: TableChatAction.OpponentPlay, speaker: { seat: caster.id }, play: response.play });
+    expect(JSON.stringify(send.mock.calls)).not.toContain("Black Lotus");
+    expect(chat.recentMessages()).toEqual([]);
+    comment.resolve({ message: "Those Bears were getting too comfortable.", kind: TableChatMessageKind.Comment });
+    await vi.waitFor(() => expect(chat.recentMessages()).toHaveLength(2));
+    expect(chat.recentDeals()).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(4);
+});
+
+test.each([true, false])("every bot can comment on a board wipe as it enters the stack (bot caster: %s)", async botsOnly => {
+    Game.init();
+    const personalities = assignBotPersonalities(botsOnly ? [0, 1, 2, 3] : [1, 2, 3]);
+    const seats = [0, 1, 2, 3].map(seat => game.addPlayer(BASIC_DECK, personalities.get(seat)?.name));
+    const [caster, defender] = seats;
+    startMainPhase();
+    game.infiniteMana = true;
+    const bears = addTestCard(def("Grizzly Bears"), defender, defender.battlefield);
+    const wrath = addTestCard(def("Wrath of God"), caster, caster.hand);
+    const drafts = Promise.withResolvers<void>();
+    const send = vi.fn(async (request: TableChatRequest): Promise<TableChatDraft> => {
+        await drafts.promise;
+        return { message: `There goes ${request.speaker.name}’s plan.`, kind: TableChatMessageKind.Comment };
+    });
+    const chat = new TableChat(game, personalities, {}, send);
+    expect(game.stack.spellCast(caster, wrath)).toBe(true);
+    expect(send.mock.calls.map(([request]) => request.speaker.seat)).toEqual([...personalities.keys()]);
+    for (const [request] of send.mock.calls) {
+        expect(request.action).toBe(request.speaker.seat === caster.id ? TableChatAction.BigPlay : TableChatAction.OpponentPlay);
+        expect(request.play).toMatchObject({ actor: caster.id, tableWide: true, action: { source: { name: wrath.name } } });
+    }
+    passPriorityRound();
+    expect(bears.retired).toBe(true);
+    expect(chat.recentMessages()).toEqual([]);
+    drafts.resolve();
+    await vi.waitFor(() => expect(chat.recentMessages()).toHaveLength(personalities.size));
+    expect(chat.recentDeals()).toEqual([]);
+});
+
+test("a large attack gets one comment opportunity after the declaration is confirmed", async () => {
+    Game.init();
+    const personalities = assignBotPersonalities([0, 1]);
+    const [actor, defender] = [...personalities.values()].map(({ name }) => game.addPlayer(BASIC_DECK, name));
+    const attackers = ["Air Elemental", "Grizzly Bears"].map(name => addTestCard(def(name), actor, actor.battlefield));
+    addTestCard(def("Hill Giant"), defender, defender.battlefield);
+    startMainPhase();
+    const send = vi.fn<(request: TableChatRequest) => Promise<TableChatDraft>>()
+        .mockResolvedValueOnce({ message: "Time to see if that Hill Giant can hold the line.", kind: TableChatMessageKind.Comment })
+        .mockResolvedValue({ message: null, kind: null });
+    const chat = new TableChat(game, personalities, {}, send);
+    game.goToStep(StepIndex.DeclareAttackers);
+    const choose = (kind: ActionKind, source?: number) => {
+        const decision = game.currentDecision(actor);
+        if (decision.kind !== DecisionKind.Actions) throw new Error("Expected a combat declaration");
+        const index = decision.options.findIndex(option => option.kind === kind && option.source === source);
+        expect(game.submitDecision(actor, decision.id, index)).toBe(true);
+    };
+    for (const attacker of attackers) choose(ActionKind.Attack, attacker.id);
+    expect(send).not.toHaveBeenCalled();
+    choose(ActionKind.Confirm);
+    expect(send.mock.calls.map(([request]) => [request.action, request.speaker.seat])).toEqual([
+        [TableChatAction.BigPlay, actor.id], [TableChatAction.OpponentPlay, defender.id],
+    ]);
+    const play = {
+        actor: actor.id, affectedSeats: [defender.id], attacks: attackers.map(attacker => ({
+            attacker: { id: attacker.id, name: attacker.name, power: attacker.power },
+            defender: { seat: defender.id, name: defender.name, life: defender.life },
+        })),
+    };
+    expect(send.mock.calls.map(([request]) => request.play)).toEqual([play, play]);
+    await vi.waitFor(() => expect(chat.recentMessages()).toHaveLength(1));
+    expect(chat.recentDeals()).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+    { message: null, kind: null },
+    { message: "I'll stay out of your combat this turn.", kind: TableChatMessageKind.DealResponse },
+] as const)("the local table chat relay returns classified speech or silence (%o)", async draft => {
+    const personalities = assignBotPersonalities([0, 1]);
+    const speaker = { seat: 0, ...personalities.get(0) };
+    const invitation = { id: 1, seat: 1, name: personalities.get(1).name, text: "Truce?", kind: TableChatMessageKind.Deal };
+    const messages = [invitation, { id: 2, seat: 1, name: invitation.name, text: "That's a lot of Forests.", kind: TableChatMessageKind.Comment }];
+    const request = { model: DecisionModel.Sol, action: TableChatAction.OptionalPost, speaker, board: {}, messages, invitation };
+    const send = vi.fn<typeof fetch>(async () => Response.json({
+        status: "completed", usage, output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(draft) }] }],
+    }));
+    const response = await relayDecision(request, send, undefined, undefined, undefined, "/api/table-chat");
+    expect(response.end).toHaveBeenCalledWith(JSON.stringify({ ...draft, usage }));
+    const [url, init] = send.mock.lastCall;
+    expect(url).toBe("https://api.openai.com/v1/responses");
+    const body = JSON.parse(init.body as string);
+    expect(body.store).toBe(false);
+    expect(body.text.format).toMatchObject({ type: "json_schema", name: "table_chat", strict: true, schema: { required: ["message", "kind"] } });
+    expect(body.input[0].content).toContain("Speaking is optional");
+    expect(JSON.parse(body.input[1].content)).toEqual({ speaker, board: {}, messages: [invitation], invitation });
+});
+
+test.each([TableChatAction.Banter, TableChatAction.BigPlay, TableChatAction.OpponentPlay])("the local relay keeps %s prompts and responses comment-only", async action => {
+    const speaker = { seat: 0, name: "Dorian", role: "Immoralist", guidance: "Offer deals in bad faith." };
+    const messages = [{ id: 1, seat: 1, name: "Maya", text: "Want a truce?", kind: TableChatMessageKind.Deal }];
+    const play = action === TableChatAction.Banter ? undefined : { actor: action === TableChatAction.BigPlay ? 0 : 1, affectedSeats: [1],
+        action: { type: GameRecordType.SpellCast, source: { name: "Swords to Plowshares" } } };
+    const request = { model: DecisionModel.Sol, action, speaker, board: {}, messages, play };
+    const send = vi.fn<typeof fetch>(async () => Response.json({
+        status: "completed", usage, output: [{ type: "message", role: "assistant", content: [{
+            type: "output_text", text: JSON.stringify({ message: "I'll spare your Bears if we make a deal.", kind: TableChatMessageKind.Deal }),
+        }] }],
+    }));
+    const response = await relayDecision(request, send, undefined, undefined, undefined, "/api/table-chat");
+    expect(response.end).toHaveBeenCalledWith(JSON.stringify({ message: null, kind: null, usage }));
+    const body = JSON.parse(send.mock.lastCall[1].body as string);
+    expect(body.text.format.schema.properties.kind.enum).toEqual([TableChatMessageKind.Comment, null]);
+    expect(body.input[0].content).toContain("needs no reply");
+    expect(body.input[0].content).not.toContain("Make offers");
+    expect(JSON.parse(body.input[1].content)).toMatchObject({
+        speaker: { seat: 0, name: "Dorian", role: "Immoralist" }, messages: [],
+    });
+    expect(JSON.parse(body.input[1].content).speaker).not.toHaveProperty("guidance");
+});
+
+test.each(Object.values(DecisionModel))("%s uses Responses and carries deck guidance and accepted explanations across decisions", async model => {
+    const { ai } = table();
+    const deckGuidance = "Build an air force with Serra Angel and save removal for opposing flyers.";
     const explain = vi.fn();
     const onScratchpadChange = vi.fn();
     const meter = vi.fn();
@@ -394,6 +753,7 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries accepted 
     };
     const controller = new DecisionsPlayer(game, ai.id, send, status, {
         getMode: () => AIMode.Responses, getResponsesModel: () => model, onExplanation: explain, recordUsage: meter, onScratchpadChange,
+        deckGuidance,
     });
     const ask = () => game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     ask();
@@ -408,6 +768,8 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries accepted 
 
     expect(upstream.mock.calls.map(([url]) => url)).toEqual(Array(4).fill("https://api.openai.com/v1/responses"));
     expect(upstream.mock.calls.map(([, init]) => JSON.parse(init.body as string).model)).toEqual(Array(4).fill(model));
+    for (const [, init] of upstream.mock.calls)
+        expect(JSON.parse(init.body as string).input[0].content[0].text).toContain(deckGuidance);
     expect(meter.mock.calls.map(([, billedModel]) => billedModel)).toEqual(Array(4).fill(model));
     const entries = explain.mock.calls.map(([entry]) => entry);
     expect(entries.map(entry => entry.reason)).toEqual(["Save the mana.", "The opponent is tapped out.", "Press the advantage."]);
@@ -417,6 +779,7 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries accepted 
 
     ask();
     await new DecisionsPlayer(game, ai.id, send, status, { getMode: () => AIMode.Responses, getResponsesModel: () => model }).tick();
+    expect(JSON.parse(upstream.mock.lastCall[1].body as string).input[0].content[0].text).not.toContain(deckGuidance);
     expect(histories.at(-1)).toEqual([]);
     expect(plans).toEqual(["", ...Array(3).fill("Hold removal for their end step."), ""]);
 });
@@ -492,24 +855,24 @@ test("a stale Think harder reply never escalates the next decision", async () =>
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([DecisionModel.Luna, DecisionModel.Luna]);
 });
 
-test("Dynamic lets Responses assign and confirm attackers and blockers, even after End my turn", async () => {
+test("Dynamic confirms multiple attackers and blockers in one Responses request per seat and skips targeting previews", async () => {
     Game.init();
     const attacker = game.addPlayer([]);
     const defender = game.addPlayer([]);
-    addTestCard(def("Grizzly Bears"), attacker, attacker.battlefield);
+    const attackers = ["Grizzly Bears", "Hill Giant"].map(name => addTestCard(def(name), attacker, attacker.battlefield));
     addTestCard(def("Forest"), attacker, attacker.battlefield);
-    addTestCard(def("White Knight"), defender, defender.battlefield);
+    const blockers = ["White Knight", "Black Knight"].map(name => addTestCard(def(name), defender, defender.battlefield));
     startMainPhase();
 
     const send = vi.fn(async (request: Request) => {
         const q = request.questions[0];
-        const choice = q.choices.find(c => c.value.includes("as an attacker") || c.value.includes("Block Grizzly Bears"))
-            ?? q.choices.find(c => c.value.includes("Confirm declaration"))
+        const choice = q.choices.find(c => c.value.includes("Grizzly Bears") && c.value.includes("Hill Giant") && c.value.endsWith(" and confirm"))
             ?? q.choices.find(c => c.value.endsWith(". End my turn"))
             ?? q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: choice.value }] };
     });
-    const options = { getMode: (): typeof AIMode.Dynamic => AIMode.Dynamic };
+    const previewTargets = vi.fn(async () => {});
+    const options = { getMode: (): typeof AIMode.Dynamic => AIMode.Dynamic, previewTargets };
     const attackAI = new DecisionsPlayer(game, attacker.id, send, vi.fn(), options);
     const blockAI = new DecisionsPlayer(game, defender.id, send, vi.fn(), options);
 
@@ -517,20 +880,28 @@ test("Dynamic lets Responses assign and confirm attackers and blockers, even aft
     expect(game.priorityPlayer).toBe(defender);
     game.goToStep(StepIndex.DeclareAttackers);
     await attackAI.tick();
-    await attackAI.tick();
     expect(game.declarationPlayer).toBeNull();
+    expect([...CombatManager.attackingCreatures]).toEqual(attackers.map(creature => [creature, defender]));
     game.goToStep(StepIndex.DeclareBlockers);
     expect(game.declarationPlayer).toBe(defender);
-    await blockAI.tick();
+    const decision = game.currentDecision(defender);
+    if (decision.kind !== DecisionKind.Actions) throw new Error("Expected blocker declaration");
+    const doubleBlock = decision.options.flatMap((option, index) =>
+        option.kind === ActionKind.Block && option.source === blockers[0].id ? [index] : []);
+    expect(doubleBlock).toHaveLength(2);
+    expect(game.submitDecision(defender, decision.id, { combat: doubleBlock })).toBe(false);
+    expect(CombatManager.blockingCreatures.size).toBe(0);
     await blockAI.tick();
     expect(game.declarationPlayer).toBeNull();
+    expect([...CombatManager.blockRelationships()]).toEqual(blockers.map((creature, index) => [creature, attackers[index]]));
+    expect(previewTargets).not.toHaveBeenCalled();
     await attackAI.tick(); // Regular priority after blockers, still in the same step.
     const prompts = send.mock.calls.map(([r]) => r.questions[0].instructions);
     expect(prompts[1]).toMatch(/^Choose your attackers/);
-    expect(prompts[3]).toMatch(/^Assign blockers/);
-    expect(prompts[5]).not.toContain("Assign blockers");
+    expect(prompts[2]).toMatch(/^Assign blockers/);
+    expect(prompts[3]).not.toContain("Assign blockers");
     expect(send.mock.calls.map(([r]) => r.model)).toEqual([
-        DecisionModel.Luna, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Luna,
+        DecisionModel.Luna, DecisionModel.Sol, DecisionModel.Sol, DecisionModel.Luna,
     ]);
 });
 
@@ -575,10 +946,14 @@ test("Responses uses Decisions for combat windows and damage, and can take back 
     const cheap = send.mock.lastCall[0];
     expect(cheap.model).toBe(DecisionModel.Luna);
     expect(cheap.input[1].content[1].data.scratchpad).toBe(note);
+    expect(cheap.questions[0].instructions).toContain("Check the scratchpad first and follow any plan that still applies");
+    expect(cheap.questions[0].instructions).toContain("pass when the plan calls for waiting");
+    expect(cheap.questions[0].instructions).toContain("the scratchpad leaves a difficult decision unresolved");
     expect(game.currentDecision(human).id).toBe(id);
     await controller.tick();
     expect(send.mock.lastCall[0].model).toBe(model);
     expect(send.mock.lastCall[0].questions[0].name).toBe(cheap.questions[0].name);
+    expect(send.mock.lastCall[0].questions[0].instructions).not.toContain("Check the scratchpad first");
     expect(game.priorityPlayer).toBe(ai);
 
     // A spell in the same combat step now opens a response window.
@@ -692,18 +1067,16 @@ test("four bots finish a match while the spectator has no active seat", async ()
     expect(game.remainingPlayers).toEqual([seats[3]]);
 });
 
-test.each(["Lightning Bolt", "Prodigal Sorcerer", "Grizzly Bears"])(
+test.each(["Lightning Bolt", "Prodigal Sorcerer"])(
     "%s waits for its target arrow before committing the bot choice", async name => {
         Game.init();
         const seats = ["Maya", "Felix", "Nora", "Theo"].map(player => game.addPlayer(BASIC_DECK, player));
         const [bot, , defender] = seats;
         setHumanPlayer(null);
-        const attacking = name === "Grizzly Bears";
         const source = addTestCard(def(name), bot, name === "Lightning Bolt" ? bot.hand : bot.battlefield);
         game.infiniteMana = true;
         startMainPhase();
-        if (attacking) game.goToStep(StepIndex.DeclareAttackers);
-        else playerActionManager.getCardActions(source, bot)[0].perform(bot);
+        playerActionManager.getCardActions(source, bot)[0].perform(bot);
         const wait = Promise.withResolvers<void>();
         const preview = vi.fn(() => wait.promise);
         const send = vi.fn(async (request: Request) => {
@@ -721,6 +1094,5 @@ test.each(["Lightning Bolt", "Prodigal Sorcerer", "Grizzly Bears"])(
         wait.resolve();
         await playing;
         expect(game.currentDecision(bot)?.id).not.toBe(id);
-        if (attacking) expect([...CombatManager.attackingCreatures]).toEqual([[source, defender]]);
-        else expect(game.stack.objects.at(-1).targets).toEqual([defender]);
+        expect(game.stack.objects.at(-1).targets).toEqual([defender]);
     });

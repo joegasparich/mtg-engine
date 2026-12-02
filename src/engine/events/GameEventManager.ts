@@ -327,20 +327,22 @@ class GameEventManager {
         return performed;
     }
 
-    performSimultaneous(events: GameEvent[]): boolean {
-        if (this.gameOver?.()) return false;
-        if (this.commitPending) {
+    performSimultaneous(events: GameEvent[], options?: { afterGameOver?: boolean }): boolean {
+        const ended = this.gameOver?.();
+        if (ended && !options?.afterGameOver) return false;
+        if (this.commitPending && !ended) {
             const batch = [...events];
-            this.onResolved(() => this.performSimultaneous(batch));
+            this.onResolved(() => this.performSimultaneous(batch, options));
             return false;
         }
 
-        this.checkForEffects(events);
+        // CR 104.1, 800.4a: Final departures still update zones without reopening play for choices.
+        if (!ended) this.checkForEffects(events);
         const prepared = [...events];
         // Each replacement sees the whole simultaneous event (including any other uses of a shield).
-        this.effects.checkEvents(prepared, undefined, EventCheckPhase.Commit);
+        if (!ended) this.effects.checkEvents(prepared, undefined, EventCheckPhase.Commit);
         let performed = false;
-        this.commitPrepared(prepared, (results, _, captured) => { performed = this.notifySimultaneous(results, captured); });
+        this.commitPrepared(prepared, (results, _, captured) => { performed = this.notifySimultaneous(results, captured); }, undefined, ended);
         return performed;
     }
 
@@ -708,7 +710,7 @@ class GameEventManager {
         const next = () => {
             while (groups.length) {
                 const group = groups[0];
-                if (group.length > 1 && (this.manualGraveyardOrdering || !group.every(entersGraveyard))) {
+                if (!this.gameOver?.() && group.length > 1 && (this.manualGraveyardOrdering || !group.every(entersGraveyard))) {
                     this.commitPending = true;
                     return this.chooseTimestamp(group[0].player, group.map(item => item.card), card => {
                         const index = group.findIndex(item => item.card === card);

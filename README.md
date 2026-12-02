@@ -6,6 +6,8 @@ For an overview of the engine and frontend systems, see [Architecture](ARCHITECT
 
 For frame sources and instructions on adding special card layouts, see [Card rendering](CARD_RENDERING.md).
 
+Use **Deck set** and **Deck style** in match setup to play with set themes or era-appropriate competitive decks. See [Set deck collections](DECK_COLLECTIONS.md) for guidance on researching and adding future sets.
+
 ## Development
 
 Use Node 24 (`nvm use`); the minimum supported version is Node 22.17.

@@ -9,11 +9,26 @@ import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/Game
 import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
+import type { BotPersonality } from "./botPersonalities";
+import { TableChatAction,type TableChatMessage } from "./tableChatProtocol.mjs";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
 type MenuEntry = DecisionCandidate & { shortcut?: TurnShortcut };
 
 const maxChoices = 255;
+const waitForDealLabel = "Send a message and wait 1 second for a response";
+const tableChatChoices = [
+    {
+        action: TableChatAction.Post,
+        label: "Send a table chat message",
+        description: "Make a specific offer about a choice that is still open, or respond to a recent deal that concerns you.",
+    },
+    {
+        action: TableChatAction.PostAndWait,
+        label: waitForDealLabel,
+        description: "Negotiate before choosing the play. Use this if an answer could change whether you cast a spell, what you target, or another choice you can still make. Then return to this decision with the latest chat.",
+    },
+] as const;
 
 type Observation = ReturnType<Game["observe"]>;
 type VisibleObject = Observation["stack"][number];
@@ -77,9 +92,9 @@ function instructions(decision: PlayerDecision, view: Observation, objects: Map<
     if (decision.kind === DecisionKind.Actions) {
         if (view.declarationPlayer != null) {
             if (view.step === StepIndex.DeclareAttackers)
-                return "Choose your attackers. Weigh damage, likely blocks, and the creatures you need for defense. Confirm when finished.";
+                return "Choose your attackers. Weigh damage, likely blocks, and the creatures you need for defense. Prefer a complete declaration when it matches your plan.";
             if (view.step === StepIndex.DeclareBlockers)
-                return "Assign blockers to attackers. Prevent lethal damage and weigh which creatures survive each block. Confirm when finished.";
+                return "Assign blockers to attackers. Prevent lethal damage and weigh which creatures survive each block. Prefer a complete declaration when it matches your plan.";
         }
         const top = view.stack.at(-1);
         if (top) {
@@ -156,6 +171,45 @@ function* allocations(total: number, limits: number[], amounts: number[] = []): 
     }
 }
 
+function* combatCandidates(decision: Extract<PlayerDecision, { kind: DecisionKind.Actions }>, kind: ActionKind.Attack | ActionKind.Block) {
+    const confirm = decision.options.findIndex(option => option.kind === ActionKind.Confirm);
+    if (confirm !== -1) yield { label: decision.options[confirm].label, answer: confirm };
+
+    const byCreatureOrDefender = new Map<number, number[]>();
+    const edits: number[] = [];
+    for (const [index, option] of decision.options.entries()) {
+        if (option.kind !== kind) continue;
+        edits.push(index);
+        const key = kind === ActionKind.Attack ? option.target : option.source;
+        const group = byCreatureOrDefender.get(key) ?? [];
+        group.push(index);
+        byCreatureOrDefender.set(key, group);
+    }
+    const declaration = (indices: number[]): DecisionCandidate => {
+        const labels = indices.map(index => {
+            const { label, source, target } = decision.options[index];
+            return kind === ActionKind.Attack ? `${label} (#${source})` : `${label} (#${source} → #${target})`;
+        });
+        return { label: `${labels.join(", ")} and confirm`, answer: { combat: indices } };
+    };
+
+    // Include full attacks against each defender and a spread of full blocks before the menu cap.
+    const groups = [...byCreatureOrDefender.values()];
+    if (kind === ActionKind.Attack) {
+        for (const group of groups) yield declaration(group);
+    } else {
+        const alternatives = Math.max(0, ...groups.map(group => group.length));
+        for (let offset = 0; offset < alternatives; offset++) {
+            const indices = groups.map((group, index) => group[(index + offset) % group.length]).sort((a, b) => a - b);
+            yield declaration(indices);
+        }
+    }
+    for (let count = 1; count <= edits.length; count++) {
+        for (const indices of selections(edits.length, count, false))
+            yield declaration(indices.map(index => edits[index]));
+    }
+}
+
 function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate> {
     if ("cancellable" in decision && decision.cancellable) yield { label: "Cancel", answer: null };
     switch (decision.kind) {
@@ -192,8 +246,15 @@ function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate>
 }
 
 function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[], options: DecisionOptions) {
+    const api = options.api ?? AIMode.Decisions;
     const observation = game.observe(decision.chooser);
     const objects = visibleObjects(observation);
+    const decisionInstructions = [
+        instructions(decision, observation, objects),
+        options.chat?.canPost && decision.kind === DecisionKind.Actions
+            && `If a deal could change whether you cast a card or what it targets, choose "${waitForDealLabel}" before choosing to play the card. Keep the action uncommitted while you make the offer.`,
+        api === AIMode.Decisions && options.scratchpad?.trim() && "Check the scratchpad first and follow any plan that still applies. If the planned play is due and legal, choose it with the planned mode and targets. If its trigger or timing is still ahead, keep the mana and cards it needs and pass when the plan calls for waiting. Reconsider only if the planned play is no longer legal when due or new information makes the plan unsound.",
+    ].filter(Boolean).join(" ");
     const mana = manaInformation(game, decision);
     const targets = !options.candidates && decision.kind === DecisionKind.Targets
         ? decision.options.map(option => targetLabel(option, observation, objects)) : undefined;
@@ -226,6 +287,19 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
     });
     // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
     const { players, ...turnState } = observation;
+    const { chat, personality } = options;
+    const tablePlay = [
+        personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
+        chat && "Make deals before selecting the game action they depend on. Bargain over choices that are still open and treat spells and targets already announced as committed. Answer timely offers when useful. Avoid repeating an offer unless its terms or the board have changed. Assess the credibility of table messages and make your own decisions.",
+    ].filter(Boolean).join(" ");
+    const generalInstructions = [
+        strategy,
+        players.length > 2 && "This is free-for-all. Consider all remaining opponents and who each creature attacks.",
+        options.deckGuidance && `Use this deck plan when it fits the board. ${options.deckGuidance}`,
+        options.scratchpad === undefined ? "Skip opposing step starts only if you plan no play there."
+            : "Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.",
+        tablePlay,
+    ].filter(Boolean).join(" ");
     const views = players.map(({ id, hand, graveyard, battlefield, ...resources }) => {
         const compact = ({ zone: _zone, ...card }: typeof battlefield[number]) => {
             const printed = card.printedManaCost && ManaUtility.parseManaString(card.printedManaCost);
@@ -246,19 +320,18 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         };
     });
     return {
-        api: options.api ?? AIMode.Decisions,
+        api,
         model: options.model ?? DecisionModel.Luna,
         prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
         input: [{ role: "developer", content: [
-            { type: "input_text", text: strategy + (players.length > 2 ? " This is free-for-all. Consider all remaining opponents and who each creature attacks." : "") + (options.scratchpad === undefined
-                ? " Skip opposing step starts only if you plan no play there."
-                : " Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.") },
+            { type: "input_text", text: generalInstructions },
         ] }, { role: "user", content: [
             { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones) }), prompt_cache_breakpoint: { mode: "explicit" } },
             { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, decision, ...mana, candidates: options.candidates ? entries : undefined,
-                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined } },
+                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
+                tableChat: chat?.deals.length ? chat.deals : undefined } },
         ] }] as const,
-        questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: instructions(decision, observation, objects), choices }],
+        questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: decisionInstructions, choices }],
     };
 }
 
@@ -271,6 +344,9 @@ type DecisionOptions = {
     history?: readonly DecisionExplanation[];
     onShortcut?: (plan: TurnPlan) => void;
     skipCombat?: boolean;
+    deckGuidance?: string;
+    personality?: BotPersonality;
+    chat?: { deals: readonly TableChatMessage[]; canPost: boolean };
 };
 
 // Prepare locally, then let the playtest relay call the selected model.
@@ -298,30 +374,48 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
     const allowHandoff = selection !== AIMode.Decisions;
     // Keep the same numbered game options when the reasoning model takes over a full menu.
     // During a skipped combat, settle required effect and damage choices with the first legal answer.
-    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0);
+    const chatChoices = options.chat?.canPost ? tableChatChoices : [] as const;
+    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0) - chatChoices.length;
     const seen = new Set<string>();
-    let examined = 0;
-    for (const entry of options.candidates ?? menuCandidates(decision)) {
-        const key = JSON.stringify(entry.answer);
-        if (!seen.has(key) && game.canSubmitDecision(seat, decision.id, entry.answer)) {
-            entries.push(structuredClone(entry));
-            seen.add(key);
+    const collect = (candidates: Iterable<DecisionCandidate>, capacity: number) => {
+        let examined = 0;
+        for (const entry of candidates) {
+            const key = JSON.stringify(entry.answer);
+            if (!seen.has(key) && game.canSubmitDecision(seat, decision.id, entry.answer)) {
+                entries.push(structuredClone(entry));
+                seen.add(key);
+            }
+            if (entries.length >= capacity || ++examined >= 8192) return false;
         }
-        if (entries.length === limit || ++examined >= 8192) break;
+        return true;
+    };
+    if (!options.candidates && !options.skipCombat && decision.kind === DecisionKind.Actions && game.declarationPlayer) {
+        const kind = game.currentStepIndex === StepIndex.DeclareAttackers ? ActionKind.Attack : ActionKind.Block;
+        const reserve = Math.min(decision.options.length, Math.floor(limit / 3));
+        // Keep individual edits available when a large board exceeds the complete declaration menu.
+        if (!collect(combatCandidates(decision, kind), limit - reserve) || !entries.length) collect(menuCandidates(decision), limit);
+    } else {
+        collect(options.candidates ?? menuCandidates(decision), limit);
     }
     for (const entry of shortcuts) entries.push({ ...entry, label: entry.shortcut });
     if (!entries.length) throw new Error("No legal AI candidate found for this decision.");
-    const request = entries.length === 1 ? null : buildRequest(game, decision, entries, options);
+    const request = entries.length === 1 && !chatChoices.length ? null : buildRequest(game, decision, entries, options);
     const question = request?.questions[0];
     const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i]]));
-    const handoffChoice = allowHandoff && request?.api === AIMode.Decisions ? `${entries.length + 1}. Think harder` : undefined;
+    const handoffChoice = allowHandoff && entries.length > 1 && request?.api === AIMode.Decisions ? `${entries.length + 1}. Think harder` : undefined;
     if (handoffChoice) {
         question.instructions = [
             question.instructions,
-            planning ? `Use the scratchpad for this window. Pick "${handoffChoice}" if the board has changed enough to reconsider your plan or the choice is difficult.`
+            planning ? `Pick "${handoffChoice}" only when the plan needs reconsideration or the scratchpad leaves a difficult decision unresolved.`
                 : `Prefer "${handoffChoice}" whenever two plays look reasonable or you are unsure which is best.`,
         ].join(" ");
         question.choices.push({ value: handoffChoice, description: "Let Responses compare the plays and make this decision." });
+    }
+    const chatAnswers = new Map<string, (typeof tableChatChoices)[number]["action"]>();
+    for (const { action, label, description } of chatChoices) {
+        const value = `${question.choices.length + 1}. ${label}`;
+        question.choices.push({ value, description });
+        chatAnswers.set(value, action);
     }
     const choiceForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown; reason?: string; scratchpad?: string | null }[] }) => {
         if (!question || !Array.isArray(response?.answers)) return undefined;
@@ -330,6 +424,8 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
         const { choice, reason, scratchpad } = matches[0];
         if (typeof choice !== "string") return;
         if (choice === handoffChoice) return AIMode.Responses;
+        const chatAction = chatAnswers.get(choice);
+        if (chatAction) return chatAction;
         const entry = answers.get(choice);
         if (!entry) return;
         return {
@@ -343,8 +439,8 @@ export function prepareOpenAIDecision(game: Game, seat: number, decisionId: numb
         };
     };
     return {
-        request, choiceForResponse, onlyAnswer: entries.length === 1 ? entries[0].answer : undefined,
-        submitOnlyChoice: () => entries.length === 1 && game.submitDecision(seat, decision.id, entries[0].answer),
+        request, choiceForResponse, onlyAnswer: request ? undefined : entries[0].answer,
+        submitOnlyChoice: () => !request && game.submitDecision(seat, decision.id, entries[0].answer),
         submitResponse: (response: Parameters<typeof choiceForResponse>[0]) => {
             const selected = choiceForResponse(response);
             return typeof selected !== "string" && (selected?.submit() ?? false);

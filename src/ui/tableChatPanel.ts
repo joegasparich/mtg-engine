@@ -1,0 +1,48 @@
+import type { BotPersonality } from "~/ai/botPersonalities";
+import type { TableChatMessage } from "~/ai/tableChatProtocol.mjs";
+
+export function createTableChatPanel(personalities: ReadonlyMap<number, BotPersonality>) {
+    const panel = document.createElement("details");
+    panel.className = "table-chat";
+    panel.open = true;
+    const summary = document.createElement("summary");
+    summary.textContent = "Table chat";
+    const feed = document.createElement("div");
+    feed.className = "table-chat-feed";
+    feed.tabIndex = 0;
+    feed.setAttribute("role", "log");
+    feed.setAttribute("aria-label", "Table messages");
+    const empty = document.createElement("p");
+    empty.className = "table-chat-empty";
+    empty.textContent = "No messages yet.";
+    feed.append(empty);
+    panel.append(summary, feed);
+    panel.addEventListener("keyup", event => event.stopPropagation());
+    let unread = 0;
+    panel.addEventListener("toggle", () => {
+        if (panel.open) {
+            unread = 0;
+            summary.textContent = "Table chat";
+            feed.scrollTop = feed.scrollHeight;
+        }
+    });
+    return {
+        panel,
+        onMessage(message: TableChatMessage) {
+            const follow = feed.scrollHeight - feed.clientHeight - feed.scrollTop < 4;
+            empty.remove();
+            const entry = document.createElement("div");
+            entry.className = "table-chat-message";
+            const speaker = document.createElement("strong");
+            const personality = personalities.get(message.seat);
+            speaker.textContent = personality ? `${message.name} (${personality.role})` : message.name;
+            if (personality) speaker.title = personality.guidance;
+            const text = document.createElement("p");
+            text.textContent = message.text;
+            entry.append(speaker, text);
+            feed.append(entry);
+            if (!panel.open) summary.textContent = `Table chat (${++unread} new)`;
+            else if (follow) feed.scrollTop = feed.scrollHeight;
+        },
+    };
+}

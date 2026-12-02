@@ -1,24 +1,12 @@
 import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
+import { selectPreference } from "@ui/selectPreference";
 
 function preference<T extends string>(title: string, key: string, options: [string, T][], initial: T) {
     const label = document.createElement("label");
     const select = document.createElement("select");
-    for (const [name, value] of options) {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = name;
-        select.append(option);
-    }
-    select.value = initial;
-    try {
-        const saved = localStorage.getItem(key);
-        if (options.some(([, value]) => value === saved)) select.value = saved;
-    } catch { /* Storage is optional. */ }
-    select.addEventListener("change", () => {
-        try { localStorage.setItem(key, select.value); } catch { /* Apply for this game. */ }
-    });
+    const value = selectPreference(select, key, options, initial);
     label.append(title, select);
-    return { label, value: () => select.value as T };
+    return { label, value };
 }
 
 export function createAIControls() {

@@ -7,7 +7,6 @@ import { GameRecordType } from "@engine/events/GameRecord";
 import { StackAbility } from "@engine/GameObject";
 import type Player from "@engine/Player";
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
-import { chooseStartingDecks } from "@engine/playtestDecks";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,BASIC_DECK,passPriorityRound } from "@engine/tests/testData";
 import { cardData } from "~/index";
@@ -27,7 +26,6 @@ function act(player: Player, kind: ActionKind, source?: number, target?: number)
 }
 
 test("four private opening hands, free first mulligan, and a draw for the starting seat", () => {
-    expect(new Set(chooseStartingDecks(4).map(deck => deck.join(","))).size).toBe(4);
     const seats = table();
     game.startGame({ allowAutoSkip: false, mulligans: true, startingSeat: 2 });
     const human = seats[0];
@@ -55,9 +53,14 @@ test("four seats split attacks, declare blocks in order, and play through elimin
     const blocker = addTestCard(bear, first, first.battlefield);
     game.startGame();
     game.goToStep(StepIndex.DeclareAttackers);
-    act(active, ActionKind.Attack, attackers[0].id, second.id);
-    act(active, ActionKind.Attack, attackers[1].id, first.id);
-    act(active, ActionKind.Confirm);
+    const declaration = game.currentDecision(active);
+    if (declaration.kind !== DecisionKind.Actions) throw new Error("Expected attacker declaration");
+    const attack = (source: number, target: number) => declaration.options.findIndex(option =>
+        option.kind === ActionKind.Attack && option.source === source && option.target === target);
+    expect(game.submitDecision(active, declaration.id, { combat: [attack(attackers[0].id, second.id), attack(attackers[0].id, first.id)] })).toBe(false);
+    expect(CombatManager.attackingCreatures.size).toBe(0);
+    expect(game.submitDecision(active, declaration.id, { combat: [attack(attackers[0].id, second.id), attack(attackers[1].id, first.id)] })).toBe(true);
+    expect([...CombatManager.attackingCreatures.values()]).toEqual([second, first]);
     passPriorityRound();
     expect(game.declarationPlayer).toBe(first);
     expect(CombatManager.canBlockAttacker(blocker, attackers[0])).toBe(false);
@@ -85,9 +88,21 @@ test("four seats split attacks, declare blocks in order, and play through elimin
     passPriorityRound();
     expect(game.remainingPlayers).toEqual([active, fourth]);
     expect(fourth.life).toBe(20);
+    const finalPermanent = addTestCard(def("Forest"), active, active.battlefield);
+    const survivorPermanent = addTestCard(bear, fourth, fourth.battlefield);
+    const borrowed = ["Grizzly Bears", "Air Elemental"].map(name => addTestCard(def(name), fourth, fourth.graveyard));
+    for (const card of borrowed)
+        gameEventManager.addEvent(new GameEvent_ChangeCardZone(card, active.battlefield, { controller: active }));
+    const boardOnLoss = vi.fn(() => active.battlefield.objects.map(card => card.id));
+    gameEventManager.records.on(GameRecordType.PlayerLost, boardOnLoss);
     gameEventManager.addEvent(new GameEvent_LoseGame(active, GameLossReason.Effect));
     expect(game.isOver).toBe(true);
     expect(game.remainingPlayers).toEqual([fourth]);
+    expect(boardOnLoss.mock.results[0].value).toEqual([]);
+    expect(active.zones.every(zone => !zone.objects.length)).toBe(true);
+    expect(survivorPermanent.retired).toBe(false);
+    expect(game.exile.objects.map(card => card.card)).toEqual(expect.arrayContaining(borrowed.map(card => card.card)));
+    expect(gameEventManager.records.thisTurn(GameRecordType.ObjectLeftGame).map(record => record.object)).toContain(finalPermanent);
 });
 
 test("active player leaves during their turn, control reverts and extra turns skip departed seats", () => {

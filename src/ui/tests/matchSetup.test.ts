@@ -1,27 +1,46 @@
 import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
+import type { BotPersonality } from "~/ai/botPersonalities";
+import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
 
 const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
-    uiRoot: { onPlayerAdded: vi.fn(), addAIStatus: vi.fn(() => ({ status: vi.fn() })) },
+    uiRoot: { onPlayerAdded: vi.fn(), addAIStatus: vi.fn(() => ({ status: vi.fn() })),
+        addTableChat: vi.fn<(personalities: ReadonlyMap<number, BotPersonality>) => void>() },
     pixi: { ticker: { add: vi.fn<(callback: () => void) => void>() } },
 }));
 vi.mock("@ui/UIRoot", () => renderer);
 
-test.each([[2, false], [2, true], [4, false], [4, true]] as const)(
-    "%i seats, bots only %s starts on submit and sends every bot's opening hand on the first tick",
-    async (count, botsOnly) => {
+function stubSetupForm() {
+    const fields = {
+        players: Object.assign(new EventTarget(), { value: "2" }),
+        mode: Object.assign(new EventTarget(), { value: "play" }),
+        botChat: Object.assign(new EventTarget(), { checked: true }),
+        deckSet: Object.assign(new EventTarget(), { value: "", append: vi.fn() }),
+        deckStyle: Object.assign(new EventTarget(), { value: "", append: vi.fn() }),
+    };
+    const form = Object.assign(new EventTarget(), {
+        elements: { namedItem: (key: keyof typeof fields) => fields[key] },
+        querySelector: () => ({ append: vi.fn() }), parentElement: { remove: vi.fn() },
+    });
+    vi.stubGlobal("document", {
+        querySelector: () => form,
+        createElement: () => Object.assign(new EventTarget(), { append: vi.fn() }),
+    });
+    return { form, ...fields };
+}
+
+test.each([
+    [2, false, true, DeckStyle.Archetypes],
+    [2, true, true, DeckStyle.Meta],
+    [4, false, true, DeckStyle.Meta],
+    [4, true, true, DeckStyle.Archetypes],
+    [4, true, false, DeckStyle.Meta],
+] as const)(
+    "%i seats, bots only %s, chat %s starts with %s decks and sends the bots' opening hands on the first tick",
+    async (count, botsOnly, chatEnabled, style) => {
         vi.resetModules();
         vi.clearAllMocks();
-        const players = Object.assign(new EventTarget(), { value: "2" });
-        const mode = Object.assign(new EventTarget(), { value: "play" });
-        const form = Object.assign(new EventTarget(), {
-            elements: { namedItem: (key: string) => key === "players" ? players : mode },
-            querySelector: () => ({ append: vi.fn() }), parentElement: { remove: vi.fn() },
-        });
-        vi.stubGlobal("document", {
-            querySelector: () => form,
-            createElement: () => Object.assign(new EventTarget(), { append: vi.fn() }),
-        });
+        const { form, players, mode, botChat, deckSet, deckStyle } = stubSetupForm();
         vi.stubGlobal("window", new EventTarget());
         vi.stubGlobal("localStorage", { getItem: (): string | null => null, setItem: vi.fn() });
         vi.stubGlobal("location", new URL("http://playtest.example/"));
@@ -35,23 +54,54 @@ test.each([[2, false], [2, true], [4, false], [4, true]] as const)(
             await import("~/main");
             expect(renderer.initRenderer).not.toHaveBeenCalled();
             expect(send).not.toHaveBeenCalled();
+            expect(deckSet.value).toBe(DeckSet.AlphaBeta);
             players.value = String(count);
             mode.value = botsOnly ? "spectate" : "play";
+            botChat.checked = chatEnabled;
+            deckStyle.value = style;
             form.dispatchEvent(new Event("submit", { cancelable: true }));
             await vi.dynamicImportSettled();
             expect(form.parentElement.remove).toHaveBeenCalledOnce();
             const { game } = await import("@engine/Game");
             const { viewingPlayer } = await import("@ui/playerInput");
             expect(game.players).toHaveLength(count);
+            const availableDecks = new Map(deckSets[DeckSet.AlphaBeta].collections[style].map(({ cards, guidance }) => [
+                Object.entries(cards).flatMap(([name, copies]) => Array<string>(copies).fill(name)).sort().join("|"),
+                guidance,
+            ]));
+            const dealtDecks = game.players.map(player => [...player.library.objects, ...player.hand.objects]
+                .map(object => object.card.def.name).sort().join("|"));
+            expect(new Set(dealtDecks).size).toBe(count);
+            expect([...availableDecks.keys()]).toEqual(expect.arrayContaining(dealtDecks));
             expect(viewingPlayer()).toBe(botsOnly ? null : game.players[0]);
             const bots = game.players.filter(player => player !== viewingPlayer());
             expect(new Set(bots.map(bot => bot.name)).size).toBe(bots.length);
             expect(bots.every(bot => !bot.name.startsWith("Player "))).toBe(true);
             expect(renderer.uiRoot.addAIStatus.mock.calls).toHaveLength(bots.length);
+            expect(renderer.uiRoot.addTableChat).toHaveBeenCalledTimes(chatEnabled ? 1 : 0);
+            const personalities = renderer.uiRoot.addTableChat.mock.lastCall?.[0];
+            if (chatEnabled) {
+                expect([...personalities.keys()]).toEqual(bots.map(bot => bot.id));
+                expect([...personalities.values()].map(personality => personality.name)).toEqual(bots.map(bot => bot.name));
+            }
             renderer.pixi.ticker.add.mock.lastCall[0]();
             expect(send).toHaveBeenCalledTimes(bots.length);
-            expect(send.mock.calls.map(([, init]) => JSON.parse(init.body as string))).toEqual(bots.map(() =>
-                expect.objectContaining({ api: AIMode.Decisions, model: DecisionModel.Luna })));
+            for (const [index, [, init]] of send.mock.calls.entries()) {
+                const bot = bots[index];
+                const request = JSON.parse(init.body as string);
+                expect(request).toMatchObject({ api: AIMode.Decisions, model: DecisionModel.Luna });
+                const choices = JSON.stringify(request.questions);
+                expect(choices.includes("Send a table chat message")).toBe(chatEnabled);
+                expect(choices.includes("Send a message and wait 1 second for a response")).toBe(chatEnabled);
+                const profile = personalities?.get(bot.id);
+                const prompt = request.input[0].content[0].text;
+                expect(prompt).toContain(`Your table personality is ${bot.name}, the ${profile ? `${profile.role}.` : ""}`);
+                for (const [seat, dealtDeck] of dealtDecks.entries()) {
+                    const guidance = availableDecks.get(dealtDeck);
+                    if (seat === bot.id) expect(prompt).toContain(guidance);
+                    else expect(prompt).not.toContain(guidance);
+                }
+            }
             await vi.waitFor(() => expect(bots.some(bot => {
                 const decision = game.currentDecision(bot);
                 return decision && "sourceName" in decision && decision.sourceName === "Opening hand";
@@ -59,7 +109,7 @@ test.each([[2, false], [2, true], [4, false], [4, true]] as const)(
         } finally { vi.unstubAllGlobals(); }
     });
 
-test("player count and game mode survive refreshes before a match starts", async () => {
+test("match setup preferences survive refreshes before a match starts", async () => {
     const saved = new Map<string, string>();
     vi.stubGlobal("localStorage", {
         getItem: (key: string) => saved.get(key) ?? null,
@@ -68,34 +118,43 @@ test("player count and game mode survive refreshes before a match starts", async
     vi.stubGlobal("location", new URL("http://playtest.example/"));
     const reload = async () => {
         vi.resetModules();
-        const players = Object.assign(new EventTarget(), { value: "2" });
-        const mode = Object.assign(new EventTarget(), { value: "play" });
-        const form = Object.assign(new EventTarget(), {
-            elements: { namedItem: (key: string) => key === "players" ? players : mode }, querySelector: () => ({ append: vi.fn() }),
-        });
-        vi.stubGlobal("document", {
-            querySelector: () => form,
-            createElement: () => Object.assign(new EventTarget(), { append: vi.fn() }),
-        });
+        const fields = stubSetupForm();
         await import("~/main");
-        return { players, mode };
+        return fields;
     };
     try {
         const first = await reload();
         expect(first.players.value).toBe("2");
+        expect(first.botChat.checked).toBe(true);
+        expect(first.deckSet.append.mock.calls).toEqual([[expect.objectContaining({ value: DeckSet.AlphaBeta, textContent: "Alpha/Beta" })]]);
+        expect(first.deckStyle.append.mock.calls).toEqual(Object.values(DeckStyle).map(style =>
+            [expect.objectContaining({ value: style, textContent: style })]));
+        expect(first.deckStyle.value).toBe(DeckStyle.Archetypes);
         first.players.value = "4";
         first.players.dispatchEvent(new Event("change"));
         expect(first.mode.value).toBe("play");
         first.mode.value = "spectate";
         first.mode.dispatchEvent(new Event("change"));
+        first.botChat.checked = false;
+        first.botChat.dispatchEvent(new Event("change"));
+        first.deckSet.dispatchEvent(new Event("change"));
+        first.deckStyle.value = DeckStyle.Meta;
+        first.deckStyle.dispatchEvent(new Event("change"));
+        expect(saved.get("mtg-engine.deckSet")).toBe(DeckSet.AlphaBeta);
         const second = await reload();
         expect(second.mode.value).toBe("spectate");
+        expect(second.botChat.checked).toBe(false);
         expect(second.players.value).toBe("4");
+        expect(second.deckStyle.value).toBe(DeckStyle.Meta);
         second.players.value = "2";
         second.players.dispatchEvent(new Event("change"));
+        saved.set("mtg-engine.deckSet", "unavailable");
+        saved.set("mtg-engine.deckStyle", "unavailable");
         const third = await reload();
         expect(third.players.value).toBe("2");
         expect(third.mode.value).toBe("spectate");
+        expect(third.deckSet.value).toBe(DeckSet.AlphaBeta);
+        expect(third.deckStyle.value).toBe(DeckStyle.Archetypes);
         third.mode.value = "play";
         third.mode.dispatchEvent(new Event("change"));
         expect((await reload()).mode.value).toBe("play");

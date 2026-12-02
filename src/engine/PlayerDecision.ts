@@ -34,6 +34,42 @@ type ActionOption = {
     select(): void;
 };
 
+// CR 508.1, 509.1: Validate a complete declaration before committing any of its edits.
+function canConfirmCombatEdits(game: Game, actor: Player, options: readonly ActionOption[], indices: readonly number[]) {
+    if (!indices.length || new Set(indices).size !== indices.length) return false;
+    const creatures = new Map(actor.battlefield.objects.map(creature => [creature.id, creature]));
+    if (game.currentStepIndex === StepIndex.DeclareAttackers) {
+        const attacks = new Map(CombatManager.attackingCreatures);
+        for (const index of indices) {
+            const option = options[index];
+            if (option?.kind !== ActionKind.Attack) return false;
+            const creature = creatures.get(option.source);
+            if (!creature || attacks.has(creature)) return false;
+            attacks.set(creature, game.players[option.target]);
+        }
+        return CombatManager.canConfirmAttackers(attacks);
+    }
+    if (game.currentStepIndex !== StepIndex.DeclareBlockers) return false;
+
+    const attackers = new Map([...CombatManager.attackingCreatures.keys()].map(attacker => [attacker.id, attacker]));
+    const blocks = new Map(CombatManager.blockingCreatures);
+    const edited = new Set<Permanent>();
+    for (const index of indices) {
+        const option = options[index];
+        if (option?.kind !== ActionKind.Block) return false;
+        const blocker = creatures.get(option.source);
+        const attacker = attackers.get(option.target);
+        if (!blocker || !attacker) return false;
+        const limit = CombatManager.blockLimit(blocker);
+        const assigned = new Set(limit === 1 && !edited.has(blocker) ? undefined : blocks.get(blocker));
+        if (assigned.size >= limit || assigned.has(attacker)) return false;
+        assigned.add(attacker);
+        blocks.set(blocker, assigned);
+        edited.add(blocker);
+    }
+    return CombatManager.canConfirmBlocks(blocks);
+}
+
 function actionDecision(game: Game, chooser: Player) {
     const revision = gameEventManager.revision;
     const actor = game.activePlayer();
@@ -99,9 +135,19 @@ function actionDecision(game: Game, chooser: Player) {
         command(answer: unknown) {
             if (!current()) return;
             if (typeof answer === "number" && Number.isSafeInteger(answer)) return options[answer]?.select;
-            if (!bands || !answer || typeof answer !== "object" || !("bands" in answer)) return;
-            const ids = answer.bands;
-            if (Array.isArray(ids) && ids.every(numbers) && bands.canSubmit(ids)) return () => bands.submit(ids);
+            if (!answer || typeof answer !== "object") return;
+            if ("combat" in answer && actor && game.declarationPlayer === actor && numbers(answer.combat)
+                && canConfirmCombatEdits(game, actor, options, answer.combat)) {
+                const edits = answer.combat.map(index => options[index].select);
+                return () => {
+                    edits.forEach(select => select());
+                    advance();
+                };
+            }
+            if ("bands" in answer && bands && Array.isArray(answer.bands) && answer.bands.every(numbers) && bands.canSubmit(answer.bands)) {
+                const ids = answer.bands;
+                return () => bands.submit(ids);
+            }
         },
     };
 }
@@ -216,5 +262,5 @@ export function playerDecision(game: Game, chooser: Player, choice: ResolutionCh
     return actionDecision(game, chooser);
 }
 
-export type DecisionAnswer = number | readonly number[] | { bands: readonly (readonly number[])[] } | null;
+export type DecisionAnswer = number | readonly number[] | { bands: readonly (readonly number[])[] } | { combat: readonly number[] } | null;
 export type PlayerDecision = ReturnType<typeof playerDecision>["view"] & { id: number };

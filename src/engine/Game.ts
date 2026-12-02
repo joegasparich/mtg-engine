@@ -282,7 +282,7 @@ export default class Game {
                 game.recentPublicActions.splice(0, game.recentPublicActions.length - 32);
         });
         gameEventManager.records.onBatch(records => {
-            if (game.players.length > 2 && !game.isOver && records.some(record => record.type === GameRecordType.PlayerLost))
+            if (game.players.length > 2 && records.some(record => record.type === GameRecordType.PlayerLost))
                 game.removeDepartedPlayers();
         });
         gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldObject, newObject }) => {
@@ -296,7 +296,7 @@ export default class Game {
         const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack];
         const leaving = zones.flatMap(zone => [...zone.objects] as (CardObject | StackAbility)[])
             .filter((object): object is CardObject => object instanceof CardObject && object.owner.lossReason !== undefined);
-        if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card)));
+        if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card)), { afterGameOver: true });
         const exile: GameEvent_ChangeCardZone[] = [];
         for (const object of [...this.stack.objects]) {
             if (object.controller.lossReason === undefined) continue;
@@ -308,7 +308,8 @@ export default class Game {
             for (const permanent of player.battlefield.objects)
                 exile.push(new GameEvent_ChangeCardZone(permanent, this.exile));
         }
-        if (exile.length) gameEventManager.performSimultaneous(exile);
+        if (exile.length) gameEventManager.performSimultaneous(exile, { afterGameOver: true });
+        if (this.isOver) return;
         if (this.pendingTargeter?.player.lossReason !== undefined) this.pendingTargeter = null;
         if (this.combatDamageChoice) {
             // CR 800.4e: Rebuild the uncommitted assignment using the surviving combatants.

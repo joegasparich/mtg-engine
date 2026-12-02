@@ -141,17 +141,17 @@ export class CombatManager {
         return true;
     }
 
-    static canConfirmAttackers() {
-        return CombatManager.validBands(CombatManager.attackingPlayer, CombatManager.bands) && !CombatManager.nextRequiredAttacker();
+    static canConfirmAttackers(attacks: ReadonlyMap<Permanent, Player> = CombatManager.attackingCreatures) {
+        return CombatManager.validBands(CombatManager.attackingPlayer, CombatManager.bands) && !CombatManager.nextRequiredAttacker(attacks);
     }
 
-    static nextRequiredAttacker() {
+    static nextRequiredAttacker(attacks: ReadonlyMap<Permanent, Player> = CombatManager.attackingCreatures) {
         const player = CombatManager.attackingPlayer;
         if (!player) return;
 
         // 508.1c–d: An attack requirement can only compel a legal attack.
         for (const creature of player.battlefield.objects) {
-            if (CombatManager.attackingCreatures.has(creature) || !CombatManager.canAttack(creature))
+            if (attacks.has(creature) || !CombatManager.canAttack(creature))
                 continue;
             const check = new GameEvent_CheckRequiredAttack(creature);
             gameEventManager.checkEvent(check);
@@ -194,27 +194,27 @@ export class CombatManager {
         CombatManager.blockingCreatures.set(blocker, assigned);
     }
 
-    static canConfirmBlocks(): boolean {
+    static canConfirmBlocks(blocks: ReadonlyMap<Permanent, ReadonlySet<Permanent>> = CombatManager.blockingCreatures): boolean {
         const defender = game.declarationPlayer;
         if (!defender)
             return true;
 
         for (const blocker of defender.battlefield.objects) {
             const limit = CombatManager.blockLimit(blocker);
-            const assigned = CombatManager.blockingCreatures.get(blocker);
+            const assigned = blocks.get(blocker);
             const legal = CombatManager.potentialBlockTargetsFor(blocker);
             // 509.1a–b: Each declared block must obey the creature's limit and restrictions.
             if (assigned && (assigned.size > limit || [...assigned].some(attacker => !legal.includes(attacker))))
                 return false;
 
-            if (CombatManager.nextRequiredBlock(blocker, legal, limit))
+            if (CombatManager.nextRequiredBlock(blocker, legal, limit, assigned))
                 return false;
         }
         return true;
     }
 
-    static nextRequiredBlock(blocker: Permanent, legal = CombatManager.potentialBlockTargetsFor(blocker), limit = CombatManager.blockLimit(blocker)) {
-        const assigned = CombatManager.blockingCreatures.get(blocker);
+    static nextRequiredBlock(blocker: Permanent, legal = CombatManager.potentialBlockTargetsFor(blocker), limit = CombatManager.blockLimit(blocker),
+        assigned: ReadonlySet<Permanent> = CombatManager.blockingCreatures.get(blocker)) {
         // CR 509.1c: Maximize satisfied requirements. Prefer existing blocks when tied.
         return legal.map(attacker => {
             const check = new GameEvent_CheckRequiredBlock(blocker, attacker);

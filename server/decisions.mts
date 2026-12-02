@@ -1,13 +1,15 @@
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
 import { AIMode,DecisionModel } from "../src/ai/decisionModel.mjs";
 import { responsesAnswer,responsesBody } from "./responses.mjs";
+import { tableChatAnswer,tableChatBody } from "./tableChat.mjs";
 import { latestGameWriter } from "./latestGame.mjs";
 
 // The playtest server owns the credential. Only a local browser can use this relay.
 export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch, writeLog?: ReturnType<typeof latestGameWriter>): Connect.NextHandleFunction {
     return async (req, res, next) => {
         const route = req.url?.split("?")[0];
-        if (route !== "/api/decisions" && !(route === "/api/game-log" && writeLog)) return next();
+        const tableChat = route === "/api/table-chat";
+        if (!tableChat && route !== "/api/decisions" && !(route === "/api/game-log" && writeLog)) return next();
         const reply = (status: number, data: unknown) => {
             res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
             res.end(JSON.stringify(data));
@@ -44,27 +46,32 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         }
         const key = getKey();
         if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
-        const decisions = request?.api === AIMode.Decisions;
-        const validModel = decisions ? request.model === DecisionModel.Luna
-            : request?.api === AIMode.Responses && Object.values(DecisionModel).includes(request.model);
-        if (!validModel || !Array.isArray(request.input) || request.questions?.length !== 1
-            || request.questions[0]?.type !== "choice")
-            return reply(400, { error: "Expected one fixed-choice game decision." });
-        const planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
+        const decisions = !tableChat && request?.api === AIMode.Decisions;
+        let planning = false;
         let body;
-        if (decisions) {
-            body = { model: request.model, input: request.input, questions: request.questions, prompt_cache_options: request.prompt_cache_options };
+        if (tableChat) {
+            body = tableChatBody(request);
+            if (!body) return reply(400, { error: "Expected a table chat request." });
         } else {
-            if (!Array.isArray(request.questions[0].choices) || !request.questions[0].choices.length)
-                return reply(400, { error: "Expected numbered game choices." });
-            try { body = responsesBody(request, planning); }
-            catch { return reply(400, { error: "Invalid game input for the Responses API." }); }
+            const validModel = decisions ? request.model === DecisionModel.Luna
+                : request?.api === AIMode.Responses && Object.values(DecisionModel).includes(request.model);
+            if (!validModel || !Array.isArray(request.input) || request.questions?.length !== 1 || request.questions[0]?.type !== "choice")
+                return reply(400, { error: "Expected one fixed-choice game decision." });
+            if (decisions) {
+                body = { model: request.model, input: request.input, questions: request.questions, prompt_cache_options: request.prompt_cache_options };
+            } else {
+                if (!Array.isArray(request.questions[0].choices) || !request.questions[0].choices.length)
+                    return reply(400, { error: "Expected numbered game choices." });
+                planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
+                try { body = responsesBody(request, planning); }
+                catch { return reply(400, { error: "Invalid game input for the Responses API." }); }
+            }
         }
         try {
             const response = await send(`https://api.openai.com/v1/${decisions ? "decisions" : "responses"}`, {
                 method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
                 body: JSON.stringify(body),
-                signal: AbortSignal.timeout(decisions ? 45_000 : 180_000),
+                signal: AbortSignal.timeout(tableChat ? 25_000 : decisions ? 45_000 : 180_000),
             });
             if (!response.ok) {
                 const reason = response.status === 401 || response.status === 403 ? "Check the API key and model access."
@@ -72,6 +79,7 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
                 return reply(response.status, { error: `OpenAI returned HTTP ${response.status}. ${reason}` });
             }
             const result = await response.json();
+            if (tableChat) return reply(200, { ...tableChatAnswer(result, request.action), usage: result.usage });
             if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
             const answer = responsesAnswer(result, request.questions[0], planning);
             return reply(200, { answers: answer ? [answer] : [], usage: result.usage });

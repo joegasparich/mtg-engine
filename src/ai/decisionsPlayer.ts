@@ -8,6 +8,9 @@ import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "
 import type { DecisionUsage } from "./decisionUsage";
 import { automaticTurnAction,combatShortcutAction,isSkippingCombat,type TurnPlan,TurnShortcut } from "./turnShortcut";
 import type { PlaytestLog } from "./playtestLog";
+import type { BotPersonality } from "./botPersonalities";
+import type { TableChat } from "./tableChat";
+import { TableChatAction,TableChatMessageKind } from "./tableChatProtocol.mjs";
 
 type Prepared = ReturnType<typeof prepareOpenAIDecision>;
 type Send = (request: Prepared["request"]) => Promise<Parameters<Prepared["submitResponse"]>[0] & { usage?: DecisionUsage }>;
@@ -40,6 +43,7 @@ export class DecisionsPlayer {
     private failed = false;
     private turnPlan?: TurnPlan;
     private escalation?: { id: number; selection: AIMode };
+    private postedAtDecision?: number;
     private scratchpad = "";
 
     private readonly history: DecisionExplanation[] = [];
@@ -53,6 +57,9 @@ export class DecisionsPlayer {
             recordUsage?: (usage: DecisionUsage | undefined, model: DecisionModel) => void;
             onExplanation?: (entry: DecisionExplanation) => void;
             onScratchpadChange?: (notes: string) => void;
+            deckGuidance?: string;
+            personality?: BotPersonality;
+            tableChat?: TableChat;
         } = {}) {}
 
     retry() {
@@ -67,12 +74,9 @@ export class DecisionsPlayer {
             const request = this.game.pendingTargeter;
             const candidates = targetCandidates(request);
             return preview(request.source, answer.map(index => candidates[index]));
-        } else if (decision.kind === DecisionKind.Actions && typeof answer === "number") {
+        } else if (decision.kind === DecisionKind.Actions && typeof answer === "number" && !this.game.declarationPlayer) {
             const action = decision.options[answer];
-            if (preview && action.kind === ActionKind.Attack) {
-                const attacker = this.game.players.flatMap(player => player.battlefield.objects).find(card => card.id === action.source);
-                return preview(attacker, [this.game.players[action.target]]);
-            } else if (![ActionKind.Pass, ActionKind.Advance, ActionKind.Confirm].includes(action.kind)) {
+            if (![ActionKind.Pass, ActionKind.Advance, ActionKind.Confirm].includes(action.kind)) {
                 return new Promise<void>(resolve => setTimeout(resolve, 500));
             }
         }
@@ -93,6 +97,7 @@ export class DecisionsPlayer {
             const escalated = this.escalation?.id === decision.id && this.escalation.selection === selection;
             const api = apiForDecision(this.game, decision, selection, combatDeclaration, escalated);
             const model = api === AIMode.Decisions ? DecisionModel.Luna : this.options.getResponsesModel?.() ?? DecisionModel.Sol;
+            const { tableChat, personality, deckGuidance } = this.options;
             // A shortcut chosen before switching modes cannot skip the opponent's windows in Responses.
             if (usesScratchpad && this.turnPlan?.shortcut === TurnShortcut.EndTurnAndSkip)
                 this.turnPlan = { ...this.turnPlan, shortcut: TurnShortcut.EndTurn };
@@ -108,6 +113,8 @@ export class DecisionsPlayer {
                 api, model, mode: selection, history: this.history, scratchpad: usesScratchpad ? this.scratchpad : undefined,
                 candidates: automatic === undefined ? undefined : [{ label: plan.shortcut, answer: automatic }],
                 skipCombat, onShortcut: next => { this.turnPlan = next; },
+                deckGuidance, personality,
+                chat: tableChat && { deals: tableChat.recentDeals(), canPost: this.postedAtDecision !== decision.id },
             });
             this.options.log?.record({ type: "decision", id: decision.id, seat: this.seat, request: prepared.request,
                 forced: prepared.request ? undefined : { decision, observation: this.game.observe(this.seat), answer: prepared.onlyAnswer } });
@@ -126,7 +133,21 @@ export class DecisionsPlayer {
                 this.options.recordUsage?.(usage, model);
                 apiAnswers = response?.answers;
                 const selected = prepared.choiceForResponse(response);
-                if (typeof selected === "string") {
+                if (selected === TableChatAction.Post || selected === TableChatAction.PostAndWait) {
+                    this.postedAtDecision = decision.id;
+                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model,
+                        apiAnswers, usage, tableChat: selected, accepted: false });
+                    this.status("Writing to table chat…", false);
+                    const isCurrent = () => this.game.currentDecision(this.seat)?.id === decision.id;
+                    const message = await tableChat.post(this.seat, selected, isCurrent);
+                    if (message?.kind === TableChatMessageKind.Deal && selected === TableChatAction.PostAndWait && isCurrent()) {
+                        this.status("Waiting for table chat…", false);
+                        await new Promise<void>(resolve => setTimeout(resolve, 1_000));
+                    }
+                    this.status("", false);
+                    return;
+                }
+                if (selected === AIMode.Responses) {
                     const current = this.game.currentDecision(this.seat)?.id === decision.id;
                     if (current) this.escalation = { id: decision.id, selection };
                     this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model,

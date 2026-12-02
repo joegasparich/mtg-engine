@@ -35,16 +35,19 @@ export function responsesBody(request: Request, planning: boolean) {
 
 type OutputItem = { type: string; role?: string; phase?: string; content?: { type: string; text?: string }[] };
 
-export function responsesAnswer(result: { status?: string; output?: OutputItem[] }, question: Question, planning: boolean) {
+export function responsesJSON(result: { status?: string; output?: OutputItem[] }) {
     if (result.status !== "completed" || !Array.isArray(result.output)) return;
     const parts = result.output.filter(item => item.type === "message" && item.role === "assistant" && item.phase !== "commentary")
         .flatMap(item => item.content ?? []);
     if (parts.length !== 1 || parts[0].type !== "output_text") return;
-    try {
-        const answer = JSON.parse(parts[0].text);
-        if (!Number.isInteger(answer?.option) || typeof answer.reason !== "string" || !answer.reason.trim()) return;
-        if (planning && answer.scratchpad !== null && typeof answer.scratchpad !== "string") return;
-        const choice = question.choices[answer.option - 1];
-        if (choice) return { type: "choice", name: question.name, choice: choice.value, reason: answer.reason.trim(), scratchpad: planning ? answer.scratchpad : undefined };
-    } catch { /* An incomplete or malformed answer cannot select a move. */ }
+    try { return JSON.parse(parts[0].text); }
+    catch { /* Ignore incomplete or malformed output. */ }
+}
+
+export function responsesAnswer(result: Parameters<typeof responsesJSON>[0], question: Question, planning: boolean) {
+    const answer = responsesJSON(result);
+    if (!Number.isInteger(answer?.option) || typeof answer.reason !== "string" || !answer.reason.trim()) return;
+    if (planning && answer.scratchpad !== null && typeof answer.scratchpad !== "string") return;
+    const choice = question.choices[answer.option - 1];
+    if (choice) return { type: "choice", name: question.name, choice: choice.value, reason: answer.reason.trim(), scratchpad: planning ? answer.scratchpad : undefined };
 }

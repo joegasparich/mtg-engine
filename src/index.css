@@ -227,11 +227,11 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     pointer-events: none;
 }
 
-.player-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.player-status { display: grid; justify-items: start; gap: 4px; }
 .player-status .taking-damage { color: #ffbd86; text-shadow: 0 0 6px #fa7947; }
-.life-totals > div:empty { display: none; }
+.life-totals > div:empty, .player-status > div:empty { display: none; }
 .life-totals button { pointer-events: auto; }
-.life-totals summary { pointer-events: auto; cursor: pointer; }
+.life-totals summary, .player-status summary { pointer-events: auto; cursor: pointer; }
 .ai-explanations, .ai-scratchpad {
     width: min(290px, 62vw);
     max-height: 32vh;
@@ -245,6 +245,42 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
 .ai-explanations li + li { margin-top: 8px; }
 .ai-scratchpad { white-space: pre-wrap; }
 .life-totals details > div { white-space: pre-line; }
+
+.table-chat-sidebar {
+    position: fixed;
+    top: 50%;
+    left: clamp(8px, 1.5vw, 16px);
+    translate: 0 -50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+}
+.table-chat {
+    width: min(360px, 48vw);
+    padding: 8px 10px;
+    box-sizing: border-box;
+    border: 1px solid #54726d;
+    border-radius: 8px;
+    background: #081b24f0;
+    color: #e6eee9;
+    font-size: 12px;
+    pointer-events: auto;
+}
+.table-chat summary { cursor: pointer; font-weight: 600; color: #e3c58a; }
+.table-chat:not([open]) { width: auto; }
+.table-chat-feed {
+    max-height: min(23dvh, 220px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    border-top: 1px solid #54726d;
+}
+.table-chat-feed p { margin: 0; line-height: 1.4; }
+.table-chat-message, .table-chat-empty { padding: 6px 0 2px; }
+.table-chat-message strong { color: #a5ded5; }
+.table-chat-empty { color: #b7cfcc; }
+
 .player-piles {
     position: fixed;
     left: clamp(6px, 1.2vw, 20px);
@@ -350,6 +386,14 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 }
 
 .special-action-controls button { font-size: 12px; }
+.table-chat-sidebar .board-side-controls { display: grid; justify-items: start; gap: 8px; }
+.table-chat-sidebar :is(.pile-exile, .special-action-controls) {
+    position: static;
+    translate: none;
+    pointer-events: auto;
+}
+.table-chat-sidebar .special-action-controls { max-width: min(250px, 42vw); }
+.table-chat-sidebar .special-action-controls:empty { display: none; }
 
 .combat-damage-form label,
 .numeric-choice-form label {
@@ -439,6 +483,14 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
     font-size: clamp(10px, 1vw, 13px);
     text-shadow: 0 1px 3px black;
 }
+.four-player .player-status :is(.ai-explanations, .ai-scratchpad) {
+    box-sizing: border-box;
+    width: min(290px, 23vw);
+    max-height: min(24dvh, 190px);
+    padding: 6px;
+    border-radius: 4px;
+    background: #081b24f0;
+}
 .four-player .turn-controls { left: 25%; }
 .four-player .life-totals { max-height: 26vh; overflow-y: auto; pointer-events: auto; }
 .resolving-choice .new-match { visibility: visible; }
@@ -464,5 +516,7 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 }
 .match-setup h1 { margin: 0 0 1.5rem; font-size: 1.6rem; }
 .match-setup label { display: grid; gap: .35rem; margin: .9rem 0; color: #c1dfd9; }
+.match-setup .match-setup-toggle { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.match-setup-toggle input { margin: 0; accent-color: #83e6de; }
 .match-setup select { padding: .55rem; color: #ecf5f1; background: #13252d; border: 1px solid #54726d; border-radius: 6px; font: inherit; }
 .match-setup button { width: 100%; margin-top: .7rem; font: inherit; font-weight: 600; }
