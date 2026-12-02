@@ -4,13 +4,13 @@ import { AbilityPart_PermanentEffect } from "./AbilityPart_PermanentEffect";
 
 @RegisterAbilityPart
 export class AbilityPart_SetBasePowerToughness extends AbilityPart_PermanentEffect {
-    power: number;
-    toughness: number;
+    power?: number;
+    toughness?: number;
 
     protected layerChanges() {
         return [change(Layer.SetPT, () => [this.power, this.toughness] as const, (state, power, toughness) => {
-            state.power = power;
-            state.toughness = toughness;
+            if (power !== undefined) state.power = power;
+            if (toughness !== undefined) state.toughness = toughness;
         })];
     }
 }

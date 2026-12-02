@@ -594,3 +594,14 @@ test("face-down characteristics are copiable and later modifiers survive turning
     expect(original.power).toBe(5);
     stop();
 });
+
+test("a base-stat effect changes only the specified stat and preserves independent setters", () => {
+    const creature = addTestCard(bears, player, player.battlefield);
+    for (const stats of [{ toughness: 5 }, { power: 0 }]) {
+        const ability = makeAbility({ parts: {
+            AbilityPart_SetBasePowerToughness: { permanentsFrom: "THIS", ...stats },
+        } }, creature);
+        ability.fireSignal("default");
+    }
+    expect(creature.characteristics).toMatchObject({ basePower: 0, baseToughness: 5 });
+});

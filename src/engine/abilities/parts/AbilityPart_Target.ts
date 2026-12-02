@@ -45,6 +45,7 @@ function usesCastingX(predicate?: CardPredicate): boolean {
 @RegisterAbilityPart
 export class AbilityPart_Target extends AbilityPart {
     controlledByDefendingPlayer?: boolean;
+    excludeSource = false;
     saveAs: string;
     validTargets: TargetTypeKeys[] = [];
     zone?: TargetZone;
@@ -172,6 +173,7 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     canTarget(target: ActionTarget): boolean {
+        if (this.excludeSource && target === this.ability.source) return false;
         // CR 802.2a: The choice of target identifies the defending player.
         if (this.controlledByDefendingPlayer && (!(target instanceof CardObject)
             || !CombatManager.defendingPlayers.includes(target.controller))) return false;

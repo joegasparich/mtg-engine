@@ -21,6 +21,7 @@ const reminders: Record<Keyword, string> = {
 // CR 702.5, 702.14, 702.16 and 701.19. These appear directly in ability text.
 const textReminders = new Map<string, string>([
     ["Enchant", "Choose a target matching this description as you cast the Aura. It enters attached to that target."],
+    ["Desertwalk", "This creature can’t be blocked if the defending player controls a Desert."],
     ["Regenerate", "The next time the permanent would be destroyed this turn, tap it, remove it from combat, and remove all damage marked on it instead."],
 ]);
 for (const type of Object.values(BasicLandType))

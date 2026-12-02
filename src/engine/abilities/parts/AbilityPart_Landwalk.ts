@@ -3,14 +3,14 @@ import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/Effe
 import { GameEvent_DeclareBlocker } from "@engine/events/GameEvent_CardInteractionChecks";
 import { game } from "@engine/Game";
 import type { CardObject } from "@engine/GameObject";
-import { type BasicLandType,CardType } from "~/defs";
+import { type BasicLandType,CardType,type NonbasicLandType } from "~/defs";
 import { AbilityPart_ContinuousEffect } from "./AbilityPart_ContinuousEffect";
 
 @RegisterAbilityPart
 export class AbilityPart_Landwalk extends AbilityPart_ContinuousEffect {
-    landType: BasicLandType;
+    landType: BasicLandType | NonbasicLandType;
 
-    static hasLandwalk(object: CardObject, type: BasicLandType): boolean {
+    static hasLandwalk(object: CardObject, type: BasicLandType | NonbasicLandType): boolean {
         return object.abilities.some(ability => ability.parts.some(part =>
             part instanceof AbilityPart_Landwalk && part.landType === type));
     }

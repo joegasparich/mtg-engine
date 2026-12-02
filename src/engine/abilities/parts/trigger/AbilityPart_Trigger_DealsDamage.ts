@@ -8,8 +8,9 @@ import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 @RegisterAbilityPart
 export class AbilityPart_Trigger_DealsDamage extends AbilityPart_Trigger {
     sourcesFrom: GrammarKey;
-    recipientsFrom: GrammarKey;
-    storeRecipientAs: GrammarKey;
+    recipientsFrom?: GrammarKey;
+    storeRecipientAs?: GrammarKey;
+    storeAmountAs?: GrammarKey;
     private stopListening?: () => void;
 
     setup(ability: Ability) {
@@ -19,13 +20,18 @@ export class AbilityPart_Trigger_DealsDamage extends AbilityPart_Trigger {
 
         this.stopListening ??= gameEventManager.records.onBatch(events => {
             const sources = ability.slate[this.sourcesFrom];
-            const recipients = ability.slate[this.recipientsFrom];
+            const recipients = this.recipientsFrom && ability.slate[this.recipientsFrom];
             const hits = events.filter((event): event is DamageDealt => event.type === GameRecordType.DamageDealt
-                && sources?.includes(event.source) && recipients?.includes(event.recipient));
-            // CR 603.2c: Simultaneous damage triggers once for each matching source/recipient pair.
+                && sources?.includes(event.source) && (!this.recipientsFrom || recipients?.includes(event.recipient)));
+            // CR 603.2c, 700.1: The trigger's wording determines whether damage to separate recipients counts separately.
             for (const group of Map.groupBy(hits, hit => hit.source).values()) {
-                for (const recipient of new Set(group.map(hit => hit.recipient)))
-                    this.onTrigger({ [this.storeRecipientAs]: [recipient] });
+                const occurrences = this.storeRecipientAs ? Map.groupBy(group, hit => hit.recipient).values() : [group];
+                for (const occurrence of occurrences) {
+                    const inputs: Ability["slate"] = {};
+                    if (this.storeRecipientAs) inputs[this.storeRecipientAs] = [occurrence[0].recipient];
+                    if (this.storeAmountAs) inputs[this.storeAmountAs] = [occurrence.reduce((sum, hit) => sum + hit.amount, 0)];
+                    this.onTrigger(inputs);
+                }
             }
         });
     }

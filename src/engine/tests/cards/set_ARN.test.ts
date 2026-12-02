@@ -1,0 +1,460 @@
+import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwalk";
+import { PlayerActions } from "@engine/actions";
+import type { ActionTarget } from "@engine/actions/PlayerActionManager";
+import { CombatManager } from "@engine/CombatManager";
+import { CounterKind } from "@engine/Counters";
+import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
+import Game,{ game } from "@engine/Game";
+import type { Permanent } from "@engine/GameObject";
+import { ManaColour } from "@engine/mana";
+import type Player from "@engine/Player";
+import { StepIndex } from "@engine/Step";
+import { addTestCard,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
+import { BasicLandType,Keyword } from "~/defs";
+import { cardData } from "~/index";
+
+let player: Player;
+let opponent: Player;
+const definition = (name: string) => cardData.find(card => card.name === name);
+const permanent = (name: string, owner = player) => addTestCard(definition(name), owner, owner.battlefield);
+const event = gameEventManager.addEvent.bind(gameEventManager);
+const cleanup = () => event(new GameEvent_Cleanup(player));
+const destroy = (card: Permanent) => event(new GameEvent_DestroyPermanent(card));
+
+beforeEach(() => {
+    Game.init();
+    player = game.addPlayer([]);
+    opponent = game.addPlayer([]);
+    game.infiniteMana = true;
+});
+
+function activate(source: Permanent, targets: ActionTarget[] = [], index = 0) {
+    const ability = source.abilities.filter(ability => ability.activatable)[index];
+    event(new GameEvent_ActivateAbility(source.controller, source, ability, targets));
+    expect(game.stack.objects.at(-1)).toMatchObject({ source });
+    passPriorityRound();
+}
+
+function cast(name: string, ...targets: ActionTarget[]) {
+    const card = addTestCard(definition(name), player, player.hand);
+    event(new GameEvent_CastSpell(player, card, targets));
+    expect(game.stack.objects.at(-1)).toMatchObject({ name });
+    passPriorityRound();
+}
+
+function attack(attackers: Permanent[], band: Permanent[] = []) {
+    event(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    for (const attacker of attackers)
+        new PlayerActions.DeclareAttacker(attacker).perform(player, [opponent]);
+    if (band.length) expect(CombatManager.setAttackingBands(player, [band])).toBe(true);
+    event(new GameEvent_Advance(player));
+}
+
+function block(blocker: Permanent, attacker: Permanent) {
+    passPriorityRound();
+    new PlayerActions.DeclareBlocker(blocker).perform(opponent, [attacker]);
+    event(new GameEvent_Advance(opponent));
+    expect(CombatManager.isBlocking(blocker)).toBe(true);
+}
+
+test("Army of Allah, Piety and Sandstorm affect only the creatures in the specified combat role", () => {
+    const attacker = permanent("Grizzly Bears");
+    const blocker = permanent("Grizzly Bears", opponent);
+    const bystander = permanent("Grizzly Bears");
+    startMainPhase();
+    attack([attacker]);
+    block(blocker, attacker);
+    cast("Army of Allah");
+    cast("Piety");
+    cast("Sandstorm");
+    expect(attacker).toMatchObject({ power: 4, toughness: 2, damageTaken: 1 });
+    expect(blocker).toMatchObject({ power: 2, toughness: 5, damageTaken: 0 });
+    expect(bystander).toMatchObject({ power: 2, toughness: 2, damageTaken: 0 });
+    cleanup();
+    expect(attacker.power).toBe(2);
+    expect(blocker.toughness).toBe(2);
+});
+
+test("Camel protects its attacking band from Deserts, while Desert Nomads always prevents Desert damage", () => {
+    const camel = permanent("Camel");
+    const bears = permanent("Grizzly Bears");
+    const nomads = permanent("Desert Nomads");
+    const desert = permanent("Desert", opponent);
+    const defender = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    attack([camel, bears, nomads], [camel, bears]);
+    expect(CombatManager.canBlockAttacker(defender, nomads)).toBe(false);
+    for (const creature of [camel, bears, nomads]) {
+        event(new GameEvent_DealDamage(desert, creature, 1));
+        expect(creature.damageTaken).toBe(0);
+    }
+    event(new GameEvent_DealDamage(defender, bears, 1));
+    expect(bears.damageTaken).toBe(1);
+    moveTestCard(desert, opponent.graveyard);
+    expect(CombatManager.canBlockAttacker(defender, nomads)).toBe(true);
+});
+
+test("Abu Ja'far remembers only its combat opponents when it dies and prevents their regeneration", () => {
+    const abu = permanent("Abu Ja'far");
+    const troll = permanent("Uthden Troll", opponent);
+    const bystander = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    attack([abu]);
+    block(troll, abu);
+    troll.abilities[0].fireSignal("default");
+    destroy(abu);
+    passPriorityRound();
+    expect(opponent.battlefield.objects).toEqual([bystander]);
+});
+
+test("King Suleiman can destroy either creature type and Desert Twister can destroy a land", () => {
+    const king = permanent("King Suleiman");
+    startMainPhase();
+    const land = permanent("Forest", opponent);
+    const djinn = permanent("Juzám Djinn", opponent);
+    const efreet = permanent("Serendib Efreet", opponent);
+    expect(king.abilities[0].targeter.canTarget(land)).toBe(false);
+    expect(king.abilities[0].targeter.canTarget(djinn)).toBe(true);
+    activate(king, [efreet]);
+    expect(opponent.battlefield.objects).not.toContain(efreet);
+    cast("Desert Twister", land);
+    expect(opponent.graveyard.objects.map(card => card.name)).toContain("Forest");
+});
+
+test("Repentant Blacksmith prevents damage from a red source", () => {
+    const smith = permanent("Repentant Blacksmith");
+    event(new GameEvent_DealDamage(permanent("Bird Maiden", opponent), smith, 2));
+    expect(smith.damageTaken).toBe(0);
+    event(new GameEvent_DealDamage(permanent("Flying Men", opponent), smith, 1));
+    expect(smith.damageTaken).toBe(1);
+});
+
+test.each(["Dandân", "Island Fish Jasconius"])("%s needs an Island on both sides to attack and sacrifices itself on losing its last Island", name => {
+    const island = permanent("Island");
+    const fish = permanent(name);
+    startMainPhase();
+    if (game.stack.objects.length) {
+        passPriorityRound();
+        game.pendingManaPaymentChoice?.submit(player, ManaPaymentDecision.Decline);
+    }
+    event(new GameEvent_GoToStep(StepIndex.DeclareAttackers));
+    expect(CombatManager.canAttack(fish, opponent)).toBe(false);
+    permanent("Island", opponent);
+    expect(CombatManager.canAttack(fish, opponent)).toBe(true);
+    event(new GameEvent_Advance(player));
+    moveTestCard(island, player.graveyard);
+    passPriorityRound();
+    expect(player.graveyard.objects.map(card => card.name)).toContain(name);
+});
+
+test.each(["Brass Man", "Island Fish Jasconius"])("%s skips its untap and untaps on a paid upkeep trigger", name => {
+    startMainPhase();
+    permanent("Island");
+    const source = permanent(name);
+    event(new GameEvent_TapCard(source));
+    const index = game.currentStepIndex;
+    game.currentStepIndex = StepIndex.Untap;
+    event(new GameEvent_UntapCard(source));
+    expect(source.tapped).toBe(true);
+    game.currentStepIndex = index;
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    game.pendingManaPaymentChoice.submit(player, ManaPaymentDecision.Pay);
+    expect(source.tapped).toBe(false);
+});
+
+test("Fishliver Oil grants islandwalk only while attached", () => {
+    startMainPhase();
+    const bear = permanent("Grizzly Bears");
+    cast("Fishliver Oil", bear);
+    expect(AbilityPart_Landwalk.hasLandwalk(bear, BasicLandType.Island)).toBe(true);
+    destroy(player.battlefield.objects.find(p => p.name === "Fishliver Oil"));
+    expect(AbilityPart_Landwalk.hasLandwalk(bear, BasicLandType.Island)).toBe(false);
+});
+
+test("Giant Tortoise and Kird Ape recalculate their bonuses once per condition", () => {
+    const turtle = permanent("Giant Tortoise");
+    const ape = permanent("Kird Ape");
+    permanent("Forest", opponent);
+    expect(ape.power).toBe(1);
+    const forest = permanent("Forest");
+    const taiga = permanent("Taiga");
+    expect(ape).toMatchObject({ power: 2, toughness: 3 });
+    moveTestCard(forest, player.graveyard);
+    expect(ape.power).toBe(2);
+    moveTestCard(taiga, player.graveyard);
+    expect(ape).toMatchObject({ power: 1, toughness: 1 });
+    expect(turtle.toughness).toBe(4);
+    event(new GameEvent_TapCard(turtle));
+    expect(turtle.toughness).toBe(1);
+});
+
+test.each(["Serendib Efreet", "Juzám Djinn"])("%s deals damage only on its controller's upkeep", name => {
+    startMainPhase();
+    permanent(name);
+    event(new GameEvent_StepStart(opponent, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(0);
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    expect(player.life).toBe(19);
+});
+
+test.each(["Island", "Forest"])("Serendib Djinn sacrifices a %s and checks its land type", land => {
+    startMainPhase();
+    const sourceLand = permanent(land);
+    const djinn = permanent("Serendib Djinn");
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    expect(player.battlefield.objects).not.toContain(sourceLand);
+    expect(player.life).toBe(land === "Island" ? 17 : 20);
+    passPriorityRound();
+    expect(player.battlefield.objects).not.toContain(djinn);
+});
+
+test("El-Hajjâj gains life once for a simultaneous damage event", () => {
+    startMainPhase();
+    const wizard = permanent("El-Hajjâj");
+    const target = permanent("Giant Tortoise", opponent);
+    gameEventManager.performSimultaneous([new GameEvent_DealDamage(wizard, target, 2), new GameEvent_DealDamage(wizard, opponent, 1)]);
+    game.checkState();
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    expect(player.life).toBe(23);
+});
+
+test("Hasran Ogress triggers once when attacking with another creature", () => {
+    const ogress = permanent("Hasran Ogress");
+    const bear = permanent("Grizzly Bears");
+    startMainPhase();
+    attack([bear, ogress]);
+    expect(game.stack.objects).toHaveLength(1);
+    passPriorityRound();
+    game.pendingManaPaymentChoice.submit(player, ManaPaymentDecision.Decline);
+    expect(player.life).toBe(17);
+});
+
+test.each([ManaPaymentDecision.Pay, ManaPaymentDecision.Decline])("Junún Efreet upkeep payment %s", decision => {
+    startMainPhase();
+    const efreet = permanent("Junún Efreet");
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    game.pendingManaPaymentChoice.submit(player, decision);
+    expect(player.battlefield.objects.includes(efreet)).toBe(decision === ManaPaymentDecision.Pay);
+});
+
+test("Khabál Ghoul counts creatures that died before it entered", () => {
+    startMainPhase();
+    destroy(permanent("Grizzly Bears", opponent));
+    destroy(permanent("Forest"));
+    const ghoul = permanent("Khabál Ghoul");
+    event(new GameEvent_StepStart(opponent, StepIndex.End));
+    passPriorityRound();
+    expect(ghoul.counters.get(CounterKind.PlusOnePlusOne)).toBe(1);
+    expect(ghoul).toMatchObject({ power: 2, toughness: 2 });
+});
+
+test("Sorceress Queen sets another creature's base stats beneath Wyluli Wolf's bonus", () => {
+    const queen = permanent("Sorceress Queen");
+    const wolf = permanent("Wyluli Wolf");
+    const bear = permanent("Grizzly Bears");
+    startMainPhase();
+    expect(queen.abilities[0].targeter.canTarget(queen)).toBe(false);
+    activate(wolf, [bear]);
+    activate(queen, [bear]);
+    expect(bear).toMatchObject({ power: 1, toughness: 3 });
+    cleanup();
+    expect(bear).toMatchObject({ power: 2, toughness: 2 });
+});
+
+test("Ali Baba taps a Wall and Jandor's Saddlebags untaps it", () => {
+    const ali = permanent("Ali Baba");
+    const bags = permanent("Jandor's Saddlebags");
+    const wall = permanent("Wall of Stone", opponent);
+    startMainPhase();
+    expect(ali.abilities[0].targeter.canTarget(ali)).toBe(false);
+    activate(ali, [wall]);
+    expect(wall.tapped).toBe(true);
+    activate(bags, [wall]);
+    expect(wall.tapped).toBe(false);
+});
+
+test("Elephant Graveyard regenerates an Elephant and Hurr Jackal prohibits the next shield", () => {
+    const land = permanent("Elephant Graveyard");
+    const elephant = permanent("War Elephant");
+    const jackal = permanent("Hurr Jackal");
+    startMainPhase();
+    expect(land.abilities[1].targeter.canTarget(jackal)).toBe(false);
+    activate(land, [elephant], 1);
+    destroy(elephant);
+    expect(player.battlefield.objects).toContain(elephant);
+    event(new GameEvent_UntapCard(land));
+    activate(land, [elephant], 1);
+    activate(jackal, [elephant]);
+    destroy(elephant);
+    expect(player.battlefield.objects).not.toContain(elephant);
+});
+
+test.each(["R", "G"] as const)("Rukh Egg creates one flying Bird of colour %s for the trigger controller at the next end step", colour => {
+    startMainPhase();
+    const egg = permanent("Rukh Egg", opponent);
+    egg.controller = player;
+    if (colour !== "R") {
+        cast("Sleight of Mind", egg);
+        game.pendingColourChoice.submit(player, "R");
+        game.pendingColourChoice.submit(player, colour);
+    }
+    destroy(egg);
+    passPriorityRound();
+    expect(player.battlefield.objects).toHaveLength(0);
+    event(new GameEvent_StepStart(opponent, StepIndex.End));
+    passPriorityRound();
+    const [bird] = player.battlefield.objects;
+    expect(bird).toMatchObject({ name: "Bird", subtypes: ["Bird"], power: 4, toughness: 4 });
+    expect([...bird.colours]).toEqual([colour]);
+    expect(bird.hasKeyword(Keyword.Flying)).toBe(true);
+    event(new GameEvent_StepStart(player, StepIndex.End));
+    expect(game.stack.objects).toHaveLength(0);
+});
+
+test("Singing Tree targets an attacker and Island of Wak-Wak targets a flyer without changing toughness", () => {
+    const tree = permanent("Singing Tree");
+    const island = permanent("Island of Wak-Wak");
+    const flyer = permanent("Air Elemental");
+    startMainPhase();
+    expect(tree.abilities[0].targeter.canTarget(flyer)).toBe(false);
+    expect(island.abilities[0].targeter.canTarget(tree)).toBe(false);
+    attack([flyer]);
+    activate(tree, [flyer]);
+    expect(flyer).toMatchObject({ power: 0, toughness: 4 });
+    cleanup();
+    expect(flyer.power).toBe(4);
+    activate(island, [flyer]);
+    expect(flyer).toMatchObject({ power: 0, toughness: 4 });
+});
+
+test("Ebony Horse untaps an attacker and prevents combat damage in both directions", () => {
+    const horse = permanent("Ebony Horse");
+    const attacker = permanent("Grizzly Bears");
+    const blocker = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    attack([attacker]);
+    block(blocker, attacker);
+    activate(horse, [attacker]);
+    expect(attacker.tapped).toBe(false);
+    event(new GameEvent_DealDamage(attacker, blocker, 2, DamageKind.Combat));
+    event(new GameEvent_DealDamage(blocker, attacker, 2, DamageKind.Combat));
+    expect([attacker.damageTaken, blocker.damageTaken]).toEqual([0, 0]);
+    event(new GameEvent_DealDamage(blocker, attacker, 1));
+    expect(attacker.damageTaken).toBe(1);
+});
+
+test("Flying Carpet grants flying until cleanup and Aladdin's Ring can hit a player", () => {
+    const carpet = permanent("Flying Carpet");
+    const ring = permanent("Aladdin's Ring");
+    const bear = permanent("Grizzly Bears");
+    startMainPhase();
+    activate(carpet, [bear]);
+    expect(bear.hasKeyword(Keyword.Flying)).toBe(true);
+    cleanup();
+    expect(bear.hasKeyword(Keyword.Flying)).toBe(false);
+    activate(ring, [opponent]);
+    expect(opponent.life).toBe(16);
+});
+
+test.each([false, true])("Sandals of Abdallah remembers its target only this turn (cleanup first = %s)", endTurn => {
+    const sandals = permanent("Sandals of Abdallah");
+    const bear = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    activate(sandals, [bear]);
+    expect(AbilityPart_Landwalk.hasLandwalk(bear, BasicLandType.Island)).toBe(true);
+    if (endTurn) cleanup();
+    destroy(bear);
+    if (!endTurn) passPriorityRound();
+    expect(player.battlefield.objects.includes(sandals)).toBe(endTurn);
+});
+
+test.each([0, 2])("Bazaar of Baghdad draws before choosing the discards with %i cards initially in hand", handSize => {
+    const bazaar = permanent("Bazaar of Baghdad");
+    startMainPhase();
+    stockLibrary(player, 3);
+    for (let i = 0; i < handSize; i++) addTestCard(definition("Island"), player, player.hand);
+    activate(bazaar);
+    if (handSize) {
+        expect(game.pendingResolutionChoice.options).toHaveLength(4);
+        for (let i = 0; i < 3; i++) {
+            const choice = game.pendingResolutionChoice;
+            choice.submit(player, [choice.options[0]]);
+        }
+    }
+    if (game.pendingResolutionChoice?.sourceName === "Graveyard order") keepGraveyardOrder(player);
+    expect(player.graveyard.objects).toHaveLength(Math.min(3, handSize + 2));
+    expect(player.hand.objects).toHaveLength(Math.max(0, handSize - 1));
+    expect(player.library.objects).toHaveLength(1);
+});
+
+test("City of Brass takes its damage trigger from tapping, including a tap without mana", () => {
+    const city = permanent("City of Brass");
+    startMainPhase();
+    event(new GameEvent_ActivateAbility(player, city, city.abilities[1]));
+    game.pendingColourChoice.submit(player, "U");
+    expect(player.manaPool[ManaColour.U]).toBe(1);
+    passPriorityRound();
+    event(new GameEvent_UntapCard(city));
+    event(new GameEvent_TapCard(city));
+    passPriorityRound();
+    expect(player.life).toBe(18);
+});
+
+test("Desert can deal damage only at end of combat and Oasis prevents exactly one point", () => {
+    const desert = permanent("Desert");
+    const oasis = permanent("Oasis");
+    const bear = permanent("Grizzly Bears");
+    startMainPhase();
+    attack([bear]);
+    expect(desert.abilities[1].canActivate()).toBe(false);
+    event(new GameEvent_GoToStep(StepIndex.EndOfCombat));
+    activate(oasis, [bear]);
+    activate(desert, [bear], 1);
+    expect(bear.damageTaken).toBe(0);
+    event(new GameEvent_DealDamage(desert, bear, 1));
+    expect(bear.damageTaken).toBe(1);
+});
+
+test("Library of Alexandria checks for seven cards on activation", () => {
+    const library = permanent("Library of Alexandria");
+    startMainPhase();
+    stockLibrary(player);
+    for (let i = 0; i < 6; i++) addTestCard(definition("Island"), player, player.hand);
+    expect(library.abilities[1].canActivate()).toBe(false);
+    addTestCard(definition("Forest"), player, player.hand);
+    activate(library, [], 1);
+    expect(player.hand.objects).toHaveLength(8);
+    event(new GameEvent_UntapCard(library));
+    expect(library.abilities[1].canActivate()).toBe(false);
+});
+
+test("Drop of Honey chooses among destructible creatures tied for least power, then sacrifices itself when the battlefield is empty", () => {
+    startMainPhase();
+    const first = permanent("Flying Men");
+    const second = permanent("Bird Maiden", opponent);
+    const protectedCreature = permanent("Stone-Throwing Devils", opponent);
+    protectedCreature.grantAbility({ keyword: Keyword.Indestructible, parts: {} }, protectedCreature);
+    const larger = permanent("Grizzly Bears", opponent);
+    const honey = permanent("Drop of Honey");
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toEqual([first, second]);
+    choice.submit(player, [second]);
+    expect(opponent.battlefield.objects).not.toContain(second);
+    destroy(first);
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    passPriorityRound();
+    expect(opponent.battlefield.objects).toEqual([protectedCreature, larger]);
+    moveTestCard(protectedCreature, opponent.hand);
+    destroy(larger);
+    permanent("Flying Men");
+    passPriorityRound();
+    expect(player.battlefield.objects).not.toContain(honey);
+});

@@ -70,7 +70,7 @@ export function copyAbilityForResolution(ability: Ability, controller: Player, i
     return copy;
 }
 
-enum GrammarProperty {
+export enum GrammarProperty {
     Controller = "controller",
     Owner = "owner",
     Life = "life",

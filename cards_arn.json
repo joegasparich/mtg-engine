@@ -1,0 +1,1180 @@
+[
+    {
+        "name": "Abu Ja'far",
+        "image_url": "https://cards.scryfall.io/art_crop/front/0/e/0e9ad288-d164-44a6-96ec-4185a1587f1a.jpg",
+        "artist": "Ken Meyer, Jr.",
+        "types": ["Creature"],
+        "subtypes": ["Human"],
+        "cost": "{W}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "When this creature dies, destroy all creatures blocking or blocked by it. They can't be regenerated.",
+                "parts": {
+                    "AbilityPart_Trigger_Dies": { "beforeMoveSignal": "FIND_COMBATANTS" },
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "FIND_COMBATANTS",
+                        "target": "THIS",
+                        "combatRelation": "BlockingOrBlockedBy",
+                        "saveAs": "COMBATANTS"
+                    },
+                    "AbilityPart_PreventRegeneration": { "duration": "UntilEndOfTurn" },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "COMBATANTS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Army of Allah",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/d/3d170015-b125-49a6-a15e-8fd116bbcb14.jpg",
+        "artist": "Brian Snõddy",
+        "flavorText": "On the day of victory no one is tired. —Arab proverb",
+        "types": ["Instant"],
+        "cost": "{1}{W}{W}",
+        "priorityPhases": ["Combat"],
+        "abilities": [
+            {
+                "rulesText": "Attacking creatures get +2/+0 until end of turn.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "attacking": true },
+                        "saveAs": "CREATURES",
+                        "outSignal": "MODIFY"
+                    },
+                    "AbilityPart_ModifyPowerToughness": {
+                        "permanentsFrom": "CREATURES",
+                        "power": 2,
+                        "toughness": 0,
+                        "duration": "UntilEndOfTurn",
+                        "inSignal": "MODIFY"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Camel",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/0/e0078aa8-bfb8-43b0-a6b7-1991596c21e1.jpg",
+        "artist": "Sandra Everingham",
+        "flavorText": "Everyone knew Walid was a pious man, for he had been blessed with many sons, many jewels, and a great many Camels.",
+        "types": ["Creature"],
+        "subtypes": ["Camel"],
+        "cost": "{W}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            { "keyword": "banding" },
+            {
+                "rulesText": "As long as this creature is attacking, prevent all damage Deserts would deal to this creature and to creatures banded with this creature.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "target": "THIS",
+                        "combatRelation": "BandedWith",
+                        "saveAs": "ATTACKING_BAND"
+                    },
+                    "AbilityPart_PreventAllDamage": {
+                        "continuous": true,
+                        "sourcePredicate": { "cardSubtype": "Desert" },
+                        "recipientsFrom": "ATTACKING_BAND"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "King Suleiman",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/d/4d3dce0f-2168-4f63-b2f9-156a11beeea7.jpg",
+        "artist": "Mark Poole",
+        "flavorText": "\"We made tempestuous winds obedient to Solomon . . . And many of the devils We also made obedient to him.\"\n—The Qur'an, 21:81",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Noble"],
+        "cost": "{1}{W}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Destroy target Djinn or Efreet.",
+                "activateString": "{T}: Destroy target Djinn or Efreet",
+                "priorityPhases": "Removal",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "anyOf": [{ "cardSubtype": "Djinn" }, { "cardSubtype": "Efreet" }] }
+                    },
+                    "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Moorish Cavalry",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/8/f86f0781-7614-4779-a58d-f13ce96bdf33.jpg",
+        "artist": "Dameon Willich",
+        "flavorText": "Members of the elite Moorish Cavalry are very particular about their mounts, choosing only those whose bloodlines have been pure for generations.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Knight"],
+        "cost": "{2}{W}{W}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [{ "keyword": "trample" }]
+    },
+    {
+        "name": "Piety",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/6/f649c571-d7ec-4ebc-9e18-b0657cab495b.jpg",
+        "artist": "Mark Poole",
+        "flavorText": "\"Whoever obeys God and His Prophet, fears God and does his duty to Him, will surely find success.\" —The Qur'an, 24:52",
+        "types": ["Instant"],
+        "cost": "{2}{W}",
+        "priorityPhases": ["Combat"],
+        "abilities": [
+            {
+                "rulesText": "Blocking creatures get +0/+3 until end of turn.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "blocking": true },
+                        "saveAs": "CREATURES",
+                        "outSignal": "MODIFY"
+                    },
+                    "AbilityPart_ModifyPowerToughness": {
+                        "permanentsFrom": "CREATURES",
+                        "power": 0,
+                        "toughness": 3,
+                        "duration": "UntilEndOfTurn",
+                        "inSignal": "MODIFY"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Repentant Blacksmith",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61fc30b6-1355-425b-a86f-18f59f83141c.jpg",
+        "artist": "Drew Tucker",
+        "flavorText": "\"For my confession they burned me with fire And found that I was for endurance made.\" —The Arabian Nights, trans. Haddawy",
+        "types": ["Creature"],
+        "subtypes": ["Human"],
+        "cost": "{1}{W}",
+        "power": 1,
+        "toughness": 2,
+        "abilities": [
+            {
+                "rulesText": "Protection from {color:R}",
+                "parts": { "AbilityPart_Protection": { "colour": "R" } }
+            }
+        ]
+    },
+    {
+        "name": "War Elephant",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/4/7416c366-95cc-4799-b6c6-34d8fad8c202.jpg",
+        "artist": "Kristen Bishop",
+        "flavorText": "\"When elephants fight it is the grass that suffers.\" —Kikuyu Proverb",
+        "types": ["Creature"],
+        "subtypes": ["Elephant"],
+        "cost": "{3}{W}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [{ "keyword": "trample" }, { "keyword": "banding" }]
+    },
+    {
+        "name": "Dandân",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/1/414d3cae-b8cf-4d53-bd6b-1aa83a828ba9.jpg",
+        "artist": "Drew Tucker",
+        "types": ["Creature"],
+        "subtypes": ["Fish"],
+        "cost": "{U}{U}",
+        "power": 4,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "This creature can't attack unless defending player controls {land:Island:article}.",
+                "parts": {
+                    "AbilityPart_AttackRequiresDefenderPermanent": { "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" } }
+                }
+            },
+            {
+                "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "controlledBy": "THIS.controller",
+                        "predicate": { "cardType": "Land", "cardSubtype": "Island" },
+                        "saveAs": "ISLANDS"
+                    },
+                    "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "ISLANDS" },
+                    "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Fishliver Oil",
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/e/deb6ed87-aa07-4b5e-ac40-1e16dc2a817a.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "Then the maiden bade him cast off his robes and cover his body with fishliver oil, that he might safely follow her into the sea.",
+        "types": ["Enchantment"],
+        "subtypes": ["Aura"],
+        "cost": "{1}{U}",
+        "abilities": [
+            {
+                "rulesText": "Enchant creature",
+                "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } }
+            },
+            {
+                "rulesText": "Enchanted creature has {land:Island:walk}.",
+                "parts": {
+                    "AbilityPart_GrantAbility": {
+                        "continuous": true,
+                        "permanentsFrom": "THIS.attachedTo",
+                        "grant": {
+                            "rulesText": "{land:Island:walk:capital}",
+                            "parts": { "AbilityPart_Landwalk": { "landType": "Island" } }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Flying Men",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/5/25ab9a2b-e248-4ae2-aac3-b49fdb3e260a.jpg",
+        "artist": "Christopher Rush",
+        "flavorText": "Saffiyah clapped her hands and twenty flying men appeared at her side, each well trained in the art of combat.",
+        "types": ["Creature"],
+        "subtypes": ["Human"],
+        "cost": "{U}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Giant Tortoise",
+        "image_url": "https://cards.scryfall.io/art_crop/front/0/9/096f7ac8-c639-4347-9767-7305eaf490ba.jpg",
+        "artist": "Kaja Foglio",
+        "types": ["Creature"],
+        "subtypes": ["Turtle"],
+        "cost": "{1}{U}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "This creature gets +0/+3 as long as it's untapped.",
+                "parts": {
+                    "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED" },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "UNTAPPED", "power": 0, "toughness": 3, "continuous": true }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Island Fish Jasconius",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8537cb0f-4821-417b-80cc-ea57d51ee9b8.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Creature"],
+        "subtypes": ["Fish"],
+        "cost": "{4}{U}{U}{U}",
+        "power": 6,
+        "toughness": 8,
+        "abilities": [
+            {
+                "rulesText": "This creature doesn't untap during your untap step.",
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+            },
+            {
+                "rulesText": "At the beginning of your upkeep, you may pay {U}{U}{U}. If you do, untap this creature.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{U}{U}{U}", "onPaySignal": "UNTAP" },
+                    "AbilityPart_Effect_UntapPermanents": { "inSignal": "UNTAP", "permanentsFrom": "THIS" }
+                }
+            },
+            {
+                "rulesText": "This creature can't attack unless defending player controls {land:Island:article}.",
+                "parts": {
+                    "AbilityPart_AttackRequiresDefenderPermanent": { "attacker": "THIS", "predicate": { "cardType": "Land", "cardSubtype": "Island" } }
+                }
+            },
+            {
+                "rulesText": "When you control no {land:Island:plural}, sacrifice this creature.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "controlledBy": "THIS.controller",
+                        "predicate": { "cardType": "Land", "cardSubtype": "Island" },
+                        "saveAs": "ISLANDS"
+                    },
+                    "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "ISLANDS" },
+                    "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Serendib Djinn",
+        "image_url": "https://cards.scryfall.io/art_crop/front/0/4/0458b733-d689-4cb5-8970-3b675c67fc4d.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Creature"],
+        "subtypes": ["Djinn"],
+        "cost": "{2}{U}{U}",
+        "power": 5,
+        "toughness": 6,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "rulesText": "At the beginning of your upkeep, sacrifice a land. If you sacrifice {land:Island:article} this way, this creature deals 3 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_ChooseObjects": {
+                        "selection": {
+                            "zone": "battlefield",
+                            "controlledBy": "CONTROLLER",
+                            "predicate": { "cardType": "Land", "canBeSacrificed": true }
+                        },
+                        "autoChooseIfForced": true,
+                        "prompt": "Choose a land to sacrifice.",
+                        "saveAs": "LAND",
+                        "outSignal": "SACRIFICE"
+                    },
+                    "AbilityPart_Effect_SacrificePermanents": {
+                        "inSignal": "SACRIFICE",
+                        "permanentsFrom": "LAND",
+                        "saveAs": "SACRIFICED",
+                        "outSignal": "CHECK_ISLAND"
+                    },
+                    "AbilityPart_Choice": {
+                        "inSignal": "CHECK_ISLAND",
+                        "options": [
+                            {
+                                "label": "Deal 3 damage",
+                                "when": { "target": "SACRIFICED", "predicate": { "cardSubtype": "Island" } },
+                                "effect": {
+                                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 3 }] }
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "rulesText": "When you control no lands, sacrifice this creature.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "controlledBy": "THIS.controller",
+                        "predicate": { "cardType": "Land" },
+                        "saveAs": "LANDS"
+                    },
+                    "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "LANDS" },
+                    "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Serendib Efreet",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cf56e862-3169-4f63-acd0-731080fa32f2.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Creature"],
+        "subtypes": ["Efreet"],
+        "cost": "{2}{U}",
+        "power": 3,
+        "toughness": 4,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "rulesText": "At the beginning of your upkeep, this creature deals 1 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER", "player": "THIS.controller" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "El-Hajjâj",
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c4b610d3-2005-4347-bcda-c30b5b7972e5.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Wizard"],
+        "cost": "{1}{B}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "Whenever this creature deals damage, you gain that much life.",
+                "parts": {
+                    "AbilityPart_Trigger_DealsDamage": { "sourcesFrom": "THIS", "storeAmountAs": "DAMAGE" },
+                    "AbilityPart_Effect_GainLife": { "target": "CONTROLLER", "amount": "DAMAGE" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Hasran Ogress",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/f/9f310cf5-0985-4826-9779-19a713089d6d.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Creature"],
+        "subtypes": ["Ogre"],
+        "cost": "{B}{B}",
+        "power": 3,
+        "toughness": 2,
+        "abilities": [
+            {
+                "rulesText": "Whenever this creature attacks, it deals 3 damage to you unless you pay {2}.",
+                "parts": {
+                    "AbilityPart_Trigger_OneOrMoreAttack": { "attacker": "THIS" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{2}", "onDeclineSignal": "DAMAGE" },
+                    "AbilityPart_Effect_DealDamage": {
+                        "source": "THIS",
+                        "assignments": [{ "target": "CONTROLLER", "amount": 3 }],
+                        "inSignal": "DAMAGE"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Junún Efreet",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/f/5f46783a-b91e-4829-a173-5515b09ca615.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Creature"],
+        "subtypes": ["Efreet"],
+        "cost": "{1}{B}{B}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "rulesText": "At the beginning of your upkeep, sacrifice this creature unless you pay {B}{B}.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{B}{B}", "onDeclineSignal": "SACRIFICE" },
+                    "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Juzám Djinn",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/1/31bf3f14-b5df-498b-a1bb-965885c82401.jpg",
+        "artist": "Mark Tedin",
+        "flavorText": "\"Expect my visit when the darkness comes. The night I think is best for hiding all.\" —Ouallada",
+        "types": ["Creature"],
+        "subtypes": ["Djinn"],
+        "cost": "{2}{B}{B}",
+        "power": 5,
+        "toughness": 5,
+        "abilities": [
+            {
+                "rulesText": "At the beginning of your upkeep, this creature deals 1 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER", "player": "THIS.controller" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "UPKEEP_PLAYER", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Khabál Ghoul",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18607bf6-ce11-41cb-b001-0c9538406ba0.jpg",
+        "artist": "Douglas Shuler",
+        "types": ["Creature"],
+        "subtypes": ["Zombie"],
+        "cost": "{2}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "At the beginning of each end step, put a +1/+1 counter on this creature for each creature that died this turn.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "End" },
+                    "AbilityPart_CountEvents": {
+                        "event": {
+                            "type": "ZoneChanged",
+                            "before": { "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                            "after": { "zone": "graveyard" }
+                        },
+                        "saveAs": "DEATHS",
+                        "outSignal": "COUNTED"
+                    },
+                    "AbilityPart_Effect_ChangeCounters": { "inSignal": "COUNTED", "recipient": "THIS", "kind": "+1/+1", "amount": "DEATHS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Sorceress Queen",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/4/94742003-f0f1-4483-b1a0-e7163995db1b.jpg",
+        "artist": "Kaja Foglio",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Wizard", "Sorcerer"],
+        "cost": "{1}{B}{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Target creature other than this creature has base power and toughness 0/2 until end of turn.",
+                "activateString": "{T}: Target creature other than this creature has base power and toughness 0/2 until end of turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature" },
+                        "excludeSource": true
+                    },
+                    "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0, "toughness": 2 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Stone-Throwing Devils",
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/1/d1c387dd-1347-4443-91ce-b71f7ccdceba.jpg",
+        "artist": "Ken Meyer, Jr.",
+        "flavorText": "Sometimes those with the most sin cast the first stones.",
+        "types": ["Creature"],
+        "subtypes": ["Devil"],
+        "cost": "{B}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{ "keyword": "first strike" }]
+    },
+    {
+        "name": "Ali Baba",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/9/29cd7064-3703-43e0-8702-d1ba13703fd8.jpg",
+        "artist": "Julie Baroh",
+        "flavorText": "\"When he reached the entrance of the cavern, he pronounced the words, 'Open, Sesame!'\" —The Arabian Nights, Junior Classics trans.",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Rogue"],
+        "cost": "{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{R}: Tap target Wall.",
+                "activateString": "{R}: Tap target Wall",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{R}" },
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Wall" } },
+                    "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Bird Maiden",
+        "image_url": "https://cards.scryfall.io/art_crop/front/5/c/5c1ba0b9-db01-447f-90cc-a2fc2c24146e.jpg",
+        "artist": "Kaja Foglio",
+        "flavorText": "\"Four things that never meet do here unite\nTo shed my blood and to ravage my heart,\nA radiant brow and tresses that beguile\nAnd rosy cheeks and a glittering smile.\" —The Arabian Nights, trans. Haddawy",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Bird"],
+        "cost": "{2}{R}",
+        "power": 1,
+        "toughness": 2,
+        "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Desert Nomads",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e46d0c10-ec09-48ba-9e93-1392dca8111a.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Nomad"],
+        "cost": "{2}{R}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [
+            {
+                "rulesText": "Desertwalk",
+                "parts": { "AbilityPart_Landwalk": { "landType": "Desert" } }
+            },
+            {
+                "rulesText": "Prevent all damage that would be dealt to this creature by Deserts.",
+                "parts": {
+                    "AbilityPart_PreventAllDamage": { "continuous": true, "recipientsFrom": "THIS", "sourcePredicate": { "cardSubtype": "Desert" } }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Hurr Jackal",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4aadda8-8577-480d-8186-532d2b173c15.jpg",
+        "artist": "Drew Tucker",
+        "types": ["Creature"],
+        "subtypes": ["Jackal"],
+        "cost": "{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Target creature can't be regenerated this turn.",
+                "activateString": "{T}: Target creature can't be regenerated this turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_PreventRegeneration": { "recipient": "TARGET", "duration": "UntilEndOfTurn" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Kird Ape",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/b/ebe8845e-df1c-481c-949c-aab84af99a05.jpg",
+        "artist": "Ken Meyer, Jr.",
+        "types": ["Creature"],
+        "subtypes": ["Ape"],
+        "cost": "{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "This creature gets +1/+2 as long as you control {land:Forest:article}.",
+                "parts": {
+                    "AbilityPart_SelectObjects": [
+                        {
+                            "continuous": true,
+                            "zone": "battlefield",
+                            "controlledBy": "THIS.controller",
+                            "predicate": { "cardType": "Land", "cardSubtype": "Forest" },
+                            "saveAs": "FORESTS"
+                        },
+                        { "continuous": true, "target": "THIS", "ifAnyFrom": "FORESTS", "saveAs": "EMPOWERED" }
+                    ],
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "EMPOWERED", "power": 1, "toughness": 2, "continuous": true }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Rukh Egg",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b28f9e63-e5e4-44b5-a17e-8301ff17c623.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Creature"],
+        "subtypes": ["Bird", "Egg"],
+        "cost": "{3}{R}",
+        "power": 0,
+        "toughness": 3,
+        "abilities": [
+            {
+                "rulesText": "When this creature dies, create a 4/4 {color:R} Bird creature token with flying at the beginning of the next end step.",
+                "parts": {
+                    "AbilityPart_Trigger_Dies": {},
+                    "AbilityPart_Effect_CreateDelayedAbility": {
+                        "delayedAbility": {
+                            "parts": {
+                                "AbilityPart_Trigger_StepStart": { "step": "End" },
+                                "AbilityPart_Effect_CreateToken": { "token": "Bird", "colour": "R" }
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Desert Twister",
+        "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0d77c149-cca2-45c7-bc83-5ba1872ad5e0.jpg",
+        "artist": "Susan Van Camp",
+        "types": ["Sorcery"],
+        "cost": "{4}{G}{G}",
+        "abilities": [
+            {
+                "rulesText": "Destroy target permanent.",
+                "parts": {
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield" },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Drop of Honey",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/6/26e090d4-e7fe-403c-9aca-05c1b45ed238.jpg",
+        "artist": "Anson Maddocks",
+        "types": ["Enchantment"],
+        "cost": "{G}",
+        "abilities": [
+            {
+                "rulesText": "At the beginning of your upkeep, destroy the creature with the least power. It can't be regenerated. If two or more creatures are tied for least power, you choose one of them.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_SelectObjects": {
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature" },
+                        "saveAs": "CREATURES",
+                        "outSignal": "CHOOSE"
+                    },
+                    "AbilityPart_ChooseObjectByValue": {
+                        "inSignal": "CHOOSE",
+                        "objectsFrom": "CREATURES",
+                        "operator": "least",
+                        "value": "power",
+                        "choicePredicate": { "noneOf": [{ "keyword": "indestructible" }] },
+                        "prompt": "Choose a creature with the least power to destroy.",
+                        "saveAs": "CREATURE",
+                        "outSignal": "DESTROY"
+                    },
+                    "AbilityPart_PreventRegeneration": { "inSignal": "DESTROY", "duration": "UntilEndOfTurn" },
+                    "AbilityPart_Effect_DestroyPermanents": { "inSignal": "DESTROY", "permanentsFrom": "CREATURE" }
+                }
+            },
+            {
+                "rulesText": "When there are no creatures on the battlefield, sacrifice this enchantment.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature" },
+                        "saveAs": "CREATURES"
+                    },
+                    "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "CREATURES" },
+                    "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Sandstorm",
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/3/73cba9cd-73d9-442e-bd99-9cba9f398b64.jpg",
+        "artist": "Brian Snõddy",
+        "flavorText": "Even the landscape turned against Sarsour, first rising up and pelting him, then rearranging itself so he could no longer find his way.",
+        "types": ["Instant"],
+        "cost": "{G}",
+        "priorityPhases": ["Combat"],
+        "abilities": [
+            {
+                "rulesText": "Sandstorm deals 1 damage to each attacking creature.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "SPELL_RESOLVE",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "attacking": true },
+                        "saveAs": "ATTACKERS",
+                        "outSignal": "DAMAGE"
+                    },
+                    "AbilityPart_Effect_DealDamage": {
+                        "source": "THIS",
+                        "assignments": [{ "target": "ATTACKERS", "amount": 1 }],
+                        "inSignal": "DAMAGE"
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Singing Tree",
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/0/3003bf1e-8085-45d8-882b-c449109e7631.jpg",
+        "artist": "Rob Alexander",
+        "types": ["Creature"],
+        "subtypes": ["Plant"],
+        "cost": "{3}{G}",
+        "power": 0,
+        "toughness": 3,
+        "abilities": [
+            {
+                "rulesText": "{T}: Target attacking creature has base power 0 until end of turn.",
+                "activateString": "{T}: Target attacking creature has base power 0 until end of turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "attacking": true }
+                    },
+                    "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Wyluli Wolf",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/5/15ccebe1-ef08-4805-a65f-a1c57abed9f2.jpg",
+        "artist": "Susan Van Camp",
+        "flavorText": "\"When one wolf calls, others follow. Who wants to fight creatures that eat scorpions?\" —Maimun al-Wyluli, Diary",
+        "types": ["Creature"],
+        "subtypes": ["Wolf"],
+        "cost": "{1}{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{T}: Target creature gets +1/+1 until end of turn.",
+                "activateString": "{T}: Target creature gets +1/+1 until end of turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "TARGET", "power": 1, "toughness": 1, "duration": "UntilEndOfTurn" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Aladdin's Ring",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/b/bb2b74a2-cb74-4b54-b9c6-78c63f14cf5b.jpg",
+        "artist": "Dan Frazier",
+        "flavorText": "\"After these words the magician drew a ring off his finger, and put it on one of Aladdin's, saying: 'It is a talisman against all evil, so long as you obey me.'\" —The Arabian Nights, Junior Classics trans.",
+        "types": ["Artifact"],
+        "cost": "{8}",
+        "abilities": [
+            {
+                "rulesText": "{8}, {T}: This artifact deals 4 damage to any target.",
+                "activateString": "{8}, {T}: This artifact deals 4 damage to any target",
+                "priorityPhases": "Removal",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{8}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "RECIPIENT",
+                        "validTargets": ["Player", "Permanent"],
+                        "predicate": { "cardType": "Creature" }
+                    },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 4 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Brass Man",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/a/1a364362-e42b-415c-9d95-b6ec7139f5e7.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Artifact", "Creature"],
+        "subtypes": ["Construct"],
+        "cost": "{1}",
+        "power": 1,
+        "toughness": 3,
+        "abilities": [
+            {
+                "rulesText": "This creature doesn't untap during your untap step.",
+                "parts": { "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "THIS" } }
+            },
+            {
+                "rulesText": "At the beginning of your upkeep, you may pay {1}. If you do, untap this creature.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                    "AbilityPart_Effect_ChooseManaPayment": { "cost": "{1}", "onPaySignal": "UNTAP" },
+                    "AbilityPart_Effect_UntapPermanents": { "inSignal": "UNTAP", "permanentsFrom": "THIS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Dancing Scimitar",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/e/1eb2e494-1414-4d1f-91d2-7cb20acdb128.jpg",
+        "artist": "Anson Maddocks",
+        "flavorText": "Bobbing merrily from opponent to opponent, the scimitar began adding playful little flourishes to its strokes; it even turned a couple of somersaults.",
+        "types": ["Artifact", "Creature"],
+        "subtypes": ["Spirit"],
+        "cost": "{4}",
+        "power": 1,
+        "toughness": 5,
+        "abilities": [{ "keyword": "flying" }]
+    },
+    {
+        "name": "Ebony Horse",
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/a/9ae81ec7-2b7d-4301-8114-032be5e6b663.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Artifact"],
+        "cost": "{3}",
+        "abilities": [
+            {
+                "rulesText": "{2}, {T}: Untap target attacking creature you control. Prevent all combat damage that would be dealt to and dealt by that creature this turn.",
+                "activateString": "{2}, {T}: Untap target attacking creature you control. Prevent all combat damage that would be dealt to and dealt by that creature this turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "attacking": true },
+                        "controlledBy": "CONTROLLER"
+                    },
+                    "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" },
+                    "AbilityPart_PreventAllDamage": [
+                        { "damageKind": "Combat", "duration": "UntilEndOfTurn", "source": "TARGET" },
+                        { "damageKind": "Combat", "duration": "UntilEndOfTurn", "recipientsFrom": "TARGET" }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "name": "Flying Carpet",
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/b/4b71ff49-ee0a-4065-9131-380468d62a30.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{2}, {T}: Target creature gains flying until end of turn.",
+                "activateString": "{2}, {T}: Target creature gains flying until end of turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_GrantAbility": { "permanentsFrom": "TARGET", "duration": "UntilEndOfTurn", "grant": { "keyword": "flying" } }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Jandor's Saddlebags",
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bc4f4b92-7d4e-4b03-8cb4-e6b356c338b4.jpg",
+        "artist": "Dameon Willich",
+        "flavorText": "Each day of their journey, Jandor opened the saddlebags and found them full of mutton, quinces, cheese, date rolls, wine, and all manner of delicious and satisfying foods.",
+        "types": ["Artifact"],
+        "cost": "{2}",
+        "abilities": [
+            {
+                "rulesText": "{3}, {T}: Untap target creature.",
+                "activateString": "{3}, {T}: Untap target creature",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{3}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Sandals of Abdallah",
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8f99a520-b8a9-40b0-9854-48aac297c5ee.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{2}, {T}: Target creature gains {land:Island:walk} until end of turn. When that creature dies this turn, destroy this artifact.",
+                "activateString": "{2}, {T}: Target creature gains {land:Island:walk} until end of turn. When that creature dies this turn, destroy this artifact",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_GrantAbility": {
+                        "permanentsFrom": "TARGET",
+                        "duration": "UntilEndOfTurn",
+                        "grant": {
+                            "rulesText": "{land:Island:walk:capital}",
+                            "parts": { "AbilityPart_Landwalk": { "landType": "Island" } }
+                        }
+                    },
+                    "AbilityPart_Effect_CreateDelayedAbility": {
+                        "passValues": ["TARGET"],
+                        "duration": "UntilEndOfTurn",
+                        "delayedAbility": {
+                            "parts": {
+                                "AbilityPart_Trigger_Dies": { "subject": "TARGET" },
+                                "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "THIS" }
+                            }
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Bazaar of Baghdad",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/f/ff37b863-f8c4-4584-8cc2-ac0e096e583f.jpg",
+        "artist": "Jeff A. Menges",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Draw two cards, then discard three cards.",
+                "activateString": "{T}: Draw two cards, then discard three cards",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_DrawCards": { "playersFrom": "CONTROLLER", "count": 2, "outSignal": "CHOOSE" },
+                    "AbilityPart_ChooseObjects": {
+                        "inSignal": "CHOOSE",
+                        "selection": { "zone": "hand", "zoneOf": "CONTROLLER" },
+                        "count": 3,
+                        "autoChooseIfForced": true,
+                        "prompt": "Choose three cards to discard.",
+                        "saveAs": "CARDS",
+                        "outSignal": "DISCARD",
+                        "ifUnable": "DISCARD_HAND"
+                    },
+                    "AbilityPart_SelectObjects": {
+                        "inSignal": "DISCARD_HAND",
+                        "zone": "hand",
+                        "zoneOf": "CONTROLLER",
+                        "saveAs": "CARDS",
+                        "outSignal": "DISCARD"
+                    },
+                    "AbilityPart_Effect_DiscardCards": { "inSignal": "DISCARD", "cardsFrom": "CARDS" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "City of Brass",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4e32327-380d-471e-813b-4c27477787ce.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "Whenever this land becomes tapped, it deals 1 damage to you.",
+                "parts": {
+                    "AbilityPart_Trigger_BecomesTapped": { "subject": "THIS" },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 1 }] }
+                }
+            },
+            {
+                "rulesText": "{T}: Add one mana of any color.",
+                "activateString": "{T}: Add one mana of any color",
+                "isManaAbility": true,
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_ChooseColour": { "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "COLOUR_CHOSEN" },
+                    "AbilityPart_Effect_AddMana": { "inSignal": "COLOUR_CHOSEN", "target": "THIS.controller", "colourFrom": "COLOUR" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Desert",
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/0/201155ea-f474-4e13-acda-cb071a6ca977.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Land"],
+        "subtypes": ["Desert"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {C}.",
+                "activateString": "{T}: Add {C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}" }
+                },
+                "isManaAbility": true
+            },
+            {
+                "rulesText": "{T}: This land deals 1 damage to target attacking creature. Activate only during the end of combat step.",
+                "activateString": "{T}: Deal 1 damage to target attacking creature",
+                "priorityPhases": "Removal",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Activate_DuringSteps": { "steps": ["EndOfCombat"] },
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "attacking": true }
+                    },
+                    "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "TARGET", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Elephant Graveyard",
+        "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18348df2-9037-4db4-bddb-76dc933229bf.jpg",
+        "artist": "Rob Alexander",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {C}.",
+                "activateString": "{T}: Add {C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}" }
+                },
+                "isManaAbility": true
+            },
+            {
+                "rulesText": "{T}: Regenerate target Elephant.",
+                "activateString": "{T}: Regenerate target Elephant",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Elephant" } },
+                    "AbilityPart_Effect_Regenerate": { "recipient": "TARGET" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Island of Wak-Wak",
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/0/f09cbd18-79f1-49a0-a3bd-b380ff5ecf03.jpg",
+        "artist": "Douglas Shuler",
+        "flavorText": "The Isle of Wak-Wak, home to a tribe of winged folk, is named for a peculiar fruit that grows there. The fruit looks like a woman's head, and when ripe speaks the word \"Wak.\"",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Target creature with flying has base power 0 until end of turn.",
+                "activateString": "{T}: Target creature with flying has base power 0 until end of turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "saveAs": "TARGET",
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "keyword": "flying" }
+                    },
+                    "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0 }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Library of Alexandria",
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/e/ee266113-34ce-4189-84e7-ee2c86a2722c.jpg",
+        "artist": "Mark Poole",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Add {C}.",
+                "activateString": "{T}: Add {C}",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Effect_AddMana": { "target": "CONTROLLER", "mana": "{C}" }
+                },
+                "isManaAbility": true
+            },
+            {
+                "rulesText": "{T}: Draw a card. Activate only if you have exactly seven cards in hand.",
+                "activateString": "{T}: Draw a card",
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Condition": { "zone": "hand", "zoneOf": "CONTROLLER", "exactCount": 7 },
+                    "AbilityPart_Effect_DrawCards": { "playersFrom": "CONTROLLER" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Oasis",
+        "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f38565e-88b9-433d-b0e9-a3b9734f183f.jpg",
+        "artist": "Brian Snõddy",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}: Prevent the next 1 damage that would be dealt to target creature this turn.",
+                "activateString": "{T}: Prevent the next 1 damage that would be dealt to target creature this turn",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Effect_PreventDamage": { "target": "TARGET", "amount": 1 }
+                }
+            }
+        ]
+    }
+]

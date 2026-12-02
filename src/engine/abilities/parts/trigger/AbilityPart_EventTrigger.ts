@@ -7,7 +7,7 @@ import { ZoneKind } from "@engine/Zone";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 
 // Leaves-the-battlefield triggers capture the pre-move state and queue only after a successful move.
-export type PrepareTrigger = (inputs?: Ability["slate"]) => () => void;
+export type PrepareTrigger = (inputs?: Ability["slate"], beforeMoveSignal?: string) => () => void;
 
 export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
     sourceZone: ZoneKind.Battlefield | ZoneKind.Graveyard = ZoneKind.Battlefield;
@@ -30,9 +30,10 @@ export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
     listen(delayedController?: Player, recurring = false) {
         const { ability } = this;
         let consumed = false;
-        const stop = this.subscribe(inputs => {
+        const stop = this.subscribe((inputs, beforeMoveSignal) => {
             const controller = delayedController ?? ability.source.controller ?? ability.source.owner;
             const trigger = TriggeredStackAbility.create(controller, ability, this.outSignal, inputs);
+            if (beforeMoveSignal) trigger?.ability.fireSignal(beforeMoveSignal);
             return () => {
                 if (consumed) return;
                 if (delayedController && !recurring) {

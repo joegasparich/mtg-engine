@@ -66,6 +66,10 @@ export enum BasicLandType {
     Forest = "Forest",
 }
 
+export enum NonbasicLandType {
+    Desert = "Desert",
+}
+
 export const cardColours = ["W", "U", "B", "R", "G"] as const;
 export type CardColour = (typeof cardColours)[number];
 

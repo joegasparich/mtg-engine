@@ -21,7 +21,8 @@ export class AbilityPart_PreventRegeneration extends AbilityPart_RuleEffect {
         }
         return { kind: ContinuousEffectKind.CheckOverride,
             allow: (event, _source, replacement) => event instanceof GameEvent_DestroyPermanent
-                && event.effect?.ability.source === this.ability.source && replacement instanceof GameEvent_RegeneratePermanent,
+                && (this.continuous ? event.effect?.ability.source === this.ability.source : event.effect?.ability === this.ability)
+                && replacement instanceof GameEvent_RegeneratePermanent,
         };
     }
 }

@@ -17,5 +17,5 @@ export function createDelayedAbility(creator: Ability, definition: AbilityDef, p
         throw new Error("A delayed ability requires one event trigger");
 
     // The game event subscription outlives the source and is discarded on game reset.
-    triggers[0].listen(controller, recurring);
+    return triggers[0].listen(controller, recurring);
 }

@@ -13,9 +13,11 @@ export class AbilityPart_Condition extends AbilityPart implements ObjectSelectio
     predicate?: CardPredicate;
     excludeSource?: boolean;
     none = false;
+    exactCount?: number;
 
     meetsCondition(): boolean {
         const count = selectObjects(this.ability, this).length;
+        if (this.exactCount !== undefined) return count === this.exactCount;
         return this.none ? count === 0 : count > 0;
     }
 }

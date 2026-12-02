@@ -11,6 +11,8 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
     permanentsFrom: GrammarKey;
     player?: GrammarKey;
+    saveAs?: string;
+    outSignal?: string;
 
     perform(effect: OneShotEffect) {
         const { ability } = this;
@@ -24,5 +26,9 @@ export class AbilityPart_Effect_SacrificePermanents extends AbilityPart_Effect {
             effect.emit(sacrifices[0]);
         else if (sacrifices.length)
             effect.performSimultaneous(sacrifices);
+        if (this.saveAs || this.outSignal) effect.continueResolution(() => {
+            if (this.saveAs) ability.slate[this.saveAs] = sacrifices.filter(event => event.newObject).map(event => event.permanent);
+            if (this.outSignal) ability.fireSignal(this.outSignal);
+        });
     }
 }
