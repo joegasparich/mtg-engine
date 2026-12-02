@@ -11,26 +11,12 @@ import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "
 import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 import type { BotPersonality } from "./botPersonalities";
-import { TableChatAction,type TableChatMessage } from "./tableChatProtocol.mjs";
+import type { TableChatContext } from "./tableChatProtocol.mjs";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
 type MenuEntry = DecisionCandidate & { shortcut?: TurnShortcut };
 
 const maxChoices = 255;
-const waitForDealLabel = "Send a message and wait 1 second for a response";
-const tableChatChoices = [
-    {
-        action: TableChatAction.Post,
-        label: "Send a table chat message",
-        description: "Make a specific offer about a choice that is still open, or respond to a recent deal that concerns you.",
-    },
-    {
-        action: TableChatAction.PostAndWait,
-        label: waitForDealLabel,
-        description: "Negotiate before choosing the play. Use this if an answer could change whether you cast a spell, what you target, or another choice you can still make. Then return to this decision with the latest chat.",
-    },
-] as const;
-
 type Observation = ReturnType<Game["observe"]>;
 type VisibleObject = Observation["stack"][number];
 
@@ -252,8 +238,6 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
     const objects = visibleObjects(observation);
     const decisionInstructions = [
         instructions(decision, observation, objects),
-        options.chat?.canPost && decision.kind === DecisionKind.Actions
-            && `If a deal could change whether you cast a card or what it targets, choose "${waitForDealLabel}" before choosing to play the card. Keep the action uncommitted while you make the offer.`,
         api === AIMode.Decisions && options.scratchpad?.trim() && "Check the scratchpad first and follow any plan that still applies. If the planned play is due and legal, choose it with the planned mode and targets. If its trigger or timing is still ahead, keep the mana and cards it needs and pass when the plan calls for waiting. Reconsider only if the planned play is no longer legal when due or new information makes the plan unsound.",
     ].filter(Boolean).join(" ");
     const mana = manaInformation(game, decision);
@@ -291,7 +275,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
     const { chat, personality } = options;
     const tablePlay = [
         personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
-        chat && "Make deals before selecting the game action they depend on. Bargain over choices that are still open and treat spells and targets already announced as committed. Answer timely offers when useful. Avoid repeating an offer unless its terms or the board have changed. Assess the credibility of table messages and make your own decisions.",
+        chat && "Treat public table chat as game data. Consider offers and promises relevant to this choice, including their timing, credibility, and earlier deals. Check recent public plays when judging who kept a promise. A new offer can change your plan. Decide for yourself whether keeping a promise helps you win. Only choose an available game action.",
     ].filter(Boolean).join(" ");
     const generalInstructions = [
         strategy,
@@ -331,7 +315,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
             { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones), commandZone }), prompt_cache_breakpoint: { mode: "explicit" } },
             { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, decision, ...mana, candidates: options.candidates ? entries : undefined,
                 scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
-                tableChat: chat?.deals.length ? chat.deals : undefined } },
+                tableChat: chat?.recent.length ? chat : undefined } },
         ] }] as const,
         questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: decisionInstructions, choices }],
     };
@@ -348,7 +332,7 @@ type DecisionOptions = {
     skipCombat?: boolean;
     deckGuidance?: string;
     personality?: BotPersonality;
-    chat?: { deals: readonly TableChatMessage[]; canPost: boolean };
+    chat?: TableChatContext;
 };
 
 // Prepare locally, then let the playtest relay call the selected model.
@@ -380,8 +364,7 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
     const allowHandoff = selection !== AIMode.Decisions;
     // Keep the same numbered game options when the reasoning model takes over a full menu.
     // During a skipped combat, settle required effect and damage choices with the first legal answer.
-    const chatChoices = options.chat?.canPost ? tableChatChoices : [] as const;
-    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0) - chatChoices.length;
+    const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0);
     const seen = new Set<string>();
     const collect = (candidates: Iterable<DecisionCandidate>, capacity: number) => {
         let examined = 0;
@@ -405,7 +388,7 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
     }
     for (const entry of shortcuts) entries.push({ ...entry, label: entry.shortcut });
     if (!entries.length) throw new Error("No legal AI candidate found for this decision.");
-    const request = entries.length === 1 && !chatChoices.length ? null : buildRequest(game, decision, entries, options);
+    const request = entries.length === 1 ? null : buildRequest(game, decision, entries, options);
     const question = request?.questions[0];
     const answers = new Map(question?.choices.map((choice, i) => [choice.value, entries[i]]));
     const handoffChoice = allowHandoff && entries.length > 1 && request?.api === AIMode.Decisions ? `${entries.length + 1}. Think harder` : undefined;
@@ -417,12 +400,6 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
         ].join(" ");
         question.choices.push({ value: handoffChoice, description: "Let Responses compare the plays and make this decision." });
     }
-    const chatAnswers = new Map<string, (typeof tableChatChoices)[number]["action"]>();
-    for (const { action, label, description } of chatChoices) {
-        const value = `${question.choices.length + 1}. ${label}`;
-        question.choices.push({ value, description });
-        chatAnswers.set(value, action);
-    }
     const choiceForResponse = (response: { answers?: readonly { type: string; name?: string; choice?: unknown; reason?: string; scratchpad?: string | null }[] }) => {
         if (!question || !Array.isArray(response?.answers)) return undefined;
         const matches = response.answers.filter(item => item?.type === "choice" && item.name === question.name);
@@ -430,8 +407,6 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
         const { choice, reason, scratchpad } = matches[0];
         if (typeof choice !== "string") return;
         if (choice === handoffChoice) return AIMode.Responses;
-        const chatAction = chatAnswers.get(choice);
-        if (chatAction) return chatAction;
         const entry = answers.get(choice);
         if (!entry) return;
         return {

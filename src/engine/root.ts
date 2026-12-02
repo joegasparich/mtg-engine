@@ -83,7 +83,7 @@ export async function startGame(
 
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
     const botSeats = seats.filter(player => personalities.has(player.id));
-    const tableChat = setup.botChatEnabled
+    const tableChat = setup.botChatEnabled && !human
         ? new TableChat(game, personalities, { ...uiRoot.addTableChat(personalities), getModel: controls.getResponsesModel, log })
         : undefined;
     const bots = new Map(botSeats.map(seat => {
@@ -109,7 +109,7 @@ export async function startGame(
                 return { guidance, personality };
             });
             openSubgameBoard({ request, controllers: participants, mode: controls.getMode(),
-                botChatEnabled: setup.botChatEnabled }, () => pixi.start());
+                botChatEnabled: !!tableChat }, () => pixi.start());
         },
     };
     if ("request" in setup) startSubgame(game, setup.request, options, setup.close);

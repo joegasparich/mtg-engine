@@ -10,7 +10,6 @@ import { automaticTurnAction,combatShortcutAction,isSkippingCombat,type TurnPlan
 import type { PlaytestLog } from "./playtestLog";
 import type { BotPersonality } from "./botPersonalities";
 import type { TableChat } from "./tableChat";
-import { TableChatAction,TableChatMessageKind } from "./tableChatProtocol.mjs";
 
 type Prepared = ReturnType<typeof prepareOpenAIDecision>;
 type Send = (request: Prepared["request"]) => Promise<Parameters<Prepared["submitResponse"]>[0] & { usage?: DecisionUsage }>;
@@ -43,14 +42,14 @@ export class DecisionsPlayer {
     private failed = false;
     private turnPlan?: TurnPlan;
     private escalation?: { id: number; selection: AIMode };
-    private postedAtDecision?: number;
+    private consideredChat = 0;
     private scratchpad = "";
 
     private readonly history: DecisionExplanation[] = [];
 
     constructor(private readonly game: Game, private readonly seat: number, private readonly send: Send,
         private readonly status: (message: string, retry: boolean) => void, private readonly options: {
-            log?: PlaytestLog;
+            log?: Pick<PlaytestLog, "record">;
             previewTargets?: (source: CardObject, targets: readonly ActionTarget[]) => Promise<void>;
             getMode?: () => AIMode;
             getResponsesModel?: () => DecisionModel;
@@ -89,6 +88,23 @@ export class DecisionsPlayer {
         if (!decision) return;
         this.pending = true;
         try {
+            const { tableChat, personality, deckGuidance } = this.options;
+            const negotiation = tableChat?.beforeDecision(decision);
+            if (negotiation) {
+                this.status("Negotiating…", false);
+                await negotiation;
+                if (this.game.currentDecision(this.seat)?.id !== decision.id) {
+                    this.status("", false);
+                    return;
+                }
+            }
+            const exchangeId = tableChat?.exchangeFor(decision.id);
+            const chatRevision = tableChat?.revisionFor(this.seat) ?? 0;
+            if (chatRevision > this.consideredChat && (decision.kind !== DecisionKind.Actions
+                || decision.options.some(option => ![ActionKind.Pass, ActionKind.Advance, ActionKind.Confirm].includes(option.kind)))) {
+                this.consideredChat = chatRevision;
+                this.turnPlan = undefined;
+            }
             const selection = this.options.getMode?.() ?? AIMode.Decisions;
             // Withdraw keeps Responses on the declaration after the last available creature has been assigned.
             const combatDeclaration = decision.kind === DecisionKind.Actions
@@ -97,7 +113,6 @@ export class DecisionsPlayer {
             const escalated = this.escalation?.id === decision.id && this.escalation.selection === selection;
             const api = apiForDecision(this.game, decision, selection, combatDeclaration, escalated);
             const model = api === AIMode.Decisions ? DecisionModel.Luna : this.options.getResponsesModel?.() ?? DecisionModel.Sol;
-            const { tableChat, personality, deckGuidance } = this.options;
             // A shortcut chosen before switching modes cannot skip the opponent's windows in Responses.
             if (usesScratchpad && this.turnPlan?.shortcut === TurnShortcut.EndTurnAndSkip)
                 this.turnPlan = { ...this.turnPlan, shortcut: TurnShortcut.EndTurn };
@@ -114,9 +129,9 @@ export class DecisionsPlayer {
                 candidates: automatic === undefined ? undefined : [{ label: plan.shortcut, answer: automatic }],
                 skipCombat, onShortcut: next => { this.turnPlan = next; },
                 deckGuidance, personality,
-                chat: tableChat && { deals: tableChat.recentDeals(), canPost: this.postedAtDecision !== decision.id },
+                chat: tableChat?.contextFor(this.seat, decision.id),
             });
-            this.options.log?.record({ type: "decision", id: decision.id, seat: this.seat, request: prepared.request,
+            this.options.log?.record({ type: "decision", id: decision.id, seat: this.seat, exchangeId, request: prepared.request,
                 forced: prepared.request ? undefined : { decision, observation: this.game.observe(this.seat), answer: prepared.onlyAnswer } });
             let scratchpadUpdate: string | null | undefined;
             let explanation: DecisionExplanation | undefined;
@@ -133,24 +148,10 @@ export class DecisionsPlayer {
                 this.options.recordUsage?.(usage, model);
                 apiAnswers = response?.answers;
                 const selected = prepared.choiceForResponse(response);
-                if (selected === TableChatAction.Post || selected === TableChatAction.PostAndWait) {
-                    this.postedAtDecision = decision.id;
-                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model,
-                        apiAnswers, usage, tableChat: selected, accepted: false });
-                    this.status("Writing to table chat…", false);
-                    const isCurrent = () => this.game.currentDecision(this.seat)?.id === decision.id;
-                    const message = await tableChat.post(this.seat, selected, isCurrent);
-                    if (message?.kind === TableChatMessageKind.Deal && selected === TableChatAction.PostAndWait && isCurrent()) {
-                        this.status("Waiting for table chat…", false);
-                        await new Promise<void>(resolve => setTimeout(resolve, 1_000));
-                    }
-                    this.status("", false);
-                    return;
-                }
                 if (selected === AIMode.Responses) {
                     const current = this.game.currentDecision(this.seat)?.id === decision.id;
                     if (current) this.escalation = { id: decision.id, selection };
-                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model,
+                    this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model, exchangeId,
                         apiAnswers, usage, escalatedTo: current ? selected : undefined, accepted: false });
                     this.status(current ? "Responses is thinking harder…" : "", false);
                     return;
@@ -176,7 +177,7 @@ export class DecisionsPlayer {
                 this.history.push(explanation);
                 this.options.onExplanation?.(explanation);
             }
-            this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model, apiAnswers, usage, answer, shortcut: shortcut ?? (skipCombat || automatic !== undefined ? plan.shortcut : undefined), accepted });
+            this.options.log?.record({ type: "decisionResult", id: decision.id, seat: this.seat, api, model, exchangeId, apiAnswers, usage, answer, shortcut: shortcut ?? (skipCombat || automatic !== undefined ? plan.shortcut : undefined), accepted });
             if (!accepted && this.game.currentDecision(this.seat)?.id === decision.id)
                 throw new Error("OpenAI returned an unusable choice. Retry this decision.");
             this.status("", false);

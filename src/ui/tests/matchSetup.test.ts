@@ -22,7 +22,7 @@ function stubSetupForm() {
         quickTest: Object.assign(new EventTarget(), { disabled: false }),
         players: select(),
         mode: Object.assign(new EventTarget(), { value: "play" }),
-        botChat: Object.assign(new EventTarget(), { checked: true }),
+        botChat: Object.assign(new EventTarget(), { checked: true, disabled: false }),
         deckSet: select(),
         format: select(),
         draftFormat: select(),
@@ -84,6 +84,8 @@ test.each([
             expect(deckSet.value).toBe(DeckSet.AlphaBeta);
             players.value = String(count);
             mode.value = botsOnly ? "spectate" : "play";
+            mode.dispatchEvent(new Event("change"));
+            expect(botChat.disabled).toBe(!botsOnly);
             botChat.checked = chatEnabled;
             deckSet.value = set;
             form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -105,9 +107,9 @@ test.each([
             expect(new Set(bots.map(bot => bot.name)).size).toBe(bots.length);
             expect(bots.every(bot => !bot.name.startsWith("Player "))).toBe(true);
             expect(renderer.uiRoot.addAIStatus.mock.calls).toHaveLength(bots.length);
-            expect(renderer.uiRoot.addTableChat).toHaveBeenCalledTimes(chatEnabled ? 1 : 0);
+            expect(renderer.uiRoot.addTableChat).toHaveBeenCalledTimes(botsOnly && chatEnabled ? 1 : 0);
             const personalities = renderer.uiRoot.addTableChat.mock.lastCall?.[0];
-            if (chatEnabled) {
+            if (botsOnly && chatEnabled) {
                 expect([...personalities.keys()]).toEqual(bots.map(bot => bot.id));
                 expect([...personalities.values()].map(personality => personality.name)).toEqual(bots.map(bot => bot.name));
             }
@@ -117,9 +119,8 @@ test.each([
                 const bot = bots[index];
                 const request = JSON.parse(init.body as string);
                 expect(request).toMatchObject({ api: AIMode.Decisions, model: DecisionModel.Luna });
-                const choices = JSON.stringify(request.questions);
-                expect(choices.includes("Send a table chat message")).toBe(chatEnabled);
-                expect(choices.includes("Send a message and wait 1 second for a response")).toBe(chatEnabled);
+                expect(JSON.stringify(request.questions)).not.toMatch(/send a message|table chat/i);
+                expect(request.input[1].content[1].data.tableChat).toBeUndefined();
                 const profile = personalities?.get(bot.id);
                 const prompt = request.input[0].content[0].text;
                 expect(prompt).toContain(`Your table personality is ${bot.name}, the ${profile ? `${profile.role}.` : ""}`);

@@ -56,7 +56,14 @@ function rememberSetup() {
     }
 }
 players.addEventListener("change", rememberSetup);
-mode.addEventListener("change", rememberSetup);
+function displayBotChat() {
+    botChat.disabled = mode.value !== "spectate";
+}
+mode.addEventListener("change", () => {
+    displayBotChat();
+    rememberSetup();
+});
+displayBotChat();
 botChat.addEventListener("change", rememberSetup);
 const controls = createAIControls();
 form.querySelector("#ai-settings").append(...controls.labels);
@@ -89,7 +96,7 @@ form.addEventListener("submit", async event => {
     button.textContent = "Starting…";
     const count = players.value === "4" ? 4 : 2;
     const botsOnly = !quickTest && mode.value === "spectate";
-    const botChatEnabled = botChat.checked;
+    const botChatEnabled = botsOnly && botChat.checked;
     if (quickTest) controls.setMode(AIMode.Decisions);
     else rememberSetup();
     let draftPanel: HTMLElement;

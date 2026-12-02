@@ -85,7 +85,11 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
             }
             const result = await response.json();
             if (draft) return reply(200, { answer: responsesJSON(result), usage: result.usage });
-            if (tableChat) return reply(200, { ...tableChatAnswer(result, request.action), usage: result.usage });
+            if (tableChat) {
+                const answer = tableChatAnswer(result, request);
+                return answer ? reply(200, { ...answer, usage: result.usage })
+                    : reply(502, { error: "OpenAI returned an invalid table chat reply." });
+            }
             if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
             const answer = responsesAnswer(result, request.questions[0], planning);
             return reply(200, { answers: answer ? [answer] : [], usage: result.usage });

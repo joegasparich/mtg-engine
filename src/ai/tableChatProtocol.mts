@@ -1,35 +1,50 @@
-export enum TableChatAction {
-    Post = "post",
-    PostAndWait = "postAndWait",
-    OptionalPost = "optionalPost",
-    Banter = "banter",
-    BigPlay = "bigPlay",
-    OpponentPlay = "opponentPlay",
-}
+import type { publicAction } from "@engine/PlayerObservation";
 
-export enum TableChatMessageKind {
-    Comment = "comment",
-    Deal = "deal",
-    DealResponse = "dealResponse",
+export enum TableChatWindow {
+    Combat = "combat",
+    BeforePlay = "beforePlay",
+    StackResponse = "stackResponse",
+    Banter = "banter",
 }
 
 export type TableChatMessage = {
     id: number;
     seat: number;
     name: string;
+    recipient: number | null;
+    replyTo?: number;
     text: string;
-    kind: TableChatMessageKind;
+    turn: number;
+    step: string;
 };
 
-export type TableChatDraft = { message: string; kind: TableChatMessageKind } | { message: null; kind: null };
+export type TableChatContext = {
+    recent: readonly TableChatMessage[];
+    exchange?: readonly TableChatMessage[];
+    remembered: readonly (readonly TableChatMessage[])[];
+    publicPlays: readonly TableChatPublicPlay[];
+};
 
-export function tableChatMessageKinds(action: TableChatAction): readonly TableChatMessageKind[] {
-    return action === TableChatAction.Banter || action === TableChatAction.BigPlay || action === TableChatAction.OpponentPlay
-        ? [TableChatMessageKind.Comment] : [TableChatMessageKind.Deal, TableChatMessageKind.DealResponse];
-}
+export type TableChatPublicPlay = { turn: number; step: string } & (
+    { action: NonNullable<ReturnType<typeof publicAction>> }
+    | { attacker: number; defender: number; creatures: readonly string[] }
+);
 
-export function isDealMessage(message: TableChatMessage) {
-    return message?.kind === TableChatMessageKind.Deal || message?.kind === TableChatMessageKind.DealResponse;
-}
+export type TableChatDraft = {
+    text: string | null;
+    recipient: number | null;
+    wantsReply: boolean;
+    remember: boolean;
+};
 
 export const tableChatMessageLimit = 360;
+
+export function parseTableChatDraft(value: unknown, recipients: readonly number[], allowBroadcast: boolean): TableChatDraft | undefined {
+    if (!value || typeof value !== "object") return;
+    const { text, recipient, wantsReply, remember } = value as TableChatDraft;
+    if (text === null && recipient === null && wantsReply === false && remember === false)
+        return { text, recipient, wantsReply, remember };
+    if (typeof text !== "string" || !text.trim() || typeof wantsReply !== "boolean" || typeof remember !== "boolean"
+        || !(recipients.includes(recipient) || (allowBroadcast && recipient === null))) return;
+    return { text: text.trim().replace(/\s+/g, " ").slice(0, tableChatMessageLimit), recipient, wantsReply, remember };
+}

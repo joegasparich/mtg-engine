@@ -18,6 +18,7 @@ export function createTableChatPanel(personalities: ReadonlyMap<number, BotPerso
     feed.append(empty);
     panel.append(summary, feed);
     panel.addEventListener("keyup", event => event.stopPropagation());
+    const messages = new Map<number, TableChatMessage>();
     let unread = 0;
     panel.addEventListener("toggle", () => {
         if (panel.open) {
@@ -35,11 +36,23 @@ export function createTableChatPanel(personalities: ReadonlyMap<number, BotPerso
             entry.className = "table-chat-message";
             const speaker = document.createElement("strong");
             const personality = personalities.get(message.seat);
-            speaker.textContent = personality ? `${message.name} (${personality.role})` : message.name;
+            const recipient = personalities.get(message.recipient);
+            const name = personality ? `${message.name} (${personality.role})` : message.name;
+            speaker.textContent = recipient ? `${name} → ${recipient.name}` : name;
             if (personality) speaker.title = personality.guidance;
+            entry.append(speaker);
+            const parent = messages.get(message.replyTo);
+            if (parent) {
+                const reply = document.createElement("small");
+                reply.className = "table-chat-reply";
+                reply.textContent = `↳ ${parent.name}: ${parent.text}`;
+                reply.title = parent.text;
+                entry.append(reply);
+            }
             const text = document.createElement("p");
             text.textContent = message.text;
-            entry.append(speaker, text);
+            entry.append(text);
+            messages.set(message.id, message);
             feed.append(entry);
             if (!panel.open) summary.textContent = `Table chat (${++unread} new)`;
             else if (follow) feed.scrollTop = feed.scrollHeight;

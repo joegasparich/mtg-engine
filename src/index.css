@@ -373,6 +373,13 @@ body:not(.four-player) .player-status[data-seat="0"] { grid-row: 2; }
 .table-chat-feed p { margin: 0; line-height: 1.4; }
 .table-chat-message, .table-chat-empty { padding: 6px 0 2px; }
 .table-chat-message strong { color: #a5ded5; }
+.table-chat-reply {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #b7cfcc;
+}
 .table-chat-empty { color: #b7cfcc; }
 
 .seat-controls {
