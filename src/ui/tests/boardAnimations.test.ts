@@ -247,7 +247,7 @@ test("simultaneous noncombat hits fly together to the final recipients and a pre
     expect(board.layer.children).toHaveLength(2);
     expect(showPlayerImpact).not.toHaveBeenCalled();
     queue.advance(280);
-    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "Maya · 19 life");
+    expect(showPlayerImpact).toHaveBeenCalledExactlyOnceWith(opponent, "19");
     expect(board.layer.children.map(ring => ring.x).sort((a, b) => a - b)).toEqual([110, 400]);
     queue.finish();
     expect(board.layer.children).toHaveLength(0);

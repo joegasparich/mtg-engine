@@ -154,46 +154,48 @@ function drawLine(ctx: CanvasRenderingContext2D, box: Box, parts: { text: string
     ctx.restore();
 }
 
-export function createFaceCanvas() {
+export function createFaceCanvas(width = WIDTH) {
     const canvas = document.createElement("canvas");
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
+    canvas.width = width;
+    canvas.height = Math.round(width * HEIGHT / WIDTH);
     return canvas;
 }
 
 export class CardFace {
     readonly values: FaceValues;
-    readonly canvas = createFaceCanvas();
+    readonly canvas: HTMLCanvasElement;
     readonly texture: Texture;
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
         private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture,
-        private readonly token = false, private readonly setSymbol?: Texture) {
+        private readonly token = false, private readonly setSymbol?: Texture, width = WIDTH) {
         this.values = faceValues(def);
+        this.canvas = createFaceCanvas(width);
         this.paint(this.canvas, this.values);
         this.texture = Texture.from(this.canvas, true);
         this.texture.source.autoGenerateMipmaps = true;
     }
 
-    draw(canvas: HTMLCanvasElement, values: FaceValues) {
-        if (sameFace(this.values, values)) {
+    draw(canvas: HTMLCanvasElement, values: FaceValues, highlightedRulesText?: string) {
+        if (!highlightedRulesText && sameFace(this.values, values)) {
             const ctx = canvas.getContext("2d");
-            ctx.clearRect(0, 0, WIDTH, HEIGHT);
-            ctx.drawImage(this.canvas, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(this.canvas, 0, 0, canvas.width, canvas.height);
         } else {
-            this.paint(canvas, values);
+            this.paint(canvas, values, highlightedRulesText);
         }
     }
 
-    private paint(canvas: HTMLCanvasElement, values: FaceValues) {
+    private paint(canvas: HTMLCanvasElement, values: FaceValues, highlightedRulesText?: string) {
         const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.save();
+        ctx.scale(canvas.width / WIDTH, canvas.height / HEIGHT);
         ctx.beginPath();
         ctx.roundRect(0, 0, WIDTH, HEIGHT, 32);
         ctx.clip();
 
-        if (this.frame) this.paintFront(ctx, values, this.frame);
+        if (this.frame) this.paintFront(ctx, values, this.frame, highlightedRulesText);
         else ctx.drawImage(this.art.source.resource, 0, 0, WIDTH, HEIGHT);
 
         if (values.power) {
@@ -208,7 +210,7 @@ export class CardFace {
         ctx.restore();
     }
 
-    private paintFront(ctx: CanvasRenderingContext2D, values: FaceValues, frame: CanvasImageSource) {
+    private paintFront(ctx: CanvasRenderingContext2D, values: FaceValues, frame: CanvasImageSource, highlightedRulesText?: string) {
         const { artWindow, nameBar, typeBar, rulesBox, setSymbolCenterY } = this.token ? tokenLayout : regularLayout;
         const crop = this.token ? this.def.artCrop?.token ?? this.def.artCrop?.regular : this.def.artCrop?.regular;
         const width = crop?.width ?? this.art.width;
@@ -258,14 +260,15 @@ export class CardFace {
         }
         drawLine(ctx, { ...typeBar, width: typeWidth }, typeParts);
 
-        if (values.manaSymbol && this.landSymbols) {
+        if (values.manaSymbol && this.landSymbols && !highlightedRulesText) {
             // The five M15 basic land symbols share one image in WUBRG order.
             const w = this.landSymbols.width / cardColours.length;
             const h = this.landSymbols.height;
             ctx.drawImage(this.landSymbols.source.resource, cardColours.indexOf(values.manaSymbol) * w, 0, w, h,
                 (WIDTH - w) / 2, rulesBox.y + (rulesBox.height - h) / 2, w, h);
         } else {
-            drawRulesText(ctx, values.rulesText, { ...rulesBox, height: rulesBox.height - (values.power ? 20 : 0) }, values.inactiveKeywords);
+            drawRulesText(ctx, values.rulesText || highlightedRulesText, { ...rulesBox, height: rulesBox.height - (values.power ? 20 : 0) },
+                values.inactiveKeywords, highlightedRulesText);
         }
 
         ctx.font = cardFont(CardFont.BelerenSmallCaps, 19);
@@ -290,9 +293,9 @@ function blendLandFrames(left: Texture, right: Texture) {
     return canvas;
 }
 
-export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) {
+export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def), width = WIDTH) {
     const { frame, rightFrame, stats } = layers;
-    const key = frameKey(layers);
+    const key = `${frameKey(layers)}@${width}`;
     let variants = faces.get(def);
     if (!variants) {
         variants = new Map();
@@ -316,7 +319,7 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
         ]).then(([art, left, plate, landSymbols, right, setSymbol]) => {
             if (art && (back || left) && plate && (!rightFrame || right)) {
                 const background = right ? blendLandFrames(left, right) : left?.source.resource;
-                return new CardFace(def, art, background, plate, landSymbols, layers.token, setSymbol);
+                return new CardFace(def, art, background, plate, landSymbols, layers.token, setSymbol, width);
             }
             variants.delete(key);
         });

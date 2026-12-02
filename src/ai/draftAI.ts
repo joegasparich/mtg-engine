@@ -5,10 +5,12 @@ import { boosterSets } from "~/draft/formats";
 import { basicLands,buildDraftDeck,type DraftDeck } from "~/draft/deck";
 import type { Draft,DraftCard } from "~/draft/draft";
 import { localPick,suggestDraftDeck } from "~/draft/localDraft";
+import { draftManaCurveCounts } from "~/draft/manaCurve";
 import { DecisionModel } from "./decisionModel.mjs";
+import type { DecisionUsage } from "./decisionUsage";
 import { DraftDecisionKind,type DraftCardDescription,type DraftPlan,type DraftRequest } from "./draftProtocol.mjs";
 
-export function draftCardDescription({ id, definition }: DraftCard): DraftCardDescription {
+function draftCardDescription({ id, definition }: DraftCard): DraftCardDescription {
     const { name, types, subtypes = [], abilities = [], cost = "", power, toughness, powerToughnessText, spellModes } = definition;
     const basicMana = subtypes.map(getBasicLandMana).filter(Boolean).map(ability => abilityRulesText(ability));
     return {
@@ -22,14 +24,18 @@ export function draftCardDescription({ id, definition }: DraftCard): DraftCardDe
 
 class DraftModelUnavailable extends Error {}
 
-async function requestDraft(request: DraftRequest) {
+type RecordUsage = (usage: DecisionUsage | undefined, model: DecisionModel) => void;
+
+async function requestDraft(request: DraftRequest, recordUsage: RecordUsage) {
     const response = await fetch("/api/draft", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
         signal: AbortSignal.timeout(35_000),
     }).catch(() => { throw new DraftModelUnavailable(); });
     if ([401, 403, 404, 503].includes(response.status)) throw new DraftModelUnavailable();
     if (!response.ok) throw new Error("Draft model request failed.");
-    return (await response.json()).answer;
+    const { answer, usage } = await response.json();
+    recordUsage(usage, request.model);
+    return answer;
 }
 
 export class DraftAI {
@@ -37,10 +43,11 @@ export class DraftAI {
     #local = false;
     #usedFallback = false;
 
-    constructor(private readonly getModel: () => DecisionModel) {}
+    constructor(private readonly getModel: () => DecisionModel, private readonly recordUsage: RecordUsage) {}
 
     get usingLocalBots() { return this.#local; }
     get usedFallback() { return this.#usedFallback; }
+    planFor(seat: number) { return this.#plans.get(seat); }
 
     #playLocal<T>(error: unknown, fallback: () => T) {
         this.#usedFallback = true;
@@ -51,26 +58,28 @@ export class DraftAI {
     async pick(draft: Draft, seat: number) {
         const { pack, pool } = draft.view(seat);
         if (pack.length === 1) return pack[0].id;
-        const plan = this.#plans.get(seat);
+        const plan = this.planFor(seat);
         const fallback = () => localPick(pack, pool, plan);
         const result = this.#local ? fallback() : await requestDraft({
             model: this.getModel(), kind: DraftDecisionKind.Pick, plan, set: boosterSets[draft.set].label,
             round: draft.round, rounds: draft.roundCount, pick: draft.pickNumber,
-            pool: pool.map(draftCardDescription), pack: pack.map(draftCardDescription),
-        }).then(answer => {
+            pool: pool.map(draftCardDescription), manaCurve: draftManaCurveCounts(pool), pack: pack.map(draftCardDescription),
+        }, this.recordUsage).then(answer => {
             if (!pack.some(card => card.id === answer?.id) || typeof answer.archetype !== "string" || !answer.archetype.trim()
                 || answer.archetype.length > 160 || !Array.isArray(answer.colours) || answer.colours.length > 2
-                || new Set(answer.colours).size !== answer.colours.length || !answer.colours.every(isCardColour)) {
+                || new Set(answer.colours).size !== answer.colours.length || !answer.colours.every(isCardColour)
+                || typeof answer.strategy !== "string" || !answer.strategy.trim() || answer.strategy.length > 500) {
                 throw new Error("Invalid draft pick.");
             }
-            return { id: answer.id as number, plan: { archetype: answer.archetype, colours: answer.colours } as DraftPlan };
+            const plan: DraftPlan = { archetype: answer.archetype.trim(), colours: answer.colours, strategy: answer.strategy.trim() };
+            return { id: answer.id as number, plan };
         }).catch(error => this.#playLocal(error, fallback));
         this.#plans.set(seat, result.plan);
         return result.id;
     }
 
     async build(pool: readonly DraftCard[], seat: number) {
-        const plan = this.#plans.get(seat);
+        const plan = this.planFor(seat);
         const fallback = () => {
             const { deck, guidance } = suggestDraftDeck(pool, plan);
             return buildDraftDeck(pool, deck, guidance).main;
@@ -78,7 +87,8 @@ export class DraftAI {
         if (this.#local) return fallback();
         return requestDraft({
             model: this.getModel(), kind: DraftDecisionKind.Build, plan, pool: pool.map(draftCardDescription),
-        }).then(answer => {
+            manaCurve: draftManaCurveCounts(pool),
+        }, this.recordUsage).then(answer => {
             if (!Array.isArray(answer?.cards) || !Array.isArray(answer.basicLands) || answer.basicLands.length !== basicLands.length
                 || !answer.basicLands.every((count: number) => Number.isInteger(count) && count >= 0 && count <= 40)
                 || typeof answer.guidance !== "string" || !answer.guidance.trim() || answer.guidance.length > 1000)

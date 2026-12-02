@@ -14,7 +14,7 @@ import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
 import { atPlayback,type BoardAnimation } from "./animationQueue";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { drawArrow,targetingArrowStyle } from "./drawUtility";
-import { playerStatusText } from "./playerStatus";
+import { playerLifeText } from "./playerStatus";
 
 type Subject = CardObject | Player;
 const mulliganReturn = Symbol("mulligan return");
@@ -238,7 +238,7 @@ export class BoardAnimations {
 
     private impact(recipient: DamageRecipient, amount: number): BoardAnimation {
         const appearance = recipient instanceof Permanent ? cardAppearance(recipient) : undefined;
-        const status = recipient instanceof Player ? playerStatusText(recipient) : undefined;
+        const status = recipient instanceof Player ? playerLifeText(recipient) : undefined;
         return { duration: 170, reducedDuration: 120, start: reduced => {
             const clear = recipient instanceof Player ? this.root.showPlayerImpact(recipient, status) : undefined;
             if (recipient instanceof Permanent) this.root.getCardView(recipient)?.present(appearance);

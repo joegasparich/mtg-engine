@@ -8,7 +8,7 @@ import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "@ui/cardFace";
-import { BasicLandType,CardRarity,CardSet,CardType,Keyword } from "~/defs";
+import { BasicLandType,type CardDef,CardRarity,CardSet,CardType,Keyword } from "~/defs";
 import { cardData,tokenDefinitions } from "~/index";
 import { WordKind } from "~/rulesWords";
 
@@ -218,7 +218,7 @@ test("the live face follows ability order and drops a removed nonkeyword ability
 
 function mockFaceCanvas() {
     const ctx = {
-        drawImage: vi.fn(), fillText: vi.fn(), measureText: () => ({ width: 10 }),
+        drawImage: vi.fn(), fillText: vi.fn(), fillRect: vi.fn(), measureText: () => ({ width: 10 }),
         clearRect: vi.fn(), save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), roundRect: vi.fn(),
         clip: vi.fn(), translate: vi.fn(), scale: vi.fn(),
     };
@@ -227,6 +227,29 @@ function mockFaceCanvas() {
     const textureFrom = vi.spyOn(Texture, "from").mockReturnValue(new Texture());
     return { ctx, canvas, restore: () => { textureFrom.mockRestore(); vi.unstubAllGlobals(); } };
 }
+
+test("a stack face highlights the selected ability and adds its recorded text if the source has changed", () => {
+    const { ctx, canvas, restore } = mockFaceCanvas();
+    try {
+        const def: CardDef = {
+            ...cardData.find(card => card.name === "Dragon Whelp"), cost: undefined,
+            abilities: [{ rulesText: "Flying", parts: {} }, { rulesText: "This creature gets +1/+0 until end of turn.", parts: {} }],
+        };
+        const face = new CardFace(def, new Texture(), {} as CanvasImageSource, new Texture());
+        expect(ctx.fillRect).not.toHaveBeenCalled();
+        ctx.fillText.mockClear();
+        face.draw(canvas, face.values, face.values.rulesText.split("\n")[1]);
+        expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+        expect(ctx.fillText.mock.calls.filter(([text]) => text === "+1/+0")).toHaveLength(1);
+        ctx.fillRect.mockClear();
+        ctx.fillText.mockClear();
+        face.draw(canvas, face.values, "Changed ability.");
+        expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+        expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(expect.arrayContaining(["Flying", "Changed", "ability."]));
+    } finally {
+        restore();
+    }
+});
 
 test.each([
     [false, 0.5910],
@@ -264,6 +287,20 @@ test("the public card back draws only the creature stat plate and its current po
             [back.source.resource, 0, 0, 672, 936], [plate.source.resource, 507, 831, 126, 69],
         ]);
         expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["4", "/", "3"]);
+    } finally {
+        restore();
+    }
+});
+
+test("compact card faces paint the whole frame at their requested resolution", () => {
+    const { ctx, canvas, restore } = mockFaceCanvas();
+    try {
+        const back = new Texture();
+        new CardFace(faceDownCreature, back, undefined, new Texture(), undefined, false, undefined, 336);
+        expect(canvas.width).toBe(336);
+        expect(canvas.height).toBe(468);
+        expect(ctx.scale).toHaveBeenCalledWith(0.5, 0.5);
+        expect(ctx.drawImage).toHaveBeenCalledWith(back.source.resource, 0, 0, 672, 936);
     } finally {
         restore();
     }

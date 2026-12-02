@@ -6,6 +6,7 @@ export default defineConfig({
     base: './',
     plugins: [decisionsPlugin()],
     resolve: { alias: aliases },
+    server: { hmr: false },
     build: {
         sourcemap: true,
         // Card definitions look up ability parts by their registered class names.

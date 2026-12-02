@@ -130,11 +130,18 @@ test("selecting an attacker offers all three defenders and commits the clicked s
         const click = new FederatedPointerEvent(null);
         click.button = 0;
         area.emit("pointerup", click);
+        players.get(seats[3]).position.set(560, 620);
         tick(undefined);
         expect(arrow.visible).toBe(false);
+        expect(draw).toHaveBeenLastCalledWith(expect.anything(), cardView.getGlobalPosition(),
+            players.get(seats[3]).targetAnchor.getGlobalPosition(), expect.objectContaining({ color: 0xf6b96c }));
+        const attackArrow = draw.mock.lastCall[0];
         expect(seats.every(seat => !players.get(seat).targetAnchor.children.length)).toBe(true);
         expect(cardView.setCombatDisplay).toHaveBeenLastCalledWith("attack", null, players.get(seats[3]).targetAnchor);
         expect(CombatManager.attackingCreatures.get(attacker)).toBe(seats[3]);
+        combat.cardSelection.toggle(attacker);
+        tick(undefined);
+        expect(attackArrow.destroyed).toBe(true);
     } finally {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();

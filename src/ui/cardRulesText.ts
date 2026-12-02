@@ -40,18 +40,32 @@ function rulesWords(line: string, inactive: readonly Keyword[]): RulesRun[][] {
 }
 
 // Measure whole words, including consecutive mana symbols and adjoining punctuation.
-export function drawRulesText(ctx: CanvasRenderingContext2D, text: string, box: Box, inactiveKeywords: readonly Keyword[] = []) {
+export function drawRulesText(ctx: CanvasRenderingContext2D, text: string, box: Box, inactiveKeywords: readonly Keyword[] = [],
+    highlightedText?: string) {
     if (!text) return;
-    const paragraphs = text.split("\n").map(line => rulesWords(line.trim(), inactiveKeywords));
+    const lines = text.split("\n");
+    const highlight = highlightedText?.split("\n");
+    let firstHighlighted = -1;
+    if (highlight) {
+        firstHighlighted = lines.findIndex((_, i) => highlight.every((line, j) => lines[i + j] === line));
+        if (firstHighlighted === -1) {
+            // The source can lose the ability or have different text by the time it goes on the stack.
+            firstHighlighted = lines.length;
+            lines.push(...highlight);
+        }
+    }
+    const paragraphs = lines.map(line => rulesWords(line.trim(), inactiveKeywords));
     for (let size = 31; size >= 1; size--) {
         ctx.font = cardFont(CardFont.MPlantin, size);
         const lineHeight = size * 1.12;
         const gap = size * 0.18;
         const space = ctx.measureText(" ").width;
         const positioned: { run: RulesRun; x: number; y: number; width: number }[] = [];
+        const highlights = new Map<number, number>();
         let y = 0;
         let maxWidth = 0;
-        for (const words of paragraphs) {
+        for (const [index, words] of paragraphs.entries()) {
+            const highlighted = highlight && index >= firstHighlighted && index < firstHighlighted + highlight.length;
             let x = 0;
             for (const word of words) {
                 const widths = word.map(run => run.symbol ? size : ctx.measureText(run.text).width);
@@ -65,6 +79,7 @@ export function drawRulesText(ctx: CanvasRenderingContext2D, text: string, box: 
                     positioned.push({ run, x, y, width: widths[i] });
                     x += widths[i];
                 });
+                if (highlighted) highlights.set(y, x);
                 maxWidth = Math.max(maxWidth, x);
             }
             y += lineHeight + gap;
@@ -73,6 +88,9 @@ export function drawRulesText(ctx: CanvasRenderingContext2D, text: string, box: 
         if (maxWidth > box.width || height > box.height) continue;
 
         const top = box.y + (box.height - height) / 2;
+        ctx.fillStyle = "#ffdf79";
+        for (const [y, width] of highlights)
+            ctx.fillRect(box.x - 2, top + y, width + 4, lineHeight);
         ctx.fillStyle = "#211c18";
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";

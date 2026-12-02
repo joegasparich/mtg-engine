@@ -1,14 +1,19 @@
-import { DraftAI,draftCardDescription } from "~/ai/draftAI";
+import { DraftAI } from "~/ai/draftAI";
 import type { DecisionModel } from "~/ai/decisionModel.mjs";
+import type { DraftPlan } from "~/ai/draftProtocol.mjs";
 import type { DeckList } from "~/decks/deckCollections";
 import { boosterSets,type BoosterSet } from "~/draft/formats";
 import { basicLands,buildDraftDeck,draftDeckMinimum,draftDeckSize } from "~/draft/deck";
 import { Draft,type DraftCard,DraftPhase } from "~/draft/draft";
 import { suggestDraftDeck } from "~/draft/localDraft";
-import { CardType } from "~/defs";
-import { loadCardFace } from "./cardFace";
+import { draftManaCurveCounts,draftManaCurveLabels } from "~/draft/manaCurve";
+import { CardType,colourNames } from "~/defs";
+import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
+import { cardImage } from "./cardImage";
 import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { DraftSpeed,draftSpeeds,waitForDraftSpeed } from "./draftSpeed";
+import { handFan } from "./handFan";
+import { createDecisionUsageCounter } from "./playerStatus";
 import { selectPreference } from "./selectPreference";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
@@ -25,46 +30,59 @@ function button(label: string, action: () => void, style?: string) {
     return control;
 }
 
-function cardTile(card: DraftCard, hover: CardHoverPreview, parent: HTMLElement, action?: () => void) {
-    const { name, cost, type, stats } = draftCardDescription(card);
-    const tile = button("", action ?? (() => hover.show(tile, card.definition, parent)), "draft-card");
-    const art = element("img");
-    art.alt = "";
-    art.loading = "lazy";
-    art.src = card.definition.image_url;
-    const heading = element("span", "draft-card-name");
-    heading.append(element("strong", undefined, name), element("span", "draft-mana-cost", cost));
-    tile.append(heading, art, element("span", "draft-card-type", stats ? `${type} · ${stats}` : type));
-    hover.bind(tile, tile, card.definition, parent);
-    tile.addEventListener("focus", () => {
-        if (tile.matches(":focus-visible")) hover.show(tile, card.definition, parent);
+function draftCard(card: DraftCard, hover: CardHoverPreview, parent: HTMLElement, action?: () => void) {
+    const view = button("", action ?? (() => hover.show(view, card.definition, parent)), "draft-card");
+    const image = cardImage(card.definition, CARD_WIDTH * 2);
+    view.setAttribute("aria-label", card.definition.name);
+    image.setAttribute("aria-hidden", "true");
+    view.append(element("span", "draft-card-name", card.definition.name), image);
+    hover.bind(view, view, card.definition, parent);
+    view.addEventListener("focus", () => {
+        if (view.matches(":focus-visible")) hover.show(view, card.definition, parent);
     });
-    tile.addEventListener("blur", () => hover.hideFor(tile));
-    return tile;
+    view.addEventListener("blur", () => hover.hideFor(view));
+    return view;
 }
 
-function cardPreview(container: HTMLElement, card?: DraftCard) {
-    if (!card) {
-        container.replaceChildren(element("p", "draft-muted", "Select a card to see its details."));
-        return;
+function layoutPack(fan: HTMLElement) {
+    const { clientWidth, clientHeight, children } = fan;
+    if (!clientWidth || !clientHeight || !children.length) return;
+    const scale = Math.min(1, clientWidth / CARD_WIDTH, clientHeight / (CARD_HEIGHT + 32));
+    const { cards } = handFan(children.length, clientWidth / scale);
+    for (const [index, { x, y, angle }] of cards.entries()) {
+        const card = children[index] as HTMLButtonElement;
+        card.style.width = `${CARD_WIDTH * scale}px`;
+        card.style.transform = `translate(-50%, -50%) translate(${x * scale}px, ${y * scale}px) rotate(${angle}deg)`;
     }
-    const { name, cost, type, stats, rules } = draftCardDescription(card);
-    const printing = element("p", "draft-muted", boosterSets[card.set].label);
-    const title = element("h3", undefined, name);
-    const details = element("div", "draft-preview-text");
-    details.append(element("p", "draft-mana-cost", cost), element("p", undefined, stats ? `${type} · ${stats}` : type),
-        element("p", "draft-rules", rules), element("p", "draft-muted", card.definition.artist));
-    container.replaceChildren(printing, title, details);
-    void loadCardFace(card.definition).then(face => {
-        if (!face || !title.isConnected) return;
-        const canvas = element("canvas");
-        canvas.width = face.canvas.width;
-        canvas.height = face.canvas.height;
-        canvas.getContext("2d")?.drawImage(face.canvas, 0, 0);
-        canvas.setAttribute("aria-hidden", "true");
-        details.classList.add("draft-preview-alternative");
-        title.after(canvas);
-    }).catch(() => { /* Keep the text preview if artwork or fonts fail to load. */ });
+}
+
+function draftManaCurve() {
+    const chart = element("figure", "draft-curve");
+    const list = element("ol", "draft-curve-bars");
+    chart.setAttribute("aria-label", "Mana curve for nonland cards");
+    chart.append(element("figcaption", undefined, "Mana curve"), list);
+    const buckets = draftManaCurveLabels.map(cost => {
+        const column = element("li");
+        const count = element("span", "draft-curve-count");
+        const track = element("span", "draft-curve-track");
+        const bar = element("span", "draft-curve-bar");
+        track.append(bar);
+        column.append(count, track, element("span", "draft-curve-value", cost));
+        list.append(column);
+        return { cost, column, count, bar };
+    });
+    return {
+        element: chart,
+        update(cards: readonly DraftCard[]) {
+            const counts = draftManaCurveCounts(cards);
+            const peak = Math.max(1, ...counts);
+            for (const [index, { cost, column, count, bar }] of buckets.entries()) {
+                count.textContent = String(counts[index]);
+                column.setAttribute("aria-label", `${cost} mana value, ${counts[index]} nonland cards`);
+                bar.style.height = `${counts[index] / peak * 100}%`;
+            }
+        },
+    };
 }
 
 function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover: CardHoverPreview) {
@@ -76,8 +94,8 @@ function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover:
             "Choose at least 40 cards from your picks and any number of basic lands. Eligible cards you leave out go to your sideboard.");
         const poolGrid = element("div", "draft-grid");
         const preview = element("aside", "draft-preview");
-        const detail = element("div", "draft-deck-detail");
         const landsPanel = element("div", "draft-lands");
+        const curve = draftManaCurve();
         const status = element("p", "draft-deck-count");
         status.setAttribute("aria-live", "polite");
         const suggested = suggestDraftDeck(pool).deck;
@@ -112,10 +130,10 @@ function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover:
             const size = draftDeckSize(deck());
             status.textContent = Number.isFinite(size) ? `${size} cards · ${draftDeckMinimum} minimum · ${selected.size} drafted` : "Enter a basic land count.";
             finish.disabled = !currentDeck();
+            curve.update(pool.filter(card => selected.has(card.id)));
         }
         for (const card of [...pool].sort((a, b) => a.definition.name.localeCompare(b.definition.name))) {
-            const tile = cardTile(card, hover, parent, () => {
-                cardPreview(detail, card);
+            const tile = draftCard(card, hover, parent, () => {
                 if (selected.has(card.id)) selected.delete(card.id);
                 else selected.add(card.id);
                 tile.setAttribute("aria-pressed", String(selected.has(card.id)));
@@ -123,7 +141,6 @@ function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover:
             });
             tile.setAttribute("aria-pressed", "false");
             tile.title = "Toggle card in main deck";
-            tile.addEventListener("focus", () => cardPreview(detail, card));
             tiles.set(card.id, tile);
             poolGrid.append(tile);
         }
@@ -135,10 +152,9 @@ function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover:
             update();
         });
         section.append(heading, instruction, poolGrid);
-        cardPreview(detail);
         const controls = element("div", "draft-deck-controls");
-        controls.append(element("h3", undefined, "Add basic lands"), landsPanel, status, suggest, finish);
-        preview.append(controls, detail);
+        controls.append(element("h3", undefined, "Add basic lands"), landsPanel, status, curve.element, suggest, finish);
+        preview.append(controls);
         builder.append(section, preview);
         parent.replaceChildren(builder);
         update();
@@ -151,23 +167,39 @@ const draftTypes: readonly CardType[] = [
     CardType.Creature, CardType.Instant, CardType.Sorcery, CardType.Artifact, CardType.Enchantment, CardType.Land,
 ];
 
-function draftSeat(name: string, visible: boolean) {
+function draftSeat(name: string, visible: boolean, showPlan: boolean) {
     const panel = element("section", "draft-seat");
     const header = element("header");
     const count = element("span", "draft-seat-count");
     header.append(element("h2", undefined, name), count);
     panel.append(header);
 
+    const packRow = element("div", "draft-pack-row");
     const pack = element("div", "draft-pack");
     const packHeading = element("h3", undefined, "Current pack");
-    const packGrid = element("div", "draft-pack-grid");
+    const packFan = element("div", "draft-pack-fan");
     const packEmpty = element("p", "draft-muted");
     const action = element("div", "draft-seat-action");
-    pack.append(packHeading, packGrid, packEmpty, action);
+    pack.append(packHeading, packFan, packEmpty, action);
+    packRow.append(pack);
+    const planText = element("p", "draft-plan-body", "Waiting for the first pick.");
+    if (showPlan) {
+        const planPanel = element("div", "draft-plan");
+        planPanel.append(element("h3", undefined, "Deck plan"), planText);
+        packRow.append(planPanel);
+    }
 
     const pool = element("div", "draft-pool");
+    const poolHeader = element("div", "draft-pool-header");
     const latest = element("p", "draft-last-pick");
     const poolGrid = element("div", "draft-pool-grid");
+    const poolContent = element("div", "draft-pool-content");
+    poolContent.append(poolGrid);
+    const curve = visible ? draftManaCurve() : undefined;
+    if (curve) {
+        poolContent.append(curve.element);
+        curve.update([]);
+    }
     const stacks = new Map(draftTypes.map(type => {
         const stack = element("div", "draft-type-stack");
         const label = element("h4", undefined, type);
@@ -177,14 +209,15 @@ function draftSeat(name: string, visible: boolean) {
         poolGrid.append(stack);
         return [type, { stack, label, cards, count: 0 }];
     }));
-    pool.append(element("h3", undefined, "Picked cards"), latest, poolGrid);
-    panel.append(pack, pool);
+    poolHeader.append(element("h3", undefined, "Picked cards"), latest);
+    pool.append(poolHeader, poolContent);
+    panel.append(packRow, pool);
     let poolSize = 0;
     let previous: HTMLButtonElement;
 
     return {
-        panel, visible, packGrid, packEmpty, action,
-        update(picks: number, ready: boolean, view: ReturnType<Draft["view"]> | undefined,
+        panel, visible, packFan, packEmpty, action,
+        update(picks: number, ready: boolean, view: ReturnType<Draft["view"]> | undefined, plan: DraftPlan | undefined,
             hover: CardHoverPreview, parent: HTMLElement) {
             count.textContent = `${picks} ${picks === 1 ? "pick" : "picks"}${ready ? " · Ready" : ""}`;
             panel.className = ready ? "draft-seat draft-seat-ready" : "draft-seat";
@@ -193,10 +226,15 @@ function draftSeat(name: string, visible: boolean) {
                 latest.textContent = "Picks hidden";
                 return;
             }
+            if (showPlan && plan) {
+                const colours = plan.colours.map(colour => colourNames[colour]).join("/");
+                planText.textContent = [plan.archetype, colours, plan.strategy].filter(Boolean).join(" · ");
+            }
+            if (poolSize !== view.pool.length) curve.update(view.pool);
             for (const card of view.pool.slice(poolSize)) {
                 const type = draftTypes.find(type => card.definition.types.includes(type));
                 const stack = stacks.get(type);
-                const tile = cardTile(card, hover, parent);
+                const tile = draftCard(card, hover, parent);
                 stack.stack.hidden = false;
                 stack.label.textContent = `${type} · ${++stack.count}`;
                 previous?.classList.remove("draft-pick-latest");
@@ -213,7 +251,8 @@ function draftSeat(name: string, visible: boolean) {
 export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[], names: readonly string[],
     hasHuman: boolean, getModel: () => DecisionModel) {
     const draft = new Draft(rounds);
-    const bots = new DraftAI(getModel);
+    const usage = createDecisionUsageCounter("AI tokens this draft");
+    const bots = new DraftAI(getModel, usage.recordUsage);
     const hover = new CardHoverPreview();
     const header = element("header", "draft-table-header");
     const title = element("div");
@@ -224,16 +263,22 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
     const speed = element("select");
     pace.append(speed);
     const getSpeed = selectPreference(speed, "mtg-engine.draftSpeed", draftSpeeds, DraftSpeed.TwoSeconds);
-    header.append(title, pace);
+    const controls = element("div", "draft-table-controls");
+    controls.append(pace, usage.element);
+    header.append(title, controls);
     const status = element("p", "draft-muted");
     status.setAttribute("role", "status");
     const content = element("div", "draft-content");
     const board = element("div", "draft-board");
-    const seats = names.map((name, seat) => draftSeat(name, !hasHuman || seat === 0));
+    const seats = names.map((name, seat) => draftSeat(name, !hasHuman || seat === 0, !hasHuman));
     // Match the game board's four seat positions.
     board.append(...[1, 2, 0, 3].map(seat => seats[seat].panel));
     content.append(board);
     parent.append(header, status, content);
+    const fanObserver = new ResizeObserver(entries => {
+        for (const { target } of entries) layoutPack(target as HTMLElement);
+    });
+    for (const seat of seats) if (seat.visible) fanObserver.observe(seat.packFan);
     const botSeats = names.map((_, seat) => seat).filter(seat => !hasHuman || seat !== 0);
 
     function renderProgress(announce = "") {
@@ -247,22 +292,24 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
     function updateSeats() {
         for (const [seat, { picks, ready }] of draft.publicSeats().entries()) {
             const panel = seats[seat];
-            panel.update(picks, ready, panel.visible ? draft.view(seat) : undefined, hover, parent);
+            panel.update(picks, ready, panel.visible ? draft.view(seat) : undefined,
+                panel.visible ? bots.planFor(seat) : undefined, hover, parent);
         }
     }
 
     function renderPacks(choose?: (card: DraftCard) => void) {
         for (const [seat, panel] of seats.entries()) {
             if (!panel.visible) continue;
-            hover.hideWithin(panel.packGrid);
+            hover.hideWithin(panel.packFan);
             const { pack } = draft.view(seat);
             panel.packEmpty.textContent = pack.length ? "" : "Pack finished";
-            panel.packGrid.replaceChildren(...pack.map(card => {
+            panel.packFan.replaceChildren(...pack.map(card => {
                 const selectable = choose && seat === 0;
-                const tile = cardTile(card, hover, parent, selectable ? () => choose(card) : undefined);
+                const tile = draftCard(card, hover, parent, selectable ? () => choose(card) : undefined);
                 if (selectable) tile.setAttribute("aria-pressed", "false");
                 return tile;
             }));
+            layoutPack(panel.packFan);
         }
     }
 
@@ -273,8 +320,8 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
             let selected: DraftCard;
             const confirm = button("Draft selected card", () => {
                 if (!selected || !draft.pick(0, selected.id)) return;
-                hover.hideWithin(panel.packGrid);
-                panel.packGrid.replaceChildren();
+                hover.hideWithin(panel.packFan);
+                panel.packFan.replaceChildren();
                 panel.packEmpty.textContent = "Pick locked";
                 panel.action.replaceChildren();
                 updateSeats();
@@ -284,7 +331,7 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
             confirm.disabled = true;
             function choose(card: DraftCard) {
                 selected = card;
-                for (const [index, tile] of [...panel.packGrid.children].entries())
+                for (const [index, tile] of [...panel.packFan.children].entries())
                     tile.setAttribute("aria-pressed", String(pack[index] === card));
                 confirm.textContent = `Draft ${card.definition.name}`;
                 confirm.disabled = false;
@@ -295,31 +342,35 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
         });
     }
 
-    while (draft.phase !== DraftPhase.DeckBuilding) {
-        updateSeats();
-        renderProgress(hasHuman ? "" : "Bots are choosing cards…");
-        if (draft.phase === DraftPhase.Review) {
-            renderPacks();
-            if (hasHuman) {
-                const next = rounds[draft.round];
-                await new Promise<void>(resolve => {
-                    seats[0].action.replaceChildren(button(`Open ${boosterSets[next].label} pack`, resolve, "draft-primary"));
-                });
-            }
-            draft.openNextPack();
-            continue;
-        }
-
-        const human = hasHuman ? humanPick() : undefined;
-        if (!hasHuman) renderPacks();
-        const started = performance.now();
-        const botPicks = Promise.all(botSeats.map(seat => bots.pick(draft, seat)));
-        const locked = botPicks.then(async ids => {
-            await waitForDraftSpeed(started, speed, getSpeed);
-            ids.forEach((id, index) => draft.pick(botSeats[index], id));
+    try {
+        while (draft.phase !== DraftPhase.DeckBuilding) {
             updateSeats();
-        });
-        await Promise.all([human, locked]);
+            renderProgress(hasHuman ? "" : "Bots are choosing cards…");
+            if (draft.phase === DraftPhase.Review) {
+                renderPacks();
+                if (hasHuman) {
+                    const next = rounds[draft.round];
+                    await new Promise<void>(resolve => {
+                        seats[0].action.replaceChildren(button(`Open ${boosterSets[next].label} pack`, resolve, "draft-primary"));
+                    });
+                }
+                draft.openNextPack();
+                continue;
+            }
+
+            const human = hasHuman ? humanPick() : undefined;
+            if (!hasHuman) renderPacks();
+            const started = performance.now();
+            const botPicks = Promise.all(botSeats.map(seat => bots.pick(draft, seat)));
+            const locked = botPicks.then(async ids => {
+                await waitForDraftSpeed(started, speed, getSpeed);
+                ids.forEach((id, index) => draft.pick(botSeats[index], id));
+                updateSeats();
+            });
+            await Promise.all([human, locked]);
+        }
+    } finally {
+        fanObserver.disconnect();
     }
 
     renderProgress("Bots are building their decks…");

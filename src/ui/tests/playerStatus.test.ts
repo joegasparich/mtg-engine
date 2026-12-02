@@ -3,8 +3,10 @@ import { DecisionModel } from "~/ai/decisionModel.mjs";
 import { estimatedDecisionCostUSD } from "~/ai/decisionUsage";
 import { ManaColour } from "@engine/mana";
 import { addTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
+import { GameEvent_Advance } from "@engine/events";
+import gameEventManager from "@engine/events/GameEventManager";
 import { cardData } from "~/index";
-import { createDecisionUsageCounter,createPlayerStatusLabel } from "@ui/playerStatus";
+import { createDecisionUsageCounter,createPlayerStatus } from "@ui/playerStatus";
 
 test.each([[272_000, 0.02385], [272_001, 0.0477002]])("prices %i input tokens at the applicable per-request rate", (input, expected) => {
     // 40k cache reads, 10k writes and the remaining ordinary input. Decisions output is free.
@@ -39,19 +41,29 @@ test("Channel immediately updates the displayed life total for each payment whil
     expect(game.stack.spellCast(caster, channel)).toBe(true);
     passPriorityRound();
 
-    vi.stubGlobal("document", { createElement: () => ({ textContent: "", setAttribute: vi.fn() }) });
+    const createElement = () => ({ textContent: "", dataset: {}, setAttribute: vi.fn(), append: vi.fn() });
+    vi.stubGlobal("document", { createElement });
     try {
-        const casterLabel = createPlayerStatusLabel(caster);
-        const opponentLabel = createPlayerStatusLabel(opponent);
+        const { element: casterTile, life: casterLife } = createPlayerStatus(caster);
+        const { element: opponentTile, life: opponentLife } = createPlayerStatus(opponent);
+        const [casterName] = vi.mocked(casterTile.append).mock.lastCall as unknown as ReturnType<typeof createElement>[];
+        const [opponentName] = vi.mocked(opponentTile.append).mock.lastCall as unknown as ReturnType<typeof createElement>[];
+        expect(casterName.textContent).toBe("You");
+        expect(opponentName.textContent).toBe("Maya");
+        expect(casterName.setAttribute).toHaveBeenLastCalledWith("aria-current", "true");
+        expect(opponentName.setAttribute).toHaveBeenLastCalledWith("aria-current", "false");
         const [action] = game.getSpecialActions(caster);
-        expect(casterLabel.textContent).toBe("You · 20 life");
+        expect(casterLife.textContent).toBe("20");
         for (const payments of [1, 2]) {
             game.takeSpecialAction(caster, action);
             expect(game.priorityPlayer).toBe(caster);
-            expect(casterLabel.textContent).toBe(`You · ${20 - payments} life`);
+            expect(casterLife.textContent).toBe(String(20 - payments));
             expect(caster.manaPool[ManaColour.Colourless]).toBe(payments);
-            expect(opponentLabel.textContent).toBe("Maya · 20 life");
+            expect(opponentLife.textContent).toBe("20");
         }
+        gameEventManager.addEvent(new GameEvent_Advance(caster));
+        expect(casterName.setAttribute).toHaveBeenLastCalledWith("aria-current", "false");
+        expect(opponentName.setAttribute).toHaveBeenLastCalledWith("aria-current", "true");
     } finally {
         vi.unstubAllGlobals();
     }

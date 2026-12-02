@@ -23,11 +23,13 @@ const BLOCK_COLOUR = 0x83e6de;
 const TARGET_COLOUR = 0xffe6a6;
 const ELIGIBLE_BLOCK_COLOUR = 0x6ba9ae;
 const LABEL_COLOUR = 0xe7edf0;
+const attackArrowStyle = { color: ATTACK_COLOUR, lineWidth: 3, arrowheadLength: 14, alpha: 0.85 };
 
 export class UICombat {
     private readonly overlay = new PIXI.Container();
     private readonly links = new PIXI.Container<PIXI.Graphics>();
     private readonly cursorArrow = new PIXI.Graphics();
+    private readonly attackArrows = new Map<Permanent, PIXI.Graphics>();
     private readonly badges = new Map<Permanent, PIXI.Container>();
     private readonly attackNumbers = new Map<Permanent, number>();
     private readonly blockNumbers = new Map<Permanent, number>();
@@ -516,6 +518,29 @@ export class UICombat {
         this.cursorArrow.visible = !!view?.parent;
         if (this.cursorArrow.visible)
             drawArrow(this.cursorArrow, view.getGlobalPosition(), this.root.mousePos, targetingArrowStyle);
+
+        const attacks = CombatManager.attackingCreatures;
+        const multiplayer = game.players.length > 2;
+        for (const [attacker, arrow] of this.attackArrows) {
+            if (multiplayer && attacks.has(attacker)) continue;
+            arrow.destroy();
+            this.attackArrows.delete(attacker);
+        }
+        if (multiplayer) {
+            // 802.3: Each attacking creature has its own declared defender.
+            for (const [attacker, defender] of attacks) {
+                const from = this.root.getCardView(attacker);
+                const to = this.root.playerToUIPlayer.get(defender)?.targetAnchor;
+                const previous = this.attackArrows.get(attacker);
+                if (!from?.parent || !to) {
+                    previous?.clear();
+                    continue;
+                }
+                const arrow = previous ?? this.overlay.addChildAt(new PIXI.Graphics(), 0);
+                if (!previous) this.attackArrows.set(attacker, arrow);
+                drawArrow(arrow, (from.animationOffset ?? from).getGlobalPosition(), to.getGlobalPosition(), attackArrowStyle);
+            }
+        }
 
         for (const [permanent, badge] of this.badges) {
             const view = this.root.getCardView(permanent);

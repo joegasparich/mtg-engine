@@ -19,7 +19,7 @@ import { Zone, ZoneKind } from "@engine/Zone";
 import { Step,StepIndex } from "@engine/Step";
 import { removeCustomContextMenu } from "@ui/contextMenu";
 import { createManaPoolDisplay } from "@ui/manaPool";
-import { createDecisionUsageCounter,createPlayerStatusLabel } from "@ui/playerStatus";
+import { createDecisionUsageCounter,createPlayerStatus } from "@ui/playerStatus";
 import { createTableChatPanel } from "@ui/tableChatPanel";
 import type { DecisionExplanation } from "~/ai/decisionModel.mjs";
 import type { createAIControls } from "@ui/decisionModelControl";
@@ -69,7 +69,7 @@ export default class UIRoot extends PIXI.Container {
     readonly animations = new AnimationQueue(() => this.motionPreference.matches);
     readonly coinFlip = new UICoinFlip();
     private readonly boardAnimations = new BoardAnimations(this);
-    private readonly playerStatuses = new Map<Player, { label: HTMLElement; panel: HTMLElement }>();
+    private readonly playerStatuses = new Map<Player, ReturnType<typeof createPlayerStatus> & { aiControls: HTMLElement }>();
     private readonly zones = new Map<Zone, UIZone<PIXI.Container>>();
     private readonly stack: UIStack;
     private readonly turnTint = new PIXI.Sprite(PIXI.Texture.WHITE);
@@ -84,6 +84,7 @@ export default class UIRoot extends PIXI.Container {
     private readonly selectionStatus = document.createElement('p');
     private readonly usageCounter = createDecisionUsageCounter();
     private readonly lifeTotalsPanel = document.createElement('aside');
+    private readonly matchStatus = document.createElement('aside');
     private readonly revealedCards = document.createElement("div");
     private readonly cardPiles = new UICardPiles();
     private readonly turnControls = document.createElement('footer');
@@ -143,8 +144,9 @@ export default class UIRoot extends PIXI.Container {
         this.boardSideControls.append(this.cardPiles.addPile(game.exile, 'Exile'));
         document.body.append(this.boardSideControls);
         this.revealedCards.setAttribute("role", "status");
-        this.lifeTotalsPanel.append(this.revealedCards, this.usageCounter.element);
-        document.body.append(this.lifeTotalsPanel);
+        this.matchStatus.className = 'match-status';
+        this.matchStatus.append(this.revealedCards, this.usageCounter.element);
+        document.body.append(this.lifeTotalsPanel, this.matchStatus);
 
         const autoPass = this.viewingPlayer && createAutoPassControls(this.viewingPlayer, () => game.checkState());
         const devControls = document.createElement('div');
@@ -261,7 +263,7 @@ export default class UIRoot extends PIXI.Container {
                 if (game.players.length <= 2 || gameWithVisibleResult === game) {
                     const winner = game.remainingPlayers[0];
                     turnLabel.textContent = winner ? (winner === this.viewingPlayer ? "You win" : `${winner.name} wins`) : "Draw";
-                    if (!autoPass && !turnLabel.isConnected) this.lifeTotalsPanel.prepend(turnLabel);
+                    if (!autoPass && !turnLabel.isConnected) this.matchStatus.prepend(turnLabel);
                 }
             } else if (game.currentStepIndex === StepIndex.OpeningHand) {
                 turnLabel.textContent = "Opening hand";
@@ -413,6 +415,7 @@ export default class UIRoot extends PIXI.Container {
     addAIStatus(seat: Player, retry: () => void) {
         const status = document.createElement("div");
         status.setAttribute("role", "status");
+        status.hidden = true;
         const button = document.createElement("button");
         button.textContent = `Retry ${seat.name}’s decision`;
         button.hidden = true;
@@ -442,9 +445,10 @@ export default class UIRoot extends PIXI.Container {
         };
         onScratchpadChange("");
         scratchpad.append(scratchpadSummary, plan);
-        this.playerStatuses.get(seat).panel.append(explanations, scratchpad, status, button);
+        this.playerStatuses.get(seat).aiControls.append(explanations, scratchpad, status, button);
         const setStatus = (message: string, failed: boolean) => {
-            status.textContent = message && `${seat.name} · ${message}`;
+            status.textContent = failed ? message : "";
+            status.hidden = !failed;
             button.hidden = !failed;
         };
         return { status: setStatus, recordUsage: this.usageCounter.recordUsage, onExplanation, onScratchpadChange };
@@ -452,7 +456,6 @@ export default class UIRoot extends PIXI.Container {
 
     onPlayerAdded(player: Player) {
         const bottom = bottomSeat(player.id);
-        const four = game.players.length > 2;
         const uiPlayer = new UIPlayer(player, new PIXI.Point(), bottom ? 0 : 180);
         pixi.stage.addChildAt(uiPlayer, pixi.stage.getChildIndex(this.cardOverlay));
         this.battlefieldLayer.attach(uiPlayer.battlefield);
@@ -462,23 +465,26 @@ export default class UIRoot extends PIXI.Container {
         uiPlayer.handArea.addChildAt(createManaPoolDisplay(player, uiPlayer.angle), 0);
         this.playerToUIPlayer.set(player, uiPlayer);
         this.uiPlayerToPlayer.set(uiPlayer, player);
-        const status = document.createElement('div');
-        status.className = 'player-status';
-        const label = createPlayerStatusLabel(player, apply => {
+        const status = createPlayerStatus(player, apply => {
             if (game.dealingOpeningHands) apply();
             else this.animations.enqueue(atPlayback(apply));
         });
-        this.playerStatuses.set(player, { label, panel: status });
-        status.append(label);
+        const seat = document.createElement('div');
+        seat.className = `seat-controls ${bottom ? "bottom" : "top"} ${rightSeat(player.id) ? "right-seat" : ""}`;
+        const aiControls = document.createElement('div');
+        aiControls.className = 'seat-ai-controls';
+        this.playerStatuses.set(player, { ...status, aiControls });
+
         const piles = document.createElement('div');
-        piles.className = `player-piles ${bottom ? "bottom" : "top"} ${rightSeat(player.id) ? "right-seat" : ""}`;
+        piles.className = 'player-piles';
         piles.setAttribute('role', 'group');
         piles.setAttribute('aria-label', `${player.name}’s piles`);
         piles.append(this.cardPiles.addPile(player.library, `${player.name}’s library`),
             this.cardPiles.addPile(player.graveyard, `${player.name}’s graveyard`));
-        document.body.append(piles);
-        if (four) piles.append(status);
-        else this.lifeTotalsPanel.append(status);
+        if (bottom) seat.append(aiControls, piles);
+        else seat.append(piles, aiControls);
+        document.body.append(seat);
+        this.lifeTotalsPanel.append(status.element);
         this.layoutBoard();
     }
 
@@ -493,7 +499,7 @@ export default class UIRoot extends PIXI.Container {
         this.turnTint.setSize(four ? width / 2 : width, height / 2);
         this.turnTint.x = rightSeat(game.currentTurnPlayer()?.id) ? width / 2 : 0;
         this.turnTint.y = height / 2;
-        this.phaseLabel.position.set(width / 2, height / 2);
+        this.phaseLabel.position.set(width / 2, height / 2 - 76);
         this.phaseLabel.style.fontSize = Math.max(22, Math.min(72, width * 0.065, height * 0.09));
         for (const player of this.players) player.layoutSeat(width, height, four, this.turnControls.offsetHeight);
         this.stack.layout();
@@ -501,16 +507,18 @@ export default class UIRoot extends PIXI.Container {
     }
 
     playerStatusPosition(player: Player) {
-        const label = this.playerStatuses.get(player)?.label;
-        if (label) return elementPosition(label);
+        const status = this.playerStatuses.get(player);
+        if (status) return elementPosition(status.element);
     }
 
+    get playerStatusBounds() { return this.lifeTotalsPanel.getBoundingClientRect(); }
+
     showPlayerImpact(player: Player, text: string) {
-        const label = this.playerStatuses.get(player)?.label;
-        if (!label) return;
-        label.textContent = text;
-        label.classList.add("taking-damage");
-        return () => label.classList.remove("taking-damage");
+        const life = this.playerStatuses.get(player)?.life;
+        if (!life) return;
+        life.textContent = text;
+        life.classList.add("taking-damage");
+        return () => life.classList.remove("taking-damage");
     }
 
     stackAbilityPosition(ability?: StackAbility) { return this.stack.abilityPosition(ability); }

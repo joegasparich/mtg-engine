@@ -84,7 +84,7 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
                 return reply(response.status, { error: `OpenAI returned HTTP ${response.status}. ${reason}` });
             }
             const result = await response.json();
-            if (draft) return reply(200, { answer: responsesJSON(result) });
+            if (draft) return reply(200, { answer: responsesJSON(result), usage: result.usage });
             if (tableChat) return reply(200, { ...tableChatAnswer(result, request.action), usage: result.usage });
             if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
             const answer = responsesAnswer(result, request.questions[0], planning);

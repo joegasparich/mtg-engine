@@ -141,6 +141,7 @@ test("an immediately resolved opposing Wrath waits for its face, holds on the st
         const zones = new Map();
         const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), {
             animations: queue, cardPiles: piles, zones, cardToUICard: new Map(),
+            lifeTotalsPanel: { getBoundingClientRect: () => ({ width: 96, right: 498, top: 316 }) },
             boardAnimations: { layer, remember: vi.fn() },
         });
         const stack = new UIStack(game.stack, root);
@@ -161,14 +162,16 @@ test("an immediately resolved opposing Wrath waits for its face, holds on the st
         queue.advance(550);
         await Promise.resolve();
         expect(view.art.texture).toBe(faceTexture);
-        expect(view.getGlobalPosition()).toMatchObject({ x: 450, y: 350 });
+        const stackPosition = view.getGlobalPosition();
+        expect(stackPosition.x - view.width / 2).toBeGreaterThan(root.playerStatusBounds.right);
+        expect(stackPosition.y).toBe(350);
         queue.advance(1599);
         expect(stack.visible && view.parent === stack).toBe(true);
         queue.advance(1);
         expect(view.parent).toBe(layer);
-        expect(view.getGlobalPosition()).toMatchObject({ x: 450, y: 350 });
+        expect(view.getGlobalPosition()).toMatchObject(stackPosition);
         queue.advance(125);
-        expect(view.x).toBeCloseTo((450 + 35) / 2);
+        expect(view.x).toBeCloseTo((stackPosition.x + 35) / 2);
         expect(graveyard.children[0].children).toHaveLength(0);
         queue.advance(125);
         expect(view.parent).toBeNull();

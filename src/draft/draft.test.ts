@@ -4,6 +4,7 @@ import { generateBooster,PrintSheet } from "./boosters";
 import { Draft,DraftPhase,PassDirection } from "./draft";
 import { buildDraftDeck } from "./deck";
 import { suggestDraftDeck } from "./localDraft";
+import { draftManaCurveCounts } from "./manaCurve";
 
 test.each([CardSet.Alpha, CardSet.Beta, CardSet.Unlimited] as const)("%s boosters have 11/3/1 slots with historical basic lands", set => {
     const main = generateBooster(set, () => 0);
@@ -78,4 +79,12 @@ test("Limited decks accept extra basics and all drafted copies, sideboarding the
     });
     const suggested = suggestDraftDeck(pool);
     expect(buildDraftDeck(pool, suggested.deck).main.cards).toEqual({ "Lightning Bolt": 6, Mountain: 34 });
+});
+
+test("the draft mana curve ignores lands, treats X as zero, and groups values above six", () => {
+    const names = ["Mountain", "City of Brass", "Black Lotus", "Fireball", "Lightning Bolt", "Grizzly Bears", "Aladdin's Lamp"];
+    const pool = names.map((name, id) => ({
+        id, definition: cardData.find(card => card.name === name), set: CardSet.Alpha as const, sheet: PrintSheet.Common,
+    }));
+    expect(draftManaCurveCounts(pool)).toEqual([1, 2, 1, 0, 0, 0, 0, 1]);
 });

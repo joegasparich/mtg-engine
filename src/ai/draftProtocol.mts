@@ -15,12 +15,18 @@ export type DraftCardDescription = {
     rules: string;
 };
 
-export type DraftPlan = { archetype: string; colours: readonly CardColour[] };
+export type DraftPlan = {
+    archetype: string;
+    colours: readonly CardColour[];
+    strategy: string;
+};
 
 export type DraftRequest = {
     model: DecisionModel;
     plan?: DraftPlan;
     pool: readonly DraftCardDescription[];
+    /** Nonland picks at mana values 0 through 6, followed by 7 or more. */
+    manaCurve: readonly number[];
 } & ({
     kind: DraftDecisionKind.Pick;
     round: number;

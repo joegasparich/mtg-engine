@@ -81,6 +81,8 @@ form.addEventListener("submit", async event => {
     let draftPanel: HTMLElement;
     try {
         const setup = form.parentElement;
+        // Load the game before a long draft so a dev-server edit cannot mix module versions at handoff.
+        const { startGame } = await import("@engine/root");
         let decks: DeckList[];
         let personalities: ReadonlyMap<number, BotPersonality>;
         if (drafting) {
@@ -96,7 +98,6 @@ form.addEventListener("submit", async event => {
         } else {
             decks = quickTest ? [quickTestDeck, quickTestDeck] : chooseStartingDecks(count, getDeckSet());
         }
-        const { startGame } = await import("@engine/root");
         await startGame({ decks, botsOnly, botChatEnabled, personalities }, controls);
         setup.remove();
     } catch (error) {

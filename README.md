@@ -16,9 +16,9 @@ The default of two Beta packs and two Arabian Nights packs gives each player 46 
 
 Alpha, Beta, and Unlimited packs have 11 common, three uncommon, and one rare slot. Basics can occupy any of those slots. Arabian Nights packs have six common-sheet and two uncommon-sheet slots. The generators sample from the implemented catalogue with approximate rarity weights. [Alpha](https://www.lethe.xyz/mtg/collation/lea.html) · [Beta](https://www.lethe.xyz/mtg/collation/leb.html) · [Unlimited](https://www.lethe.xyz/mtg/collation/2ed.html) · [Arabian Nights](https://www.lethe.xyz/mtg/collation/arn.html)
 
-During drafting and deckbuilding, each bot sends only its current pack and own picks to the selected **Responses model**. It carries a private colour and archetype plan across picks. Local draft bots fill in when the model is unavailable. Once the game starts, gameplay bots use the selected **AI mode** and the normal playtest server.
+During drafting and deckbuilding, each bot sends its own picks, mana curve, and current pack when available to the selected **Responses model**. Bots know they can add unlimited free basic lands after drafting. Each bot updates its deck plan as it drafts and reads the latest version for its next pick and final build. In **Bots only** mode, each bot’s plan appears beside its pack. Local draft bots fill in when the model is unavailable. Once the game starts, gameplay bots use the selected **AI mode** and the normal playtest server.
 
-In **Bots only** mode, the draft table shows all four packs and each bot’s picks stacked by card type. Hover any visible card for its full face. **Pick speed** sets the time each pick stays on screen. The draft waits longer when a player or model still needs to choose.
+In **Bots only** mode, the draft table shows all four packs fanned like hands and each bot’s full card faces stacked by card type. Hover any visible card to enlarge it. The mana curve counts nonland picks by mana value and follows the main-deck selection during deckbuilding. The draft counter totals AI tokens and estimated cost for picks and deck construction. **Pick speed** sets the time each pick stays on screen. The draft waits longer when a player or model still needs to choose.
 
 ## Development
 

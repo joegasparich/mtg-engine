@@ -20,6 +20,7 @@ test("the stack stays hidden through both river choices and returns only if anot
         createElement: () => ({ setAttribute: vi.fn(), getContext: (): null => null }), body: { append: vi.fn() },
     });
     vi.spyOn(CanvasTextMetrics, "measureText").mockReturnValue({ width: 60, height: 14 } as CanvasTextMetrics);
+    vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
     try {
         Game.init();
         const attacker = game.addPlayer([]);

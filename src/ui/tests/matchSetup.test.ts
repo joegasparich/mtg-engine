@@ -13,6 +13,7 @@ const renderer = vi.hoisted(() => ({
     pixi: { ticker: { add: vi.fn<(callback: () => void) => void>() } },
 }));
 vi.mock("@ui/UIRoot", () => renderer);
+vi.mock("@ui/cardImage", () => ({ cardImage: () => document.createElement("canvas") }));
 
 function stubSetupForm() {
     const select = () => Object.assign(new EventTarget(), { value: "", append: vi.fn(), parentElement: { hidden: false } });
@@ -30,17 +31,17 @@ function stubSetupForm() {
         elements: { namedItem: (key: keyof typeof fields) => fields[key] },
         querySelector: () => ({ append: vi.fn() }), parentElement: { append: vi.fn(), remove: vi.fn() },
     });
-    function makeElement() {
+    function makeElement(tagName: string) {
         return Object.assign(new EventTarget(), {
-            className: "", classList: { add: vi.fn(), remove: vi.fn() },
+            tagName, textContent: "", className: "", style: {}, classList: { add: vi.fn(), remove: vi.fn() },
             append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn(), remove: vi.fn(),
         });
     }
     const created: ReturnType<typeof makeElement>[] = [];
     vi.stubGlobal("document", {
         querySelector: () => form,
-        createElement: () => {
-            const element = makeElement();
+        createElement: (tag: string) => {
+            const element = makeElement(tag);
             created.push(element);
             return element;
         },
@@ -220,25 +221,35 @@ test("match setup preferences survive refreshes before a match starts", async ()
     } finally { vi.unstubAllGlobals(); }
 });
 
-test("a four-bot draft passes private packs, builds decks, and starts a normal four-player game", async () => {
+test("a four-bot draft loads the game before picking, passes private packs, and starts with the built decks", async () => {
     vi.resetModules();
     vi.clearAllMocks();
+    const loadGame = vi.fn(async () => vi.importActual<typeof import("@engine/root")>("@engine/root"));
+    vi.doMock("@engine/root", loadGame);
     const { form, format, draftFormat, mode, players, botChat, created } = stubSetupForm();
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("localStorage", {
         getItem: (key: string) => key === "mtg-engine.draftSpeed" ? DraftSpeed.Fastest : null, setItem: vi.fn(),
     });
     vi.stubGlobal("location", new URL("http://playtest.example/"));
+    vi.stubGlobal("ResizeObserver", class {
+        observe() {}
+        disconnect() {}
+    });
     const decisions: DraftRequest[] = [];
+    const usage = { input_tokens: 600, output_tokens: 50, total_tokens: 650 };
     const send = vi.fn(async (url: string, init: RequestInit) => {
+        expect(loadGame).toHaveBeenCalledOnce();
+        expect(renderer.initRenderer).not.toHaveBeenCalled();
         expect(url).toBe("/api/draft");
         const request: DraftRequest = JSON.parse(init.body as string);
         decisions.push(request);
         if (request.kind === DraftDecisionKind.Pick) {
-            return Response.json({ answer: { id: request.pack[0].id, colours: ["R"], archetype: "Red tempo" } });
+            const strategy = `Build around ${request.pack[0].name} after pack ${request.round}, pick ${request.pick}.`;
+            return Response.json({ answer: { id: request.pack[0].id, colours: ["R"], archetype: "Red tempo", strategy }, usage });
         }
         const cards = request.pool.slice(0, 23).map(card => card.id);
-        return Response.json({ answer: { cards, basicLands: [0, 0, 0, 17, 0], guidance: "Red tempo" } });
+        return Response.json({ answer: { cards, basicLands: [0, 0, 0, 17, 0], guidance: "Red tempo" }, usage });
     });
     vi.stubGlobal("fetch", send);
     try {
@@ -255,18 +266,25 @@ test("a four-bot draft passes private packs, builds decks, and starts a normal f
         await vi.waitFor(() => expect(form.parentElement.remove).toHaveBeenCalledOnce(), { timeout: 5000 });
         const board = created.find(element => element.className === "draft-board");
         expect(board.append.mock.calls[0]).toHaveLength(4);
-        const packs = created.filter(element => element.className === "draft-pack-grid");
+        const packs = created.filter(element => element.className === "draft-pack-fan");
         expect(packs).toHaveLength(4);
         expect(packs.every(pack => pack.replaceChildren.mock.calls[0].length === 15)).toBe(true);
         const stacks = created.filter(element => element.className === "draft-stack-cards");
         expect(stacks.reduce((total, stack) => total + stack.append.mock.calls.length, 0)).toBe(46 * 4);
+        const cards = created.filter(element => element.className === "draft-card");
+        expect(cards.every(card => card.append.mock.calls[0][1].tagName === "canvas")).toBe(true);
+        const summary = created.find(element => element.tagName === "summary");
+        expect(summary.textContent).toBe("AI tokens this draft · 111,800 · est. $0.2924");
         const { game } = await import("@engine/Game");
         expect(game.players).toHaveLength(4);
         const builds = decisions.filter(decision => decision.kind === DraftDecisionKind.Build);
         expect(builds).toHaveLength(4);
         expect(new Set(builds.flatMap(build => build.pool.map(card => card.id))).size).toBe(46 * 4);
         for (const [seat, build] of builds.entries()) {
-            expect(build.plan).toEqual({ colours: ["R"], archetype: "Red tempo" });
+            expect(build.plan).toEqual({
+                colours: ["R"], archetype: "Red tempo",
+                strategy: `Build around ${build.pool[44].name} after pack 4, pick 7.`,
+            });
             expect(build.pool).toHaveLength(46);
             const { hand, library } = game.players[seat];
             expect([...hand.objects, ...library.objects].map(card => card.name).sort()).toEqual([
@@ -274,6 +292,7 @@ test("a four-bot draft passes private packs, builds decks, and starts a normal f
             ].sort());
         }
         expect(decisions.filter(decision => decision.kind === DraftDecisionKind.Pick)).toHaveLength(42 * 4);
+        for (const decision of decisions.slice(0, 4)) expect(decision.manaCurve).toEqual(Array<number>(8).fill(0));
         const firstPacks = decisions.slice(0, 4).map(decision => decision.kind === DraftDecisionKind.Pick
             ? decision.pack.map(card => card.id) : []);
         expect(new Set(firstPacks.flat()).size).toBe(60);
@@ -281,7 +300,25 @@ test("a four-bot draft passes private packs, builds decks, and starts a normal f
             if (decision.kind !== DraftDecisionKind.Pick) throw new Error("Expected a pick.");
             expect(decision.pack.map(card => card.id)).toEqual(firstPacks[(seat + 3) % 4].slice(1));
             expect(decision.pool.map(card => card.id)).toEqual(firstPacks[seat].slice(0, 1));
-            expect(decision.plan).toEqual({ colours: ["R"], archetype: "Red tempo" });
+            expect(decision.manaCurve.reduce((total, count) => total + count, 0)).toBe(decision.pool[0].type.includes("Land") ? 0 : 1);
+            expect(decision.plan).toEqual({
+                colours: ["R"], archetype: "Red tempo", strategy: `Build around ${decision.pool[0].name} after pack 1, pick 1.`,
+            });
         }
-    } finally { vi.unstubAllGlobals(); }
+        const visiblePlans = created.filter(element => element.className === "draft-plan-body");
+        expect(visiblePlans).toHaveLength(4);
+        for (const [seat, plan] of visiblePlans.entries()) expect(plan.textContent).toContain(builds[seat].plan.strategy);
+        const curves = created.filter(element => element.className === "draft-curve-bars");
+        expect(curves).toHaveLength(4);
+        for (const [seat, curve] of curves.entries()) {
+            const counts = curve.append.mock.calls.map(([column]) => Number(column.append.mock.calls[0][0].textContent));
+            expect(counts).toHaveLength(8);
+            expect(builds[seat].manaCurve).toEqual(counts);
+            expect(counts.reduce((total, count) => total + count, 0)).toBe(builds[seat].pool.filter(card => !card.type.includes("Land")).length);
+            expect(counts[0]).toBe(builds[seat].pool.filter(card => !card.type.includes("Land") && card.cost === "{0}").length);
+        }
+    } finally {
+        vi.doUnmock("@engine/root");
+        vi.unstubAllGlobals();
+    }
 });
