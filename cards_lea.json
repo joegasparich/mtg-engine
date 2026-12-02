@@ -933,9 +933,8 @@
                     "AbilityPart_Effect_PreventNextDamageFromSource": {
                         "inSignal": "SOURCE_CHOSEN",
                         "source": "SOURCE",
-                        "onPrevented": { "saveAs": "PREVENTED", "outSignal": "DAMAGE_PREVENTED" }
-                    },
-                    "AbilityPart_Effect_GainLife": { "inSignal": "DAMAGE_PREVENTED", "target": "THIS.controller", "amount": "PREVENTED" }
+                        "gainLifeForPreventedDamage": true
+                    }
                 }
             }
         ]
@@ -1339,7 +1338,7 @@
             { "rulesText": "Enchant creature", "parts": { "SimpleAura": { "predicate": { "cardType": "Creature" } } } },
             { "rulesText": "You control enchanted creature.", "parts": {
                 "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_CREATURE" },
-                "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_CREATURE" }
+                "AbilityPart_ControlPermanents": { "continuous": true, "permanentsFrom": "ENCHANTED_CREATURE" }
             } }
         ]
     },
@@ -1915,7 +1914,7 @@
             { "rulesText": "Enchant artifact", "parts": { "SimpleAura": { "predicate": { "cardType": "Artifact" } } } },
             { "rulesText": "You control enchanted artifact.", "parts": {
                 "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_ARTIFACT" },
-                "AbilityPart_ControlPermanents": { "permanentsFrom": "ENCHANTED_ARTIFACT" }
+                "AbilityPart_ControlPermanents": { "continuous": true, "permanentsFrom": "ENCHANTED_ARTIFACT" }
             } }
         ]
     },

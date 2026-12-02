@@ -130,6 +130,9 @@ export class BoardAnimations {
                 case GameRecordType.CardRevealed:
                     animations.push(atPlayback(() => this.root.showReveal(record)));
                     break;
+                case GameRecordType.CoinFlipped:
+                    animations.push(this.root.coinFlip.animation(record));
+                    break;
                 case GameRecordType.SpellCopied: {
                     const appearance = cardAppearance(record.copy);
                     animations.push(atPlayback(() => this.root.showCopy(record.copy, appearance)));

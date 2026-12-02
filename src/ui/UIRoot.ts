@@ -30,6 +30,7 @@ import UICard,{ type CardAppearance,cardAppearance } from "@ui/UICard";
 import uiEventManager,{ UIEvent_CardClicked } from "@ui/UIEventManager";
 import { UICombat } from "@ui/UICombat";
 import { UICardPiles,elementPosition } from "@ui/UICardPiles";
+import { UICoinFlip } from "@ui/UICoinFlip";
 import { UIPlayer } from "@ui/UIPlayer";
 import { UIResolutionChoice } from "@ui/UIResolutionChoice";
 import { UIStack } from "@ui/UIStack";
@@ -66,6 +67,7 @@ export default class UIRoot extends PIXI.Container {
 
     private readonly motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     readonly animations = new AnimationQueue(() => this.motionPreference.matches);
+    readonly coinFlip = new UICoinFlip();
     private readonly boardAnimations = new BoardAnimations(this);
     private readonly playerStatuses = new Map<Player, { label: HTMLElement; panel: HTMLElement }>();
     private readonly zones = new Map<Zone, UIZone<PIXI.Container>>();

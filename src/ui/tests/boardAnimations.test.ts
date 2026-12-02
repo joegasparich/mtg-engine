@@ -7,7 +7,7 @@ import { makeAbility } from "@engine/abilities";
 import Game,{ game } from "@engine/Game";
 import { type CardObject } from "@engine/GameObject";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
-import { DamageKind,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import { CoinSide,DamageKind,GameEvent_CoinFlipped,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_TapCard,GameRecordType } from "@engine/events";
 import type { ZoneChanged } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
 import { addTestCard,FOREST,GRIZZLY_BEARS,startMainPhase } from "@engine/tests/testData";
@@ -16,6 +16,7 @@ import UICard from "@ui/UICard";
 import { uiRoot } from "@ui/UIRoot";
 import { AnimationQueue,atPlayback } from "@ui/animationQueue";
 import { UIKeywordReminders } from "@ui/UIKeywordReminders";
+import { UICoinFlip } from "@ui/UICoinFlip";
 import { BoardAnimations } from "@ui/boardAnimations";
 import { faceDownCreature } from "@engine/effects/Layers";
 import * as artwork from "@ui/cardFace";
@@ -25,14 +26,14 @@ vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } },
 }));
 
-function boardFixture() {
+function boardFixture(reducedMotion = false) {
     Game.init();
     const owner = game.addPlayer([]);
     const opponent = game.addPlayer([], "Maya");
     startMainPhase();
     const bear = () => addTestCard(cardData[GRIZZLY_BEARS], owner, owner.battlefield);
     const source = bear(), creature = bear();
-    const queue = new AnimationQueue(() => false);
+    const queue = new AnimationQueue(() => reducedMotion);
     const stage = new Container();
     const views = new Map<CardObject, UICard>();
     const leave = vi.fn();
@@ -59,6 +60,47 @@ function boardFixture() {
     return { source, sourceView, creature, owner, opponent, queue, board, mount, leave, showPlayerImpact };
 }
 afterEach(() => vi.restoreAllMocks());
+
+test.each([
+    { reducedMotion: false, result: CoinSide.Tails, outcome: "loses", angle: 1260 },
+    { reducedMotion: true, result: CoinSide.Heads, outcome: "wins", angle: 1080 },
+])("the queued coin flip reveals its recorded result with reduced motion $reducedMotion", ({ reducedMotion, result, outcome, angle }) => {
+    class Element {
+        readonly children: Element[] = [];
+        readonly style = { transform: "" };
+        hidden = false;
+        textContent = "";
+        setAttribute = vi.fn();
+        append(...children: Element[]) { this.children.push(...children); }
+    }
+    const { opponent, queue } = boardFixture(reducedMotion);
+    const body = new Element();
+    vi.stubGlobal("document", { body, createElement: () => new Element() });
+    try {
+        Object.assign(uiRoot, { coinFlip: new UICoinFlip() });
+        const [panel, announcement] = body.children;
+        const [coin, source, caption] = panel.children;
+        queue.enqueue({ duration: 100, reducedDuration: 100, start: () => () => {} });
+        gameEventManager.addEvent(new GameEvent_CoinFlipped(opponent, "Ydwen Efreet", CoinSide.Heads, result));
+        expect(panel.hidden).toBe(true);
+        queue.advance(100);
+        expect(panel.hidden).toBe(false);
+        expect(source.textContent).toBe("Ydwen Efreet");
+        if (!reducedMotion) {
+            queue.advance(260);
+            expect(coin.style.transform).not.toContain(`rotateX(${angle}deg)`);
+            expect(caption.textContent).toBe("");
+            queue.advance(260);
+        }
+        expect(coin.style.transform).toContain(`rotateX(${angle}deg)`);
+        expect(caption.textContent).toBe(`${result} · Maya ${outcome} the flip`);
+        expect(announcement.textContent).toBe(`Ydwen Efreet. ${caption.textContent}.`);
+        queue.finish();
+        expect(panel.hidden).toBe(true);
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
 
 test("phased-out permanents stay on the board at half opacity", () => {
     const { creature, mount, queue } = boardFixture();

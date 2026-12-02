@@ -29,6 +29,10 @@ export class GameEvent_DealDamage extends GameEvent {
         this.label = `${source.logName} dealt ${amount} damage to ${recipientLogName}`;
     }
 
+    get lifeLossRecipient(): Player | undefined {
+        return this.recipient instanceof Player ? this.recipient : undefined;
+    }
+
     get recipientName() {
         return this.getRecipientName();
     }
@@ -64,10 +68,8 @@ export class GameEvent_DealDamage extends GameEvent {
         if (!this.canDealDamage())
             return false;
 
-        // 120.3a and 120.3e: Ordinary damage causes life loss or is marked on a creature.
-        if (this.recipient instanceof Player)
-            this.recipient.life -= this.amount;
-        else
+        // 120.3a,e: Creature damage is marked here. Player damage contributes to the simultaneous life-loss result.
+        if (this.recipient instanceof Permanent)
             this.recipient.damageTaken += this.amount;
         record({ type: GameRecordType.DamageDealt, source: this.source, recipient: this.recipient, amount: this.amount, cause: this });
         return true;

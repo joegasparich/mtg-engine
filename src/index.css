@@ -160,6 +160,56 @@ button:focus-visible { outline: 2px solid #e3c58a; outline-offset: 3px; }
     clip-path: inset(50%);
 }
 
+.coin-flip {
+    position: fixed;
+    z-index: 2;
+    top: 46%;
+    left: 50%;
+    translate: -50% -50%;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    width: min(280px, calc(100vw - 24px));
+    padding: 14px 16px 10px;
+    border: 1px solid #77644b;
+    border-radius: 12px;
+    background: #081b24f5;
+    color: #e6eee9;
+    box-shadow: 0 6px 24px #0008;
+    text-align: center;
+    pointer-events: none;
+    perspective: 450px;
+}
+.coin-flip[hidden] { display: none; }
+.coin-flip strong { min-height: 1.4em; color: #f7d692; }
+.coin-flip__coin {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    margin-bottom: 4px;
+    transform-style: preserve-3d;
+}
+.coin-flip__face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border: 5px double #8f521d;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #fff3bf, #e8b454 65%, #b2752d);
+    color: #603914;
+    font: 700 32px Georgia, serif;
+    text-shadow: 0 1px #ffdfa0;
+    box-shadow: 0 0 0 2px #d7a45c, inset 0 0 0 2px #ffd784;
+    backface-visibility: hidden;
+    transform: translateZ(2px);
+}
+.coin-flip__face + .coin-flip__face {
+    background: radial-gradient(circle at 32% 26%, #ffdea3, #dc9448 65%, #97571f);
+    transform: rotateX(180deg) translateZ(2px);
+}
+
 .card-selection-panel, .card-pile-dialog {
     position: fixed;
     inset: 0 auto auto 0;

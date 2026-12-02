@@ -12,6 +12,7 @@ import type { Ability } from "@engine/abilities/Ability";
 import type { ManaAmount } from "@engine/mana";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
+import type { CoinSide } from "./GameEvent_CoinFlipped";
 
 export enum GameRecordType {
     LandPlayed = "LandPlayed",
@@ -39,6 +40,7 @@ export enum GameRecordType {
     PlayerLost = "PlayerLost",
     CountersPut = "CountersPut",
     CountersRemoved = "CountersRemoved",
+    CoinFlipped = "CoinFlipped",
 }
 
 interface LandPlayed {
@@ -94,6 +96,14 @@ export interface CardRevealed {
     readonly card: CardObject;
     readonly name: string;
     readonly faceDownDescription?: string;
+}
+
+export interface CoinFlipped {
+    readonly type: GameRecordType.CoinFlipped;
+    readonly player: Player;
+    readonly sourceName: string;
+    readonly called: CoinSide;
+    readonly result: CoinSide;
 }
 
 interface SpellCopied {
@@ -170,7 +180,7 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = CardDiscarded | CardRevealed | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
+export type GameRecord = CardDiscarded | CardRevealed | CoinFlipped | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
     | { readonly type: GameRecordType.CardDrawn; readonly player: Player; readonly card: CardObject }
     | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
     | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone; readonly wasPhasedOut: boolean }

@@ -1,5 +1,6 @@
 import type { CheckSource,ChooseReplacement } from "@engine/effects/EffectSystem";
 import type { DamageRecipient,GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
+import type { GameEvent } from "@engine/events/GameEventManager";
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
 
@@ -37,7 +38,7 @@ export type DamagePrevention =
         source: CardObject;
         allBut?: number;
         matches?: DamageMatch;
-        onPrevented?: (amount: number) => void;
+        onPrevented?: (amount: number) => readonly GameEvent[];
         // Share a key only when the matching conditions are identical for the same ability definition.
         equivalenceKey?: PropertyKey;
     }
@@ -130,7 +131,8 @@ export class DamagePreventionSystem {
     }
 
     resolve(events: readonly GameEvent_DealDamage[], choices: DamagePreventionChoices,
-        commit: (resolved: readonly GameEvent_DealDamage[][], afterDamage: readonly (() => void)[]) => void, consume = true) {
+        commit: (resolved: readonly GameEvent_DealDamage[][], additionalResults: GameEvent[], afterDamage: readonly (() => void)[]) => void,
+        consume = true) {
         const hits: Hit[] = events.map((event, originalIndex) => ({
             event, originalEvent: event, originalIndex, amount: event.canDealDamage() ? event.amount : 0,
             appliedOnce: new Set<Registration>(),
@@ -145,6 +147,7 @@ export class DamagePreventionSystem {
                 this.applied(rule.by.object);
             }
         };
+        const additionalResults: GameEvent[] = [];
         const afterDamage: (() => void)[] = [];
 
         const applicationsFor = (player: Player): Application[] => {
@@ -230,8 +233,9 @@ export class DamagePreventionSystem {
                 if (effect.kind === DamagePreventionKind.NextHit) {
                     amount -= effect.allBut ?? 0;
                     const { onPrevented } = effect;
+                    // CR 120.4c–d, 615.5: These results are part of the simultaneous damage event.
                     if (consume && onPrevented)
-                        afterDamage.push(() => onPrevented(amount));
+                        additionalResults.push(...onPrevented(amount));
                 }
                 if (effect.kind === DamagePreventionKind.NextHit || effect.kind === DamageRedirectionKind.NextHit)
                     remaining.set(rule, 0);
@@ -321,7 +325,7 @@ export class DamagePreventionSystem {
                 for (const event of portions.slice(0, -1))
                     event.callback = undefined;
             });
-            commit(resolved, afterDamage);
+            commit(resolved, additionalResults, afterDamage);
         };
         advance();
     }

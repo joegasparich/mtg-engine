@@ -1,11 +1,10 @@
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import { removeCombatant } from "@engine/abilities/CombatRemoval";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { CombatManager } from "@engine/CombatManager";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
-import gameEventManager from "@engine/events/GameEventManager";
-import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { Permanent } from "@engine/GameObject";
 import { AbilityPart_Effect } from "../effect/AbilityPart_Effect";
@@ -18,14 +17,7 @@ export class AbilityPart_FalseOrders extends AbilityPart_Effect {
         const blocker = resolveAbilityGrammar(this.blocker, this.ability);
         if (!(blocker instanceof Permanent)) return;
 
-        const otherBlocks = new Set(gameEventManager.records.thisTurn(GameRecordType.BecomesBlockedBy)
-            .filter(event => event.combatNumber === CombatManager.combatNumber && event.blocker !== blocker)
-            .map(event => event.attacker));
-        for (const [currentBlocker, attacker] of CombatManager.blockRelationships()) {
-            if (currentBlocker === blocker && !otherBlocks.has(attacker))
-                CombatManager.markUnblocked(attacker);
-        }
-        CombatManager.removeFromCombat(blocker);
+        removeCombatant(blocker, true);
 
         // 509.1a–b, 509.3b: This effect creates a block after declaration, even with a tapped creature.
         const attackers = [...CombatManager.attackingCreatures.keys()];

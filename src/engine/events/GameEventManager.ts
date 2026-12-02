@@ -8,6 +8,7 @@ import type { DamagePreventionChoices } from "@engine/effects/DamagePrevention";
 import { type CheckListener,type CheckRegistration,type CheckRemovalOverride,type CheckSource,type ContinuousEffect,EffectSystem,EventCheckPhase,type OneShotEffect } from "@engine/effects/EffectSystem";
 import { type AppendGameRecord,type GameRecord,type GameRecordBatchListener,GameRecordStream,GameRecordType,type PendingGameRecord } from "./GameRecord";
 import type { GameEvent_DealDamage } from "./GameEvent_DealDamage";
+import type { GameEvent_GainLife } from "./GameEvent_GainLife";
 
 export type { CheckSource,EventCheck,ReplacementCheck } from "@engine/effects/EffectSystem";
 
@@ -71,6 +72,7 @@ export enum GameEventType {
     CheckAttachment,
     CheckControlChange,
     DealDamage,
+    DamageLifeLoss,
     AddMana,
     AttachPermanent,
     DrawCards,
@@ -131,12 +133,37 @@ export class GameEvent_CheckControlChange extends GameEvent {
     }
 }
 
+export class GameEvent_DamageLifeLoss extends GameEvent {
+    type = GameEventType.DamageLifeLoss;
+    label = "";
+    isAction = false;
+
+    constructor(readonly player: Player, readonly amount: number, readonly simultaneousLifeGain: number) {
+        super();
+    }
+
+    withAmount(amount: number): GameEvent_DamageLifeLoss {
+        return new GameEvent_DamageLifeLoss(this.player, amount, this.simultaneousLifeGain);
+    }
+
+    perform(): boolean {
+        if (this.amount <= 0 || this.player.lossReason !== undefined)
+            return false;
+        this.player.life -= this.amount;
+        return true;
+    }
+}
+
 type Listener = (event: GameEvent) => void;
 type GameSubscription = { notify: Listener } | { capture: (pending: readonly GameEvent[]) => Listener };
 type CapturedListeners = ReadonlyMap<GameEventType, readonly Listener[]>;
 
 function isDamage(event: GameEvent): event is GameEvent_DealDamage {
     return event.type === GameEventType.DealDamage;
+}
+
+function isLifeGain(event: GameEvent): event is GameEvent_GainLife {
+    return event.type === GameEventType.GainLife;
 }
 
 interface GameSubscriptionOptions<T extends GameEvent> {
@@ -482,17 +509,18 @@ class GameEventManager {
     private commitPrepared(events: GameEvent[],
         notify: (performed: GameEvent[], checkedPerformed: boolean, captured: CapturedListeners) => void, checked?: GameEvent, replacementsResolved = false) {
         const omitted = new Set<GameEvent>();
-        const commit = (damage?: readonly GameEvent_DealDamage[][], afterDamage: readonly (() => void)[] = []) => {
+        const commit = (damage?: readonly GameEvent_DealDamage[][], results: readonly GameEvent[] = [],
+            afterDamage: readonly (() => void)[] = []) => {
             let damageIndex = 0;
             let checkedPortions: readonly GameEvent[] = [];
-            const pending = damage ? events.flatMap(event => {
+            const pending = damage ? [...events.flatMap(event => {
                 if (!isDamage(event))
                     return [event];
                 const portions = damage[damageIndex++];
                 if (event === checked)
                     checkedPortions = portions;
                 return portions;
-            }) : events;
+            }), ...results] : events;
             const captured = this.captureGameListeners(pending);
             const enclosingRecords = this.simultaneousRecords;
             const batch = enclosingRecords ?? { records: [], captured: [] };
@@ -570,9 +598,11 @@ class GameEventManager {
             }
 
             this.commitPending = true;
-            this.effects.damagePrevention.resolve(hits, this.choices, (damage, afterDamage) => {
-                this.commitPending = false;
-                commit(damage, afterDamage);
+            this.effects.damagePrevention.resolve(hits, this.choices, (damage, additionalResults, afterDamage) => {
+                this.prepareDamageResults(events, damage, additionalResults, results => {
+                    this.commitPending = false;
+                    commit(damage, results, afterDamage);
+                });
             });
         };
 
@@ -616,6 +646,35 @@ class GameEventManager {
                 else omitted.add(original);
             }
         }, prepare);
+    }
+
+    private prepareDamageResults(events: readonly GameEvent[], damage: readonly GameEvent_DealDamage[][],
+        additionalResults: GameEvent[], finish: (results: readonly GameEvent[]) => void) {
+        const replaceResults = (results: GameEvent[], next: () => void) => {
+            if (!results.length) return next();
+            this.checkForEffects(results);
+            this.effects.checkEvents(results, undefined, EventCheckPhase.Commit);
+            this.replaceBatch(results, () => {}, next);
+        };
+        const prepareLifeLoss = () => {
+            // CR 120.3a, 120.4c–d: Use post-prevention damage and any simultaneous life gains to replace the life-loss result.
+            const lifeLoss = new Map<Player, number>();
+            for (const hit of damage.flat()) {
+                const recipient = hit.lifeLossRecipient;
+                if (recipient) lifeLoss.set(recipient, (lifeLoss.get(recipient) ?? 0) + hit.amount);
+            }
+            if (!lifeLoss.size) return finish(additionalResults);
+
+            const lifeGain = new Map<Player, number>();
+            for (const event of [...events, ...additionalResults]) {
+                if (isLifeGain(event) && event.canGainLife)
+                    lifeGain.set(event.player, (lifeGain.get(event.player) ?? 0) + event.amount);
+            }
+            const lossResults = Array.from(lifeLoss, ([player, amount]) => new GameEvent_DamageLifeLoss(player, amount, lifeGain.get(player) ?? 0));
+            replaceResults(lossResults, () => finish([...additionalResults, ...lossResults]));
+        };
+
+        replaceResults(additionalResults, prepareLifeLoss);
     }
 
     private checkSubstitute(event: GameEvent, added: GameEvent[]) {

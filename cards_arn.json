@@ -840,6 +840,30 @@
         "abilities": [{ "keyword": "first strike" }]
     },
     {
+        "name": "Aladdin",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/b/db52bad2-a3ec-4f6f-9418-12e8c40703f6.jpg",
+        "artist": "Julie Baroh",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Rogue"],
+        "cost": "{2}{R}{R}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "{1}{R}{R}, {T}: Gain control of target artifact for as long as you control this creature.",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}{R}{R}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Target": {
+                        "targets": [{ "saveAs": "ARTIFACT", "zone": "battlefield", "predicate": { "cardType": "Artifact" } }]
+                    },
+                    "AbilityPart_ControlPermanents": { "permanentsFrom": "ARTIFACT", "duration": "WhileSourceControlled" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Ali Baba",
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/9/29cd7064-3703-43e0-8702-d1ba13703fd8.jpg",
@@ -860,6 +884,23 @@
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Wall" } }] },
                     "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "TARGET" }
                 }
+            }
+        ]
+    },
+    {
+        "name": "Ali from Cairo",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/2/42027613-d261-4ce2-8ba1-7a2480c660f8.jpg",
+        "artist": "Mark Poole",
+        "types": ["Creature"],
+        "subtypes": ["Human"],
+        "cost": "{2}{R}{R}",
+        "power": 0,
+        "toughness": 1,
+        "abilities": [
+            {
+                "rulesText": "Damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+                "parts": { "AbilityPart_MinimumLifeFromDamage": { "continuous": true, "minimum": 1 } }
             }
         ]
     },
@@ -952,6 +993,74 @@
         ]
     },
     {
+        "name": "Magnetic Mountain",
+        "printing": { "set": "arn", "rarity": "uncommon" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/5/95fde48b-e40a-4183-b324-1ec276dde015.jpg",
+        "artist": "Susan Van Camp",
+        "types": ["Enchantment"],
+        "cost": "{1}{R}{R}",
+        "abilities": [
+            {
+                "rulesText": "{color:U:capital} creatures don't untap during their controllers' untap steps.",
+                "parts": {
+                    "AbilityPart_SelectObjects": {
+                        "continuous": true,
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "colour": "U" },
+                        "saveAs": "CREATURES"
+                    },
+                    "AbilityPart_PreventUntapDuringUntapStep": { "permanentsFrom": "CREATURES" }
+                }
+            },
+            {
+                "rulesText": "At the beginning of each player's upkeep, that player may choose any number of tapped {color:U} creatures they control and pay {4} for each creature chosen this way. If the player does, untap those creatures.",
+                "parts": {
+                    "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "savePlayerAs": "UPKEEP_PLAYER" },
+                    "AbilityPart_ChooseObjects": {
+                        "player": "UPKEEP_PLAYER",
+                        "selection": {
+                            "zone": "battlefield",
+                            "controlledBy": "UPKEEP_PLAYER",
+                            "predicate": { "cardType": "Creature", "colour": "U", "tapped": true }
+                        },
+                        "prompt": "Choose any number of creatures to untap, paying {4} for each.",
+                        "anyNumber": true,
+                        "saveAs": "CREATURES",
+                        "outSignal": "PAY"
+                    },
+                    "AbilityPart_Effect_ChooseManaPayment": {
+                        "inSignal": "PAY",
+                        "player": "UPKEEP_PLAYER",
+                        "cost": "{4}",
+                        "times": { "countFrom": "CREATURES" },
+                        "onPaySignal": "UNTAP"
+                    },
+                    "AbilityPart_Effect_UntapPermanents": { "inSignal": "UNTAP", "permanentsFrom": "CREATURES" }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Mijae Djinn",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/3/d3ddbe51-cd1a-4b2c-849a-7c82d622122a.jpg",
+        "artist": "Susan Van Camp",
+        "types": ["Creature"],
+        "subtypes": ["Djinn"],
+        "cost": "{R}{R}{R}",
+        "power": 6,
+        "toughness": 3,
+        "abilities": [{
+            "rulesText": "Whenever this creature attacks, flip a coin. If you lose the flip, remove this creature from combat and tap it.",
+            "parts": {
+                "AbilityPart_Trigger_OneOrMoreAttack": { "attacker": "THIS" },
+                "AbilityPart_Effect_FlipCoin": { "loseSignal": "FLIP_LOST" },
+                "AbilityPart_Effect_RemoveFromCombat": { "inSignal": "FLIP_LOST", "permanentsFrom": "THIS" },
+                "AbilityPart_Effect_TapPermanents": { "inSignal": "FLIP_LOST", "permanentsFrom": "THIS" }
+            }
+        }]
+    },
+    {
         "name": "Rukh Egg",
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b28f9e63-e5e4-44b5-a17e-8301ff17c623.jpg",
@@ -977,6 +1086,26 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Ydwen Efreet",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/f/efdba2a9-d171-45ed-8dd4-9d0046128f68.jpg",
+        "artist": "Drew Tucker",
+        "types": ["Creature"],
+        "subtypes": ["Efreet"],
+        "cost": "{R}{R}{R}",
+        "power": 3,
+        "toughness": 6,
+        "abilities": [{
+            "rulesText": "Whenever this creature blocks, flip a coin. If you lose the flip, remove this creature from combat and it can't block this turn. Creatures it was blocking that had become blocked by only this creature this combat become unblocked.",
+            "parts": {
+                "AbilityPart_Trigger_Blocks": {},
+                "AbilityPart_Effect_FlipCoin": { "loseSignal": "FLIP_LOST" },
+                "AbilityPart_Effect_RemoveFromCombat": { "inSignal": "FLIP_LOST", "permanentsFrom": "THIS", "unblockIfSoleBlocker": true },
+                "AbilityPart_PreventBlocking": { "inSignal": "FLIP_LOST", "blocker": "THIS", "duration": "UntilEndOfTurn" }
+            }
+        }]
     },
     {
         "name": "Desert Twister",

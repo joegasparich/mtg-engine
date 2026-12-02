@@ -465,3 +465,34 @@ test("selection and targeting share a live chosen-colour predicate", () => {
     expect(targeter.canTarget(twoColours)).toBe(true);
     expect(targeter.canTarget(source)).toBe(false);
 });
+
+test("choosing any number of battlefield objects stores the selected subset, including an empty choice", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const bear = cardData[GRIZZLY_BEARS];
+    const source = addTestCard({ ...bear, abilities: [{ parts: {
+        AbilityPart_ChooseObjects: {
+            selection: { zone: ZoneKind.Battlefield, predicate: { cardType: CardType.Creature }, excludeSource: true },
+            anyNumber: true, saveAs: "CHOSEN", prompt: "Choose creatures.", outSignal: "DONE",
+        },
+        AbilityPart_SaveValue: { inSignal: "DONE", literal: true, saveAs: "FINISHED" },
+    } }] }, player, player.battlefield);
+    const first = addTestCard(bear, player, player.battlefield);
+    const second = addTestCard(bear, player, player.battlefield);
+    const [ability] = source.abilities;
+
+    ability.fireSignal("default");
+    const choice = game.pendingResolutionChoice;
+    expect(choice.options).toEqual([first, second]);
+    expect(choice.canChoose([source])).toBe(false);
+    expect(choice.canChoose([first, first])).toBe(false);
+    expect(choice.canChoose([first, second])).toBe(true);
+    choice.submit(player, [second]);
+    expect(ability.slate.CHOSEN).toEqual([second]);
+    expect(ability.slate.FINISHED).toEqual([true]);
+
+    ability.fireSignal("default");
+    game.pendingResolutionChoice.submit(player, []);
+    expect(ability.slate.CHOSEN).toEqual([]);
+    expect(game.pendingResolutionChoice).toBeNull();
+});

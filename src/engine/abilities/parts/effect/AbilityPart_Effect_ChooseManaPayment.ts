@@ -1,5 +1,6 @@
 import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import { observeResult } from "@engine/ActionResult";
+import { type AbilityAmount,resolveAbilityAmount } from "@engine/abilities/AbilityAmount";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { AbilityActivationTiming,GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
@@ -15,6 +16,7 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 @RegisterAbilityPart
 export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
     cost: string;
+    times?: AbilityAmount;
     player?: GrammarKey;
     onPaySignal?: string;
     onDeclineSignal?: string;
@@ -26,17 +28,21 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         if (!(player instanceof Player))
             return;
 
-        // CR 107.3i: X in a resolving spell's text has the value chosen for that spell.
-        const x = ability.source instanceof Spell ? ability.source.chosenX : 0;
-        const payment = this.cost.replaceAll("{X}", `{${x}}`);
-        const cost = ManaUtility.parseManaString<ManaCost>(payment);
         const signalResult = (decision: ManaPaymentDecision) => {
             const signal = decision === ManaPaymentDecision.Pay ? this.onPaySignal : this.onDeclineSignal;
             if (signal)
                 ability.fireSignal(signal);
         };
 
-        if (player.lossReason !== undefined) return signalResult(ManaPaymentDecision.Decline);
+        const times = this.times === undefined ? 1 : resolveAbilityAmount(this.times, ability);
+        if (player.lossReason !== undefined || times === undefined || !Number.isSafeInteger(times) || times <= 0)
+            return signalResult(ManaPaymentDecision.Decline);
+
+        // CR 107.3i: X in a resolving spell's text has the value chosen for that spell.
+        const x = ability.source instanceof Spell ? ability.source.chosenX : 0;
+        const basePayment = this.cost.replaceAll("{X}", `{${x}}`);
+        const baseCost = ManaUtility.parseManaString<ManaCost>(basePayment);
+        const cost = times === 1 ? baseCost : baseCost.map(amount => amount * times) as ManaCost;
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
         if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
@@ -49,12 +55,15 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
             return;
         }
 
+        const [white, blue, black, red, green, colourless, generic] = cost;
+        const costText = times === 1 ? basePayment
+            : (`${generic ? `{${generic}}` : ""}${ManaUtility.formatAmount([white, blue, black, red, green, colourless])}` || "{0}");
         const currentGame = game;
         const choice: ManaPaymentChoice = {
             kind: ResolutionChoiceKind.ManaPayment,
             player,
             sourceName: ability.source.name,
-            cost: payment,
+            cost: costText,
             submit: (actor, decision) => {
                 currentGame.submitResolutionChoice(choice, actor, () => decision === ManaPaymentDecision.Decline
                     || (decision === ManaPaymentDecision.Pay && playerActionManager.canAutoPayManaCost(cost, player)), () => {

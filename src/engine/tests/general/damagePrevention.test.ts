@@ -5,7 +5,7 @@ import { CounterKind,CounterOperation } from "@engine/Counters";
 import { GameEvent_ChangeCounters } from "@engine/events/GameEvent_ChangeCounters";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
-import { GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,ResolutionChoiceKind } from "@engine/events";
+import { GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_GainLife,ResolutionChoiceKind } from "@engine/events";
 import gameEventManager,{ type CheckSource,type EventCheck,type GameEvent } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
 import { type CardObject,type Permanent,Spell } from "@engine/GameObject";
@@ -83,7 +83,7 @@ test("a finite shield carries over and observers see only damage that was actual
 
 test("an all-but-one shield remains until it actually prevents damage", () => {
     const source = addTestCard(redCreature, opponent, opponent.battlefield);
-    const prevented = vi.fn();
+    const prevented = vi.fn((_amount: number): GameEvent[] => []);
     gameEventManager.startContinuousUntilEndOfTurn(circle.abilities[0], {
         kind: ContinuousEffectKind.DamageEffect,
         rule: { kind: DamagePreventionKind.NextHit, recipient: protectedPlayer, source, allBut: 1, onPrevented: prevented },
@@ -162,9 +162,11 @@ test("a next-hit shield evaluates its source predicate when damage would be deal
     expect(protectedPlayer.life).toBe(16);
 });
 
-test.each([1, 4])("a next-hit follow-up sees only damage left after a %i-point shield", capacity => {
+test.each([1, 4])("a next-hit result uses only damage left after a %i-point shield", capacity => {
     const attacker = addTestCard(redCreature, opponent, opponent.battlefield);
-    const prevented = vi.fn((_amount: number) => expect(opponent.life).toBe(18));
+    const prevented = vi.fn((amount: number) => [new GameEvent_GainLife(protectedPlayer, amount)]);
+    const results = vi.fn();
+    gameEventManager.records.onBatch(results);
     gameEventManager.startContinuousUntilEndOfTurn(circle.abilities[0], {
         kind: ContinuousEffectKind.DamageEffect,
         rule: { kind: DamagePreventionKind.NextHit, source: attacker, recipient: protectedPlayer, onPrevented: prevented },
@@ -180,10 +182,35 @@ test.each([1, 4])("a next-hit follow-up sees only damage left after a %i-point s
     if (capacity === 4) {
         expect(prevented).not.toHaveBeenCalled();
         gameEventManager.addEvent(hit(attacker, 3));
+    } else {
+        expect(results).toHaveBeenCalledWith(expect.arrayContaining([
+            expect.objectContaining({ type: GameRecordType.DamageDealt, recipient: opponent, amount: 2 }),
+            expect.objectContaining({ type: GameRecordType.LifeGained, player: protectedPlayer, amount: 3 }),
+        ]));
     }
     expect(prevented).toHaveBeenCalledExactlyOnceWith(3);
     gameEventManager.addEvent(hit(attacker));
-    expect(protectedPlayer.life).toBe(18);
+    expect(protectedPlayer.life).toBe(21);
+});
+
+test("next-hit shields sharing a key remain separate when one adds a damage result", () => {
+    const source = addTestCard(redCreature, opponent, opponent.battlefield);
+    for (const onPrevented of [undefined, (amount: number) => [new GameEvent_GainLife(protectedPlayer, amount)]]) {
+        gameEventManager.startContinuousUntilEndOfTurn(circle.abilities[0], {
+            kind: ContinuousEffectKind.DamageEffect,
+            rule: { kind: DamagePreventionKind.NextHit, source, recipient: protectedPlayer, equivalenceKey: "chosen source", onPrevented },
+        });
+    }
+
+    gameEventManager.addEvent(hit(source, 3));
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder)
+        throw new Error("Expected a choice between shields");
+    expect(choice.options).toHaveLength(2);
+    choice.submit(protectedPlayer, 1);
+    expect(protectedPlayer.life).toBe(23);
+    gameEventManager.addEvent(hit(source, 2));
+    expect(protectedPlayer.life).toBe(23);
 });
 
 test("different next-hit shield keys preserve the choice of which shield to spend", () => {

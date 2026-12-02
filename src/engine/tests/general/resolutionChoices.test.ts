@@ -160,6 +160,29 @@ test("an optional payment runs its success effect once after the cost is paid", 
     expect(game.stack.objects).toHaveLength(0);
 });
 
+test("an optional mana payment combines all copies of a cost into one payment", () => {
+    const player = game.addPlayer([]);
+    game.addPlayer([]);
+    startMainPhase();
+    const source = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_Effect_ChooseManaPayment: { cost: "{1}{G}", times: { countFrom: "CHOSEN" }, onPaySignal: "PAID" },
+        AbilityPart_SaveValue: { inSignal: "PAID", literal: true, saveAs: "SUCCESS" },
+    } }] }, player, player.battlefield);
+    const [ability] = source.abilities;
+    const chosen = lands(player, 2);
+    player.manaPool[ManaColour.G] = 2;
+    player.manaPool[ManaColour.U] = 2;
+
+    ability.slate.CHOSEN = chosen;
+    ability.fireSignal("default");
+    const choice = game.pendingManaPaymentChoice;
+    expect(choice.cost).toBe("{2}{G}{G}");
+    choice.submit(player, ManaPaymentDecision.Pay);
+    expect(ability.slate.SUCCESS).toEqual([true]);
+    expect(player.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(chosen.every(land => !land.tapped)).toBe(true);
+});
+
 test("a variable mana payment validates the payer and records only the amount actually paid", () => {
     const caster = game.addPlayer([]);
     const payer = game.addPlayer([]);

@@ -14,6 +14,7 @@ export class AbilityPart_ChooseObjects extends AbilityPart_Effect {
     attachmentFrom?: GrammarKey;
     player?: GrammarKey;
     count: number | GrammarKey = 1;
+    anyNumber = false;
     autoChooseIfForced = false;
     saveAs: GrammarKey;
     prompt: string;
@@ -43,6 +44,19 @@ export class AbilityPart_ChooseObjects extends AbilityPart_Effect {
                 || (attachment instanceof Permanent && attachment.zone?.kind === ZoneKind.Battlefield && attachment.canAttachTo(object))));
         const stillEligible = (card: CardObject) => eligible().includes(card);
         const sourceName = ability.source.name;
+        if (this.anyNumber) {
+            if (selection.zone !== ZoneKind.Battlefield)
+                throw new Error("Choosing any number of objects requires a battlefield selection");
+            const options = eligible();
+            if (!options.length) return finish([]);
+            // CR 608.2d: Choose the objects during resolution, including choosing zero.
+            game.requestResolutionChoice({
+                player, sourceName, prompt: this.prompt, options, minCount: 0, count: options.length,
+                visibility: CardChoiceVisibility.Public, earlierChoices: [],
+            }, finish, stillEligible);
+            return;
+        }
+
         const choose = (selected: readonly CardObject[] = []) => {
             const remaining = count - selected.length;
             const available = eligible().filter(card => !selected.includes(card));

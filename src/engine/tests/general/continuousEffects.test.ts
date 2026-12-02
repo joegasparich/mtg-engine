@@ -85,7 +85,7 @@ test("control and permission to attack with defender follow a live selection of 
             continuous: true,
             zone: ZoneKind.Battlefield, predicate: { cardSubtype: "Wall" }, saveAs: "WALLS",
         },
-        AbilityPart_ControlPermanents: { permanentsFrom: "WALLS" },
+        AbilityPart_ControlPermanents: { continuous: true, permanentsFrom: "WALLS" },
         AbilityPart_CanAttackWithDefender: { permanentsFrom: "WALLS" },
     } }] }, player, player.battlefield);
     const second = addTestCard(wall, opponent, opponent.battlefield);

@@ -41,6 +41,7 @@ export class AbilityPart_GrantAbility extends AbilityPart_PermanentEffect {
     }
 
     cleanup() {
+        super.cleanup();
         if (this.saveAs) delete this.ability.slate[this.saveAs];
     }
 }

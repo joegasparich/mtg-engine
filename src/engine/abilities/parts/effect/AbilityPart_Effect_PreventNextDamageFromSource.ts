@@ -4,6 +4,7 @@ import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import { DamagePreventionKind } from "@engine/effects/DamagePrevention";
 import { ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import type { DamageKind } from "@engine/events/GameEvent_DealDamage";
+import { GameEvent_GainLife } from "@engine/events/GameEvent_GainLife";
 import gameEventManager from "@engine/events/GameEventManager";
 import { CardObject } from "@engine/GameObject";
 import type { CardPredicate } from "~/defs";
@@ -15,10 +16,10 @@ export class AbilityPart_Effect_PreventNextDamageFromSource extends AbilityPart_
     predicate?: CardPredicate;
     damageKind?: DamageKind;
     allBut?: number;
-    onPrevented?: { saveAs: string; outSignal: string };
+    gainLifeForPreventedDamage?: boolean;
 
     perform() {
-        const { ability, predicate, damageKind, allBut, onPrevented } = this;
+        const { ability, predicate, damageKind, allBut, gainLifeForPreventedDamage } = this;
         const recipient = ability.controller ?? ability.source.controller;
         const source = resolveAbilityGrammar(this.source, ability);
         if (!recipient || !(source instanceof CardObject))
@@ -31,10 +32,7 @@ export class AbilityPart_Effect_PreventNextDamageFromSource extends AbilityPart_
                 kind: DamagePreventionKind.NextHit, recipient, source, allBut,
                 matches: hit => (!damageKind || hit.damageKind === damageKind) && matchesCardPredicate(hit.source, this.predicate),
                 equivalenceKey: JSON.stringify([predicate, damageKind]),
-                onPrevented: onPrevented && (amount => {
-                    ability.slate[onPrevented.saveAs] = [amount];
-                    ability.fireSignal(onPrevented.outSignal);
-                }),
+                onPrevented: gainLifeForPreventedDamage ? amount => [new GameEvent_GainLife(recipient, amount)] : undefined,
             },
         });
     }

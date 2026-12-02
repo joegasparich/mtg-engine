@@ -587,6 +587,30 @@ test("resolved land-type changes have independent durations and end with the ori
     expect(returned.subtypes).toEqual([BasicLandType.Island]);
 });
 
+test("a resolved effect tied to control of its source ends permanently on a layered control change", () => {
+    const source = addTestCard(bears, player, player.battlefield);
+    const recipient = addTestCard(bears, player, player.battlefield);
+    const ability = makeAbility({ parts: {
+        AbilityPart_ModifyPowerToughness: { permanentsFrom: "TARGET", power: 2, duration: EffectDuration.WhileSourceControlled },
+    } }, source);
+    ability.slate.CONTROLLER = [opponent];
+    ability.slate.TARGET = [recipient];
+    ability.fireSignal("default");
+    expect(recipient.power).toBe(2);
+
+    ability.slate.CONTROLLER = [player];
+    ability.fireSignal("default");
+    expect(recipient.power).toBe(4);
+
+    const restore = layers.registerResolved({ select: () => [source],
+        changes: [change(Layer.Control, () => [opponent] as const, (state, controller) => { state.controller = controller; })] });
+    expect(source.controller).toBe(opponent);
+    expect(recipient.power).toBe(2);
+    restore();
+    expect(source.controller).toBe(player);
+    expect(recipient.power).toBe(2);
+});
+
 test("setting a creature type replaces all creature types and preserves unrelated subtypes", () => {
     const target = addTestCard({ ...bears, types: [CardType.Artifact, CardType.Creature],
         subtypes: ["Equipment", "Wall", "Time Lord"] }, player, player.battlefield);
