@@ -15,8 +15,24 @@ export type PriorityPhases = PriorityCategory | readonly (keyof typeof PhaseInde
 
 type ArtBounds = { x: number; y: number; width: number; height: number };
 
+export enum CardSet {
+    Alpha = "lea",
+    Beta = "leb",
+    ArabianNights = "arn",
+    MagicPlayerRewards2003 = "p03",
+    ThirtiethAnniversaryTokens = "t30a",
+}
+
+export enum CardRarity {
+    Common = "common",
+    Uncommon = "uncommon",
+    Rare = "rare",
+    Mythic = "mythic",
+}
+
 export interface CardDef {
     name: string,
+    printing?: { set: CardSet; rarity: CardRarity },
     image_url: string,
     artCrop?: { regular: ArtBounds; token?: ArtBounds },
     artist: string,

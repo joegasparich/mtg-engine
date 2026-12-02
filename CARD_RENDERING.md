@@ -26,6 +26,8 @@ Title-bar mana pips have a crisp shadow below them. Inline mana and tap symbols 
 
 Dual lands blend the two M15 land frames in subtype order. Their type line and inline mana symbols follow their current land types.
 
+Record the selected illustration’s set code and rarity in `printing`. The modern frames use rarity-coloured [Card Conjurer expansion symbols][set-symbols], including for Alpha and Beta. Bundle each used variant in `public/set-symbols/<set>-<rarity>.svg`. For tokens, use the emblem on the selected token printing and name the asset with the token set code. Both layouts anchor the symbol to the right of the type line.
+
 Put Oracle wording in the corresponding ability’s `rulesText`, including abilities a card grants and the abilities in each spell mode. Omit reminder text from these definitions. The face draws the abilities in order. Keyword abilities inherit their shared wording. Mark replaceable colour and basic land type words with the templates in [rulesWords.ts](src/rulesWords.ts) so the face follows text-changing effects.
 
 Add keyword explanations to the [shared reminder dictionary](src/keywordReminders.ts). The hover view shows one box per current keyword in ability order.
@@ -50,6 +52,7 @@ Add keyword explanations to the [shared reminder dictionary](src/keywordReminder
 [frames]: https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames
 [fonts]: https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/fonts
 [land-symbols]: https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/m15/basics
+[set-symbols]: https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/setSymbols/official
 
 [token-assets]: https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/token/m15/regular
 [token-pack]: https://github.com/Investigamer/cardconjurer/blob/2fcddba8966156d484cedf54d8214996748dd5e1/js/frames/packTokenRegularM15.js

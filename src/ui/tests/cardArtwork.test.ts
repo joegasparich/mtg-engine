@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { CardKind } from "@engine/Card";
 import { loadTextures,Texture } from "pixi.js";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -7,7 +8,7 @@ import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "@ui/cardFace";
-import { BasicLandType,CardType,Keyword } from "~/defs";
+import { BasicLandType,CardRarity,CardSet,CardType,Keyword } from "~/defs";
 import { cardData,tokenDefinitions } from "~/index";
 import { WordKind } from "~/rulesWords";
 
@@ -89,6 +90,20 @@ test("every card has an original art crop and illustrator credit", () => {
         expect(card.image_url).toMatch(/^https:\/\/cards\.scryfall\.io\/art_crop\/front\/[a-f0-9]\/[a-f0-9]\/[a-f0-9-]+\.jpg$/);
         expect(card.artist?.trim(), card.name).toBeTruthy();
     }
+});
+
+test("every catalogue printing has a bundled set symbol in its rarity", () => {
+    for (const card of [...cardData, ...Object.values(tokenDefinitions)]) {
+        expect(card.printing, card.name).toBeDefined();
+        const { set, rarity } = card.printing;
+        expect(Object.values(CardSet)).toContain(set);
+        expect(Object.values(CardRarity)).toContain(rarity);
+        expect(existsSync(`public/set-symbols/${set}-${rarity}.svg`), card.name).toBe(true);
+    }
+    const printing = (name: string) => cardData.find(card => card.name === name).printing;
+    expect(printing("Forest")).toEqual({ set: CardSet.Alpha, rarity: CardRarity.Common });
+    expect(printing("Volcanic Island")).toEqual({ set: CardSet.Beta, rarity: CardRarity.Rare });
+    expect(printing("Abu Ja'far")).toEqual({ set: CardSet.ArabianNights, rarity: CardRarity.Uncommon });
 });
 
 test("frames follow the card's colour, including the white frame for both Circles", () => {
@@ -208,6 +223,29 @@ function mockFaceCanvas() {
     const textureFrom = vi.spyOn(Texture, "from").mockReturnValue(new Texture());
     return { ctx, canvas, restore: () => { textureFrom.mockRestore(); vi.unstubAllGlobals(); } };
 }
+
+test.each([
+    [false, 0.5910],
+    [true, 0.6743],
+] as const)("the type line leaves room for its set symbol on the token layout %s", (token, centerY) => {
+    const { ctx, restore } = mockFaceCanvas();
+    try {
+        const symbol = new Texture();
+        const { width, height } = symbol;
+        const frame = {} as CanvasImageSource;
+        ctx.measureText = () => ({ width: 1000 });
+        new CardFace(tokenDefinitions.Wasp, new Texture(), frame, new Texture(), undefined, token, symbol);
+        const drawnHeight = 936 * 0.041;
+        const drawnWidth = drawnHeight * width / height;
+        const left = 672 * 0.9213 - drawnWidth;
+        expect(ctx.drawImage).toHaveBeenCalledWith(symbol.source.resource, left, 936 * centerY - drawnHeight / 2,
+            drawnWidth, drawnHeight);
+        const parts = token ? 4 : 3;
+        expect(ctx.scale).toHaveBeenCalledWith((left - 57 - 8) / (1000 * parts), 1);
+    } finally {
+        restore();
+    }
+});
 
 test("the public card back draws only the creature stat plate and its current power and toughness", () => {
     const { ctx, canvas, restore } = mockFaceCanvas();

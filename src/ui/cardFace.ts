@@ -22,12 +22,14 @@ const regularLayout = {
     artWindow: { x: 53, y: 104, width: 566, height: 417 },
     nameBar: { x: 57, y: 47, width: 558, height: 46 },
     typeBar: { x: 57, y: 531, width: 558, height: 43 },
+    setSymbolCenterY: 0.5910 * HEIGHT,
     rulesBox: { x: 62, y: 600, width: 548, height: 246 },
 };
 const tokenLayout = {
     artWindow: { x: 51, y: 116, width: 571, height: 483 },
     nameBar: { x: 57, y: 49, width: 558, height: 51 },
     typeBar: { x: 57, y: 608, width: 558, height: 51 },
+    setSymbolCenterY: 0.6743 * HEIGHT,
     rulesBox: { x: 58, y: 669, width: 556, height: 192 },
 };
 const statsPlate = { x: 507, y: 831, width: 126, height: 69 };
@@ -166,7 +168,7 @@ export class CardFace {
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
         private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture,
-        private readonly token = false) {
+        private readonly token = false, private readonly setSymbol?: Texture) {
         this.values = faceValues(def);
         this.paint(this.canvas, this.values);
         this.texture = Texture.from(this.canvas, true);
@@ -207,7 +209,7 @@ export class CardFace {
     }
 
     private paintFront(ctx: CanvasRenderingContext2D, values: FaceValues, frame: CanvasImageSource) {
-        const { artWindow, nameBar, typeBar, rulesBox } = this.token ? tokenLayout : regularLayout;
+        const { artWindow, nameBar, typeBar, rulesBox, setSymbolCenterY } = this.token ? tokenLayout : regularLayout;
         const crop = this.token ? this.def.artCrop?.token ?? this.def.artCrop?.regular : this.def.artCrop?.regular;
         const width = crop?.width ?? this.art.width;
         const height = crop?.height ?? this.art.height;
@@ -243,7 +245,18 @@ export class CardFace {
             text: (i ? " " : " — ") + word, ink: this.def.subtypes?.includes(word) ? normal : changed,
         }));
         ctx.font = cardFont(CardFont.Beleren, 30);
-        drawLine(ctx, typeBar, typeParts);
+        // CR 206.1–2. The expansion symbol identifies the printing and its rarity.
+        let typeWidth = typeBar.width;
+        if (this.setSymbol) {
+            const symbol = this.setSymbol;
+            const scale = Math.min(0.12 * WIDTH / symbol.width, 0.041 * HEIGHT / symbol.height);
+            const width = symbol.width * scale;
+            const height = symbol.height * scale;
+            const left = 0.9213 * WIDTH - width;
+            ctx.drawImage(symbol.source.resource, left, setSymbolCenterY - height / 2, width, height);
+            typeWidth = left - typeBar.x - 8;
+        }
+        drawLine(ctx, { ...typeBar, width: typeWidth }, typeParts);
 
         if (values.manaSymbol && this.landSymbols) {
             // The five M15 basic land symbols share one image in WUBRG order.
@@ -297,11 +310,13 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def)) 
             loadImageFromExternalUrl(base + stats + ".webp"),
             basic ? loadImageFromExternalUrl(base + "basic-mana.webp") : undefined,
             rightFrame ? loadImageFromExternalUrl(base + rightFrame + ".webp") : undefined,
+            def.printing && !back ? loadImageFromExternalUrl(
+                `${import.meta.env.BASE_URL}set-symbols/${def.printing.set}-${def.printing.rarity}.svg`) : undefined,
             loadCardFonts(),
-        ]).then(([art, left, plate, landSymbols, right]) => {
+        ]).then(([art, left, plate, landSymbols, right, setSymbol]) => {
             if (art && (back || left) && plate && (!rightFrame || right)) {
                 const background = right ? blendLandFrames(left, right) : left?.source.resource;
-                return new CardFace(def, art, background, plate, landSymbols, layers.token);
+                return new CardFace(def, art, background, plate, landSymbols, layers.token, setSymbol);
             }
             variants.delete(key);
         });

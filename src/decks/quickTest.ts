@@ -1,8 +1,8 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Arabian Nights Quick Test",
-    guidance: "Use dual lands and City of Brass to develop your colours early. Fight for the board with creatures, and save Desert or combat tricks for favourable exchanges.",
+    name: "Quick test deck",
+    guidance: "N/A",
     cards: {
         "Abu Ja'far": 1,
         "Army of Allah": 1,

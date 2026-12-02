@@ -1,6 +1,7 @@
 [
     {
         "name": "Abu Ja'far",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/e/0e9ad288-d164-44a6-96ec-4185a1587f1a.jpg",
         "artist": "Ken Meyer, Jr.",
         "types": ["Creature"],
@@ -27,6 +28,7 @@
     },
     {
         "name": "Army of Allah",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/d/3d170015-b125-49a6-a15e-8fd116bbcb14.jpg",
         "artist": "Brian Snõddy",
         "flavorText": "On the day of victory no one is tired. —Arab proverb",
@@ -57,6 +59,7 @@
     },
     {
         "name": "Camel",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/0/e0078aa8-bfb8-43b0-a6b7-1991596c21e1.jpg",
         "artist": "Sandra Everingham",
         "flavorText": "Everyone knew Walid was a pious man, for he had been blessed with many sons, many jewels, and a great many Camels.",
@@ -87,6 +90,7 @@
     },
     {
         "name": "King Suleiman",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/d/4d3dce0f-2168-4f63-b2f9-156a11beeea7.jpg",
         "artist": "Mark Poole",
         "flavorText": "\"We made tempestuous winds obedient to Solomon . . . And many of the devils We also made obedient to him.\"\n—The Qur'an, 21:81",
@@ -114,6 +118,7 @@
     },
     {
         "name": "Moorish Cavalry",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/8/f86f0781-7614-4779-a58d-f13ce96bdf33.jpg",
         "artist": "Dameon Willich",
         "flavorText": "Members of the elite Moorish Cavalry are very particular about their mounts, choosing only those whose bloodlines have been pure for generations.",
@@ -126,6 +131,7 @@
     },
     {
         "name": "Piety",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/6/f649c571-d7ec-4ebc-9e18-b0657cab495b.jpg",
         "artist": "Mark Poole",
         "flavorText": "\"Whoever obeys God and His Prophet, fears God and does his duty to Him, will surely find success.\" —The Qur'an, 24:52",
@@ -156,6 +162,7 @@
     },
     {
         "name": "Repentant Blacksmith",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61fc30b6-1355-425b-a86f-18f59f83141c.jpg",
         "artist": "Drew Tucker",
         "flavorText": "\"For my confession they burned me with fire And found that I was for endurance made.\" —The Arabian Nights, trans. Haddawy",
@@ -173,6 +180,7 @@
     },
     {
         "name": "War Elephant",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/4/7416c366-95cc-4799-b6c6-34d8fad8c202.jpg",
         "artist": "Kristen Bishop",
         "flavorText": "\"When elephants fight it is the grass that suffers.\" —Kikuyu Proverb",
@@ -185,6 +193,7 @@
     },
     {
         "name": "Dandân",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/1/414d3cae-b8cf-4d53-bd6b-1aa83a828ba9.jpg",
         "artist": "Drew Tucker",
         "types": ["Creature"],
@@ -217,6 +226,7 @@
     },
     {
         "name": "Fishliver Oil",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/e/deb6ed87-aa07-4b5e-ac40-1e16dc2a817a.jpg",
         "artist": "Anson Maddocks",
         "flavorText": "Then the maiden bade him cast off his robes and cover his body with fishliver oil, that he might safely follow her into the sea.",
@@ -245,6 +255,7 @@
     },
     {
         "name": "Flying Men",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/5/25ab9a2b-e248-4ae2-aac3-b49fdb3e260a.jpg",
         "artist": "Christopher Rush",
         "flavorText": "Saffiyah clapped her hands and twenty flying men appeared at her side, each well trained in the art of combat.",
@@ -257,6 +268,7 @@
     },
     {
         "name": "Giant Tortoise",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/9/096f7ac8-c639-4347-9767-7305eaf490ba.jpg",
         "artist": "Kaja Foglio",
         "types": ["Creature"],
@@ -276,6 +288,7 @@
     },
     {
         "name": "Island Fish Jasconius",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8537cb0f-4821-417b-80cc-ea57d51ee9b8.jpg",
         "artist": "Jesper Myrfors",
         "types": ["Creature"],
@@ -320,6 +333,7 @@
     },
     {
         "name": "Serendib Djinn",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/4/0458b733-d689-4cb5-8970-3b675c67fc4d.jpg",
         "artist": "Anson Maddocks",
         "types": ["Creature"],
@@ -382,6 +396,7 @@
     },
     {
         "name": "Serendib Efreet",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cf56e862-3169-4f63-acd0-731080fa32f2.jpg",
         "artist": "Anson Maddocks",
         "types": ["Creature"],
@@ -402,6 +417,7 @@
     },
     {
         "name": "El-Hajjâj",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c4b610d3-2005-4347-bcda-c30b5b7972e5.jpg",
         "artist": "Dameon Willich",
         "types": ["Creature"],
@@ -421,6 +437,7 @@
     },
     {
         "name": "Hasran Ogress",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/f/9f310cf5-0985-4826-9779-19a713089d6d.jpg",
         "artist": "Dan Frazier",
         "types": ["Creature"],
@@ -445,6 +462,7 @@
     },
     {
         "name": "Junún Efreet",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/f/5f46783a-b91e-4829-a173-5515b09ca615.jpg",
         "artist": "Christopher Rush",
         "types": ["Creature"],
@@ -466,6 +484,7 @@
     },
     {
         "name": "Juzám Djinn",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/1/31bf3f14-b5df-498b-a1bb-965885c82401.jpg",
         "artist": "Mark Tedin",
         "flavorText": "\"Expect my visit when the darkness comes. The night I think is best for hiding all.\" —Ouallada",
@@ -486,6 +505,7 @@
     },
     {
         "name": "Khabál Ghoul",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18607bf6-ce11-41cb-b001-0c9538406ba0.jpg",
         "artist": "Douglas Shuler",
         "types": ["Creature"],
@@ -514,6 +534,7 @@
     },
     {
         "name": "Sorceress Queen",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/94742003-f0f1-4483-b1a0-e7163995db1b.jpg",
         "artist": "Kaja Foglio",
         "types": ["Creature"],
@@ -541,6 +562,7 @@
     },
     {
         "name": "Stone-Throwing Devils",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/1/d1c387dd-1347-4443-91ce-b71f7ccdceba.jpg",
         "artist": "Ken Meyer, Jr.",
         "flavorText": "Sometimes those with the most sin cast the first stones.",
@@ -553,6 +575,7 @@
     },
     {
         "name": "Ali Baba",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/9/29cd7064-3703-43e0-8702-d1ba13703fd8.jpg",
         "artist": "Julie Baroh",
         "flavorText": "\"When he reached the entrance of the cavern, he pronounced the words, 'Open, Sesame!'\" —The Arabian Nights, Junior Classics trans.",
@@ -576,6 +599,7 @@
     },
     {
         "name": "Bird Maiden",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/c/5c1ba0b9-db01-447f-90cc-a2fc2c24146e.jpg",
         "artist": "Kaja Foglio",
         "flavorText": "\"Four things that never meet do here unite\nTo shed my blood and to ravage my heart,\nA radiant brow and tresses that beguile\nAnd rosy cheeks and a glittering smile.\" —The Arabian Nights, trans. Haddawy",
@@ -588,6 +612,7 @@
     },
     {
         "name": "Desert Nomads",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e46d0c10-ec09-48ba-9e93-1392dca8111a.jpg",
         "artist": "Christopher Rush",
         "types": ["Creature"],
@@ -610,6 +635,7 @@
     },
     {
         "name": "Hurr Jackal",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4aadda8-8577-480d-8186-532d2b173c15.jpg",
         "artist": "Drew Tucker",
         "types": ["Creature"],
@@ -632,6 +658,7 @@
     },
     {
         "name": "Kird Ape",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/b/ebe8845e-df1c-481c-949c-aab84af99a05.jpg",
         "artist": "Ken Meyer, Jr.",
         "types": ["Creature"],
@@ -660,6 +687,7 @@
     },
     {
         "name": "Rukh Egg",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b28f9e63-e5e4-44b5-a17e-8301ff17c623.jpg",
         "artist": "Christopher Rush",
         "types": ["Creature"],
@@ -686,6 +714,7 @@
     },
     {
         "name": "Desert Twister",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0d77c149-cca2-45c7-bc83-5ba1872ad5e0.jpg",
         "artist": "Susan Van Camp",
         "types": ["Sorcery"],
@@ -702,6 +731,7 @@
     },
     {
         "name": "Drop of Honey",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/6/26e090d4-e7fe-403c-9aca-05c1b45ed238.jpg",
         "artist": "Anson Maddocks",
         "types": ["Enchantment"],
@@ -748,6 +778,7 @@
     },
     {
         "name": "Sandstorm",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/3/73cba9cd-73d9-442e-bd99-9cba9f398b64.jpg",
         "artist": "Brian Snõddy",
         "flavorText": "Even the landscape turned against Sarsour, first rising up and pelting him, then rearranging itself so he could no longer find his way.",
@@ -776,6 +807,7 @@
     },
     {
         "name": "Singing Tree",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/0/3003bf1e-8085-45d8-882b-c449109e7631.jpg",
         "artist": "Rob Alexander",
         "types": ["Creature"],
@@ -802,6 +834,7 @@
     },
     {
         "name": "Wyluli Wolf",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/5/15ccebe1-ef08-4805-a65f-a1c57abed9f2.jpg",
         "artist": "Susan Van Camp",
         "flavorText": "\"When one wolf calls, others follow. Who wants to fight creatures that eat scorpions?\" —Maimun al-Wyluli, Diary",
@@ -825,6 +858,7 @@
     },
     {
         "name": "Aladdin's Ring",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/b/bb2b74a2-cb74-4b54-b9c6-78c63f14cf5b.jpg",
         "artist": "Dan Frazier",
         "flavorText": "\"After these words the magician drew a ring off his finger, and put it on one of Aladdin's, saying: 'It is a talisman against all evil, so long as you obey me.'\" —The Arabian Nights, Junior Classics trans.",
@@ -850,6 +884,7 @@
     },
     {
         "name": "Brass Man",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/a/1a364362-e42b-415c-9d95-b6ec7139f5e7.jpg",
         "artist": "Christopher Rush",
         "types": ["Artifact", "Creature"],
@@ -874,6 +909,7 @@
     },
     {
         "name": "Dancing Scimitar",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/e/1eb2e494-1414-4d1f-91d2-7cb20acdb128.jpg",
         "artist": "Anson Maddocks",
         "flavorText": "Bobbing merrily from opponent to opponent, the scimitar began adding playful little flourishes to its strokes; it even turned a couple of somersaults.",
@@ -886,6 +922,7 @@
     },
     {
         "name": "Ebony Horse",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/a/9ae81ec7-2b7d-4301-8114-032be5e6b663.jpg",
         "artist": "Dameon Willich",
         "types": ["Artifact"],
@@ -915,6 +952,7 @@
     },
     {
         "name": "Flying Carpet",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/b/4b71ff49-ee0a-4065-9131-380468d62a30.jpg",
         "artist": "Mark Tedin",
         "types": ["Artifact"],
@@ -935,6 +973,7 @@
     },
     {
         "name": "Jandor's Saddlebags",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bc4f4b92-7d4e-4b03-8cb4-e6b356c338b4.jpg",
         "artist": "Dameon Willich",
         "flavorText": "Each day of their journey, Jandor opened the saddlebags and found them full of mutton, quinces, cheese, date rolls, wine, and all manner of delicious and satisfying foods.",
@@ -956,6 +995,7 @@
     },
     {
         "name": "Sandals of Abdallah",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8f99a520-b8a9-40b0-9854-48aac297c5ee.jpg",
         "artist": "Dan Frazier",
         "types": ["Artifact"],
@@ -993,6 +1033,7 @@
     },
     {
         "name": "Bazaar of Baghdad",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/f/ff37b863-f8c4-4584-8cc2-ac0e096e583f.jpg",
         "artist": "Jeff A. Menges",
         "types": ["Land"],
@@ -1027,6 +1068,7 @@
     },
     {
         "name": "City of Brass",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4e32327-380d-471e-813b-4c27477787ce.jpg",
         "artist": "Mark Tedin",
         "types": ["Land"],
@@ -1052,6 +1094,7 @@
     },
     {
         "name": "Desert",
+        "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/0/201155ea-f474-4e13-acda-cb071a6ca977.jpg",
         "artist": "Jesper Myrfors",
         "types": ["Land"],
@@ -1085,6 +1128,7 @@
     },
     {
         "name": "Elephant Graveyard",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18348df2-9037-4db4-bddb-76dc933229bf.jpg",
         "artist": "Rob Alexander",
         "types": ["Land"],
@@ -1112,6 +1156,7 @@
     },
     {
         "name": "Island of Wak-Wak",
+        "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/0/f09cbd18-79f1-49a0-a3bd-b380ff5ecf03.jpg",
         "artist": "Douglas Shuler",
         "flavorText": "The Isle of Wak-Wak, home to a tribe of winged folk, is named for a peculiar fruit that grows there. The fruit looks like a woman's head, and when ripe speaks the word \"Wak.\"",
@@ -1135,6 +1180,7 @@
     },
     {
         "name": "Library of Alexandria",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/e/ee266113-34ce-4189-84e7-ee2c86a2722c.jpg",
         "artist": "Mark Poole",
         "types": ["Land"],
@@ -1161,6 +1207,7 @@
     },
     {
         "name": "Oasis",
+        "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f38565e-88b9-433d-b0e9-a3b9734f183f.jpg",
         "artist": "Brian Snõddy",
         "types": ["Land"],
