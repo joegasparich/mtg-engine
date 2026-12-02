@@ -1,6 +1,7 @@
 import { BasicLandType,CardRarity,CardSet,type CardDef } from "~/defs";
 import { cardData } from "~/index";
 import { boosterSets,type BoosterSet } from "./formats";
+import { getLegendsSheets } from "./legendsSheets";
 import { revisedNonbasicSheets } from "./revisedSheets";
 
 export enum PrintSheet {
@@ -80,7 +81,7 @@ const antiquitiesSheets = ([PrintSheet.Common, PrintSheet.Uncommon] as const).ma
         return Array<CardDef>(counts[sheet]).fill(card);
     }));
 
-const sheets: Readonly<Record<BoosterSet, readonly (readonly CardDef[])[]>> = {
+const sheets: Readonly<Record<Exclude<BoosterSet, CardSet.Legends>, readonly (readonly CardDef[])[]>> = {
     [CardSet.Alpha]: alphaSheets,
     [CardSet.Beta]: betaSheets,
     [CardSet.Unlimited]: betaSheets,
@@ -90,8 +91,9 @@ const sheets: Readonly<Record<BoosterSet, readonly (readonly CardDef[])[]>> = {
 };
 
 export function generateBooster(set: BoosterSet, random: () => number = Math.random): BoosterCard[] {
+    const packSheets = set === CardSet.Legends ? getLegendsSheets(random) : sheets[set];
     return boosterSets[set].slots.flatMap((count, sheet) => {
-        const available = [...sheets[set][sheet]];
+        const available = [...packSheets[sheet]];
         return Array.from({ length: count }, () => {
             const index = Math.floor(random() * available.length);
             const [definition] = available.splice(index, 1);

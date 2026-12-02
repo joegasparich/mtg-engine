@@ -3,6 +3,7 @@ import alpha from "../../../../cards_lea.json";
 import beta from "../../../../cards_leb.json";
 import arabianNights from "../../../../cards_arn.json";
 import antiquities from "../../../../cards_atq.json";
+import legends from "../../../../cards_leg.json";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { revisedNonbasicSheets } from "~/draft/revisedSheets";
 import { cardData } from "~/index";
@@ -18,6 +19,7 @@ test.each([
     { set: DeckSet.ArabianNights, catalogue: [...alphaBetaCards, ...arabianNights] },
     { set: DeckSet.Antiquities, catalogue: [...alphaBetaCards, ...arabianNights, ...antiquities] },
     { set: DeckSet.Revised, catalogue: revised },
+    { set: DeckSet.Legends, catalogue: [...alphaBetaCards, ...arabianNights, ...antiquities, ...legends] },
 ])("$set contains distinct, complete decks from the era", ({ set, catalogue }) => {
     const cardNames = new Set(catalogue.map(card => card.name));
     const { decks } = deckSets[set];
@@ -40,6 +42,7 @@ test.each([
 test.each([
     [DeckSet.ArabianNights, arabianNights],
     [DeckSet.Antiquities, antiquities],
+    [DeckSet.Legends, legends],
 ] as const)("%s decks draw most nonbasic slots from the featured set", (set, featured) => {
     const featuredCards = new Set(featured.map(card => card.name));
     for (const { name, cards } of deckSets[set].decks) {
@@ -55,6 +58,8 @@ test.each([
     [DeckSet.Antiquities, 4],
     [DeckSet.Revised, 2],
     [DeckSet.Revised, 4],
+    [DeckSet.Legends, 2],
+    [DeckSet.Legends, 4],
 ] as const)("%s deals %i distinct themed decks", (set, count) => {
     const decks = chooseStartingDecks(count, set);
     expect(decks).toHaveLength(count);

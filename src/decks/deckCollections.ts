@@ -1,6 +1,7 @@
 import { alphaBetaDecks } from "./alphaBeta";
 import { antiquitiesDecks } from "./antiquities";
 import { arabianNightsDecks } from "./arabianNights";
+import { legendsDecks } from "./legends";
 import { revisedDecks } from "./revised";
 
 export enum DeckSet {
@@ -8,6 +9,7 @@ export enum DeckSet {
     ArabianNights = "arabian-nights",
     Antiquities = "antiquities",
     Revised = "revised",
+    Legends = "legends",
 }
 
 export type DeckList = {
@@ -35,5 +37,9 @@ export const deckSets: Readonly<Record<DeckSet, {
     [DeckSet.Revised]: {
         label: "Revised",
         decks: revisedDecks,
+    },
+    [DeckSet.Legends]: {
+        label: "Legends",
+        decks: legendsDecks,
     },
 };

@@ -59,6 +59,8 @@ test.each([
     [4, false, true, DeckSet.Antiquities],
     [2, false, true, DeckSet.Revised],
     [4, true, true, DeckSet.Revised],
+    [2, false, true, DeckSet.Legends],
+    [4, true, true, DeckSet.Legends],
 ] as const)(
     "%i seats, bots only %s, chat %s starts with %s decks and sends the bots' opening hands on the first tick",
     async (count, botsOnly, chatEnabled, set) => {
@@ -197,12 +199,16 @@ test("match setup preferences survive refreshes before a match starts", async ()
             [expect.objectContaining({ value: DeckSet.ArabianNights, textContent: "Arabian Nights" })],
             [expect.objectContaining({ value: DeckSet.Antiquities, textContent: "Antiquities" })],
             [expect.objectContaining({ value: DeckSet.Revised, textContent: "Revised" })],
+            [expect.objectContaining({ value: DeckSet.Legends, textContent: "Legends" })],
         ]);
         expect(first.draftFormat.append.mock.calls).toContainEqual([
             expect.objectContaining({ value: DraftFormat.Antiquities, textContent: "6 Antiquities · 48 picks" }),
         ]);
         expect(first.draftFormat.append.mock.calls).toContainEqual([
             expect.objectContaining({ value: DraftFormat.Revised, textContent: "3 Revised · 45 picks" }),
+        ]);
+        expect(first.draftFormat.append.mock.calls).toContainEqual([
+            expect.objectContaining({ value: DraftFormat.Legends, textContent: "3 Legends · 45 picks" }),
         ]);
         expect(first.deckSet.value).toBe(DeckSet.AlphaBeta);
         first.players.value = "4";
@@ -236,6 +242,7 @@ test("match setup preferences survive refreshes before a match starts", async ()
 test.each([
     { draftId: DraftFormat.BetaArabianNights, packSizes: [15, 15, 8, 8] },
     { draftId: DraftFormat.Revised, packSizes: [15, 15, 15] },
+    { draftId: DraftFormat.Legends, packSizes: [15, 15, 15] },
 ])("$draftId loads the game before picking, passes private packs, and starts with the built decks", async ({ draftId, packSizes }) => {
     const pickCount = packSizes.reduce((total, size) => total + size, 0);
     vi.resetModules();
