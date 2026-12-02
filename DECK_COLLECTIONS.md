@@ -1,19 +1,16 @@
 # Set deck collections
 
-Match setup uses **Deck set** to choose an era and **Deck style** to choose a collection in that era. Each seat draws a different random list from the selected collection in two- and four-player games.
+Each set has one collection of themed decks. **Deck set** in match setup selects the collection. In two- and four-player games, each seat gets a different random deck from it.
 
 ## Research the set
 
-| Style | What to research | How to build |
-| --- | --- | --- |
-| **Archetypes** | Read official design articles, set primers, faction breakdowns, and draft guides. Check the set's mechanics and card file for signpost cards, enablers, and payoffs. | Start with each supported theme. Use the featured set for the core and most card slots, and use other implemented cards where they improve the curve, mana, or interaction. For sets without planned draft pairs, build around the strongest themes visible in the design. |
-| **Meta** | Use tournament reports, published decklists, and metagame breakdowns from the set's release window. For early sets with sparse records, look for contemporary match reports and firsthand retrospectives. Record the event date, format, and relevant rules. | Use the cumulative card pool through the featured set, including the set itself. Include multiple strong strategies documented in that window. Build from full lists when available and credit the pilot and event. Label partial reconstructions and document changes for card availability, deck size, or multiplayer. |
+Start with official design articles, set primers, faction breakdowns, and draft guides where available. Check the implemented card file for each theme’s signpost cards, enablers, and payoffs. For sets released before draft archetypes were designed, use recurring mechanics, creature types, and themes from the setting.
 
-Use the next major release as the end of the research window unless the collection documents a different cutoff. When sources describe a longer era, check that the strategy and its important cards were already present by the selected set. Record set-specific decisions and sources in the set's TypeScript file, with deck-specific notes beside the relevant lists.
+Build around the featured set and use its cards for most nonbasic slots. Draw on earlier implemented sets for mana fixing, curve support, and interaction. Record sources, the card-pool cutoff, and any deck size or copy-count decisions in the set’s TypeScript file. Keep deck-specific notes beside their lists.
 
 ## Add a collection
 
-1. Add a set file under [`src/decks`](src/decks/) with both styles. Give each deck a unique name within its collection and use exact catalogue card names with positive integer counts. Write one or two sentences of guidance for the bot playing each deck, covering its game plan and key card interactions. Include at least four distinct lists per style so a four-player game can deal one per seat.
-2. Add the set ID to `DeckSet` and the label and both lists to `deckSets` in [`deckCollections.ts`](src/decks/deckCollections.ts). Setup reads the registry for its options.
-3. Check each list against the implemented card catalogue. Check Meta cards against the release cutoff, and record the deck size and any copy-count or historical rules adjustments. Prefer an era-appropriate deck size and enough coloured sources for the early plays.
-4. Add collection checks alongside [`playtestDecks.test.ts`](src/engine/tests/general/playtestDecks.test.ts). Verify that setup can start both two- and four-player games with distinct decks drawn from each style. During playtests, check that the signature cards work together and that each list can develop a board or close a game.
+1. Add a file under [`src/decks`](src/decks/) with at least four distinct lists. Give each deck a unique name, use exact catalogue card names and positive integer counts, and write one or two sentences of bot guidance that cover the game plan and key interactions.
+2. Add the set ID to `DeckSet` and register the label and deck list in [`deckCollections.ts`](src/decks/deckCollections.ts). Match setup takes its options from this registry.
+3. Check every list against the implemented card catalogue and the set’s card-pool cutoff. Choose an era-appropriate deck size and provide enough coloured mana sources for early plays.
+4. Add catalogue checks alongside [`playtestDecks.test.ts`](src/engine/tests/general/playtestDecks.test.ts) and verify that two- and four-player setup deals distinct decks. Playtest the lists to check that they can develop a board, that the signature cards work together, and that each list has a way to close the game.

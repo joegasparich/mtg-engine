@@ -1,12 +1,9 @@
-import { alphaBetaArchetypes,alphaBetaMeta } from "./alphaBeta";
+import { alphaBetaDecks } from "./alphaBeta";
+import { arabianNightsDecks } from "./arabianNights";
 
 export enum DeckSet {
     AlphaBeta = "alpha-beta",
-}
-
-export enum DeckStyle {
-    Archetypes = "Archetypes",
-    Meta = "Meta",
+    ArabianNights = "arabian-nights",
 }
 
 export type DeckList = {
@@ -17,13 +14,14 @@ export type DeckList = {
 
 export const deckSets: Readonly<Record<DeckSet, {
     label: string;
-    collections: Record<DeckStyle, readonly DeckList[]>;
+    decks: readonly DeckList[];
 }>> = {
     [DeckSet.AlphaBeta]: {
         label: "Alpha/Beta",
-        collections: {
-            [DeckStyle.Archetypes]: alphaBetaArchetypes,
-            [DeckStyle.Meta]: alphaBetaMeta,
-        },
+        decks: alphaBetaDecks,
+    },
+    [DeckSet.ArabianNights]: {
+        label: "Arabian Nights",
+        decks: arabianNightsDecks,
     },
 };

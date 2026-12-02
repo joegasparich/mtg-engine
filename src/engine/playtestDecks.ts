@@ -1,10 +1,11 @@
-import { deckSets,type DeckSet,type DeckStyle } from "~/decks/deckCollections";
+import { deckSets,type DeckSet } from "~/decks/deckCollections";
 import { shuffleArray } from "@utility/arrayUtility";
 
-export function chooseStartingDecks(count: 2 | 4, set: DeckSet, style: DeckStyle) {
-    const decks = [...deckSets[set].collections[style]];
-    if (decks.length < count) throw new Error(`Not enough ${style} decks for ${count} players in ${set}`);
+export function chooseStartingDecks(count: 2 | 4, set: DeckSet) {
+    const { label, decks } = deckSets[set];
+    if (decks.length < count) throw new Error(`Not enough ${label} decks for ${count} players`);
 
-    shuffleArray(decks);
-    return decks.slice(0, count);
+    const shuffledDecks = [...decks];
+    shuffleArray(shuffledDecks);
+    return shuffledDecks.slice(0, count);
 }

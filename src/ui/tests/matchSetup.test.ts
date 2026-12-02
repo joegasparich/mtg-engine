@@ -1,7 +1,7 @@
 import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
 import type { BotPersonality } from "~/ai/botPersonalities";
 import { quickTestDeck } from "~/decks/quickTest";
-import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
+import { DeckSet,deckSets } from "~/decks/deckCollections";
 
 const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
@@ -19,7 +19,6 @@ function stubSetupForm() {
         mode: Object.assign(new EventTarget(), { value: "play" }),
         botChat: Object.assign(new EventTarget(), { checked: true }),
         deckSet: Object.assign(new EventTarget(), { value: "", append: vi.fn() }),
-        deckStyle: Object.assign(new EventTarget(), { value: "", append: vi.fn() }),
     };
     const form = Object.assign(new EventTarget(), {
         elements: { namedItem: (key: keyof typeof fields) => fields[key] },
@@ -33,17 +32,17 @@ function stubSetupForm() {
 }
 
 test.each([
-    [2, false, true, DeckStyle.Archetypes],
-    [2, true, true, DeckStyle.Meta],
-    [4, false, true, DeckStyle.Meta],
-    [4, true, true, DeckStyle.Archetypes],
-    [4, true, false, DeckStyle.Meta],
+    [2, false, true, DeckSet.AlphaBeta],
+    [2, true, true, DeckSet.ArabianNights],
+    [4, false, true, DeckSet.ArabianNights],
+    [4, true, true, DeckSet.AlphaBeta],
+    [4, true, false, DeckSet.ArabianNights],
 ] as const)(
     "%i seats, bots only %s, chat %s starts with %s decks and sends the bots' opening hands on the first tick",
-    async (count, botsOnly, chatEnabled, style) => {
+    async (count, botsOnly, chatEnabled, set) => {
         vi.resetModules();
         vi.clearAllMocks();
-        const { form, players, mode, botChat, deckSet, deckStyle } = stubSetupForm();
+        const { form, players, mode, botChat, deckSet } = stubSetupForm();
         vi.stubGlobal("window", new EventTarget());
         vi.stubGlobal("localStorage", { getItem: (): string | null => null, setItem: vi.fn() });
         vi.stubGlobal("location", new URL("http://playtest.example/"));
@@ -61,14 +60,14 @@ test.each([
             players.value = String(count);
             mode.value = botsOnly ? "spectate" : "play";
             botChat.checked = chatEnabled;
-            deckStyle.value = style;
+            deckSet.value = set;
             form.dispatchEvent(new Event("submit", { cancelable: true }));
             await vi.dynamicImportSettled();
             expect(form.parentElement.remove).toHaveBeenCalledOnce();
             const { game } = await import("@engine/Game");
             const { viewingPlayer } = await import("@ui/playerInput");
             expect(game.players).toHaveLength(count);
-            const availableDecks = new Map(deckSets[DeckSet.AlphaBeta].collections[style].map(({ cards, guidance }) => [
+            const availableDecks = new Map(deckSets[set].decks.map(({ cards, guidance }) => [
                 Object.entries(cards).flatMap(([name, copies]) => Array<string>(copies).fill(name)).sort().join("|"),
                 guidance,
             ]));
@@ -121,6 +120,7 @@ test("Quick Test starts a human and one Decisions bot with the quick-test deck d
     const saved = new Map([
         ["mtg-engine.playerCount", "4"], ["mtg-engine.gameMode", "spectate"],
         ["mtg-engine.aiMode", AIMode.Responses], ["mtg-engine.botChat", "false"],
+        ["mtg-engine.deckSet", DeckSet.ArabianNights],
     ]);
     const write = vi.fn();
     vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: write });
@@ -169,10 +169,11 @@ test("match setup preferences survive refreshes before a match starts", async ()
         const first = await reload();
         expect(first.players.value).toBe("2");
         expect(first.botChat.checked).toBe(true);
-        expect(first.deckSet.append.mock.calls).toEqual([[expect.objectContaining({ value: DeckSet.AlphaBeta, textContent: "Alpha/Beta" })]]);
-        expect(first.deckStyle.append.mock.calls).toEqual(Object.values(DeckStyle).map(style =>
-            [expect.objectContaining({ value: style, textContent: style })]));
-        expect(first.deckStyle.value).toBe(DeckStyle.Archetypes);
+        expect(first.deckSet.append.mock.calls).toEqual([
+            [expect.objectContaining({ value: DeckSet.AlphaBeta, textContent: "Alpha/Beta" })],
+            [expect.objectContaining({ value: DeckSet.ArabianNights, textContent: "Arabian Nights" })],
+        ]);
+        expect(first.deckSet.value).toBe(DeckSet.AlphaBeta);
         first.players.value = "4";
         first.players.dispatchEvent(new Event("change"));
         expect(first.mode.value).toBe("play");
@@ -180,24 +181,21 @@ test("match setup preferences survive refreshes before a match starts", async ()
         first.mode.dispatchEvent(new Event("change"));
         first.botChat.checked = false;
         first.botChat.dispatchEvent(new Event("change"));
+        first.deckSet.value = DeckSet.ArabianNights;
         first.deckSet.dispatchEvent(new Event("change"));
-        first.deckStyle.value = DeckStyle.Meta;
-        first.deckStyle.dispatchEvent(new Event("change"));
-        expect(saved.get("mtg-engine.deckSet")).toBe(DeckSet.AlphaBeta);
+        expect(saved.get("mtg-engine.deckSet")).toBe(DeckSet.ArabianNights);
         const second = await reload();
         expect(second.mode.value).toBe("spectate");
         expect(second.botChat.checked).toBe(false);
         expect(second.players.value).toBe("4");
-        expect(second.deckStyle.value).toBe(DeckStyle.Meta);
+        expect(second.deckSet.value).toBe(DeckSet.ArabianNights);
         second.players.value = "2";
         second.players.dispatchEvent(new Event("change"));
         saved.set("mtg-engine.deckSet", "unavailable");
-        saved.set("mtg-engine.deckStyle", "unavailable");
         const third = await reload();
         expect(third.players.value).toBe("2");
         expect(third.mode.value).toBe("spectate");
         expect(third.deckSet.value).toBe(DeckSet.AlphaBeta);
-        expect(third.deckStyle.value).toBe(DeckStyle.Archetypes);
         third.mode.value = "play";
         third.mode.dispatchEvent(new Event("change"));
         expect((await reload()).mode.value).toBe("play");

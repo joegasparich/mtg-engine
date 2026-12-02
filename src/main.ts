@@ -1,5 +1,5 @@
 import { enclosingSubgameBoard } from "@ui/subgameBoard";
-import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
+import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { chooseStartingDecks } from "@engine/playtestDecks";
 import { AIMode } from "~/ai/decisionModel.mjs";
 import { quickTestDeck } from "~/decks/quickTest";
@@ -12,8 +12,6 @@ const mode = form.elements.namedItem("mode") as HTMLSelectElement;
 const botChat = form.elements.namedItem("botChat") as HTMLInputElement;
 const getDeckSet = selectPreference(form.elements.namedItem("deckSet") as HTMLSelectElement, "mtg-engine.deckSet",
     Object.values(DeckSet).map(set => [deckSets[set].label, set]), DeckSet.AlphaBeta);
-const getDeckStyle = selectPreference(form.elements.namedItem("deckStyle") as HTMLSelectElement, "mtg-engine.deckStyle",
-    Object.values(DeckStyle).map(style => [style, style]), DeckStyle.Archetypes);
 const modeKey = "mtg-engine.gameMode";
 const countKey = "mtg-engine.playerCount";
 const botChatKey = "mtg-engine.botChat";
@@ -57,7 +55,7 @@ form.addEventListener("submit", async event => {
     else rememberSetup();
     try {
         const { startGame } = await import("@engine/root");
-        const decks = quickTest ? [quickTestDeck, quickTestDeck] : chooseStartingDecks(count, getDeckSet(), getDeckStyle());
+        const decks = quickTest ? [quickTestDeck, quickTestDeck] : chooseStartingDecks(count, getDeckSet());
         await startGame({ decks, botsOnly, botChatEnabled }, controls);
         form.parentElement.remove();
     } catch (error) {
