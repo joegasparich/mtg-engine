@@ -9,8 +9,7 @@ import Game,{ game } from "@engine/Game";
 import UIRoot,{ initRenderer, pixi, uiRoot } from "@ui/UIRoot";
 import { CardDef } from "~/defs";
 import { cardData } from "~/index";
-import type { DeckSet,DeckStyle } from "~/decks/deckCollections";
-import { chooseStartingDecks } from "@engine/playtestDecks";
+import type { DeckList } from "~/decks/deckCollections";
 
 declare global {
     interface Window {
@@ -18,13 +17,19 @@ declare global {
     }
 }
 
+function deckCardIndexes(deck: DeckList) {
+    return Object.entries(deck.cards).flatMap(([name, copies]) => {
+        const index = cardData.findIndex(card => card.name === name);
+        if (index < 0) throw new Error(`Unknown card "${name}" in deck "${deck.name}"`);
+        return Array<number>(copies).fill(index);
+    });
+}
+
 export async function startGame(
-    { count, botsOnly, botChatEnabled, deckSet, deckStyle }: {
-        count: 2 | 4;
+    { decks, botsOnly, botChatEnabled }: {
+        decks: readonly DeckList[];
         botsOnly: boolean;
         botChatEnabled: boolean;
-        deckSet: DeckSet;
-        deckStyle: DeckStyle;
     },
     controls: ReturnType<typeof createAIControls>,
 ) {
@@ -39,9 +44,8 @@ export async function startGame(
     });
 
     const firstBotSeat = botsOnly ? 0 : 1;
-    const decks = chooseStartingDecks(count, deckSet, deckStyle);
     const personalities = assignBotPersonalities(decks.slice(firstBotSeat).map((_, index) => index + firstBotSeat));
-    const seats = decks.map((deck, seat) => game.addPlayer(deck.cardIndexes, personalities.get(seat)?.name));
+    const seats = decks.map((deck, seat) => game.addPlayer(deckCardIndexes(deck), personalities.get(seat)?.name));
     const human = botsOnly ? null : seats[0];
     setHumanPlayer(human);
     UIRoot.init(controls);
@@ -65,6 +69,6 @@ export async function startGame(
         for (const bot of bots.values()) void bot.tick();
         tableChat?.tick();
     });
-    game.startGame({ allowAutoSkip: true, mulligans: true, startingSeat: count === 4 ? Math.floor(Math.random() * count) : 0,
+    game.startGame({ allowAutoSkip: true, mulligans: true, startingSeat: decks.length === 4 ? Math.floor(Math.random() * decks.length) : 0,
         holdPriority: player => bots.has(player) && hasCombatShortcutDecision(game, player.id) });
 }

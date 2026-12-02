@@ -1,4 +1,7 @@
 import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
+import { chooseStartingDecks } from "@engine/playtestDecks";
+import { AIMode } from "~/ai/decisionModel.mjs";
+import { quickTestDeck } from "~/decks/quickTest";
 import { createAIControls } from "@ui/decisionModelControl";
 import { selectPreference } from "@ui/selectPreference";
 
@@ -37,20 +40,24 @@ mode.addEventListener("change", rememberSetup);
 botChat.addEventListener("change", rememberSetup);
 const controls = createAIControls();
 form.querySelector("#ai-settings").append(...controls.labels);
+const startButton = form.elements.namedItem("startGame") as HTMLButtonElement;
+const quickTestButton = form.elements.namedItem("quickTest") as HTMLButtonElement;
 form.addEventListener("submit", async event => {
     event.preventDefault();
-    const button = form.querySelector("button");
-    if (button.disabled) return;
-    rememberSetup();
-    const count = players.value === "4" ? 4 : 2;
-    const botsOnly = mode.value === "spectate";
-    const deckSet = getDeckSet();
-    const deckStyle = getDeckStyle();
-    button.disabled = true;
+    if (startButton.disabled) return;
+    const quickTest = event.submitter === quickTestButton;
+    const button = quickTest ? quickTestButton : startButton;
+    startButton.disabled = quickTestButton.disabled = true;
     button.textContent = "Starting…";
+    const count = players.value === "4" ? 4 : 2;
+    const botsOnly = !quickTest && mode.value === "spectate";
+    const botChatEnabled = botChat.checked;
+    if (quickTest) controls.setMode(AIMode.Decisions);
+    else rememberSetup();
     try {
         const { startGame } = await import("@engine/root");
-        await startGame({ count, botsOnly, botChatEnabled: botChat.checked, deckSet, deckStyle }, controls);
+        const decks = quickTest ? [quickTestDeck, quickTestDeck] : chooseStartingDecks(count, getDeckSet(), getDeckStyle());
+        await startGame({ decks, botsOnly, botChatEnabled }, controls);
         form.parentElement.remove();
     } catch (error) {
         console.error("Could not start the game:", error);

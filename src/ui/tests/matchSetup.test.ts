@@ -1,5 +1,6 @@
 import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
 import type { BotPersonality } from "~/ai/botPersonalities";
+import { quickTestDeck } from "~/decks/quickTest";
 import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
 
 const renderer = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ vi.mock("@ui/UIRoot", () => renderer);
 
 function stubSetupForm() {
     const fields = {
+        startGame: Object.assign(new EventTarget(), { disabled: false }),
+        quickTest: Object.assign(new EventTarget(), { disabled: false }),
         players: Object.assign(new EventTarget(), { value: "2" }),
         mode: Object.assign(new EventTarget(), { value: "play" }),
         botChat: Object.assign(new EventTarget(), { checked: true }),
@@ -108,6 +111,46 @@ test.each([
             })).toBe(false));
         } finally { vi.unstubAllGlobals(); }
     });
+
+test("Quick Test starts a human and one Decisions bot with the quick-test deck despite saved setup preferences", async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const { form, quickTest } = stubSetupForm();
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("location", new URL("http://playtest.example/"));
+    const saved = new Map([
+        ["mtg-engine.playerCount", "4"], ["mtg-engine.gameMode", "spectate"],
+        ["mtg-engine.aiMode", AIMode.Responses], ["mtg-engine.botChat", "false"],
+    ]);
+    const write = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: write });
+    const send = vi.fn(async (_url: string, init: RequestInit) => {
+        const question = JSON.parse(init.body as string).questions[0];
+        return Response.json({ answers: [{ type: "choice", name: question.name, choice: question.choices[0].value }] });
+    });
+    vi.stubGlobal("fetch", send);
+    try {
+        await import("~/main");
+        const submit = () => form.dispatchEvent(Object.assign(new Event("submit", { cancelable: true }), { submitter: quickTest }));
+        submit();
+        submit();
+        await vi.dynamicImportSettled();
+        expect(renderer.initRenderer).toHaveBeenCalledOnce();
+        expect(form.parentElement.remove).toHaveBeenCalledOnce();
+        const { game } = await import("@engine/Game");
+        const { viewingPlayer } = await import("@ui/playerInput");
+        expect(game.players).toHaveLength(2);
+        expect(viewingPlayer()).toBe(game.players[0]);
+        expect(renderer.uiRoot.addAIStatus).toHaveBeenCalledOnce();
+        const expected = Object.entries(quickTestDeck.cards).flatMap(([name, copies]) => Array<string>(copies).fill(name)).sort();
+        for (const player of game.players)
+            expect([...player.library.objects, ...player.hand.objects].map(card => card.name).sort()).toEqual(expected);
+        renderer.pixi.ticker.add.mock.lastCall[0]();
+        expect(send).toHaveBeenCalledOnce();
+        expect(JSON.parse(send.mock.calls[0][1].body as string)).toMatchObject({ api: AIMode.Decisions });
+        expect(write).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+});
 
 test("match setup preferences survive refreshes before a match starts", async () => {
     const saved = new Map<string, string>();

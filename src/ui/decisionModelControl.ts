@@ -6,7 +6,7 @@ function preference<T extends string>(title: string, key: string, options: [stri
     const select = document.createElement("select");
     const value = selectPreference(select, key, options, initial);
     label.append(title, select);
-    return { label, value };
+    return { label, select, value };
 }
 
 export function createAIControls() {
@@ -24,5 +24,6 @@ export function createAIControls() {
     } catch { /* Storage is optional. */ }
     const mode = preference("AI mode", modeKey, Object.values(AIMode).map(m => [m, m]), AIMode.Decisions);
     const model = preference("Responses model", "mtg-engine.responsesModel", Object.entries(DecisionModel), DecisionModel.Sol);
-    return { labels: [mode.label, model.label], getMode: mode.value, getResponsesModel: model.value };
+    return { labels: [mode.label, model.label], getMode: mode.value, getResponsesModel: model.value,
+        setMode: (value: AIMode) => { mode.select.value = value; } };
 }
