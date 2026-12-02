@@ -6,6 +6,10 @@ export enum AIMode {
 
 export type DecisionAPI = AIMode.Decisions | AIMode.Responses;
 
+export enum DecisionRequestKind {
+    TurnPlan = "turnPlan",
+}
+
 export enum DecisionModel {
     Luna = "gpt-6-luna",
     Sol = "gpt-6.2-sol",

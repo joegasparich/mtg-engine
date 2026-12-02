@@ -1,7 +1,7 @@
 import { enclosingSubgameBoard } from "./subgameBoard";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { setCardText } from "./cardSymbols";
-import { type CardRevealed,GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
+import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { TargetType,type ActionTarget } from "@engine/actions";
@@ -37,6 +37,7 @@ import { UIStack } from "@ui/UIStack";
 import { UIZone } from "@ui/UIZone";
 import { AnimationQueue,atPlayback,type BoardAnimation } from "./animationQueue";
 import { BoardAnimations } from "./boardAnimations";
+import { REVEAL_TRAVEL_MS,type CardRevealAnimation } from "./cardRevealAnimation";
 import { autobind } from "@utility/typeUtility";
 
 export const pixi = new PIXI.Application();
@@ -84,8 +85,10 @@ export default class UIRoot extends PIXI.Container {
     private readonly selectionStatus = document.createElement('p');
     private readonly usageCounter = createDecisionUsageCounter();
     private readonly lifeTotalsPanel = document.createElement('aside');
+    private readonly turnCount = document.createElement('span');
     private readonly matchStatus = document.createElement('aside');
-    private readonly revealedCards = document.createElement("div");
+    private readonly topRight = document.createElement('div');
+    private readonly devControls = document.createElement('div');
     private readonly cardPiles = new UICardPiles();
     private readonly turnControls = document.createElement('footer');
     private readonly boardSideControls = document.createElement('div');
@@ -104,6 +107,7 @@ export default class UIRoot extends PIXI.Container {
 
     constructor(aiControls: ReturnType<typeof createAIControls>) {
         super();
+        const four = game.players.length > 2;
 
         this.turnTint.tint = 0x8dd1c6;
         this.turnTint.alpha = 0.06;
@@ -113,14 +117,24 @@ export default class UIRoot extends PIXI.Container {
         this.phaseLabel.alpha = 0.16;
         this.phaseLabel.eventMode = 'none';
         this.cardOverlay.eventMode = 'none';
-        pixi.stage.addChild(this.turnTint, this.phaseLabel, this.battlefieldLayer, this.cardOverlay);
+        pixi.stage.addChild(this.turnTint, this.phaseLabel, this.battlefieldLayer);
         gameEventManager.records.onBatch(records => this.boardAnimations.batch(records));
         gameEventManager.onPerformed(GameEventType.All, () => this.cardPiles.refreshRevealedLibraries());
         gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
         pixi.ticker.add(ticker => this.animations.advance(ticker.deltaMS));
         pixi.renderer.on('resize', this.layoutBoard);
         this.combat = new UICombat(this);
-        this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
+        this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)), size => {
+            if (!four) return;
+            if (!size) {
+                this.lifeTotalsPanel.style.translate = '';
+                return;
+            }
+            const gap = 12;
+            const x = size.width / 2 + gap;
+            this.lifeTotalsPanel.style.translate = x + this.lifeTotalsPanel.offsetWidth + gap <= pixi.screen.width / 2
+                ? `${x}px -50%` : `-50% ${size.height / 2 + gap}px`;
+        });
         this.zones.set(game.stack, this.stack);
         const removeCard = ({ object, zone }: Pick<GameEvent_CeaseToExist, "object" | "zone">) => {
             const updatePile = this.cardPiles.capturePile(zone, object.owner);
@@ -136,21 +150,24 @@ export default class UIRoot extends PIXI.Container {
         };
         gameEventManager.onGamePerformed<GameEvent_CeaseToExist>(GameEventType.CeaseToExist, removeCard);
         gameEventManager.records.on(GameRecordType.ObjectLeftGame, removeCard);
-        pixi.stage.addChild(this.stack, this.boardAnimations.layer);
+        pixi.stage.addChild(this.stack, this.boardAnimations.layer, this.cardOverlay);
         this.setupCardSelectionKeyboard();
 
         this.lifeTotalsPanel.className = 'life-totals';
         this.lifeTotalsPanel.setAttribute('aria-label', 'Player status');
+        this.turnCount.className = 'turn-count';
+        this.lifeTotalsPanel.append(this.turnCount);
         this.boardSideControls.className = 'board-side-controls';
-        this.boardSideControls.append(this.cardPiles.addPile(game.exile, 'Exile'));
+        this.boardSideControls.append(this.lifeTotalsPanel, this.cardPiles.addPile(game.exile, 'Exile'));
         document.body.append(this.boardSideControls);
-        this.revealedCards.setAttribute("role", "status");
         this.matchStatus.className = 'match-status';
-        this.matchStatus.append(this.revealedCards, this.usageCounter.element);
-        document.body.append(this.lifeTotalsPanel, this.matchStatus);
+        this.matchStatus.append(this.usageCounter.element);
+        this.topRight.className = 'table-top-right';
+        this.topRight.append(this.matchStatus);
+        document.body.append(this.topRight);
 
         const autoPass = this.viewingPlayer && createAutoPassControls(this.viewingPlayer, () => game.checkState());
-        const devControls = document.createElement('div');
+        const devControls = this.devControls;
         devControls.className = 'testing-controls';
         devControls.append(
             createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
@@ -163,7 +180,6 @@ export default class UIRoot extends PIXI.Container {
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
         const mode = document.createElement("button");
-        const four = game.players.length > 2;
         mode.textContent = "New game";
         mode.onclick = () => location.reload();
         mode.className = "new-match";
@@ -262,6 +278,7 @@ export default class UIRoot extends PIXI.Container {
             this.turnTint.anchor.y = bottomSeat(turn?.id) ? 0 : 1;
             this.turnTint.x = rightSeat(turn?.id) ? pixi.screen.width / 2 : 0;
             this.phaseLabel.text = this.turnTint.visible ? Step.toStringPhase(Step.phaseIndex(game.currentStepIndex)) : "";
+            this.turnCount.textContent = game.currentStepIndex >= StepIndex.Untap ? `Turn ${game.turnNumber + 1}` : "";
             if (game.isOver) {
                 if (game.players.length <= 2 || gameWithVisibleResult === game) {
                     const winner = game.winner;
@@ -408,11 +425,24 @@ export default class UIRoot extends PIXI.Container {
 
     addTableChat(personalities: Parameters<typeof createTableChatPanel>[0]) {
         const { panel, onMessage } = createTableChatPanel(personalities);
-        const sidebar = document.createElement('div');
-        sidebar.className = 'table-chat-sidebar';
-        this.boardSideControls.before(sidebar);
-        sidebar.append(panel, this.boardSideControls);
+        this.topRight.append(panel);
         return { onMessage, recordUsage: this.usageCounter.recordUsage };
+    }
+
+    addBotPause() {
+        let pause: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+        const waitForResume = (): Promise<void> | undefined => pause?.promise.then(waitForResume);
+        const button = document.createElement('button');
+        button.textContent = 'Pause game';
+        button.addEventListener('click', () => {
+            if (pause) {
+                pause.resolve();
+                pause = undefined;
+            } else pause = Promise.withResolvers<void>();
+            button.textContent = pause ? 'Resume game' : 'Pause game';
+        });
+        this.devControls.prepend(button);
+        return { get paused() { return !!pause; }, waitForResume };
     }
 
     addAIStatus(seat: Player, retry: () => void) {
@@ -460,7 +490,7 @@ export default class UIRoot extends PIXI.Container {
     onPlayerAdded(player: Player) {
         const bottom = bottomSeat(player.id);
         const uiPlayer = new UIPlayer(player, new PIXI.Point(), bottom ? 0 : 180);
-        pixi.stage.addChildAt(uiPlayer, pixi.stage.getChildIndex(this.cardOverlay));
+        pixi.stage.addChildAt(uiPlayer, pixi.stage.getChildIndex(this.stack));
         this.battlefieldLayer.attach(uiPlayer.battlefield);
         this.zones.set(player.hand, uiPlayer.hand);
         this.zones.set(player.battlefield, uiPlayer.battlefield);
@@ -505,7 +535,8 @@ export default class UIRoot extends PIXI.Container {
         this.turnTint.x = rightSeat(game.currentTurnPlayer()?.id) ? width / 2 : 0;
         this.turnTint.y = height / 2;
         this.phaseLabel.position.set(width / 2, height / 2 - 76);
-        this.phaseLabel.style.fontSize = Math.max(22, Math.min(72, width * 0.065, height * 0.09));
+        this.phaseLabel.style.fontSize = four ? Math.max(22, Math.min(72, width * 0.065, height * 0.09))
+            : Math.max(16, Math.min(36, width * 0.05, height * 0.06));
         for (const player of this.players) player.layoutSeat(width, height, four, this.turnControls.offsetHeight);
         this.stack.layout();
         this.targetPicker?.layoutPreview();
@@ -515,8 +546,6 @@ export default class UIRoot extends PIXI.Container {
         const status = this.playerStatuses.get(player);
         if (status) return elementPosition(status.element);
     }
-
-    get playerStatusBounds() { return this.lifeTotalsPanel.getBoundingClientRect(); }
 
     showPlayerImpact(player: Player, text: string) {
         const life = this.playerStatuses.get(player)?.life;
@@ -536,13 +565,7 @@ export default class UIRoot extends PIXI.Container {
         this.stack.addCard(this.createCardView(copy, appearance));
     }
 
-    showReveal({ card, name, faceDownDescription }: CardRevealed) {
-        const line = document.createElement("div");
-        line.textContent = faceDownDescription ? `${faceDownDescription} was ${name}.` : `${card.owner.name} revealed ${name}.`;
-        this.revealedCards.append(line);
-    }
-
-    zoneAnimation(event: ZoneChanged): BoardAnimation {
+    zoneAnimation(event: ZoneChanged, reveal?: CardRevealAnimation): BoardAnimation {
         const { newObject, newZone, oldObject, oldZone } = event;
         if (!oldZone && newZone.kind === ZoneKind.Library)
             return atPlayback(this.cardPiles.capturePile(newZone));
@@ -561,13 +584,15 @@ export default class UIRoot extends PIXI.Container {
         }
         let duration = 250;
         if (oldZone?.kind === ZoneKind.Library && newZone.kind === ZoneKind.Hand) duration = 110;
+        if (reveal) duration = REVEAL_TRAVEL_MS;
         if (readableSpell) duration = travelMS + readMS;
         return { duration, reducedDuration: readableSpell ? readMS : 0, ready: () => ready, start: reduced => {
             let view = this.getCardView(oldObject);
             const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(oldZone);
             const host = this.getCardView(attachedTo)?.battlefieldGroup;
             const destination = this.zones.get(newZone);
-            const transform = view?.parent ? view.getGlobalTransform() : this.cardPiles.pileTransform(oldZone, oldObject.owner);
+            const transform = reveal?.transform
+                ?? (view?.parent ? view.getGlobalTransform() : this.pileTransform(oldZone, oldObject.owner));
             const origin = transform && new PIXI.Point(transform.tx, transform.ty);
             if (origin) this.boardAnimations.remember(oldObject, origin);
             if (view?.parent && source) source.removeCard(view);
@@ -581,13 +606,15 @@ export default class UIRoot extends PIXI.Container {
                     if (origin) host.toLocal(origin, undefined, view.position);
                 } else destination.addCard(view, origin);
                 if (newZone !== game.stack) view.battlefieldDrop = undefined;
-                const move = view.moveIntoPlace(transform);
+                const place = view.moveIntoPlace(transform);
+                const move = reveal?.follow(view, place) ?? place;
                 if (!readableSpell) return move;
                 return progress => move(reduced ? 1 : Math.min(1, progress * duration / travelMS));
             }
 
-            const pile = this.cardPiles.pileTransform(newZone, newObject.owner);
+            const pile = this.pileTransform(newZone, newObject.owner);
             if (!transform || !pile) {
+                reveal?.finish();
                 view?.setObject(newObject, appearance);
                 enterPile();
                 return;
@@ -595,10 +622,11 @@ export default class UIRoot extends PIXI.Container {
             // A card can travel directly between piles without ever having had a board view.
             view ??= this.createCardView(oldObject, departure);
             this.boardAnimations.layer.addChild(view);
-            return view.moveToPile(transform, pile, () => {
+            const move = view.moveToPile(transform, pile, () => {
                 view.setObject(newObject, appearance);
                 enterPile();
             });
+            return reveal?.follow(view, move) ?? move;
         } };
     }
 
@@ -611,8 +639,10 @@ export default class UIRoot extends PIXI.Container {
         return !!this.targetPicker && !(this.targetPicker.request.targetType & TargetType.Spell);
     }
 
+    pileTransform(zone?: Zone, owner?: Player) { return this.cardPiles.pileTransform(zone, owner); }
+
     zonePosition(zone?: Zone, owner?: Player) {
-        const transform = this.cardPiles.pileTransform(zone, owner);
+        const transform = this.pileTransform(zone, owner);
         if (transform) return new PIXI.Point(transform.tx, transform.ty);
     }
 

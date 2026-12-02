@@ -30,3 +30,26 @@ export function handFan(cardCount: number, areaWidth: number) {
         }),
     };
 }
+
+export function fitDraftFan(cardCount: number, width: number, height: number) {
+    if (!cardCount || !width || !height) return { cardWidth: 0, cards: [] };
+    const padding = Math.min(4, width / 4, height / 4);
+    const availableWidth = width - 2 * padding;
+    const availableHeight = height - 2 * padding;
+    const nominalScale = Math.min(1, availableWidth / CARD_WIDTH, availableHeight / CARD_HEIGHT);
+    const { cards, halfWidth } = handFan(cardCount, availableWidth / nominalScale);
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const { y, angle } of cards) {
+        const radians = Math.abs(angle) * Math.PI / 180;
+        const halfHeight = (CARD_HEIGHT * Math.cos(radians) + CARD_WIDTH * Math.sin(radians)) / 2;
+        top = Math.min(top, y - halfHeight);
+        bottom = Math.max(bottom, y + halfHeight);
+    }
+    const centerY = (top + bottom) / 2;
+    const scale = Math.min(nominalScale, availableWidth / (2 * halfWidth), availableHeight / (bottom - top));
+    return {
+        cardWidth: CARD_WIDTH * scale,
+        cards: cards.map(({ x, y, angle }) => ({ x: x * scale, y: (y - centerY) * scale, angle })),
+    };
+}

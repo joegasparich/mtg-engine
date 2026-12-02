@@ -8,13 +8,11 @@ import { Draft,type DraftCard,DraftPhase } from "~/draft/draft";
 import { suggestDraftDeck } from "~/draft/localDraft";
 import { draftManaCurveCounts,draftManaCurveLabels } from "~/draft/manaCurve";
 import { CardType,colourNames } from "~/defs";
-import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
+import { CARD_WIDTH } from "./cardDimensions";
 import { cardImage } from "./cardImage";
 import { CardHoverPreview } from "./dom/cardHoverPreview";
-import { DraftSpeed,draftSpeeds,waitForDraftSpeed } from "./draftSpeed";
-import { handFan } from "./handFan";
+import { fitDraftFan } from "./handFan";
 import { createDecisionUsageCounter } from "./playerStatus";
-import { selectPreference } from "./selectPreference";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
     const node = document.createElement(tag);
@@ -46,13 +44,11 @@ function draftCard(card: DraftCard, hover: CardHoverPreview, parent: HTMLElement
 
 function layoutPack(fan: HTMLElement) {
     const { clientWidth, clientHeight, children } = fan;
-    if (!clientWidth || !clientHeight || !children.length) return;
-    const scale = Math.min(1, clientWidth / CARD_WIDTH, clientHeight / (CARD_HEIGHT + 32));
-    const { cards } = handFan(children.length, clientWidth / scale);
+    const { cards, cardWidth } = fitDraftFan(children.length, clientWidth, clientHeight);
     for (const [index, { x, y, angle }] of cards.entries()) {
         const card = children[index] as HTMLButtonElement;
-        card.style.width = `${CARD_WIDTH * scale}px`;
-        card.style.transform = `translate(-50%, -50%) translate(${x * scale}px, ${y * scale}px) rotate(${angle}deg)`;
+        card.style.width = `${cardWidth}px`;
+        card.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${angle}deg)`;
     }
 }
 
@@ -168,7 +164,8 @@ const draftTypes: readonly CardType[] = [
 ];
 
 function draftSeat(name: string, visible: boolean, showPlan: boolean) {
-    const panel = element("section", "draft-seat");
+    const seatClass = visible && !showPlan ? "draft-seat draft-seat-player" : "draft-seat";
+    const panel = element("section", seatClass);
     const header = element("header");
     const count = element("span", "draft-seat-count");
     header.append(element("h2", undefined, name), count);
@@ -220,7 +217,7 @@ function draftSeat(name: string, visible: boolean, showPlan: boolean) {
         update(picks: number, ready: boolean, view: ReturnType<Draft["view"]> | undefined, plan: DraftPlan | undefined,
             hover: CardHoverPreview, parent: HTMLElement) {
             count.textContent = `${picks} ${picks === 1 ? "pick" : "picks"}${ready ? " · Ready" : ""}`;
-            panel.className = ready ? "draft-seat draft-seat-ready" : "draft-seat";
+            panel.className = ready ? `${seatClass} draft-seat-ready` : seatClass;
             if (!view) {
                 packEmpty.textContent = "Pack hidden";
                 latest.textContent = "Picks hidden";
@@ -259,13 +256,7 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
     const heading = element("h1", undefined, "Booster Draft");
     const progress = element("p", "draft-progress");
     title.append(heading, progress);
-    const pace = element("label", "draft-speed", "Pick speed");
-    const speed = element("select");
-    pace.append(speed);
-    const getSpeed = selectPreference(speed, "mtg-engine.draftSpeed", draftSpeeds, DraftSpeed.TwoSeconds);
-    const controls = element("div", "draft-table-controls");
-    controls.append(pace, usage.element);
-    header.append(title, controls);
+    header.append(title, usage.element);
     const status = element("p", "draft-muted");
     status.setAttribute("role", "status");
     const content = element("div", "draft-content");
@@ -336,9 +327,9 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
                 confirm.textContent = `Draft ${card.definition.name}`;
                 confirm.disabled = false;
             }
+            panel.action.replaceChildren(confirm);
             renderPacks(choose);
             if (pack.length === 1) choose(pack[0]);
-            panel.action.replaceChildren(confirm);
         });
     }
 
@@ -360,10 +351,10 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
 
             const human = hasHuman ? humanPick() : undefined;
             if (!hasHuman) renderPacks();
-            const started = performance.now();
             const botPicks = Promise.all(botSeats.map(seat => bots.pick(draft, seat)));
             const locked = botPicks.then(async ids => {
-                await waitForDraftSpeed(started, speed, getSpeed);
+                // Give the browser a chance to paint when a spectator draft runs locally.
+                if (!hasHuman && bots.usingLocalBots) await new Promise<void>(resolve => setTimeout(resolve, 0));
                 ids.forEach((id, index) => draft.pick(botSeats[index], id));
                 updateSeats();
             });
@@ -375,7 +366,6 @@ export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[
 
     renderProgress("Bots are building their decks…");
     renderPacks();
-    pace.hidden = true;
     if (hasHuman) hover.hide();
     const human = hasHuman ? openDeckBuilder(content, draft.view(0).pool, hover) : undefined;
     const botDecks = Promise.all(botSeats.map(seat => bots.build(draft.view(seat).pool, seat)));

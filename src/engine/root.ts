@@ -83,6 +83,7 @@ export async function startGame(
 
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
     const botSeats = seats.filter(player => personalities.has(player.id));
+    const pause = human ? undefined : uiRoot.addBotPause();
     const tableChat = setup.botChatEnabled && !human
         ? new TableChat(game, personalities, { ...uiRoot.addTableChat(personalities), getModel: controls.getResponsesModel, log })
         : undefined;
@@ -92,16 +93,19 @@ export async function startGame(
             previewTargets: (source, targets) => uiRoot.previewTargets(source, targets),
             getMode: controls.getMode, getResponsesModel: controls.getResponsesModel, ...feedback, log,
             deckGuidance: controllers[seat.id].guidance, personality: personalities.get(seat.id), tableChat,
+            waitForResume: pause?.waitForResume,
         });
         return [seat, bot] as const;
     }));
     pixi.ticker.add(() => {
+        if (pause?.paused) return;
         for (const bot of bots.values()) void bot.tick();
         tableChat?.tick();
     });
     const options = {
         allowAutoSkip: true, mulligans: true,
-        holdPriority: (player: Player) => bots.has(player) && hasCombatShortcutDecision(game, player.id),
+        holdPriority: (player: Player) => bots.has(player)
+            && (bots.get(player).holdDrawPriority() || hasCombatShortcutDecision(game, player.id)),
         onSubgame: (request: Subgame) => {
             pixi.stop();
             const participants = request.players.map(({ parentSeat }) => {

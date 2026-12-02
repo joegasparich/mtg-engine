@@ -235,6 +235,26 @@ function mockFaceCanvas() {
     return { ctx, canvas, restore: () => { textureFrom.mockRestore(); vi.unstubAllGlobals(); } };
 }
 
+test("the illustration is smoothed without filtering the frame or stats", () => {
+    const { ctx, restore } = mockFaceCanvas();
+    try {
+        const context = Object.assign(ctx, { filter: "none", imageSmoothingQuality: "low" });
+        const states: { filter: string; imageSmoothingQuality: string }[] = [];
+        const draws: typeof states = [];
+        const state = () => ({ filter: context.filter, imageSmoothingQuality: context.imageSmoothingQuality });
+        context.save.mockImplementation(() => { states.push(state()); });
+        context.restore.mockImplementation(() => { Object.assign(context, states.pop()); });
+        context.drawImage.mockImplementation(() => { draws.push(state()); });
+        const def: CardDef = { ...cardData.find(card => card.name === "Grizzly Bears"), cost: undefined };
+        new CardFace(def, new Texture(), {} as CanvasImageSource, new Texture());
+        expect(draws[0]).toEqual({ filter: expect.stringMatching(/^blur\(/), imageSmoothingQuality: "high" });
+        expect(draws.slice(1)).toEqual([
+            { filter: "none", imageSmoothingQuality: "low" },
+            { filter: "none", imageSmoothingQuality: "low" },
+        ]);
+    } finally { restore(); }
+});
+
 test("a stack face highlights the selected ability and adds its recorded text if the source has changed", () => {
     const { ctx, canvas, restore } = mockFaceCanvas();
     try {

@@ -252,7 +252,8 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
         // Only the two rows above the hand share the depth up to combat.
         const upperRows = [rows[Row.Other], rows[Row.Creatures]];
         const near = this.rowStart;
-        const depth = Math.max(1, this.depthAvailable - near - 12);
+        const centerInset = rows[Row.Creatures].length ? 56 : 12;
+        const depth = Math.max(1, this.depthAvailable - near - centerInset);
         const width = Math.max(1, this.widthAvailable - 32);
         const heights = upperRows.map(row => row.length
             ? CARD_HEIGHT + (Math.max(...row.map(group => group.children.length)) - 1) * AURA_TITLE_OFFSET + 12 : 0);

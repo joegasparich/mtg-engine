@@ -1,12 +1,36 @@
+import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
+import { TLSSocket } from "node:tls";
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
-import { AIMode,DecisionModel } from "../src/ai/decisionModel.mjs";
-import { responsesAnswer,responsesBody,responsesJSON } from "./responses.mjs";
+import { AIMode,DecisionModel,DecisionRequestKind } from "../src/ai/decisionModel.mjs";
+import { responsesAnswer,responsesBody,responsesJSON,turnPlanBody } from "./responses.mjs";
 import { tableChatAnswer,tableChatBody } from "./tableChat.mjs";
 import { draftBody } from "./draft.mjs";
 import { latestGameWriter } from "./latestGame.mjs";
 
-// The playtest server owns the credential. Only a local browser can use this relay.
-export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch, writeLog?: ReturnType<typeof latestGameWriter>): Connect.NextHandleFunction {
+function ipHost(address = "") {
+    const unscoped = address.split("%", 1)[0].toLowerCase();
+    const mapped = unscoped.startsWith("::ffff:") ? unscoped.slice(7) : "";
+    if (isIP(mapped) === 4) return mapped;
+    const version = isIP(unscoped);
+    if (version === 4) return unscoped;
+    if (version === 6) return new URL(`http://[${unscoped}]`).hostname;
+}
+
+function isAllowedNetworkClient(req: IncomingMessage, allowedClient: string | undefined) {
+    const { remoteAddress, localAddress, localPort } = req.socket;
+    if (!allowedClient || ipHost(remoteAddress) !== allowedClient) return false;
+    const host = ipHost(localAddress);
+    if (!host || !localPort) return false;
+    // Match the socket's listening address so a DNS name cannot rebind to the relay.
+    const protocol = req.socket instanceof TLSSocket ? "https" : "http";
+    return req.headers.host === new URL(`${protocol}://${host}:${localPort}`).host;
+}
+
+// The playtest server owns the credential. Network access is opt-in for one client IP.
+export function decisionsMiddleware(getKey: () => string, send: typeof fetch = fetch,
+    writeLog?: ReturnType<typeof latestGameWriter>, allowedClientIP?: string): Connect.NextHandleFunction {
+    const allowedClient = ipHost(allowedClientIP?.trim());
     return async (req, res, next) => {
         const route = req.url?.split("?")[0];
         const tableChat = route === "/api/table-chat";
@@ -18,8 +42,13 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         };
         const address = req.socket.remoteAddress;
         const localHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host ?? "");
-        if (!localHost || (address !== "127.0.0.1" && address !== "::1" && address !== "::ffff:127.0.0.1"))
-            return reply(403, { error: "Open the playtest on localhost to use the AI opponent." });
+        const local = localHost && (address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1");
+        if (!local) {
+            if (route === "/api/game-log") return reply(403, { error: "The game log is only available on localhost." });
+            if (!isAllowedNetworkClient(req, allowedClient)) return reply(403, {
+                error: "Open the playtest on localhost, or allow this device with MTG_PLAYTEST_CLIENT_IP and use the server's network IP.",
+            });
+        }
         const origin = req.headers.origin;
         if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`)
             return reply(403, { error: "Invalid request origin." });
@@ -49,6 +78,7 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         const key = getKey();
         if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
         const decisions = !draft && !tableChat && request?.api === AIMode.Decisions;
+        const turnPlan = !draft && !tableChat && request?.kind === DecisionRequestKind.TurnPlan;
         let planning = false;
         let body;
         if (draft) {
@@ -57,6 +87,11 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
         } else if (tableChat) {
             body = tableChatBody(request);
             if (!body) return reply(400, { error: "Expected a table chat request." });
+        } else if (turnPlan) {
+            if (request.api !== AIMode.Responses || !Object.values(DecisionModel).includes(request.model))
+                return reply(400, { error: "Expected a Responses model for turn planning." });
+            try { body = turnPlanBody(request); }
+            catch { return reply(400, { error: "Invalid game input for turn planning." }); }
         } else {
             const validModel = decisions ? request.model === DecisionModel.Luna
                 : request?.api === AIMode.Responses && Object.values(DecisionModel).includes(request.model);
@@ -90,6 +125,12 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
                 return answer ? reply(200, { ...answer, usage: result.usage })
                     : reply(502, { error: "OpenAI returned an invalid table chat reply." });
             }
+            if (turnPlan) {
+                const scratchpad = responsesJSON(result)?.scratchpad;
+                return typeof scratchpad === "string" && scratchpad.trim()
+                    ? reply(200, { scratchpad, usage: result.usage })
+                    : reply(502, { error: "OpenAI returned an invalid turn plan." });
+            }
             if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
             const answer = responsesAnswer(result, request.questions[0], planning);
             return reply(200, { answers: answer ? [answer] : [], usage: result.usage });
@@ -101,9 +142,13 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
 
 export function decisionsPlugin(): Plugin {
     let config: ResolvedConfig;
-    const middleware = () => decisionsMiddleware(() =>
-        process.env.OPENAI_API_KEY || loadEnv(config.mode, config.envDir || config.root, "OPENAI_API_KEY").OPENAI_API_KEY,
-        fetch, latestGameWriter(config.root));
+    const middleware = () => {
+        const envDir = config.envDir || config.root;
+        const { MTG_PLAYTEST_CLIENT_IP } = loadEnv(config.mode, envDir, "MTG_PLAYTEST_CLIENT_IP");
+        return decisionsMiddleware(() =>
+            process.env.OPENAI_API_KEY || loadEnv(config.mode, envDir, "OPENAI_API_KEY").OPENAI_API_KEY,
+            fetch, latestGameWriter(config.root), MTG_PLAYTEST_CLIENT_IP);
+    };
     return {
         name: "mtg-decisions",
         config: () => ({ server: { watch: { ignored: ["**/logs/latest-game.jsonl*"] } } }),

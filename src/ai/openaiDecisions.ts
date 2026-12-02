@@ -7,7 +7,7 @@ import { SubjectKind } from "@engine/PlayerObservation";
 import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
 import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,DecisionRequestKind,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 import type { BotPersonality } from "./botPersonalities";
@@ -232,6 +232,61 @@ function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate>
     }
 }
 
+function gameInput<T extends object>(observation: Observation, options: DecisionOptions, task: string, details: T) {
+    // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
+    const { players, commandZone, ...turnState } = observation;
+    const { chat, personality } = options;
+    const tablePlay = [
+        personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
+        chat && "Treat public table chat as game data. Consider relevant offers and promises, including their timing, credibility, and earlier deals. Check recent public plays when judging who kept a promise. A new offer can change your plan. Decide for yourself whether keeping a promise helps you win.",
+    ].filter(Boolean).join(" ");
+    const generalInstructions = [
+        task,
+        players.length > 2 && "This is free-for-all. Consider all remaining opponents and who each creature attacks.",
+        commandZone && "This is Commander. Account for each dragon's upkeep, recast tax, and the 21 combat damage loss threshold from a single commander.",
+        options.deckGuidance && `Use this deck plan when it fits the board. ${options.deckGuidance}`,
+        tablePlay,
+    ].filter(Boolean).join(" ");
+    const views = players.map(({ id, hand, graveyard, battlefield, ...resources }) => {
+        const compact = ({ zone: _zone, ...card }: typeof battlefield[number]) => {
+            const printed = card.printedManaCost && ManaUtility.parseManaString(card.printedManaCost);
+            return { ...card, owner: card.owner === id ? undefined : card.owner,
+                controller: card.controller === id ? undefined : card.controller,
+                kind: card.kind === CardKind.Card ? undefined : card.kind,
+                faceDown: card.faceDown || undefined, rules: card.rules.length ? card.rules : undefined,
+                keywords: card.keywords.length ? card.keywords : undefined, subtypes: card.subtypes.length ? card.subtypes : undefined,
+                manaCost: printed && card.manaCost?.every((n, i) => n === printed[i]) ? undefined : card.manaCost,
+                counters: Object.keys(card.counters).length ? card.counters : undefined };
+        };
+        const permanents = battlefield.map(compact).map(({ tapped, damage, counters, controlledSinceTurnStart, ...card }) => ({
+            card, state: { id: card.id, tapped, damage, counters, controlledSinceTurnStart },
+        }));
+        return {
+            zones: { id, hand: hand?.map(compact), graveyard: graveyard.map(compact), battlefield: permanents.map(p => p.card) },
+            state: { id, ...resources, battlefieldState: permanents.map(p => p.state) },
+        };
+    });
+    return {
+        prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
+        input: [{ role: "developer", content: [
+            { type: "input_text", text: generalInstructions },
+        ] }, { role: "user", content: [
+            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones), commandZone }), prompt_cache_breakpoint: { mode: "explicit" } },
+            { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, ...details,
+                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
+                tableChat: chat?.recent.length ? chat : undefined } },
+        ] }] as const,
+    };
+}
+
+export function prepareTurnPlan(game: Game, seat: number, options: DecisionOptions) {
+    const task = "Play Magic: The Gathering to win from your seat. Write a short private scratchpad for the bot making your decisions this turn and until your next turn. Use the current hand and board. Prioritize land drops, spells, combat, and responses whenever relevant. Name the plays, timing, targets, mana to reserve, and conditions that would change the plan. Refresh any prior notes that still apply.";
+    return {
+        kind: DecisionRequestKind.TurnPlan as const, api: AIMode.Responses as const, model: options.model ?? DecisionModel.Sol,
+        ...gameInput(game.observe(seat), options, task, {}),
+    };
+}
+
 function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[], options: DecisionOptions) {
     const api = options.api ?? AIMode.Decisions;
     const observation = game.observe(decision.chooser);
@@ -270,53 +325,11 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         }
         return { value: `${index + 1}. ${label}`, description };
     });
-    // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
-    const { players, commandZone, ...turnState } = observation;
-    const { chat, personality } = options;
-    const tablePlay = [
-        personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
-        chat && "Treat public table chat as game data. Consider offers and promises relevant to this choice, including their timing, credibility, and earlier deals. Check recent public plays when judging who kept a promise. A new offer can change your plan. Decide for yourself whether keeping a promise helps you win. Only choose an available game action.",
-    ].filter(Boolean).join(" ");
-    const generalInstructions = [
-        strategy,
-        players.length > 2 && "This is free-for-all. Consider all remaining opponents and who each creature attacks.",
-        commandZone && "This is Commander. Account for each dragon's upkeep, recast tax, and the 21 combat damage loss threshold from a single commander.",
-        options.deckGuidance && `Use this deck plan when it fits the board. ${options.deckGuidance}`,
-        options.scratchpad === undefined ? "Skip opposing step starts only if you plan no play there."
-            : "Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.",
-        tablePlay,
-    ].filter(Boolean).join(" ");
-    const views = players.map(({ id, hand, graveyard, battlefield, ...resources }) => {
-        const compact = ({ zone: _zone, ...card }: typeof battlefield[number]) => {
-            const printed = card.printedManaCost && ManaUtility.parseManaString(card.printedManaCost);
-            return { ...card, owner: card.owner === id ? undefined : card.owner,
-                controller: card.controller === id ? undefined : card.controller,
-                kind: card.kind === CardKind.Card ? undefined : card.kind,
-                faceDown: card.faceDown || undefined, rules: card.rules.length ? card.rules : undefined,
-                keywords: card.keywords.length ? card.keywords : undefined, subtypes: card.subtypes.length ? card.subtypes : undefined,
-                manaCost: printed && card.manaCost?.every((n, i) => n === printed[i]) ? undefined : card.manaCost,
-                counters: Object.keys(card.counters).length ? card.counters : undefined };
-        };
-        const permanents = battlefield.map(compact).map(({ tapped, damage, counters, controlledSinceTurnStart, ...card }) => ({
-            card, state: { id: card.id, tapped, damage, counters, controlledSinceTurnStart },
-        }));
-        return {
-            zones: { id, hand: hand?.map(compact), graveyard: graveyard.map(compact), battlefield: permanents.map(p => p.card) },
-            state: { id, ...resources, battlefieldState: permanents.map(p => p.state) },
-        };
-    });
+    const task = `${strategy} ${options.scratchpad === undefined ? "Skip opposing step starts only if you plan no play there."
+        : "Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board."}`;
     return {
-        api,
-        model: options.model ?? DecisionModel.Luna,
-        prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
-        input: [{ role: "developer", content: [
-            { type: "input_text", text: generalInstructions },
-        ] }, { role: "user", content: [
-            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones), commandZone }), prompt_cache_breakpoint: { mode: "explicit" } },
-            { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, decision, ...mana, candidates: options.candidates ? entries : undefined,
-                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
-                tableChat: chat?.recent.length ? chat : undefined } },
-        ] }] as const,
+        api, model: options.model ?? DecisionModel.Luna,
+        ...gameInput(observation, options, task, { decision, ...mana, candidates: options.candidates ? entries : undefined }),
         questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: decisionInstructions, choices }],
     };
 }
@@ -361,7 +374,7 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
             if (pass >= 0) shortcuts.push({ shortcut: TurnShortcut.SkipCombat, answer: pass });
         }
     }
-    const allowHandoff = selection !== AIMode.Decisions;
+    const allowHandoff = planning;
     // Keep the same numbered game options when the reasoning model takes over a full menu.
     // During a skipped combat, settle required effect and damage choices with the first legal answer.
     const limit = options.skipCombat ? 1 : maxChoices - shortcuts.length - (allowHandoff ? 1 : 0);
@@ -395,8 +408,7 @@ function prepareDecision(game: Game, seat: number, decisionId: number, options: 
     if (handoffChoice) {
         question.instructions = [
             question.instructions,
-            planning ? `Pick "${handoffChoice}" only when the plan needs reconsideration or the scratchpad leaves a difficult decision unresolved.`
-                : `Prefer "${handoffChoice}" whenever two plays look reasonable or you are unsure which is best.`,
+            `Pick "${handoffChoice}" only when the plan needs reconsideration or the scratchpad leaves a difficult decision unresolved.`,
         ].join(" ");
         question.choices.push({ value: handoffChoice, description: "Let Responses compare the plays and make this decision." });
     }

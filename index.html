@@ -32,9 +32,17 @@
         <label>Deck set
           <select name="deckSet"></select>
         </label>
-        <label hidden>Draft packs
-          <select name="draftFormat"></select>
-        </label>
+        <fieldset id="draft-packs" hidden>
+          <legend>Draft packs</legend>
+          <div class="draft-pack-picker">
+            <label>Booster set
+              <select name="boosterSet"></select>
+            </label>
+            <button type="button">Add booster</button>
+          </div>
+          <ol aria-label="Pack order" hidden></ol>
+          <output></output>
+        </fieldset>
         <label hidden>Commander
           <select name="commander"></select>
         </label>

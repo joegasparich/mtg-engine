@@ -8,13 +8,14 @@ import { type DamageRecipient,DamageKind } from "@engine/events/GameEvent_DealDa
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import type UIRoot from "./UIRoot";
+import { pixi,type default as UIRoot } from "./UIRoot";
 import UICard, { cardAppearance } from "./UICard";
 import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
 import { atPlayback,type BoardAnimation } from "./animationQueue";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { drawArrow,targetingArrowStyle } from "./drawUtility";
 import { playerLifeText } from "./playerStatus";
+import { CardRevealAnimation } from "./cardRevealAnimation";
 
 type Subject = CardObject | Player;
 const mulliganReturn = Symbol("mulligan return");
@@ -24,6 +25,7 @@ const teal = 0x85ede1;
 export class BoardAnimations {
     readonly layer = new Container();
     private readonly lastPositions = new WeakMap<CardObject, Point>();
+    private readonly pendingReveals = new WeakMap<CardObject, CardRevealAnimation>();
 
     constructor(private readonly root: UIRoot) {
         this.layer.eventMode = "none";
@@ -88,7 +90,6 @@ export class BoardAnimations {
         const ability = resolving instanceof StackAbility && resolving.source === source ? resolving : undefined;
         this.root.animations.enqueueTogether(playerActionManager.manaPaymentFor(source), { duration: 240, reducedDuration: 140, start: reduced => {
             const view = this.root.getCardView(source);
-            view?.clearPreview();
             const position = this.position(source, ability);
             if (!position) return;
             const rim = this.layer.addChild(new Graphics());
@@ -119,18 +120,22 @@ export class BoardAnimations {
                 return;
             }
         }
+        this.queueReveals(records);
         const animations: BoardAnimation[] = [];
         const attacks = new Map<Permanent, Subject[]>();
         const strikes = new Map<CardObject, Subject[]>();
         const hits = new Map<DamageRecipient, number>();
         for (const record of records) {
             switch (record.type) {
-                case GameRecordType.ZoneChanged:
-                    animations.push(this.root.zoneAnimation(record));
+                case GameRecordType.ZoneChanged: {
+                    const reveal = this.pendingReveals.get(record.oldObject);
+                    if (reveal) {
+                        this.pendingReveals.delete(record.oldObject);
+                        reveal.continuesToZone = true;
+                    }
+                    animations.push(this.root.zoneAnimation(record, reveal));
                     break;
-                case GameRecordType.CardRevealed:
-                    animations.push(atPlayback(() => this.root.showReveal(record)));
-                    break;
+                }
                 case GameRecordType.CoinFlipped:
                     animations.push(this.root.coinFlip.animation(record));
                     break;
@@ -190,6 +195,37 @@ export class BoardAnimations {
         this.root.animations.enqueue(...impacts);
     }
 
+    private queueReveals(records: readonly GameRecord[]) {
+        const revealed = records.filter(record => record.type === GameRecordType.CardRevealed);
+        if (!revealed.length) return;
+        const arrivals: BoardAnimation[] = [];
+        const returns: BoardAnimation[] = [];
+        revealed.forEach((record, index) => {
+            const { card } = record;
+            let zone = card.physicalZone;
+            if (!zone) {
+                // A face-down card can be revealed in the same batch in which it leaves its zone.
+                for (const outcome of records) {
+                    if (outcome.type === GameRecordType.ZoneChanged && outcome.oldObject === card) zone = outcome.oldZone;
+                    if (outcome.type === GameRecordType.ObjectLeftGame && outcome.object === card) zone = outcome.zone;
+                }
+            }
+            const reveal = new CardRevealAnimation(record, () => {
+                const view = this.root.getCardView(card);
+                if (view?.parent) return { view, transform: view.getGlobalTransform() };
+                const transform = this.root.pileTransform(zone, card.owner);
+                if (transform) return { transform };
+            });
+            this.pendingReveals.set(card, reveal);
+            arrivals.push(reveal.reveal(this.layer, pixi.screen, index, revealed.length));
+            returns.push(reveal.returnToOrigin(() => {
+                if (this.pendingReveals.get(card) === reveal) this.pendingReveals.delete(card);
+            }));
+        });
+        this.root.animations.enqueue(...arrivals);
+        this.root.animations.enqueue(...returns);
+    }
+
     private addTarget<T extends CardObject>(map: Map<T, Subject[]>, source: T, target: Subject) {
         const targets = map.get(source);
         if (targets) targets.push(target);
@@ -206,7 +242,6 @@ export class BoardAnimations {
             const center = new Point();
             for (const point of points) { center.x += point.x / points.length; center.y += point.y / points.length; }
 
-            view.clearPreview();
             return t => {
                 const delta = view.toLocal(center);
                 const scale = Math.min(0.35, reach / Math.max(1, Math.hypot(delta.x, delta.y)));

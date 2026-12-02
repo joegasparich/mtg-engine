@@ -3,12 +3,13 @@ import type { BotPersonality } from "~/ai/botPersonalities";
 import { quickTestDeck } from "~/decks/quickTest";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { DraftDecisionKind,type DraftRequest } from "~/ai/draftProtocol.mjs";
-import { DraftFormat } from "~/draft/formats";
-import { DraftSpeed } from "@ui/draftSpeed";
+import { CardSet } from "~/defs";
+import { boosterSets,type BoosterSet } from "~/draft/formats";
 
 const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
     uiRoot: { onPlayerAdded: vi.fn(), addAIStatus: vi.fn(() => ({ status: vi.fn() })),
+        addBotPause: vi.fn(() => ({ paused: false })),
         addTableChat: vi.fn<(personalities: ReadonlyMap<number, BotPersonality>) => void>() },
     pixi: { ticker: { add: vi.fn<(callback: () => void) => void>() } },
 }));
@@ -25,19 +26,31 @@ function stubSetupForm() {
         botChat: Object.assign(new EventTarget(), { checked: true, disabled: false }),
         deckSet: select(),
         format: select(),
-        draftFormat: select(),
         commander: select(),
     };
-    const form = Object.assign(new EventTarget(), {
-        elements: { namedItem: (key: keyof typeof fields) => fields[key] },
-        querySelector: () => ({ append: vi.fn() }), parentElement: { append: vi.fn(), remove: vi.fn() },
-    });
     function makeElement(tagName: string) {
         return Object.assign(new EventTarget(), {
             tagName, textContent: "", className: "", style: {}, classList: { add: vi.fn(), remove: vi.fn() },
-            append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn(), remove: vi.fn(),
+            children: [], append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn(), remove: vi.fn(), focus: vi.fn(),
         });
     }
+    const boosterSet = select();
+    const addBooster = makeElement("button");
+    const pickTotal = makeElement("output");
+    const packList = Object.assign(makeElement("ol"), {
+        querySelectorAll: () => (packList.replaceChildren.mock.lastCall ?? []).map(row => row.append.mock.lastCall[0].append.mock.lastCall[1]),
+    });
+    const pickerFields = { select: boosterSet, button: addBooster, ol: packList, output: pickTotal };
+    const draftPacks = { hidden: true, querySelector: (tag: keyof typeof pickerFields) => pickerFields[tag] };
+    const form = Object.assign(new EventTarget(), {
+        elements: { namedItem: (key: keyof typeof fields) => fields[key] },
+        querySelector: (selector: string) => selector === "#draft-packs" ? draftPacks : { append: vi.fn() },
+        parentElement: { append: vi.fn(), remove: vi.fn() },
+    });
+    const addPack = (set: CardSet) => {
+        boosterSet.value = set;
+        addBooster.dispatchEvent(new Event("click"));
+    };
     const created: ReturnType<typeof makeElement>[] = [];
     vi.stubGlobal("document", {
         querySelector: () => form,
@@ -47,7 +60,7 @@ function stubSetupForm() {
             return element;
         },
     });
-    return { form, created, ...fields };
+    return { form, created, draftPacks, boosterSet, pickTotal, packList, addPack, ...fields };
 }
 
 test.each([
@@ -237,15 +250,6 @@ test("match setup preferences survive refreshes before a match starts", async ()
             [expect.objectContaining({ value: DeckSet.Revised, textContent: "Revised" })],
             [expect.objectContaining({ value: DeckSet.Legends, textContent: "Legends" })],
         ]);
-        expect(first.draftFormat.append.mock.calls).toContainEqual([
-            expect.objectContaining({ value: DraftFormat.Antiquities, textContent: "6 Antiquities · 48 picks" }),
-        ]);
-        expect(first.draftFormat.append.mock.calls).toContainEqual([
-            expect.objectContaining({ value: DraftFormat.Revised, textContent: "3 Revised · 45 picks" }),
-        ]);
-        expect(first.draftFormat.append.mock.calls).toContainEqual([
-            expect.objectContaining({ value: DraftFormat.Legends, textContent: "3 Legends · 45 picks" }),
-        ]);
         expect(first.deckSet.value).toBe(DeckSet.AlphaBeta);
         first.players.value = "4";
         first.players.dispatchEvent(new Event("change"));
@@ -275,21 +279,70 @@ test("match setup preferences survive refreshes before a match starts", async ()
     } finally { vi.unstubAllGlobals(); }
 });
 
-test.each([
-    { draftId: DraftFormat.BetaArabianNights, packSizes: [15, 15, 8, 8] },
-    { draftId: DraftFormat.Revised, packSizes: [15, 15, 15] },
-    { draftId: DraftFormat.Legends, packSizes: [15, 15, 15] },
-])("$draftId loads the game before picking, passes private packs, and starts with the built decks", async ({ draftId, packSizes }) => {
+test("the booster picker counts mixed packs, restores their order, and requires a pack to start a draft", async () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+        getItem: (key: string) => saved.get(key) ?? null,
+        setItem: (key: string, value: string) => saved.set(key, value),
+    });
+    vi.stubGlobal("location", new URL("http://playtest.example/"));
+    const reload = async () => {
+        vi.resetModules();
+        const setup = stubSetupForm();
+        await import("~/main");
+        return setup;
+    };
+    try {
+        const setup = await reload();
+        expect(setup.draftPacks.hidden).toBe(true);
+        expect(setup.boosterSet.append.mock.calls.map(([option]) => option.value)).toEqual([
+            CardSet.Unlimited, CardSet.ArabianNights, CardSet.Antiquities, CardSet.Revised, CardSet.Legends,
+        ]);
+        setup.format.value = "draft";
+        setup.format.dispatchEvent(new Event("change"));
+        expect(setup.draftPacks.hidden).toBe(false);
+        expect(setup.pickTotal.textContent).toBe("0 total picks per player");
+        expect(setup.startGame.disabled).toBe(true);
+        expect(setup.quickTest.disabled).toBe(false);
+        setup.addPack(CardSet.Unlimited);
+        setup.addPack(CardSet.Antiquities);
+        setup.addPack(CardSet.Unlimited);
+        expect(setup.pickTotal.textContent).toBe("38 total picks per player");
+        expect(setup.startGame.disabled).toBe(false);
+
+        const restored = await reload();
+        expect(restored.draftPacks.hidden).toBe(false);
+        expect(restored.pickTotal.textContent).toBe("38 total picks per player");
+        const removeButtons = () => restored.packList.querySelectorAll();
+        expect(removeButtons().map(button => button.setAttribute.mock.lastCall[1])).toEqual([
+            "Remove pack 1, Unlimited", "Remove pack 2, Antiquities", "Remove pack 3, Unlimited",
+        ]);
+        removeButtons()[1].dispatchEvent(new Event("click"));
+        expect(restored.pickTotal.textContent).toBe("30 total picks per player");
+        removeButtons()[0].dispatchEvent(new Event("click"));
+        removeButtons()[0].dispatchEvent(new Event("click"));
+        expect(restored.pickTotal.textContent).toBe("0 total picks per player");
+        expect(restored.startGame.disabled).toBe(true);
+        restored.form.dispatchEvent(new Event("submit", { cancelable: true }));
+        expect(restored.quickTest.disabled).toBe(false);
+        restored.format.value = "deck-collection";
+        restored.format.dispatchEvent(new Event("change"));
+        expect(restored.startGame.disabled).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+});
+
+test.each<{ sets: BoosterSet[]; packSizes: number[] }>([
+    { sets: [CardSet.ArabianNights, CardSet.Unlimited, CardSet.Antiquities, CardSet.Revised, CardSet.Legends], packSizes: [8, 15, 8, 15, 15] },
+    { sets: [CardSet.Antiquities], packSizes: [8] },
+])("$sets loads the game before picking, passes private packs, and starts with the built decks", async ({ sets, packSizes }) => {
     const pickCount = packSizes.reduce((total, size) => total + size, 0);
     vi.resetModules();
     vi.clearAllMocks();
     const loadGame = vi.fn(async () => vi.importActual<typeof import("@engine/root")>("@engine/root"));
     vi.doMock("@engine/root", loadGame);
-    const { form, format, draftFormat, mode, players, botChat, created } = stubSetupForm();
+    const { form, format, addPack, pickTotal, mode, players, botChat, created } = stubSetupForm();
     vi.stubGlobal("window", new EventTarget());
-    vi.stubGlobal("localStorage", {
-        getItem: (key: string) => key === "mtg-engine.draftSpeed" ? DraftSpeed.Fastest : null, setItem: vi.fn(),
-    });
+    vi.stubGlobal("localStorage", { getItem: (): null => null, setItem: vi.fn() });
     vi.stubGlobal("location", new URL("http://playtest.example/"));
     vi.stubGlobal("ResizeObserver", class {
         observe() {}
@@ -308,7 +361,7 @@ test.each([
             return Response.json({ answer: { id: request.pack[0].id, colours: ["R"], archetype: "Red tempo", strategy }, usage });
         }
         const cards = request.pool.slice(0, 23).map(card => card.id);
-        return Response.json({ answer: { cards, basicLands: [0, 0, 0, 17, 0], guidance: "Red tempo" }, usage });
+        return Response.json({ answer: { cards, basicLands: [0, 0, 0, 40 - cards.length, 0], guidance: "Red tempo" }, usage });
     });
     vi.stubGlobal("fetch", send);
     try {
@@ -317,9 +370,8 @@ test.each([
         format.dispatchEvent(new Event("change"));
         expect(players.parentElement.hidden).toBe(true);
         expect(players.value).toBe("2");
-        expect(draftFormat.value).toBe(DraftFormat.BetaArabianNights);
-        expect(draftFormat.parentElement.hidden).toBe(false);
-        draftFormat.value = draftId;
+        sets.forEach(addPack);
+        expect(pickTotal.textContent).toBe(`${pickCount} total picks per player`);
         mode.value = "spectate";
         botChat.checked = false;
         form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -334,7 +386,8 @@ test.each([
         const cards = created.filter(element => element.className === "draft-card");
         expect(cards.every(card => card.append.mock.calls[0][1].tagName === "canvas")).toBe(true);
         const summary = created.find(element => element.tagName === "summary");
-        expect(summary.textContent).toBe("AI tokens this draft · 111,800 · est. $0.2924");
+        const requests = (pickCount - packSizes.length + 1) * 4;
+        expect(summary.textContent).toBe(`AI tokens this draft · ${(requests * 650).toLocaleString("en-US")} · est. $${(requests * .0017).toFixed(4)}`);
         const { game } = await import("@engine/Game");
         expect(game.players).toHaveLength(4);
         const builds = decisions.filter(decision => decision.kind === DraftDecisionKind.Build);
@@ -348,14 +401,18 @@ test.each([
             expect(build.pool).toHaveLength(pickCount);
             const { hand, library } = game.players[seat];
             expect([...hand.objects, ...library.objects].map(card => card.name).sort()).toEqual([
-                ...build.pool.slice(0, 23).map(card => card.name), ...Array<string>(17).fill("Mountain"),
+                ...build.pool.slice(0, 23).map(card => card.name), ...Array<string>(40 - Math.min(23, pickCount)).fill("Mountain"),
             ].sort());
         }
-        expect(decisions.filter(decision => decision.kind === DraftDecisionKind.Pick)).toHaveLength((pickCount - packSizes.length) * 4);
+        const picks = decisions.filter(decision => decision.kind === DraftDecisionKind.Pick);
+        expect(picks).toHaveLength((pickCount - packSizes.length) * 4);
+        expect(picks.filter(decision => decision.pick === 1).map(decision => [decision.set, decision.pack.length])).toEqual(
+            sets.flatMap((set, index) => Array.from({ length: 4 }, () => [boosterSets[set].label, packSizes[index]])),
+        );
         for (const decision of decisions.slice(0, 4)) expect(decision.manaCurve).toEqual(Array<number>(8).fill(0));
         const firstPacks = decisions.slice(0, 4).map(decision => decision.kind === DraftDecisionKind.Pick
             ? decision.pack.map(card => card.id) : []);
-        expect(new Set(firstPacks.flat()).size).toBe(60);
+        expect(new Set(firstPacks.flat()).size).toBe(packSizes[0] * 4);
         for (const [seat, decision] of decisions.slice(4, 8).entries()) {
             if (decision.kind !== DraftDecisionKind.Pick) throw new Error("Expected a pick.");
             expect(decision.pack.map(card => card.id)).toEqual(firstPacks[(seat + 3) % 4].slice(1));

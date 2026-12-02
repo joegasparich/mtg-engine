@@ -221,8 +221,13 @@ export class CardFace {
         const scale = Math.max(artWindow.width / width, artWindow.height / height);
         const sw = artWindow.width / scale;
         const sh = artWindow.height / scale;
+        // Soften the printed halftone dots in the scan before the face is resized.
+        ctx.save();
+        ctx.imageSmoothingQuality = "high";
+        ctx.filter = "blur(0.85px)";
         ctx.drawImage(this.art.source.resource, (crop?.x ?? 0) + (width - sw) / 2, (crop?.y ?? 0) + (height - sh) / 2, sw, sh,
             artWindow.x, artWindow.y, artWindow.width, artWindow.height);
+        ctx.restore();
         ctx.drawImage(frame, 0, 0, WIDTH, HEIGHT);
         if (this.crown) {
             // Card Conjurer's M15 Legendary crown pack supplies the overlay bounds.

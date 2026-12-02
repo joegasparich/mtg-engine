@@ -1,5 +1,5 @@
 import * as drawing from "@ui/drawUtility";
-import { Container,Point,RenderLayer } from "pixi.js";
+import { Container,Point,RenderLayer,Texture } from "pixi.js";
 import { PlayerAction_PlayCard } from "@engine/actions/PlayerAction_PlayCard";
 import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_UntapForTurn } from "@engine/events/GameEvent_UntapForTurn";
@@ -7,7 +7,7 @@ import { makeAbility } from "@engine/abilities";
 import Game,{ game } from "@engine/Game";
 import { type CardObject } from "@engine/GameObject";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
-import { CoinSide,DamageKind,GameEvent_CoinFlipped,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import { CoinSide,DamageKind,GameEvent_CoinFlipped,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_RevealCard,GameEvent_TapCard,GameRecordType } from "@engine/events";
 import type { ZoneChanged } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
 import { addTestCard,FOREST,GRIZZLY_BEARS,startMainPhase } from "@engine/tests/testData";
@@ -60,6 +60,30 @@ function boardFixture(reducedMotion = false) {
     return { source, sourceView, creature, owner, opponent, queue, board, mount, leave, showPlayerImpact };
 }
 afterEach(() => vi.restoreAllMocks());
+
+test("a revealed card returns to its original board position when its zone stays the same", async () => {
+    const { source, sourceView, board, queue } = boardFixture();
+    const front = new Texture();
+    vi.mocked(artwork.loadCardFace).mockResolvedValue({ texture: front, values: artwork.faceValues(source.def) } as artwork.CardFace);
+    vi.spyOn(artwork, "loadCardBack").mockResolvedValue(Texture.WHITE);
+    try {
+        gameEventManager.addEvent(new GameEvent_RevealCard(source));
+        await vi.waitFor(() => {
+            queue.advance(0);
+            expect(board.layer.children).toHaveLength(1);
+        });
+        expect(sourceView.renderable).toBe(false);
+        const display = board.layer.children[0];
+        queue.advance(1280);
+        expect(display.position).toMatchObject({ x: 450, y: 350 });
+        queue.advance(140);
+        expect(display.position).toMatchObject({ x: 230, y: 195 });
+        queue.advance(140);
+        expect(board.layer.children).toHaveLength(0);
+        expect(sourceView.renderable).toBe(true);
+        expect(sourceView.position).toMatchObject({ x: 10, y: 40 });
+    } finally { front.destroy(); }
+});
 
 test.each([
     { reducedMotion: false, result: CoinSide.Tails, outcome: "loses", angle: 1260 },

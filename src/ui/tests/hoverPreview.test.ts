@@ -1,4 +1,4 @@
-import { Container,RenderLayer,Texture,TextureSource } from "pixi.js";
+import { Container,RenderLayer,Sprite,Texture,TextureSource } from "pixi.js";
 import { change,faceDownCreature,Layer } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
 import type { Spell } from "@engine/GameObject";
@@ -11,10 +11,11 @@ import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
 import { keywordRemindersFor } from "~/keywordReminders";
 import * as artwork from "@ui/cardFace";
-import { uiRoot } from "@ui/UIRoot";
+import { pixi,uiRoot } from "@ui/UIRoot";
 import { setHumanPlayer } from "@ui/playerInput";
 import UICard from "@ui/UICard";
 import { CARD_WIDTH,HOVER_SCALE } from "@ui/cardDimensions";
+import { BoardCardPreview } from "@ui/dom/boardCardPreview";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
@@ -78,11 +79,15 @@ test.each([[0, 1], [180, 1], [0, 0.975], [180, 0.975]])("the %i degree seat at s
         expect(card.art.getBounds().width).toBeCloseTo(CARD_WIDTH * HOVER_SCALE);
         const hovered = card.art.getGlobalTransform();
         expect(Math.atan2(hovered.b, hovered.a)).toBeCloseTo(0);
+        Object.assign(uiRoot, { animations: { busy: true } });
+        for (let i = 0; i < 30; i++) card.onRender(undefined);
+        expect(card.art.getBounds().width).toBeCloseTo(CARD_WIDTH * HOVER_SCALE);
         card.emit("pointerout", undefined);
         card.onRender(undefined);
         const resting = card.art.getGlobalTransform();
         expect(Math.atan2(resting.b, resting.a)).toBeCloseTo((angle - 12) * Math.PI / 180);
     } finally {
+        Object.assign(uiRoot, { animations: undefined });
         vi.unstubAllGlobals();
     }
 });
@@ -120,6 +125,69 @@ test("hovering a card near the left edge stacks its current keywords and keeps t
         expect(boxes().at(-1)[0]).toBe("Summoning sickness");
         view.emit("pointerout", undefined);
         expect(panel.remove).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+});
+
+test("a tapped land preview fits immediately when the board shrinks next to it", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    startMainPhase();
+    const side = new Container();
+    side.position.set(26, 75);
+    side.angle = 180;
+    const land = addTestCard(cardData[FOREST], player, player.battlefield);
+    land.tapped = true;
+    const view = side.addChild(new UICard(land));
+    view.rotateTo(true)(1);
+    view.emit("pointerover", undefined);
+    for (let i = 0; i < 100; i++) view.onRender(undefined);
+
+    const { width, height } = pixi.screen;
+    try {
+        Object.assign(pixi.screen, { width: 182, height: 220 });
+        view.onRender(undefined);
+        const bounds = view.art.getBounds();
+        expect(bounds.left).toBeGreaterThanOrEqual(8 - 0.001);
+        expect(bounds.top).toBeGreaterThanOrEqual(8 - 0.001);
+        expect(bounds.right).toBeLessThanOrEqual(174 + 0.001);
+        expect(bounds.bottom).toBeLessThanOrEqual(212 + 0.001);
+        expect(view.getGlobalPosition()).toMatchObject({ x: 26, y: 75 });
+    } finally {
+        Object.assign(pixi.screen, { width, height });
+        view.destroy({ children: true });
+    }
+});
+
+test("the board popover fits both card faces within the browser viewport", () => {
+    const context = { setTransform: vi.fn(), translate: vi.fn(), drawImage: vi.fn(), clearRect: vi.fn() };
+    class TestCanvas {
+        width = 125;
+        height = 175;
+        style = { left: "", top: "", width: "", height: "" };
+        setAttribute = vi.fn();
+        showPopover = vi.fn();
+        remove = vi.fn();
+        getContext = () => context;
+    }
+    const popover = new TestCanvas();
+    vi.stubGlobal("HTMLCanvasElement", TestCanvas);
+    vi.stubGlobal("window", { innerWidth: 240, innerHeight: 200, devicePixelRatio: 2 });
+    vi.stubGlobal("document", { body: { append: vi.fn() }, createElement: () => popover });
+    try {
+        const texture = new Texture({ source: new TextureSource({ resource: new TestCanvas() }) });
+        const face = new Sprite(texture);
+        const original = new Sprite(texture);
+        face.position.set(160, 100);
+        original.position.set(297, 100);
+        const preview = new BoardCardPreview();
+        preview.show(face, original);
+        expect(popover.showPopover).toHaveBeenCalledOnce();
+        expect(popover.style).toEqual({ left: "8px", top: expect.any(String), width: "224px", height: expect.any(String) });
+        expect(parseFloat(popover.style.top) + parseFloat(popover.style.height)).toBeCloseTo(192);
+        expect(context.drawImage).toHaveBeenCalledTimes(2);
+        preview.hide();
+        expect(popover.remove).toHaveBeenCalledOnce();
+        texture.destroy(true);
     } finally { vi.unstubAllGlobals(); }
 });
 

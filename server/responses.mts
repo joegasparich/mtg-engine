@@ -1,11 +1,10 @@
-import type { prepareOpenAIDecision } from "../src/ai/openaiDecisions";
+import type { prepareOpenAIDecision,prepareTurnPlan } from "../src/ai/openaiDecisions";
 
 type Request = NonNullable<ReturnType<typeof prepareOpenAIDecision>["request"]>;
 type Question = Request["questions"][number];
 
-export function responsesBody(request: Request, planning: boolean) {
-    const question = request.questions[0];
-    const input = request.input.map(message => ({
+function responsesInput(request: Request | ReturnType<typeof prepareTurnPlan>) {
+    return request.input.map(message => ({
         role: message.role,
         content: message.content.map(part => {
             if (part.type === "input_json") return { type: "input_text", text: JSON.stringify(part.data) };
@@ -14,11 +13,15 @@ export function responsesBody(request: Request, planning: boolean) {
                 prompt_cache_breakpoint: "prompt_cache_breakpoint" in part ? { mode: "explicit" } : undefined };
         }),
     }));
+}
+
+export function responsesBody(request: Request, planning: boolean) {
+    const question = request.questions[0];
     return {
         model: request.model, store: false, reasoning: { effort: "medium" },
         prompt_cache_options: request.prompt_cache_options,
         input: [
-            ...input,
+            ...responsesInput(request),
             { role: "developer", content: [
                 question.instructions, "Select a listed option by its one-based number. Give a brief gameplay reason for that choice.",
                 planning && "Keep a short scratchpad for future decisions. Name the card, when to play it, and any condition or mana to hold. For example: use an instant on the opponent’s end step, or hold removal until a specific threat appears. Return null to keep your notes, a replacement string to revise them, or an empty string to clear completed plans.",
@@ -29,6 +32,17 @@ export function responsesBody(request: Request, planning: boolean) {
             type: "object", properties: { option: { type: "integer" }, reason: { type: "string" },
                 ...(planning ? { scratchpad: { type: ["string", "null"] } } : {}) },
             required: planning ? ["option", "reason", "scratchpad"] : ["option", "reason"], additionalProperties: false,
+        } } },
+    };
+}
+
+export function turnPlanBody(request: ReturnType<typeof prepareTurnPlan>) {
+    return {
+        model: request.model, store: false, reasoning: { effort: "medium" },
+        prompt_cache_options: request.prompt_cache_options, input: responsesInput(request),
+        text: { format: { type: "json_schema", name: "turn_plan", strict: true, schema: {
+            type: "object", properties: { scratchpad: { type: "string" } },
+            required: ["scratchpad"], additionalProperties: false,
         } } },
     };
 }

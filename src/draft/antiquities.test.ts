@@ -3,7 +3,7 @@ import { cardData } from "~/index";
 import { generateBooster,PrintSheet } from "./boosters";
 import { buildDraftDeck,draftDeckSize } from "./deck";
 import { Draft,DraftPhase,PassDirection } from "./draft";
-import { DraftFormat,draftFormats,draftSeatCount } from "./formats";
+import { draftSeatCount } from "./formats";
 import { localPick,suggestDraftDeck } from "./localDraft";
 
 const set = CardSet.Antiquities;
@@ -41,14 +41,13 @@ test("Antiquities sheet weights combine variants and give every eligible card a 
 });
 
 test("a six-pack Antiquities pod passes packs and builds four legal decks from 48 picks each", () => {
-    const { packs } = draftFormats[DraftFormat.Antiquities];
+    const packs = Array<typeof set>(6).fill(set);
     let seed = 42;
     const random = () => {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 2 ** 32;
     };
     const draft = new Draft(packs, set => generateBooster(set, random));
-    expect(packs).toEqual(Array<CardSet>(6).fill(set));
     const seats = Array.from({ length: draftSeatCount }, (_, index) => index);
 
     for (let round = 1; round <= packs.length; round++) {

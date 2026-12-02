@@ -1,15 +1,17 @@
-import { Container,Point,Texture } from "pixi.js";
+import { Container,Point,Sprite,Texture } from "pixi.js";
 import Game,{ game,GameVariant } from "@engine/Game";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
+import { GameEvent_RevealCard } from "@engine/events/GameEvent_RevealCard";
 import { GameEvent_Counter } from "@engine/events/GameEvent_Counter";
 import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
 import { Spell } from "@engine/GameObject";
 import { StepIndex } from "@engine/Step";
 import { cardData } from "~/index";
 import { AnimationQueue } from "@ui/animationQueue";
+import { BoardAnimations } from "@ui/boardAnimations";
 import UIRoot,{ pixi } from "@ui/UIRoot";
 import UICard from "@ui/UICard";
 import { UIStack } from "@ui/UIStack";
@@ -31,6 +33,81 @@ class PileElement extends EventTarget {
     replaceChildren(...items: PileElement[]) { this.children = items; }
     getBoundingClientRect = () => ({ left: 10, top: 10, x: 10, y: 10, right: 60, width: 50, height: 70 });
 }
+
+test.each([false, true])("a library reveal holds for one second before moving directly into hand (reduced motion: %s)", async reduced => {
+    Game.init();
+    game.addPlayer([]);
+    const owner = game.addPlayer([]);
+    startMainPhase();
+    const forest = addTestCard(cardData[FOREST], owner, owner.library);
+    const renderer = { screen: { width: 900, height: 700 },
+        events: { mapPositionToPoint: (point: Point, x: number, y: number) => point.set(x, y) } };
+    const originalRenderer = pixi.renderer;
+    Object.assign(pixi, { renderer });
+    vi.stubGlobal("document", { createElement: () => new PileElement(), body: new PileElement() });
+    const front = new Texture();
+    const loading = Promise.withResolvers<artwork.CardFace>();
+    vi.spyOn(artwork, "loadCardFace").mockReturnValue(loading.promise);
+    vi.spyOn(artwork, "loadCardBack").mockResolvedValue(Texture.WHITE);
+    try {
+        const queue = new AnimationQueue(() => reduced);
+        const piles = new UICardPiles();
+        const library = piles.addPile(owner.library, "Library");
+        const hand = new UIZone(owner.hand);
+        const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), {
+            animations: queue, cardPiles: piles, zones: new Map([[owner.hand, hand]]), cardToUICard: new Map(),
+        });
+        const board = new BoardAnimations(root);
+        Object.assign(root, { boardAnimations: board });
+        gameEventManager.records.onBatch(records => board.batch(records));
+        gameEventManager.addEvent(new GameEvent_RevealCard(forest));
+        const received = moveTestCard(forest, owner.hand);
+        queue.advance(400);
+        expect(board.layer.children).toHaveLength(0);
+        expect(hand.children).toHaveLength(0);
+        loading.resolve({ texture: front, values: artwork.faceValues(forest.def) } as artwork.CardFace);
+        await vi.waitFor(() => {
+            queue.advance(0);
+            expect(board.layer.children).toHaveLength(1);
+        });
+        const display = board.layer.children[0] as Container<Sprite>;
+        const sprite = display.children[0];
+        if (!reduced) {
+            expect(display.position).toMatchObject({ x: 35, y: 45 });
+            expect(sprite.texture).toBe(Texture.WHITE);
+            queue.advance(280);
+        }
+        expect(display.position).toMatchObject({ x: 450, y: 350 });
+        expect(sprite.texture).toBe(front);
+        expect(library.children[1].textContent).toBe("Library · 1");
+        queue.advance(999);
+        expect(hand.children).toHaveLength(0);
+        expect(display.position).toMatchObject({ x: 450, y: 350 });
+        queue.advance(1);
+        const view = root.getCardView(received);
+        expect(view.parent).toBe(hand);
+        if (!reduced) {
+            view.layout(450, 620);
+            expect(view.renderable).toBe(false);
+            queue.advance(140);
+            expect(display.x).toBeCloseTo(450);
+            expect(display.y).toBeGreaterThan(350);
+            expect(display.y).toBeLessThan(620);
+            expect(sprite.texture).toBe(front);
+        }
+        queue.finish();
+        await Promise.resolve();
+        expect(board.layer.children).toHaveLength(0);
+        expect(view.renderable).toBe(true);
+        expect(view.art.texture).toBe(Texture.WHITE);
+        expect(library.children[1].textContent).toBe("Library · 0");
+    } finally {
+        front.destroy();
+        Object.assign(pixi, { renderer: originalRenderer });
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
 
 test("a library card travels back-up to the graveyard, reveals on arrival, then flies to exile", () => {
     vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 900, innerHeight: 700 }));
@@ -195,7 +272,6 @@ test("an immediately resolved opposing Wrath waits for its face, holds on the st
         const zones = new Map();
         const root: UIRoot = Object.assign(Object.create(UIRoot.prototype), {
             animations: queue, cardPiles: piles, zones, cardToUICard: new Map(),
-            lifeTotalsPanel: { getBoundingClientRect: () => ({ width: 96, right: 498, top: 316 }) },
             boardAnimations: { layer, remember: vi.fn() },
         });
         const stack = new UIStack(game.stack, root);
@@ -217,7 +293,7 @@ test("an immediately resolved opposing Wrath waits for its face, holds on the st
         await Promise.resolve();
         expect(view.art.texture).toBe(faceTexture);
         const stackPosition = view.getGlobalPosition();
-        expect(stackPosition.x - view.width / 2).toBeGreaterThan(root.playerStatusBounds.right);
+        expect(stackPosition.x).toBe(450);
         expect(stackPosition.y).toBe(350);
         queue.advance(1599);
         expect(stack.visible && view.parent === stack).toBe(true);

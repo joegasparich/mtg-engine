@@ -7,7 +7,8 @@ import { quickTestDeck } from "~/decks/quickTest";
 import { createAIControls } from "@ui/decisionModelControl";
 import { selectPreference } from "@ui/selectPreference";
 import { assignBotPersonalities,type BotPersonality } from "~/ai/botPersonalities";
-import { DraftFormat,draftFormats,draftSeatCount } from "~/draft/formats";
+import { draftSeatCount } from "~/draft/formats";
+import { createDraftPackPicker } from "@ui/draftPackPicker";
 
 enum MatchFormat {
     DeckCollection = "deck-collection",
@@ -21,7 +22,7 @@ const mode = form.elements.namedItem("mode") as HTMLSelectElement;
 const botChat = form.elements.namedItem("botChat") as HTMLInputElement;
 const format = form.elements.namedItem("format") as HTMLSelectElement;
 const deckSet = form.elements.namedItem("deckSet") as HTMLSelectElement;
-const draftFormat = form.elements.namedItem("draftFormat") as HTMLSelectElement;
+const draftPacks = form.querySelector<HTMLFieldSetElement>("#draft-packs");
 const commander = form.elements.namedItem("commander") as HTMLSelectElement;
 const getFormat = selectPreference(format, "mtg-engine.format",
     [["Deck collection", MatchFormat.DeckCollection], ["Booster Draft", MatchFormat.Draft], ["Commander (EDH)", MatchFormat.Commander]],
@@ -29,8 +30,6 @@ const getFormat = selectPreference(format, "mtg-engine.format",
 const randomCommander = "random";
 const getCommander = selectPreference(commander, "mtg-engine.commander",
     [["Random", randomCommander], ...elderDragonDecks.map(({ commander }): [string, string] => [commander, commander])], randomCommander);
-const getDraftFormat = selectPreference(draftFormat, "mtg-engine.draftFormat",
-    Object.values(DraftFormat).map(id => [draftFormats[id].label, id]), DraftFormat.BetaArabianNights);
 const getDeckSet = selectPreference(deckSet, "mtg-engine.deckSet",
     Object.values(DeckSet).map(set => [deckSets[set].label, set]), DeckSet.AlphaBeta);
 const modeKey = "mtg-engine.gameMode";
@@ -69,6 +68,11 @@ const controls = createAIControls();
 form.querySelector("#ai-settings").append(...controls.labels);
 const startButton = form.elements.namedItem("startGame") as HTMLButtonElement;
 const quickTestButton = form.elements.namedItem("quickTest") as HTMLButtonElement;
+let starting = false;
+const getDraftPacks = createDraftPackPicker(draftPacks, updateStartButton);
+function updateStartButton() {
+    startButton.disabled = starting || (getFormat() === MatchFormat.Draft && getDraftPacks().length === 0);
+}
 function displayFormat() {
     const drafting = getFormat() === MatchFormat.Draft;
     const commanding = getFormat() === MatchFormat.Commander;
@@ -76,10 +80,11 @@ function displayFormat() {
         field.disabled = drafting || commanding;
         field.parentElement.hidden = field.disabled;
     }
-    draftFormat.parentElement.hidden = !drafting;
+    draftPacks.hidden = !drafting;
     commander.disabled = !commanding || mode.value === "spectate";
     commander.parentElement.hidden = commander.disabled;
-    startButton.textContent = drafting ? "Start four-player draft" : commanding ? "Start four-player Commander" : "Start game";
+    if (!starting) startButton.textContent = drafting ? "Start four-player draft" : commanding ? "Start four-player Commander" : "Start game";
+    updateStartButton();
 }
 format.addEventListener("change", displayFormat);
 mode.addEventListener("change", displayFormat);
@@ -87,12 +92,15 @@ displayFormat();
 
 form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (startButton.disabled) return;
+    if (starting) return;
     const quickTest = event.submitter === quickTestButton;
     const drafting = !quickTest && getFormat() === MatchFormat.Draft;
+    const rounds = drafting ? [...getDraftPacks()] : [];
+    if (drafting && !rounds.length) return;
     const commanding = !quickTest && getFormat() === MatchFormat.Commander;
     const button = quickTest ? quickTestButton : startButton;
-    startButton.disabled = quickTestButton.disabled = true;
+    starting = draftPacks.disabled = quickTestButton.disabled = true;
+    updateStartButton();
     button.textContent = "Starting…";
     const count = players.value === "4" ? 4 : 2;
     const botsOnly = !quickTest && mode.value === "spectate";
@@ -121,7 +129,7 @@ form.addEventListener("submit", async event => {
             draftPanel.className = "draft-table";
             setup.append(draftPanel);
             form.hidden = true;
-            decks = await runDraft(draftPanel, draftFormats[getDraftFormat()].packs,
+            decks = await runDraft(draftPanel, rounds,
                 seats.map(seat => personalities.get(seat)?.name ?? "You"), !botsOnly, controls.getResponsesModel);
         } else {
             decks = quickTest ? [quickTestDeck, quickTestDeck] : chooseStartingDecks(count, getDeckSet());

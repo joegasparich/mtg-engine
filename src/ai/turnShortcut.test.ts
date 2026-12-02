@@ -40,7 +40,9 @@ function table(shortcut: TurnShortcut, requiredAttacker = false, selection: AIMo
             ?? q.choices[0];
         return { answers: [{ type: "choice", name: q.name, choice: chosen.value }] };
     });
-    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), { getMode: () => selection });
+    const controller = new DecisionsPlayer(game, ai.id, send, vi.fn(), {
+        getMode: () => selection, sendTurnPlan: async () => ({ scratchpad: "Hold mana for Unsummon." }),
+    });
     return { ai, human, send, controller, juggernaut };
 }
 

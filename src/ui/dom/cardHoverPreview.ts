@@ -1,6 +1,7 @@
 import type { CardObject } from "@engine/GameObject";
 import type { CardDef } from "~/defs";
 import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "../cardDimensions";
+import { fitCardPreview } from "../cardPreviewLayout";
 import { UIKeywordReminders } from "../UIKeywordReminders";
 import { cardImage } from "../cardImage";
 
@@ -38,12 +39,13 @@ export class CardHoverPreview {
         parent.append(face);
         face.showPopover();
         this.reminders.update(card, parent);
-        const margin = 8;
-        const scale = Math.min(HOVER_SCALE, (window.innerHeight - 2 * margin) / CARD_HEIGHT,
-            (window.innerWidth - 2 * margin - this.reminders.reservedWidth) / CARD_WIDTH);
-        const width = CARD_WIDTH * scale, height = CARD_HEIGHT * scale;
-        const left = Math.max(margin, Math.min(bounds.left + (bounds.width - width) / 2, window.innerWidth - margin - width));
-        const top = Math.max(margin, Math.min(bounds.top + (bounds.height - height) / 2, window.innerHeight - margin - height));
+        const widthAtFullSize = CARD_WIDTH * HOVER_SCALE, heightAtFullSize = CARD_HEIGHT * HOVER_SCALE;
+        const { left, top, width, height } = fitCardPreview({
+            width: window.innerWidth, height: window.innerHeight,
+        }, {
+            left: bounds.left + (bounds.width - widthAtFullSize) / 2, top: bounds.top + (bounds.height - heightAtFullSize) / 2,
+            width: widthAtFullSize, height: heightAtFullSize,
+        }, this.reminders.reservedWidth);
         const shift = this.reminders.place(left, top, width);
         Object.assign(face.style, { left: `${left + shift}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
         face.style.setProperty("--initial-scale", String(bounds.width / width));

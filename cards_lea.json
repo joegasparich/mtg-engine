@@ -5375,6 +5375,7 @@
         "artist": "Mark Tedin",
         "types": ["Artifact"],
         "cost": "{1}",
+        "aiTips": ["If Mana Vault is already untapped during your upkeep, leave it untapped and decline the {4} payment. It only deals draw-step damage if it is tapped. Avoid tapping it just to fund its own untap."],
         "abilities": [
             {
                 "rulesText": "This artifact doesn't untap during your untap step.",

@@ -19,9 +19,10 @@ import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
 import { type CardDef,CardType } from "~/defs";
 import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "./cardDimensions";
+import { fitCardPreview,PREVIEW_MARGIN } from "./cardPreviewLayout";
+import { BoardCardPreview } from "./dom/boardCardPreview";
 
 const COPY_PREVIEW_GAP = 12;
-const PREVIEW_MARGIN = 8;
 const TILT_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
@@ -46,6 +47,7 @@ export default class UICard extends PIXI.Container {
     readonly animationOffset = new PIXI.Container();
     private readonly artwork = new PIXI.Container();
     private readonly reminders = new UIKeywordReminders();
+    private readonly hoverPreview = new BoardCardPreview();
     private readonly halo = new PIXI.Sprite();
     private showingBack = false;
     private face?: Readonly<CardDef>;
@@ -131,6 +133,7 @@ export default class UICard extends PIXI.Container {
         this.on("removed", () => this.clearPreview());
         this.once("destroyed", () => {
             this.reminders.hide();
+            this.hoverPreview.hide();
             this.stopWatchingPermanent?.();
             if (this.art.texture === this.liveTexture) this.art.texture = PIXI.Texture.EMPTY;
             this.liveTexture?.destroy(true);
@@ -253,7 +256,7 @@ export default class UICard extends PIXI.Container {
             return;
         }
         this.showingBack = false;
-        const inspect = this.appearance.faceDown && !uiRoot?.animations?.busy &&
+        const inspect = this.appearance.faceDown &&
             (game.isOver || (this.hovered && canInspect(game, uiRoot?.viewingPlayer, state.controller)));
         const face = inspect ? object.card.def : this.appearance.face;
         const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
@@ -318,11 +321,14 @@ export default class UICard extends PIXI.Container {
             return;
 
         this.hovered = hovered;
-        if (!hovered) this.hideReminders();
+        if (!hovered) {
+            this.hideReminders();
+            this.hoverPreview.hide();
+        }
         if (this.press?.dragging)
             return;
 
-        if (hovered && this.appearance.zone !== ZoneKind.Stack)
+        if (hovered)
             uiRoot.cardOverlay.attach(this.artwork);
         else if (this.artwork.parentRenderLayer)
             uiRoot.cardOverlay.detach(this.artwork);
@@ -336,6 +342,7 @@ export default class UICard extends PIXI.Container {
     public clearPreview() {
         this.hovered = false;
         this.hideReminders();
+        this.hoverPreview.hide();
         if (this.artwork.parentRenderLayer)
             uiRoot.cardOverlay.detach(this.artwork);
     }
@@ -426,7 +433,7 @@ export default class UICard extends PIXI.Container {
         }
         if (!this.turning && !this.travelling) this.angle += ((dragging && !group ? 0 : restingAngle) - this.angle) * ease;
 
-        const preview = !this.showingBack && this.hovered && !uiRoot?.animations?.busy && !dragging && this.appearance.zone !== ZoneKind.Stack;
+        const preview = !this.showingBack && this.hovered && !dragging && !this.travelling;
         const lifted = preview && this.object.zone instanceof Hand;
         if (preview) {
             if (this.reminderState !== characteristics) this.reminders.update(this.object);
@@ -435,28 +442,21 @@ export default class UICard extends PIXI.Container {
 
         this.motion += (1 - this.motion) * ease;
         const copyPreview = preview && !this.appearance.faceDown && this.face !== faceDownCreature && !!this.originalFace;
-        const previewScale = copyPreview || (preview && this.reminders.reservedWidth)
-            ? Math.min(HOVER_SCALE, (pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0))
-                    / ((copyPreview ? 2 : 1) * CARD_WIDTH),
-                (pixi.screen.height - 2 * PREVIEW_MARGIN) / CARD_HEIGHT)
-            : HOVER_SCALE;
-        const transform = preview ? this.getGlobalTransform() : undefined;
+        const widthAvailable = pixi.screen.width - 2 * PREVIEW_MARGIN - this.reminders.reservedWidth - (copyPreview ? COPY_PREVIEW_GAP : 0);
+        const heightAvailable = pixi.screen.height - 2 * PREVIEW_MARGIN;
+        const previewScale = Math.min(HOVER_SCALE, Math.max(1, widthAvailable) / ((copyPreview ? 2 : 1) * CARD_WIDTH),
+            Math.max(1, heightAvailable) / CARD_HEIGHT);
+        const transform = preview ? this.animationOffset.getGlobalTransform() : undefined;
         const boardScale = transform ? Math.hypot(transform.a, transform.b) : 1;
-        const size = (preview ? previewScale / boardScale : 1) * this.motion;
-        this.art.width += (CARD_WIDTH * size - this.art.width) * ease;
-        this.art.height += (CARD_HEIGHT * size - this.art.height) * ease;
+        const maxSize = preview ? previewScale / boardScale : Infinity;
+        const size = (preview ? maxSize : 1) * this.motion;
+        // Clamp immediately after a resize while the hover animation catches up.
+        this.art.width = Math.min(CARD_WIDTH * maxSize, this.art.width + (CARD_WIDTH * size - this.art.width) * ease);
+        this.art.height = Math.min(CARD_HEIGHT * maxSize, this.art.height + (CARD_HEIGHT * size - this.art.height) * ease);
 
         const sin = Math.sin(this.rotation);
         const cos = Math.cos(this.rotation);
-        if (copyPreview) {
-            // Keep both faces on screen.
-            const center = this.getGlobalPosition();
-            const half = this.art.width * boardScale / 2;
-            const halfHeight = this.art.height * boardScale / 2;
-            center.x = Math.max(PREVIEW_MARGIN + half, Math.min(center.x, pixi.screen.width - PREVIEW_MARGIN - COPY_PREVIEW_GAP - 3 * half));
-            center.y = Math.max(PREVIEW_MARGIN + halfHeight, Math.min(center.y, pixi.screen.height - PREVIEW_MARGIN - halfHeight));
-            this.toLocal(center, undefined, this.artwork.position);
-        } else if (group?.permanent === this && group.children.length > 1) {
+        if (group?.permanent === this && group.children.length > 1) {
             // Keep the expanded face clear of the Aura title strips, even on a tapped or tilted host.
             const extraWidth = Math.max(0, this.art.width - CARD_WIDTH);
             const extraHeight = Math.max(0, this.art.height - CARD_HEIGHT);
@@ -473,14 +473,18 @@ export default class UICard extends PIXI.Container {
         } else {
             this.artwork.rotation = 0;
         }
-        if (this.reminders.reservedWidth) {
+        if (preview) {
             const bounds = this.art.getBounds();
             const width = copyPreview ? bounds.width * 2 + COPY_PREVIEW_GAP : bounds.width;
-            const shift = this.reminders.place(bounds.left, bounds.top, width);
-            if (shift) {
+            const { left, top } = fitCardPreview(pixi.screen, {
+                left: bounds.left, top: bounds.top, width, height: bounds.height,
+            });
+            const shift = left - bounds.left + this.reminders.place(left, top, width);
+            if (shift || top !== bounds.top) {
                 const center = this.artwork.getGlobalPosition();
                 center.x += shift;
-                this.toLocal(center, undefined, this.artwork.position);
+                center.y += top - bounds.top;
+                this.animationOffset.toLocal(center, undefined, this.artwork.position);
             }
         }
         if (this.copyIcon) {
@@ -495,6 +499,10 @@ export default class UICard extends PIXI.Container {
         }
         this.updateCounters();
         this.updateDisplayedFace(characteristics);
+        if (preview) {
+            this.hoverPreview.show(this.art, copyPreview ? this.originalFace : undefined,
+                this.counterLabel?.visible ? this.counterLabel.text : undefined, !!this.copyIcon);
+        } else this.hoverPreview.hide();
 
         const selection = uiRoot.cardSelection;
         const state = selection?.stateFor(this.object);

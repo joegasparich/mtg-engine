@@ -1,10 +1,13 @@
 import type { publicAction } from "@engine/PlayerObservation";
+import type { ZoneKind } from "@engine/Zone";
 
 export enum TableChatWindow {
     Combat = "combat",
     BeforePlay = "beforePlay",
     StackResponse = "stackResponse",
     Banter = "banter",
+    BigPlay = "bigPlay",
+    Coalition = "coalition",
 }
 
 export type TableChatMessage = {
@@ -28,6 +31,10 @@ export type TableChatContext = {
 export type TableChatPublicPlay = { turn: number; step: string } & (
     { action: NonNullable<ReturnType<typeof publicAction>> }
     | { attacker: number; defender: number; creatures: readonly string[] }
+    | { outcomes: readonly (
+        { seat: number; damage: number; source: string; actor?: number }
+        | { seat: number; card: string; from?: ZoneKind; to: ZoneKind }
+    )[] }
 );
 
 export type TableChatDraft = {
