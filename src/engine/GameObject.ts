@@ -503,9 +503,9 @@ export class Permanent extends CardObject {
     }
 
     canActivate(ability: Ability, actor: Player, allowManaWithoutPriority = false) {
-        return this.zone instanceof Battlefield && this.abilities.includes(ability) && ability.activator === actor
+        return this.zone instanceof Battlefield && this.abilities.includes(ability) && ability.canBeActivatedBy(actor)
             && (game.priorityPlayer === actor || (allowManaWithoutPriority && ability.def.isManaAbility))
-            && ability.canActivate();
+            && ability.canActivate(undefined, actor);
     }
 
     hasLegalAttachment(): boolean {

@@ -13,11 +13,14 @@ export class AbilityPart_Effect_ChangeCounters extends AbilityPart_Effect {
     kind: CounterKind;
     operation = CounterOperation.Put;
     amount: number | GrammarKey = 1;
+    outSignal?: string;
 
     perform(effect: OneShotEffect) {
         const holder = resolveAbilityGrammar(this.recipient, this.ability);
         const amount = typeof this.amount === "number" ? this.amount : resolveAbilityGrammar(this.amount, this.ability);
-        if ((holder instanceof CardObject || holder instanceof Player) && typeof amount === "number" && amount > 0)
+        if ((holder instanceof Player || (holder instanceof CardObject && !holder.phasedOut)) && typeof amount === "number" && amount > 0)
             effect.emit(new GameEvent_ChangeCounters(holder, this.kind, this.operation, amount));
+        if (this.outSignal)
+            effect.continueResolution(() => this.ability.fireSignal(this.outSignal));
     }
 }

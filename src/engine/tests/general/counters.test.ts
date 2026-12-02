@@ -58,6 +58,27 @@ test("counter kinds stack independently, and removal reports only counters actua
     expect(card.counters).toEqual(new Map([[CounterKind.PlusOnePlusOne, 2]]));
 });
 
+test("a counter count can be read into the slate and refreshed separately from placing counters", () => {
+    const [player] = game.players;
+    const card = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    const ability = makeAbility({ parts: {
+        AbilityPart_ReadCounterCount: { inSignal: "READ", holder: "THIS", kind: CounterKind.Wind, saveAs: "COUNT" },
+    } }, card);
+
+    ability.fireSignal("READ");
+    expect(ability.slate.COUNT).toEqual([0]);
+    gameEventManager.addEvent(new GameEvent_ChangeCounters(card, CounterKind.Wind, CounterOperation.Put, 2));
+    gameEventManager.addEvent(new GameEvent_ChangeCounters(card, CounterKind.Corpse, CounterOperation.Put, 3));
+    expect(ability.slate.COUNT).toEqual([0]);
+    ability.fireSignal("READ");
+    expect(ability.slate.COUNT).toEqual([2]);
+
+    const returned = moveTestCard(moveTestCard(card, player.graveyard), player.battlefield);
+    ability.fireSignal("READ");
+    expect(ability.slate.COUNT).toEqual([2]);
+    expect(returned.counters.size).toBe(0);
+});
+
 test("counters stay with an object through control and copy changes and cease to exist on zone change", () => {
     const [player, opponent] = game.players;
     const original = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);

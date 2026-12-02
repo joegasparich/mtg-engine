@@ -36,7 +36,8 @@ export class PlayerAction_PlayCard extends PlayerAction {
 
         if (this.instruction && !game.infiniteMana) {
             const poolOnly = { ...this.instruction, allowManaSource: () => false };
-            this.mayDeclineManaAbilities = !GameEvent_CheckManaSpending.forPlayer(player).canPay(GameEvent_CheckManaCost.forSpell(this.object), player.manaPool)
+            const cost = GameEvent_CheckManaCost.forSpell(this.object.proposedSpell(this.instruction));
+            this.mayDeclineManaAbilities = !GameEvent_CheckManaSpending.forPlayer(player).canPay(cost, player.spendableMana(cost.spell))
                 || !this.object.canPlay(poolOnly);
         }
         if (this.object.def.spellModes)
@@ -119,7 +120,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
         const mana = GameEvent_CheckManaCost.forSpell(proposed, x, targets.length);
         const cast = (card?: CardObject) => {
             const commit = (selectedMana?: SelectedManaPayment) => gameEventManager.addEvent(
-                new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, mana, selectedMana }, this.instruction));
+                new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, payMana: true, selectedMana }, this.instruction));
             if (this.instruction && !game.infiniteMana)
                 ManaPaymentSelection.forInstruction(player, this.instruction, card).choose(mana, this.instruction.faceDown ? "Face-down creature" : this.object.name, commit, this.mayDeclineManaAbilities);
             else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card);

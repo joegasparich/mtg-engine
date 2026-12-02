@@ -1,3 +1,5 @@
+import type { CardState } from "@engine/CardState";
+
 export enum ManaColour {
     W, U, B, R, G, Colourless, Generic
 }
@@ -21,6 +23,7 @@ export type ManaCost = [
 export type ManaPaymentCost = Readonly<ManaCost> & {
     /** Portion of the coloured amounts that the player explicitly chose to spend on {X}. */
     readonly exactSpend?: Readonly<ManaAmount>;
+    readonly spell?: CardState;
 };
 export type Mana = ManaAmount | ManaCost;
 

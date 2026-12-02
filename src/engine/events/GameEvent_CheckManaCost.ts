@@ -1,4 +1,5 @@
 import type { CardObject } from "@engine/GameObject";
+import { readCardState } from "@engine/CardState";
 import { type ManaCost,ManaUtility } from "@engine/mana";
 import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
 
@@ -23,9 +24,10 @@ export class GameEvent_CheckManaCost extends GameEvent {
         return check.cost;
     }
 
-    static forSpell(source: CardObject, x = 0, targetCount = 0): ManaCost {
+    static forSpell(source: CardObject, x = 0, targetCount = 0) {
         // 107.4b: A restriction on spending mana for X applies only to that portion.
         const cost = ManaUtility.withX(source.cost ?? [0, 0, 0, 0, 0, 0, 0], source.variableManaSymbols, x, source.xPaymentColour);
-        return this.total(ManaCostAction.CastSpell, source, cost, targetCount);
+        const spell = readCardState(source, ManaUtility.getManaValue(cost));
+        return Object.assign(this.total(ManaCostAction.CastSpell, source, cost, targetCount), { spell });
     }
 }

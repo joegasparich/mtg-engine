@@ -1,5 +1,5 @@
 import { GrammarProperty,makeAbility } from "@engine/abilities";
-import { ExtremumOperator } from "@engine/abilities/parts/AbilityPart_ChooseObjectByValue";
+import { ExtremumOperator } from "@engine/abilities/Extremum";
 import { CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,GRIZZLY_BEARS } from "@engine/tests/testData";

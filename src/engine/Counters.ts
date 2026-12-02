@@ -11,6 +11,7 @@ export enum CounterKind {
     PlusOnePlusZero = "+1/+0",
     PlusOnePlusOne = "+1/+1",
     Vitality = "vitality",
+    Wind = "wind",
 }
 
 export enum CounterOperation {

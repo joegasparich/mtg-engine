@@ -12,6 +12,7 @@ import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
 import type { LayerEffect,TimedEffect } from "@engine/effects/Layers";
 import { ManaPaymentSelection,ManaSelectionMode,type SelectedManaPayment } from "@engine/SelectedManaPayment";
 import type Player from "@engine/Player";
+import { game } from "@engine/Game";
 import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
 import { AbilityPart_Activate_Sacrifice } from "./parts/activate/AbilityPart_Activate_Sacrifice";
@@ -130,8 +131,13 @@ export class Ability {
     get controller(): Player | undefined { return this.slate.CONTROLLER?.[0]; }
 
     get activator(): Player {
-        // 602.2: The controller activates by default unless the object says otherwise.
+        // CR 602.2: The controller, or owner if there is no controller, activates by default.
+        if (this.def.activator === AbilityActivator.Any && game?.priorityHolder) return game.priorityHolder;
         return this.def.activator === AbilityActivator.Owner ? this.source.owner : this.source.controller ?? this.source.owner;
+    }
+
+    canBeActivatedBy(player: Player) {
+        return this.def.activator === AbilityActivator.Any || this.activator === player;
     }
 
     private _activationParts?: AbilityPart_Activate[];
@@ -205,15 +211,15 @@ export class Ability {
         return this.activatable && this.meetsConditions() && this.activationParts.every(part => part.canActivate());
     }
 
-    canActivate(action = ManaCostAction.ActivateAbility): boolean {
+    canActivate(action = ManaCostAction.ActivateAbility, player = this.controller ?? this.activator): boolean {
         // 602.5: Check activation restrictions before paying any costs.
-        const player = this.controller ?? this.activator;
         const cost = this.activationManaCost(action);
         return this.canPayNonmanaActivationCosts() && playerActionManager.canFundManaCost(cost, player, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
-    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0, spentOnX?: ManaAmount): ActionResult {
+    payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0,
+        spentOnX?: ManaAmount, player = this.controller ?? this.activator): ActionResult {
         if (!Number.isSafeInteger(x) || x < 0 || (x !== 0 && !this.variableManaSymbols)) return false;
         if (this.manaSpentOnXKey) {
             const total = this.activationManaCost(action, x);
@@ -224,21 +230,17 @@ export class Ability {
         if (!Number.isSafeInteger(ManaUtility.getManaValue(cost))) return false;
         const payParts = () => performEach(this.activationParts, part => part.payCost());
         if (selected) {
-            const player = this.controller ?? this.activator;
             if (!this.activationPaymentSelection(player).validate(cost, selected)) return false;
             return playerActionManager.paySelectedMana(player, cost, selected, payParts);
         }
         if (spend) {
-            const player = this.controller ?? this.activator;
-            const pool = player.manaPool;
-            return GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, pool, spend) && afterSuccess(payParts(), () => {
-                spend.forEach((n, i) => { pool[i] -= n; });
+            return GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, player.spendableMana(), spend) && afterSuccess(payParts(), () => {
+                player.spendMana(spend);
                 return true;
             });
         }
         // 602.2b and 601.2g–h: Produce mana before paying costs and spend it only if the other costs are paid.
-        return playerActionManager.payManaCost(cost, this.controller ?? this.activator,
-            payParts, this.reservedManaSource);
+        return playerActionManager.payManaCost(cost, player, payParts, this.reservedManaSource);
     }
 
     get activationSignal() {

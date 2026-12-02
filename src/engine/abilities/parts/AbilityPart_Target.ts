@@ -245,6 +245,10 @@ export class AbilityPart_Target extends AbilityPart {
 
     protected canTargetWith(config: TargetConfig, target: ActionTarget): boolean {
         if (config.excludeSource && target === this.ability.source) return false;
+        if (config.opponentsOf) {
+            const player = target instanceof Player ? target : target instanceof CardObject ? target.controller : undefined;
+            if (!player || !selectPlayers(this.ability, { opponentsOf: config.opponentsOf }).includes(player)) return false;
+        }
         // CR 802.2a: The choice of target identifies the defending player.
         if (config.controlledByDefendingPlayer && (!(target instanceof CardObject)
             || !CombatManager.defendingPlayers.includes(target.controller))) return false;
@@ -261,8 +265,7 @@ export class AbilityPart_Target extends AbilityPart {
             const targetType = getTargetTypeKey(target);
             if (targetType === TargetTypeKeys.None || !config.validTargets?.includes(targetType))
                 return false;
-            if (target instanceof Player)
-                return !config.opponentsOf || selectPlayers(this.ability, { opponentsOf: config.opponentsOf }).includes(target);
+            if (target instanceof Player) return true;
         }
 
         // 115.5: A spell on the stack can't target itself.

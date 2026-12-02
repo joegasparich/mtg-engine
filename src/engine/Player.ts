@@ -2,9 +2,11 @@ import type { GameLossReason } from "@engine/events/GameEvent_LoseGame";
 import { countersOn } from "@engine/Counters";
 import Card from "@engine/Card";
 import { CardObject } from "@engine/GameObject";
+import type { CardState } from "@engine/CardState";
+import { ManaRestrictions } from "@engine/ManaRestrictions";
 import { Battlefield,Graveyard,Hand,Library } from "@engine/Zone";
-import type { ManaAmount } from "@engine/mana";
-import type { CardDef } from "~/defs";
+import { type ManaAmount,ManaUtility } from "@engine/mana";
+import type { CardDef,CardPredicate } from "~/defs";
 import { cardData } from "~/index";
 
 export enum AutoPassMode {
@@ -22,6 +24,7 @@ export default class Player {
     lossReason?: GameLossReason;
     attemptedDrawFromEmptyLibrary = false;
     manaPool: ManaAmount = [0, 0, 0, 0, 0, 0];
+    private readonly restrictedMana = new ManaRestrictions();
     lastTurnStartedAt = -1;
 
     library: Library = new Library();
@@ -35,6 +38,34 @@ export default class Player {
         this.battlefield,
         this.graveyard,
     ];
+
+    addMana(mana: Readonly<ManaAmount>, spellRestriction?: CardPredicate) {
+        if (spellRestriction) this.restrictedMana.add(mana, spellRestriction);
+        ManaUtility.addMana(this.manaPool, mana);
+    }
+
+    unrestrictedMana(): ManaAmount {
+        const restricted = this.restrictedMana.total();
+        return this.manaPool.map((amount, type) => amount - restricted[type]) as ManaAmount;
+    }
+
+    spendableMana(spell?: CardState) {
+        return this.restrictedMana.spendable(this.unrestrictedMana(), spell);
+    }
+
+    manaRestrictionsSnapshot() { return this.restrictedMana.copy(); }
+
+    spendMana(spend: Readonly<ManaAmount>, spell?: CardState, mustSpend?: Readonly<ManaAmount>) {
+        // Word of Command may require spending mana produced during the payment.
+        const flexible = mustSpend ? spend.map((n, i) => n - mustSpend[i]) as ManaAmount : spend;
+        this.restrictedMana.spend(flexible, spell);
+        spend.forEach((amount, type) => { this.manaPool[type] -= amount; });
+    }
+
+    clearMana() {
+        this.manaPool.fill(0);
+        this.restrictedMana.clear();
+    }
 
     constructor(id: number, deck: readonly (number | CardDef)[], readonly name = `Player ${id}`) {
         this.id = id;

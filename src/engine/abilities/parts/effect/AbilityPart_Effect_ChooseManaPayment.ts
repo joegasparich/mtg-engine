@@ -17,6 +17,7 @@ import { AbilityPart_Effect } from "./AbilityPart_Effect";
 export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
     cost: string;
     times?: AbilityAmount;
+    allowZeroTimes = false;
     player?: GrammarKey;
     onPaySignal?: string;
     onDeclineSignal?: string;
@@ -35,7 +36,8 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
         };
 
         const times = this.times === undefined ? 1 : resolveAbilityAmount(this.times, ability);
-        if (player.lossReason !== undefined || times === undefined || !Number.isSafeInteger(times) || times <= 0)
+        if (player.lossReason !== undefined || times === undefined || !Number.isSafeInteger(times)
+            || times < 0 || (!times && !this.allowZeroTimes))
             return signalResult(ManaPaymentDecision.Decline);
 
         // CR 107.3i: X in a resolving spell's text has the value chosen for that spell.
@@ -46,7 +48,7 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
 
         // 118.3, 118.12, 608.2g: Pay the optional cost during resolution if possible and chosen.
         if (!game.infiniteMana && (game.decisionMakerFor(player) !== player || game.getManaPaymentActions(player).length
-            || GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost, player.manaPool))) {
+            || GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost, player.spendableMana()))) {
             this.choosePaymentSources(effect, player, cost, signalResult);
             return;
         }
@@ -83,11 +85,11 @@ export class AbilityPart_Effect_ChooseManaPayment extends AbilityPart_Effect {
             const options: { label: string; valid?(): boolean; select(): void }[] = [
                 { label: "Decline payment", select: () => finish(ManaPaymentDecision.Decline) },
             ];
-            for (const spend of GameEvent_CheckManaSpending.forPlayer(player).exactPayments(cost, player.manaPool))
+            for (const spend of GameEvent_CheckManaSpending.forPlayer(player).exactPayments(cost, player.spendableMana()))
                 options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`,
-                    valid: () => GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, player.manaPool, spend),
+                    valid: () => GameEvent_CheckManaSpending.forPlayer(player).isExactPayment(cost, player.spendableMana(), spend),
                     select: () => {
-                        spend.forEach((n, i) => { player.manaPool[i] -= n; });
+                        player.spendMana(spend);
                         finish(ManaPaymentDecision.Pay);
                     } });
             for (const action of game.getManaPaymentActions(player))

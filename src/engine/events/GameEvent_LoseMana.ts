@@ -18,7 +18,7 @@ export class GameEvent_LoseMana extends GameEvent {
             return false;
 
         this.mana = [...manaPool];
-        manaPool.fill(0);
+        this.player.clearMana();
         return true;
     }
 }

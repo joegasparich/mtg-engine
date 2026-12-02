@@ -121,6 +121,7 @@ export type CardPredicate = {
 };
 
 export enum AbilityActivator {
+    Any = "Any",
     Owner = "Owner",
 }
 

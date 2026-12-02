@@ -1,5 +1,6 @@
 import type { GrammarKey,GrammarProperty } from "@engine/abilities";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
+import { type ExtremumOperator,optionsAtExtremum } from "@engine/abilities/Extremum";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { readCardState } from "@engine/CardState";
 import { CardChoicePresentation,CardChoiceVisibility } from "@engine/events/GameEvent_ResolutionChoice";
@@ -8,11 +9,6 @@ import { CardObject } from "@engine/GameObject";
 import { ZoneKind } from "@engine/Zone";
 import type { CardPredicate } from "~/defs";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
-
-export enum ExtremumOperator {
-    Least = "least",
-    Greatest = "greatest",
-}
 
 @RegisterAbilityPart
 export class AbilityPart_ChooseObjectByValue extends AbilityPart_Effect {
@@ -25,18 +21,9 @@ export class AbilityPart_ChooseObjectByValue extends AbilityPart_Effect {
     outSignal?: string;
 
     private options() {
-        let best: number | undefined;
-        const tied: CardObject[] = [];
-        for (const object of new Set(this.ability.readSlateValues(this.objectsFrom))) {
-            if (!(object instanceof CardObject) || object.retired) continue;
-            const value = readCardState(object)[this.value];
-            if (typeof value !== "number") continue;
-            if (best === undefined || (this.operator === ExtremumOperator.Least ? value < best : value > best)) {
-                best = value;
-                tied.length = 0;
-            }
-            if (value === best) tied.push(object);
-        }
+        const cards = this.ability.readSlateValues(this.objectsFrom)
+            .filter((object): object is CardObject => object instanceof CardObject && !object.retired);
+        const tied = optionsAtExtremum(cards, this.operator, card => readCardState(card)[this.value]);
         // CR 608.2d: Determine the extremum first, then offer only legal choices within that tie.
         return this.choicePredicate ? tied.filter(card => matchesCardPredicate(card, this.choicePredicate)) : tied;
     }

@@ -344,7 +344,7 @@ test("a taxed tap-only mana ability must pay its increase and cannot auto-pay ot
 
         const special = source.createAbility({ parts: { AbilityPart_Activate_Mana: { cost: "{1}" } } });
         const action = { player, label: "Pay one mana", ability: special };
-        game.registerSpecialActionUntilEndOfTurn(action);
+        game.registerSpecialAction(action);
         expect(game.getSpecialActions(player)).toContain(action);
         game.takeSpecialAction(player, action);
         expect(player.manaPool[ManaColour.G]).toBe(0);

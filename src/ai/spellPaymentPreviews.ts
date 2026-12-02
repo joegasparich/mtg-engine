@@ -23,7 +23,7 @@ export function manaInformation(game: Game, decision: PlayerDecision) {
         if (!payment) return { spell, pending: "No ordinary auto-payment preview for these choices." };
         const { mode, reserved, preview } = payment;
         const available = responses.filter(i => i.id !== reserved?.id);
-        const affordableInstants = available.filter(i => preview.canFund(i.cost, preview.floating)).map(i => i.name);
+        const affordableInstants = available.filter(i => preview.canFund(i.cost)).map(i => i.name);
         return {
             spell, assumedModeIndex: mode, additionalCostCard: reserved?.id,
             sourcesTapped: preview.tapped, floatingMana: ManaUtility.formatAmount(preview.floating) || "{0}",
@@ -31,7 +31,7 @@ export function manaInformation(game: Game, decision: PlayerDecision) {
             affordableInstants,
             // CR 106.4: Floating mana empties as each step or phase ends.
             affordableAfterManaEmpties: preview.floating.some(n => n > 0)
-                ? available.filter(i => preview.canFund(i.cost, [0, 0, 0, 0, 0, 0])).map(i => i.name) : affordableInstants,
+                ? available.filter(i => preview.canFund(i.cost, false)).map(i => i.name) : affordableInstants,
         };
     });
     return { availableMana: { ...selection.describeAutoPayMana(), unlimited: game.infiniteMana }, spellPaymentPreviews };

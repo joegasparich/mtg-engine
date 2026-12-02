@@ -1,17 +1,15 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Arabian Nights Red",
-    guidance: "Attack with Mijae Djinn and block with Ydwen Efreet to test their coin flips. Steal Icy Manipulator with Aladdin, use Prodigal Sorcerer to test Ali from Cairo at low life, and see how Magnetic Mountain changes when the Sorcerer untaps.",
+    name: "Arabian Nights Green",
+    guidance: "Use Nafs Asp to force an early payment and take Ghazbán Ogre by pulling ahead on life. Sacrifice a creature to Metamorphosis to cast Erhnam Djinn or Ifh-Bíff Efreet, and leave Forests untapped for Cyclone's upkeep or the Efreet's ability.",
     cards: {
-        Aladdin: 6,
-        "Ali from Cairo": 5,
-        "Magnetic Mountain": 5,
-        "Mijae Djinn": 5,
-        "Ydwen Efreet": 5,
-        "Icy Manipulator": 4,
-        "Prodigal Sorcerer": 4,
-        "Volcanic Island": 12,
-        Mountain: 14,
+        Cyclone: 5,
+        "Erhnam Djinn": 5,
+        "Ghazbán Ogre": 6,
+        "Ifh-Bíff Efreet": 5,
+        Metamorphosis: 6,
+        "Nafs Asp": 7,
+        Forest: 26,
     },
 };

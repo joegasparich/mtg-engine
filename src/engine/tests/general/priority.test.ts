@@ -132,7 +132,7 @@ test("auto-skip offers an affordable special action to its authorized player at 
         AbilityPart_Effect_GainLife: { amount: 1, target: "CONTROLLER" },
     } }, source);
     const action = { player: opponent, label: "Pay mana to gain 1 life", ability };
-    game.registerSpecialActionUntilEndOfTurn(action);
+    game.registerSpecialAction(action);
     game.takeSpecialAction(opponent, action);
     expect(opponent.life).toBe(20);
 
@@ -166,7 +166,7 @@ test.each(["cleanup", "new game"])("disposes registered special-action ability p
     const [part] = ability.parts;
     const setup = vi.spyOn(part, "setup");
     const cleanup = vi.spyOn(part, "cleanup");
-    game.registerSpecialActionUntilEndOfTurn({ player, label: "Special action", ability });
+    game.registerSpecialAction({ player, label: "Special action", ability });
     expect(setup).toHaveBeenCalledExactlyOnceWith(ability);
 
     if (when === "cleanup")

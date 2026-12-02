@@ -1108,6 +1108,50 @@
         }]
     },
     {
+        "name": "Cyclone",
+        "printing": { "set": "arn", "rarity": "uncommon" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/1/f11684d6-5b74-47a7-a2d0-256c9e437aa6.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Enchantment"],
+        "cost": "{2}{G}{G}",
+        "abilities": [{
+            "rulesText": "At the beginning of your upkeep, put a wind counter on this enchantment, then sacrifice this enchantment unless you pay {G} for each wind counter on it. If you pay, this enchantment deals damage equal to the number of wind counters on it to each creature and each player.",
+            "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                "AbilityPart_Effect_ChangeCounters": { "recipient": "THIS", "kind": "wind", "outSignal": "READ_PAYMENT_COUNT" },
+                "AbilityPart_ReadCounterCount": [
+                    { "inSignal": "READ_PAYMENT_COUNT", "holder": "THIS", "kind": "wind", "saveAs": "WIND_COUNT", "outSignal": "PAY" },
+                    { "inSignal": "READ_DAMAGE_COUNT", "holder": "THIS", "kind": "wind", "saveAs": "WIND_COUNT", "outSignal": "SELECT_CREATURES" }
+                ],
+                "AbilityPart_Effect_ChooseManaPayment": {
+                    "inSignal": "PAY",
+                    "cost": "{G}",
+                    "times": "WIND_COUNT",
+                    "allowZeroTimes": true,
+                    "onPaySignal": "READ_DAMAGE_COUNT",
+                    "onDeclineSignal": "SACRIFICE"
+                },
+                "AbilityPart_Effect_SacrificePermanents": { "inSignal": "SACRIFICE", "permanentsFrom": "THIS" },
+                "AbilityPart_SelectObjects": {
+                    "inSignal": "SELECT_CREATURES",
+                    "zone": "battlefield",
+                    "predicate": { "cardType": "Creature" },
+                    "saveAs": "CREATURES",
+                    "outSignal": "SELECT_PLAYERS"
+                },
+                "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+                "AbilityPart_Effect_DealDamage": {
+                    "inSignal": "DAMAGE",
+                    "source": "THIS",
+                    "assignments": [
+                        { "target": "CREATURES", "amount": "WIND_COUNT" },
+                        { "target": "PLAYERS", "amount": "WIND_COUNT" }
+                    ]
+                }
+            }
+        }]
+    },
+    {
         "name": "Desert Twister",
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0d77c149-cca2-45c7-bc83-5ba1872ad5e0.jpg",
@@ -1170,6 +1214,148 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Erhnam Djinn",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/4/2/42bc0c3f-0a52-4bdc-83da-6484bf3102f3.jpg",
+        "artist": "Ken Meyer, Jr.",
+        "types": ["Creature"],
+        "subtypes": ["Djinn"],
+        "cost": "{3}{G}",
+        "power": 4,
+        "toughness": 5,
+        "abilities": [{
+            "rulesText": "At the beginning of your upkeep, target non-Wall creature an opponent controls gains {land:Forest:walk} until your next upkeep.",
+            "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                "AbilityPart_Target": {
+                    "targets": [{
+                        "zone": "battlefield",
+                        "opponentsOf": "CONTROLLER",
+                        "predicate": { "cardType": "Creature", "noneOf": [{ "cardSubtype": "Wall" }] },
+                        "saveAs": "CREATURE"
+                    }]
+                },
+                "AbilityPart_GrantAbility": {
+                    "permanentsFrom": "CREATURE",
+                    "duration": "UntilNextUpkeep",
+                    "grant": { "rulesText": "{land:Forest:walk:capital}", "parts": { "AbilityPart_Landwalk": { "landType": "Forest" } } }
+                }
+            }
+        }]
+    },
+    {
+        "name": "Ghazbán Ogre",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/9/f9d613d5-36a2-4633-b5af-64511bb29cc2.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Creature"],
+        "subtypes": ["Ogre"],
+        "cost": "{G}",
+        "power": 2,
+        "toughness": 2,
+        "abilities": [{
+            "rulesText": "At the beginning of your upkeep, if a player has more life than each other player, the player with the most life gains control of this creature.",
+            "parts": {
+                "AbilityPart_Trigger_StepStart": { "step": "Upkeep", "player": "THIS.controller" },
+                "AbilityPart_SelectPlayers": { "continuous": true, "saveAs": "PLAYERS" },
+                "AbilityPart_ChoosePlayerByValue": {
+                    "playersFrom": "PLAYERS",
+                    "operator": "greatest",
+                    "value": "life",
+                    "requireUnique": true,
+                    "saveAs": "LIFE_LEADER",
+                    "outSignal": "CHANGE_CONTROL"
+                },
+                "AbilityPart_ControlPermanents": { "inSignal": "CHANGE_CONTROL", "permanentsFrom": "THIS", "player": "LIFE_LEADER" }
+            }
+        }]
+    },
+    {
+        "name": "Ifh-Bíff Efreet",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/0/c0b10fb7-8667-42bf-aeb6-35767a82917b.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Creature"],
+        "subtypes": ["Efreet"],
+        "cost": "{2}{G}{G}",
+        "power": 3,
+        "toughness": 3,
+        "abilities": [
+            { "keyword": "flying" },
+            {
+                "rulesText": "{G}: This creature deals 1 damage to each creature with flying and each player. Any player may activate this ability.",
+                "activateString": "{G}: Deal 1 damage to each creature with flying and each player",
+                "activator": "Any",
+                "priorityPhases": "All",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{G}" },
+                    "AbilityPart_SelectObjects": {
+                        "zone": "battlefield",
+                        "predicate": { "cardType": "Creature", "keyword": "flying" },
+                        "saveAs": "CREATURES",
+                        "outSignal": "SELECT_PLAYERS"
+                    },
+                    "AbilityPart_SelectPlayers": { "inSignal": "SELECT_PLAYERS", "saveAs": "PLAYERS", "outSignal": "DAMAGE" },
+                    "AbilityPart_Effect_DealDamage": {
+                        "inSignal": "DAMAGE",
+                        "source": "THIS",
+                        "assignments": [{ "target": "CREATURES", "amount": 1 }, { "target": "PLAYERS", "amount": 1 }]
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Metamorphosis",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/f/b/fbc6cfc3-b232-40bf-bc0c-4618f6f5c9a5.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Sorcery"],
+        "cost": "{G}",
+        "abilities": [{
+            "rulesText": "As an additional cost to cast this spell, sacrifice a creature.\nAdd X mana of any one color, where X is 1 plus the sacrificed creature's mana value. Spend this mana only to cast creature spells.",
+            "parts": {
+                "AbilityPart_Cast_Sacrifice": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice." },
+                "AbilityPart_Add": {
+                    "inSignal": "SPELL_RESOLVE",
+                    "value": "THIS.additionalCostCard.manaValue",
+                    "add": 1,
+                    "saveAs": "MANA_AMOUNT",
+                    "outSignal": "CHOOSE_COLOUR"
+                },
+                "AbilityPart_Effect_ChooseColour": {
+                    "inSignal": "CHOOSE_COLOUR", "chooser": "THIS.controller", "saveAs": "MANA_COLOUR", "outSignal": "ADD_MANA"
+                },
+                "AbilityPart_Effect_AddMana": {
+                    "inSignal": "ADD_MANA",
+                    "target": "THIS.controller",
+                    "colourFrom": "MANA_COLOUR",
+                    "amount": "MANA_AMOUNT",
+                    "spellRestriction": { "cardType": "Creature" }
+                }
+            }
+        }]
+    },
+    {
+        "name": "Nafs Asp",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/6/965f722c-2b18-4c22-8c30-12552def5940.jpg",
+        "artist": "Christopher Rush",
+        "types": ["Creature"],
+        "subtypes": ["Snake"],
+        "cost": "{G}",
+        "power": 1,
+        "toughness": 1,
+        "abilities": [{
+            "rulesText": "Whenever this creature deals damage to a player, that player loses 1 life at the beginning of their next draw step unless they pay {1} before that draw step.",
+            "parts": {
+                "AbilityPart_SelectPlayers": { "continuous": true, "saveAs": "PLAYERS" },
+                "AbilityPart_Trigger_DealsDamage": { "sourcesFrom": "THIS", "recipientsFrom": "PLAYERS", "storeRecipientAs": "DAMAGED_PLAYER" },
+                "AbilityPart_NafsAsp": { "player": "DAMAGED_PLAYER" }
+            }
+        }]
     },
     {
         "name": "Sandstorm",

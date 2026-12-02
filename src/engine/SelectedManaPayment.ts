@@ -1,12 +1,13 @@
 import { GameEvent_CheckManaSpending } from "@engine/events/GameEvent_CheckManaSpending";
 import type { ManaSpending } from "@engine/ManaSpending";
+import { ManaRestrictions } from "@engine/ManaRestrictions";
 import type { PlayInstruction } from "@engine/CastingCost";
 import type { Ability } from "@engine/abilities";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import { game,type SpecialAction } from "@engine/Game";
 import type { CardObject,Permanent } from "@engine/GameObject";
-import { type ManaAmount,type ManaCost,ManaUtility } from "@engine/mana";
+import { type ManaAmount,type ManaCost,type ManaPaymentCost,ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
 import { CardType } from "~/defs";
 
@@ -32,7 +33,7 @@ export enum ManaSelectionMode {
 }
 
 type Source = Omit<ManaActivation, "spend"> & { cost: ManaCost; required: ManaAmount };
-type Funds = { pool: ManaAmount; produced: ManaAmount };
+type Funds = { pool: ManaAmount; produced: ManaAmount; restricted: ManaRestrictions };
 
 const empty = (): ManaAmount => [0, 0, 0, 0, 0, 0];
 
@@ -50,7 +51,7 @@ function afterActivation(funds: Funds, source: Source, spend: ManaAmount): Funds
         pool[i] = funds.pool[i] - spend[i] + source.adds[i];
         produced[i] = Math.max(0, funds.produced[i] - spend[i]) + source.required[i];
     }
-    return { pool, produced };
+    return { pool, produced, restricted: funds.restricted };
 }
 
 // Paying a tap cost still leaves an independent sacrifice ability available.
@@ -96,7 +97,7 @@ export class ManaPaymentSelection {
     constructor(private readonly player: Player, allowSource: (permanent: Permanent) => boolean, reserved?: CardObject,
         private readonly mode = ManaSelectionMode.SpendProduced) {
         this.spending = GameEvent_CheckManaSpending.forPlayer(player);
-        this.initial = { pool: [...player.manaPool], produced: empty() };
+        this.initial = { pool: player.unrestrictedMana(), produced: empty(), restricted: player.manaRestrictionsSnapshot() };
         this.sources = player.battlefield.objects.filter(p => p.controller === player && allowSource(p)).flatMap(permanent =>
             permanent.abilities.filter(ability => ability.def.isManaAbility && ability.activator === player
                 && (!this.automatic || ability.isFreeTap) && ability.canPayNonmanaActivationCosts() && !(permanent === reserved && ability.sacrificesSource))
@@ -121,12 +122,12 @@ export class ManaPaymentSelection {
     private get automatic() { return this.mode === ManaSelectionMode.Automatic; }
 
     describeAutoPayMana() {
-        const { total } = manaBounds(this.initial.pool, this.sources);
+        const { total } = manaBounds(this.player.manaPool, this.sources);
         const sources = Array.from(Map.groupBy(this.sources, source => source.permanent), ([permanent, plans]) => ({
             id: permanent.id, name: permanent.displayName,
             tapOutputs: [...new Set(plans.map(plan => ManaUtility.formatAmount(plan.adds)))],
         }));
-        return { total, floating: ManaUtility.formatAmount(this.initial.pool) || "{0}", sources };
+        return { total, floating: ManaUtility.formatAmount(this.player.manaPool) || "{0}", sources };
     }
 
     static forInstruction(player: Player, instruction: PlayInstruction, reserved?: CardObject) {
@@ -138,7 +139,7 @@ export class ManaPaymentSelection {
         return new ManaPaymentSelection(player, permanent => permanent !== reserved, undefined, ManaSelectionMode.Automatic);
     }
 
-    static offerForAutoPay(player: Player, cost: ManaCost, sourceName: string,
+    static offerForAutoPay(player: Player, cost: ManaPaymentCost, sourceName: string,
         commit: (payment?: SelectedManaPayment) => void, reserved?: CardObject, cancel?: () => void) {
         if (game.infiniteMana || !ManaUtility.getManaValue(cost) || (!game.getManaPaymentActions(player).length
             && !GameEvent_CheckManaSpending.forPlayer(player).hasAlternative(cost)))
@@ -150,34 +151,42 @@ export class ManaPaymentSelection {
         const pool: ManaAmount = [...this.initial.pool];
         const adds = action.ability.getPotentialMana();
         for (let i = 0; i < pool.length; i++) pool[i] += adds[i] * count;
-        return { pool, produced: this.initial.produced };
+        return { ...this.initial, pool };
     }
 
     private maximumUses() {
         return game.getManaPaymentActions(this.player).map(action => ({ action, count: action.manaPaymentUses() }));
     }
 
-    upperManaBound() {
-        const upper = manaBounds(this.initial.pool, this.sources);
+    upperManaBound(cost?: ManaPaymentCost) {
+        // A spell's announced X can change which restrictions it meets. Include all restricted
+        // mana in the bound and let the payment check for each chosen X enforce eligibility.
+        const forCost = (pool: ManaAmount) => {
+            if (!cost?.spell) return pool;
+            const all: ManaAmount = [...pool];
+            ManaUtility.addMana(all, this.initial.restricted.total());
+            return all;
+        };
+        const upper = manaBounds(forCost(this.initial.pool), this.sources);
         // Multiple copies of a permission can draw on the same payment resource.
         for (const use of this.maximumUses()) {
-            const other = manaBounds(this.withManaAction(use).pool, this.sources);
+            const other = manaBounds(forCost(this.withManaAction(use).pool), this.sources);
             upper.total = Math.max(upper.total, other.total);
             upper.byType.forEach((n, i) => { upper.byType[i] = Math.max(n, other.byType[i]); });
         }
         return upper;
     }
 
-    canPay(cost: Readonly<ManaCost>) {
+    canPay(cost: ManaPaymentCost) {
         return this.canPayWithSources(cost) || this.maximumUses().some(use =>
             !!this.planFrom(cost, this.withManaAction(use), this.sources, new Set()));
     }
 
-    canPayWithSources(cost: Readonly<ManaCost>) {
+    canPayWithSources(cost: ManaPaymentCost) {
         return !!this.planFrom(cost, this.initial, this.sources, new Set());
     }
 
-    findActivations(cost: Readonly<ManaCost>, funds = this.initial) {
+    findActivations(cost: ManaPaymentCost, funds = this.initial) {
         const search = (budget: number) => this.planFrom(cost, funds, this.sources, new Set(), budget);
         let best = search(0);
         if (best || !this.tapWeights.size) return best;
@@ -200,30 +209,36 @@ export class ManaPaymentSelection {
     }
 
     // Forecast one automatic payment on the current board without activating any source.
-    previewAutoPayment(cost: Readonly<ManaCost>) {
+    previewAutoPayment(cost: ManaPaymentCost) {
         if (!this.automatic) return;
         const activations = this.findActivations(cost);
         if (!activations) return;
-        const floating = poolAfterActivations(this.initial.pool, activations);
-        const spend = this.spending.automaticPayment(cost, floating);
+        const unrestricted = poolAfterActivations(this.initial.pool, activations);
+        const restricted = this.initial.restricted.copy();
+        const spend = this.spending.automaticPayment(cost, restricted.spendable(unrestricted, cost.spell));
         if (!spend) return;
-        spend.forEach((n, i) => { floating[i] -= n; });
+        restricted.spend(spend, cost.spell).forEach((n, i) => { unrestricted[i] -= n; });
+        const floating = restricted.total();
+        ManaUtility.addMana(floating, unrestricted);
         const tapped = new Set(activations.map(a => a.permanent));
         const remaining = this.sources.filter(source => !tapped.has(source.permanent));
         return {
             floating, tapped: Array.from(tapped, permanent => permanent.id), remaining: manaBounds(floating, remaining),
-            canFund: (responseCost: Readonly<ManaCost>, pool: ManaAmount) =>
-                !!this.planFrom(responseCost, { pool, produced: empty() }, remaining, new Set()),
+            canFund: (responseCost: ManaPaymentCost, useFloating = true) =>
+                !!this.planFrom(responseCost, useFloating
+                    ? { pool: unrestricted, produced: empty(), restricted }
+                    : { pool: empty(), produced: empty(), restricted: new ManaRestrictions() }, remaining, new Set()),
         };
     }
 
-    private planFrom(cost: Readonly<ManaCost>, funds: Funds, sources: Source[], misses: Set<string>, budget = Infinity): ManaActivation[] | undefined {
-        if (!this.spending.exactPayments(cost, funds.pool, funds.produced).next().done) return [];
+    private planFrom(cost: ManaPaymentCost, funds: Funds, sources: Source[], misses: Set<string>, budget = Infinity): ManaActivation[] | undefined {
+        const available = funds.restricted.spendable(funds.pool, cost.spell);
+        if (!this.spending.exactPayments(cost, available, funds.produced).next().done) return [];
         if (Number.isFinite(budget) && this.tapWeights.size)
             sources = sources.filter(source => (this.tapWeights.get(source.permanent) ?? 0) <= budget);
-        const upper = manaBounds(funds.pool, sources);
+        const upper = manaBounds(available, sources);
         if (ManaUtility.getManaValue(cost) > upper.total || !this.spending.canPay(cost, upper.byType)) return;
-        const demand: ManaCost = [...cost];
+        const demand: ManaCost = cost.slice() as ManaCost;
         for (const source of sources) {
             source.cost.forEach((amount, colour) => { demand[colour] += amount; });
         }
@@ -238,7 +253,7 @@ export class ManaPaymentSelection {
         const score = (source: Source) => {
             let specific = 0;
             for (let type = 0; type < source.adds.length; type++) {
-                const missing = cost[type] - this.spending.availableAs(funds.pool, type);
+                const missing = cost[type] - this.spending.availableAs(available, type);
                 if (missing > 0) specific += Math.min(missing, this.spending.availableAs(source.adds, type));
             }
             specific = Math.min(specific, ManaUtility.asGeneric(source.adds));
@@ -248,14 +263,15 @@ export class ManaPaymentSelection {
         for (const source of ordered) {
             const rest = remainingSources(sources, source);
             for (const spend of this.spending.exactPayments(source.cost, funds.pool)) {
-                const next = this.planFrom(cost, afterActivation(funds, source, spend), rest, misses, budget - (this.tapWeights.get(source.permanent) ?? 0));
+                const next = this.planFrom(cost, afterActivation(funds, source, spend), rest, misses,
+                    budget - (this.tapWeights.get(source.permanent) ?? 0));
                 if (next) return [{ permanent: source.permanent, ability: source.ability, adds: source.adds, spend }, ...next];
             }
         }
         misses.add(key);
     }
 
-    choose(cost: ManaCost, sourceName: string, finish: (payment: SelectedManaPayment) => void, mayDeclineManaAbilities = false, cancel = () => {}) {
+    choose(cost: ManaPaymentCost, sourceName: string, finish: (payment: SelectedManaPayment) => void, mayDeclineManaAbilities = false, cancel = () => {}) {
         // CR 601.2g: A cast with no mana payment does not open a mana-ability window.
         if (!ManaUtility.getManaValue(cost)) return finish({ activations: [], spend: empty() });
         const actions = this.maximumUses();
@@ -275,7 +291,7 @@ export class ManaPaymentSelection {
                 options.push({ label: "Cancel payment", select: cancel });
             const choice: OptionChoice = {
                 kind: ResolutionChoiceKind.Option, player: this.player, sourceName,
-                prompt: `Choose mana actions. Mana available: ${ManaUtility.formatAmount(funds.pool) || "{0}"}.`,
+                prompt: `Choose mana actions. Mana available: ${ManaUtility.formatAmount(funds.restricted.spendable(funds.pool, cost.spell)) || "{0}"}.`,
                 options: options.map(option => option.label),
                 submit: (actor, index) => game.submitResolutionChoice(choice, actor,
                     () => Number.isInteger(index) && !!options[index], () => options[index].select()),
@@ -285,19 +301,20 @@ export class ManaPaymentSelection {
         chooseUses();
     }
 
-    private chooseSources(cost: ManaCost, sourceName: string, finish: (payment: SelectedManaPayment) => void,
+    private chooseSources(cost: ManaPaymentCost, sourceName: string, finish: (payment: SelectedManaPayment) => void,
         mayDeclineManaAbilities: boolean, initial = this.initial) {
-        if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(initial.pool, this.sources).byType)) {
+        const available = initial.restricted.spendable(initial.pool, cost.spell);
+        if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(available, this.sources).byType)) {
             const activations = this.findActivations(cost, initial);
             if (!activations) return;
-            const pool = poolAfterActivations(initial.pool, activations);
+            const pool = poolAfterActivations(available, activations);
             const spend = this.spending.automaticPayment(cost, pool);
             if (spend) finish({ activations, spend });
             return;
         }
         const next = (funds: Funds, sources: Source[], activations: ManaActivation[]) => {
             const options: { label: string; select(): void }[] = [];
-            for (const spend of this.spending.exactPayments(cost, funds.pool, funds.produced))
+            for (const spend of this.spending.exactPayments(cost, funds.restricted.spendable(funds.pool, cost.spell), funds.produced))
                 options.push({ label: `Pay ${ManaUtility.formatAmount(spend) || "{0}"}`, select: () => finish({ activations, spend }) });
             const misses = new Set<string>();
             for (const source of sources) {
@@ -329,20 +346,26 @@ export class ManaPaymentSelection {
         next(initial, this.sources, []);
     }
 
-    validate(cost: ManaCost, payment: SelectedManaPayment): boolean {
+    validate(cost: ManaPaymentCost, payment: SelectedManaPayment): boolean {
+        return !!this.requiredSpend(cost, payment);
+    }
+
+    requiredSpend(cost: ManaPaymentCost, payment: SelectedManaPayment): ManaAmount | undefined {
         const { special } = payment;
-        if (!ManaUtility.getManaValue(cost) && (special || payment.activations.length)) return false;
+        if (!ManaUtility.getManaValue(cost) && (special || payment.activations.length)) return;
         if (special && (!Number.isSafeInteger(special.count) || special.count <= 0 || !this.maximumUses()
-            .some(use => use.action === special.action && use.count >= special.count))) return false;
+            .some(use => use.action === special.action && use.count >= special.count))) return;
         let funds = special ? this.withManaAction(special) : this.initial;
         let remaining = this.sources;
         for (const { permanent, ability, spend, adds } of payment.activations) {
             const source = remaining.find(s => s.permanent === permanent && s.ability === ability
                 && s.adds.every((n, i) => n === adds[i]));
-            if (!source || !this.spending.isExactPayment(source.cost, funds.pool, spend)) return false;
+            if (!source || !this.spending.isExactPayment(source.cost, funds.pool, spend)) return;
             funds = afterActivation(funds, source, spend);
             remaining = remainingSources(remaining, source);
         }
-        return funds.produced.every((n, i) => n <= payment.spend[i]) && this.spending.isExactPayment(cost, funds.pool, payment.spend);
+        if (funds.produced.every((n, i) => n <= payment.spend[i])
+            && this.spending.isExactPayment(cost, funds.restricted.spendable(funds.pool, cost.spell), payment.spend))
+            return funds.produced;
     }
 }

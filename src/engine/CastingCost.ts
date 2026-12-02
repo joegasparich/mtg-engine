@@ -1,6 +1,5 @@
 import type { SelectedManaPayment } from "@engine/SelectedManaPayment";
 import type { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
-import type { ManaCost } from "@engine/mana";
 
 // A nonmana cost paid with one chosen card. The choice is independent of the spell's targets.
 export interface CastingCost {
@@ -22,5 +21,5 @@ export interface PlayInstruction {
 export interface CastingPayment {
     readonly selectedMana?: SelectedManaPayment;
     readonly card?: CardObject;
-    readonly mana?: Readonly<ManaCost>;
+    readonly payMana?: boolean;
 }

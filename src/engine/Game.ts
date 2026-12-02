@@ -45,6 +45,7 @@ export type SpecialAction = {
     readonly ability: Ability;
     // A resolved effect may also authorize this action during a mana payment (CR 605.3a).
     readonly manaPaymentUses?: () => number;
+    readonly onTake?: () => void;
 };
 
 export default class Game {
@@ -233,7 +234,9 @@ export default class Game {
     opponentsOf(player: Player) {
         return this.turnOrder(player.id + 1).filter(other => other !== player);
     }
-    get priorityPlayer() { return this.isOver || this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priority; }
+    // Keep the actor available to rules checks while their action is awaiting a choice.
+    get priorityHolder() { return this.priority; }
+    get priorityPlayer() { return this.isOver || this.hasPendingPlayerInput || this.stack.isResolving ? null : this.priorityHolder; }
     canActAsSorcery(player: Player) {
         // CR 307.5: Priority, the active player's main phase, and an empty stack.
         return this.priorityPlayer === player && this.currentTurnPlayer() === player && !this.stack.objects.length
@@ -630,16 +633,25 @@ export default class Game {
         this.passed.clear();
     }
 
-    registerSpecialActionUntilEndOfTurn(action: SpecialAction) {
+    registerSpecialAction(action: SpecialAction, until?: { readonly player: Player; readonly step: StepIndex }): () => void {
         const { ability } = action;
         if (!ability.activatable || this.specialActions.has(ability))
-            return;
+            return () => {};
 
         ability.slate.CONTROLLER = [action.player];
         ability.setup();
         this.specialActions.set(ability, action);
-        // 514.2: The permission and its ability parts expire during cleanup.
-        gameEventManager.onGamePerformed(GameEventType.Cleanup, () => this.removeSpecialAction(ability), { once: true });
+        // 116.2c, 514.2: The effect sets the deadline. End-of-turn permissions expire at cleanup.
+        const end = () => {
+            stop();
+            this.removeSpecialAction(ability);
+        };
+        const stop = until
+            ? gameEventManager.onGamePerformed<GameEvent_StepStart>(GameEventType.StepStart, end, {
+                once: true, matches: event => event.player === until.player && event.stepIndex === until.step,
+            })
+            : gameEventManager.onGamePerformed(GameEventType.Cleanup, end, { once: true });
+        return end;
     }
 
     private removeSpecialAction(ability: Ability) {
@@ -677,6 +689,7 @@ export default class Game {
             return afterSuccess(action.ability.payActivationCost(ManaCostAction.TakeSpecialAction, undefined, payment), () => {
                 if (!duringPayment) this.notePriorityAction();
                 action.ability.resolveActivation();
+                action.onTake?.();
                 return true;
             });
         });
@@ -873,7 +886,7 @@ export default class Game {
 
         // 106.4
         for (const player of this.players) {
-            player.manaPool.fill(0);
+            player.clearMana();
         }
         gameEventManager.addEvent(new GameEvent_StepEnd(this.currentTurnPlayer(), index));
     }

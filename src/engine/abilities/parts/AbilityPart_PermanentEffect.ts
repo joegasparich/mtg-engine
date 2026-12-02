@@ -6,7 +6,7 @@ import type { LayerChange,LayerCondition } from "@engine/effects/Layers";
 import { GameEvent_ActivateAbility } from "@engine/events/GameEvent_ActivateAbility";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
-import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
+import type { GameEvent_StepEnd,GameEvent_StepStart } from "@engine/events/GameEvent_Step";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
@@ -87,6 +87,12 @@ export abstract class AbilityPart_PermanentEffect extends AbilityPart_ModeEffect
         });
         if (this.duration === EffectDuration.UntilEndOfTurn) {
             gameEventManager.onGamePerformed(GameEventType.Cleanup, end, { once: true });
+        } else if (this.duration === EffectDuration.UntilNextUpkeep) {
+            // 611.2a: The controller is fixed when the effect is created.
+            const controller = this.ability.controller ?? source.controller ?? source.owner;
+            gameEventManager.onGamePerformed<GameEvent_StepStart>(GameEventType.StepStart, end, {
+                once: true, matches: event => event.stepIndex === StepIndex.Upkeep && event.player === controller,
+            });
         } else if (this.duration === EffectDuration.UntilEndOfCombat) {
             // CR 511.2: The effect lasts through the end of combat step.
             gameEventManager.onGamePerformed<GameEvent_StepEnd>(GameEventType.StepEnd, end, {

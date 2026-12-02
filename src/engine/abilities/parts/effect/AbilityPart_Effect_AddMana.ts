@@ -3,7 +3,7 @@ import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_AddMana } from "@engine/events/GameEvent_AddMana";
 import Player from "@engine/Player";
 import { type ManaAmount,ManaColour,ManaUtility } from "@engine/mana";
-import { isCardColour } from "~/defs";
+import { isCardColour,type CardPredicate } from "~/defs";
 import { GrammarKey,resolveAbilityGrammar } from "../..";
 import { RegisterAbilityPart } from "../../registry";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
@@ -15,6 +15,7 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
     manaFrom?: GrammarKey;
     colourFrom?: GrammarKey;
     amount: number | GrammarKey = 1;
+    spellRestriction?: CardPredicate;
 
     private manaAmount(): ManaAmount | undefined {
         const amount = typeof this.amount === "number" ? this.amount : resolveAbilityGrammar(this.amount, this.ability);
@@ -44,7 +45,7 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
     }
 
     manaOutputs(player: Player, signal: string): ManaOutput[] {
-        if (signal !== this.inSignal || resolveAbilityGrammar(this.target, this.ability) !== player) return [];
+        if (this.spellRestriction || signal !== this.inSignal || resolveAbilityGrammar(this.target, this.ability) !== player) return [];
         const mana = this.manaAmount();
         return mana ? [{ mana, choices: [] }] : [];
     }
@@ -53,6 +54,6 @@ export class AbilityPart_Effect_AddMana extends AbilityPart_Effect {
         const player = resolveAbilityGrammar(this.target, this.ability);
         if (!(player instanceof Player)) return;
         const mana = this.manaAmount();
-        if (mana) effect.performImmediate(new GameEvent_AddMana(player, mana));
+        if (mana) effect.performImmediate(new GameEvent_AddMana(player, mana, this.spellRestriction));
     }
 }

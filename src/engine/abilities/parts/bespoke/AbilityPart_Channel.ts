@@ -12,7 +12,7 @@ export class AbilityPart_Channel extends AbilityPart_Effect {
             AbilityPart_Activate_PayLife: { amount: 1 },
             AbilityPart_Effect_AddMana: { target: "CONTROLLER", mana: "{C}" },
         } }, source);
-        game.registerSpecialActionUntilEndOfTurn({
+        game.registerSpecialAction({
             player, ability, label: "Channel · Pay 1 life to add {C}", manaPaymentUses: () => player.life,
         });
     }

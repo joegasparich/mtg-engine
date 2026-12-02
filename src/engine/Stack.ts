@@ -12,7 +12,7 @@ import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { ManaPaymentSelection } from "@engine/SelectedManaPayment";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
-import { ManaColour } from "@engine/mana";
+import { type ManaAmount,ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Zone,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
@@ -68,11 +68,13 @@ export class Stack extends Zone<Spell | StackAbility> {
             return false;
         const manaCost = GameEvent_CheckManaCost.forSpell(proposed, chosenX, targets.length);
         if (instruction && (instruction.source !== this.resolvingObject || instruction.card !== handObject)) return false;
+        let requiredSpend: ManaAmount | undefined;
         if (!game.infiniteMana && (instruction || payment.selectedMana)) {
             const selection = instruction ? ManaPaymentSelection.forInstruction(caster, instruction, payment.card)
                 : ManaPaymentSelection.forAutoPay(caster, payment.card);
-            if (!payment.selectedMana || !selection.validate(manaCost, payment.selectedMana)) return false;
-        } else if (payment.mana && !playerActionManager.canAutoPayManaCost(payment.mana, caster)) return false;
+            requiredSpend = payment.selectedMana && selection.requiredSpend(manaCost, payment.selectedMana);
+            if (!requiredSpend) return false;
+        } else if (payment.payMana && !playerActionManager.canAutoPayManaCost(manaCost, caster, payment.card)) return false;
 
         const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, faceDown: instruction?.faceDown, targets, chosenX, chosenMode, additionalCostCard: payment.card });
         // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
@@ -82,8 +84,8 @@ export class Stack extends Zone<Spell | StackAbility> {
             if (!(spell instanceof Spell)) return;
             const payAdditional = () => !cost || spell.getCastingCost()?.pay(payment.card) === true;
             const paid = payment.selectedMana && !game.infiniteMana
-                ? playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional)
-                : payment.mana ? playerActionManager.payManaCost(payment.mana, caster, payAdditional) : payAdditional();
+                ? playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional, requiredSpend)
+                : payment.payMana ? playerActionManager.payManaCost(manaCost, caster, payAdditional, payment.card) : payAdditional();
             cast = actionResult(finish => observeResult(paid, success => {
                 if (success) {
                     // CR 601.2i: The spell becomes cast only after all costs have been paid.
