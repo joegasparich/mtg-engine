@@ -4,9 +4,9 @@ import type Card from "@engine/Card";
 import { Ability,copyAbilityForResolution,makeAbility } from "@engine/abilities";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import type { AbilityPart_Target } from "@engine/abilities/parts/AbilityPart_Target";
-import { countersOn,counterStatEffects } from "@engine/Counters";
+import { CounterKind,CounterOperation,countersOn,counterStatEffects } from "@engine/Counters";
 import { CombatManager } from "@engine/CombatManager";
-import { GameEvent_ChangeCardZone,GameEvent_DestroyPermanent } from "@engine/events";
+import { GameEvent_ChangeCardZone,GameEvent_ChangeCounters,GameEvent_DestroyPermanent } from "@engine/events";
 import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,faceDownCreature,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
 import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
@@ -472,6 +472,14 @@ export class Permanent extends CardObject {
         super.checkState(actions);
         if (!(this.zone instanceof Battlefield))
             return;
+        // CR 122.3 and 704.5q: Opposing +1/+1 and -1/-1 counters cancel on any permanent.
+        const plus = CounterKind.PlusOnePlusOne;
+        const minus = CounterKind.MinusOneMinusOne;
+        const pairs = Math.min(this.counters.get(plus) ?? 0, this.counters.get(minus) ?? 0);
+        if (pairs > 0) {
+            actions.push(new GameEvent_ChangeCounters(this, plus, CounterOperation.Remove, pairs),
+                new GameEvent_ChangeCounters(this, minus, CounterOperation.Remove, pairs));
+        }
         const base = this.characteristics;
         if (!base.types.includes(CardType.Creature)) {
             // 506.4: Losing an animation effect also removes an attacker or blocker from combat.

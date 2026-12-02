@@ -7,6 +7,7 @@ import { CardType } from "~/defs";
 export enum CounterKind {
     Corpse = "corpse",
     Mire = "mire",
+    MinusOneMinusOne = "-1/-1",
     PlusOnePlusZero = "+1/+0",
     PlusOnePlusOne = "+1/+1",
     Vitality = "vitality",
@@ -23,6 +24,11 @@ export type CounterHolder = CardObject | Player;
 const counts = new WeakMap<CounterHolder, ReadonlyMap<CounterKind, number>>();
 const empty: ReadonlyMap<CounterKind, number> = new Map();
 const statEffects = new WeakMap<CardObject, Map<CounterKind, TimedEffect>>();
+const statChanges: Partial<Record<CounterKind, readonly [number, number]>> = {
+    [CounterKind.MinusOneMinusOne]: [-1, -1],
+    [CounterKind.PlusOnePlusZero]: [1, 0],
+    [CounterKind.PlusOnePlusOne]: [1, 1],
+};
 
 export function countersOn(holder: CounterHolder) { return counts.get(holder) ?? empty; }
 export function counterStatEffects(card: CardObject) { return statEffects.get(card)?.values(); }
@@ -34,7 +40,8 @@ export function setCounterCount(holder: CounterHolder, kind: CounterKind, total:
     else next.delete(kind);
     counts.set(holder, next);
 
-    if (!(holder instanceof CardObject) || (kind !== CounterKind.PlusOnePlusOne && kind !== CounterKind.PlusOnePlusZero)) return;
+    const stats = statChanges[kind];
+    if (!(holder instanceof CardObject) || !stats) return;
     let effects = statEffects.get(holder);
     if (!effects) statEffects.set(holder, effects = new Map());
     if (!total) {
@@ -44,5 +51,5 @@ export function setCounterCount(holder: CounterHolder, kind: CounterKind, total:
     // 122.1a, 613.4c, 613.7c: Apply in layer 7c. Only placement refreshes the timestamp.
     const timestamp = placementTimestamp ?? effects.get(kind).timestamp();
     effects.set(kind, { select: () => holder.hasType(CardType.Creature) ? [holder] : [],
-        changes: [statModifier(() => [total, kind === CounterKind.PlusOnePlusOne ? total : 0])], timestamp: () => timestamp });
+        changes: [statModifier(() => [total * stats[0], total * stats[1]])], timestamp: () => timestamp });
 }

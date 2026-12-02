@@ -68,8 +68,10 @@ test("unblocked status requires confirmed blocks and ends when an attacker leave
         new PlayerActions.DeclareAttacker(attacker).perform(playerA, [playerB]);
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.DeclareBlockers));
     expect(attackers.some(CombatManager.isUnblocked)).toBe(false);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AttacksUnblocked)).toHaveLength(0);
     gameEventManager.addEvent(new GameEvent_Advance(playerB));
     expect(attackers.every(CombatManager.isUnblocked)).toBe(true);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AttacksUnblocked).map(record => record.attacker)).toEqual(attackers);
 
     const [stolen, changed, remaining] = attackers;
     stolen.controller = playerB;
@@ -82,6 +84,7 @@ test("unblocked status requires confirmed blocks and ends when an attacker leave
     gameEventManager.addEvent(new GameEvent_GoToStep(StepIndex.SecondMain));
     expect(playerB.life).toBe(18);
     expect(CombatManager.isUnblocked(remaining)).toBe(false);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AttacksUnblocked)).toHaveLength(3);
 });
 
 test("a confirmed blocker remains blocking after its attacker leaves until combat ends", () => {

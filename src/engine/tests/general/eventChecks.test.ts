@@ -36,7 +36,7 @@ test("becomes-tapped listeners observe only actual tap transitions", () => {
     expect(listener.mock.calls).toEqual([[firstTap], [secondTap], [firstTap]]);
 });
 
-test("a draw's nested zone move and a simultaneous tap reach observers together", () => {
+test("a draw, its nested zone move, and a simultaneous tap reach observers together", () => {
     Game.init();
     const player = game.addPlayer([]);
     const top = addTestCard(cardData[GRIZZLY_BEARS], player, player.library);
@@ -49,6 +49,7 @@ test("a draw's nested zone move and a simultaneous tap reach observers together"
     expect(batch).toHaveBeenCalledExactlyOnceWith([
         expect.objectContaining({ type: GameRecordType.ZoneChanged, oldObject: top, oldZone: player.library,
             newObject: player.hand.objects[0], newZone: player.hand }),
+        { type: GameRecordType.CardDrawn, player, card: player.hand.objects[0] },
         { type: GameRecordType.BecomesTapped, permanent },
     ]);
 });

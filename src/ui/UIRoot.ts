@@ -1,7 +1,7 @@
 import { enclosingSubgameBoard } from "./subgameBoard";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { setCardText } from "./cardSymbols";
-import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
+import { type CardRevealed,GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { TargetType,type ActionTarget } from "@engine/actions";
@@ -521,6 +521,12 @@ export default class UIRoot extends PIXI.Container {
         this.stack.addCard(this.createCardView(copy, appearance));
     }
 
+    showReveal({ card, name, faceDownDescription }: CardRevealed) {
+        const line = document.createElement("div");
+        line.textContent = faceDownDescription ? `${faceDownDescription} was ${name}.` : `${card.owner.name} revealed ${name}.`;
+        this.revealedCards.append(line);
+    }
+
     zoneAnimation(event: ZoneChanged): BoardAnimation {
         const { newObject, newZone, oldObject, oldZone } = event;
         if (!oldZone && newZone.kind === ZoneKind.Library)
@@ -529,7 +535,6 @@ export default class UIRoot extends PIXI.Container {
         const departure = cardAppearance(oldObject, oldZone?.kind);
         const leavePile = this.cardPiles.capturePile(oldZone);
         const enterPile = this.cardPiles.capturePile(newZone);
-        const reveal = oldObject.faceDown && !appearance.faceDown;
         const attachedTo = newObject instanceof Permanent ? newObject.attachedTo : undefined;
         const readableSpell = newZone.kind === ZoneKind.Stack && newObject instanceof Spell && !newObject.isPermanent;
         const travelMS = 550;
@@ -543,12 +548,6 @@ export default class UIRoot extends PIXI.Container {
         if (oldZone?.kind === ZoneKind.Library && newZone.kind === ZoneKind.Hand) duration = 110;
         if (readableSpell) duration = travelMS + readMS;
         return { duration, reducedDuration: readableSpell ? readMS : 0, ready: () => ready, start: reduced => {
-            // CR 708.9: Reveal publicly even when the destination is a hand or library.
-            if (reveal) {
-                const line = document.createElement("div");
-                line.textContent = `${oldObject.displayName} was ${oldObject.card.def.name}.`;
-                this.revealedCards.append(line);
-            }
             let view = this.getCardView(oldObject);
             const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(oldZone);
             const host = this.getCardView(attachedTo)?.battlefieldGroup;

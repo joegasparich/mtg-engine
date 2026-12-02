@@ -43,6 +43,8 @@ export function publicAction(record: GameRecord) {
                 ability: record.trigger.ability.getRulesText(), targets: record.trigger.targets.map(publicTarget) };
         case GameRecordType.LandPlayed:
             return { type: record.type, player: record.player.id, source: publicTarget(record.land) };
+        case GameRecordType.CardRevealed:
+            return { type: record.type, player: record.card.owner.id, source: { ...subject(record.card), name: record.name } };
     }
 }
 

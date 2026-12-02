@@ -3,7 +3,7 @@ import { game } from "@engine/Game";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { CombatManager } from "@engine/CombatManager";
-import { type AbilityDef,isAbilityDef } from "~/defs";
+import { type AbilityDef,CardType,isAbilityDef } from "~/defs";
 import { Ability } from ".";
 
 export { Ability } from "./Ability";
@@ -118,7 +118,8 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
                 result = ManaUtility.getManaValue(result.cost);
                 break;
             case GrammarProperty.Power:
-                result = result.power;
+                // CR 107.2 and 208.3: A calculation uses zero for a noncreature permanent's power.
+                result = result instanceof Permanent && !result.hasType(CardType.Creature) ? 0 : result.power;
                 break;
             case GrammarProperty.Toughness:
                 result = result.toughness;

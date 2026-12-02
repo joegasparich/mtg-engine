@@ -9,6 +9,7 @@ import type Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Battlefield,type Graveyard,ZoneKind,type Zone } from "@engine/Zone";
 import { type AppendGameRecord,GameRecordType,type ZoneChanged } from "./GameRecord";
+import { cardReveal } from "./GameEvent_RevealCard";
 
 // CR 603.10a: Read the battlefield before any move, then confirm which moves actually occurred.
 export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((event: ZoneChanged) => void) | undefined) {
@@ -183,6 +184,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         this.newZone.onEnter(this.newObject, bottom ? 0 : undefined);
         const newObject = this.newObject;
         const destination = this.newZone;
+        // CR 708.9: Reveal the old face when it moves off the battlefield or stack.
+        if (oldObject.faceDown && !newObject.faceDown) record(cardReveal(oldObject));
         record(() => ({ type: GameRecordType.ZoneChanged, oldObject, oldZone: origin, before,
             newObject, newZone: destination, after: snapshotCardState(newObject), cause: this }));
         const identity = options?.faceDown ? newObject.logName : oldObject.logName;

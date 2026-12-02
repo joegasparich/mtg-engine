@@ -1,6 +1,7 @@
 import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding";
 import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_BeginBlockerDeclaration } from "@engine/events/GameEvent_BeginBlockerDeclaration";
+import { GameEvent_BlockersDeclared } from "@engine/events/GameEvent_BlockersDeclared";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
 import { GameEvent_BecomeBlocked } from "@engine/events/GameEvent_BecomeBlocked";
 import { type AppendGameRecord,GameRecordType } from "@engine/events/GameRecord";
@@ -231,8 +232,7 @@ export class CombatManager {
         CombatManager.blocksConfirmed = true;
         const blocks = [...CombatManager.blockingCreatures].flatMap(([blocker, attackers]) =>
             Array.from(attackers, attacker => new GameEvent_BecomeBlocked(attacker, blocker)));
-        if (blocks.length)
-            gameEventManager.performSimultaneous(blocks);
+        gameEventManager.performSimultaneous([...blocks, new GameEvent_BlockersDeclared()]);
     }
 
     private static bandMembers(attacker: Permanent): Iterable<Permanent> {

@@ -73,6 +73,7 @@ test("should draw card from library", () => {
     expect(player.hand.objects.length).toBe(1);
     expect(player.hand.objects[0].card).toBe(forest.card);
     expect(forest.retired).toBe(true);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardDrawn)).toMatchObject([{ player, card: player.hand.objects[0] }]);
 });
 
 test("a draw instruction can be changed before its individual draws are checked", () => {

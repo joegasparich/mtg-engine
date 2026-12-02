@@ -46,6 +46,7 @@ test("a mana ability taps its land and resolves without touching the stack", () 
     expect(abilityEnteredStack).not.toHaveBeenCalled();
     expect(game.stack.objects).toHaveLength(1);
     expect(game.stack.objects).toContainEqual(expect.objectContaining({ card: bears.card }));
+    expect(gameEventManager.records.thisTurn(GameRecordType.AbilityActivated)[0].stackAbility).toBeUndefined();
     expect(forest.tapped).toBe(true);
     expect(player.manaPool[ManaColour.G]).toBe(1);
 });
@@ -63,6 +64,7 @@ test("an activation can pay life only when the player can afford the entire cost
     ]);
     expect(player.life).toBe(1);
     expect(game.stack.objects).toHaveLength(1);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AbilityActivated)[0].stackAbility).toBe(game.stack.objects[0]);
     expect(ability.canActivate()).toBe(false);
     player.life = 2;
     expect(ability.canActivate()).toBe(true);

@@ -127,6 +127,9 @@ export class BoardAnimations {
                 case GameRecordType.ZoneChanged:
                     animations.push(this.root.zoneAnimation(record));
                     break;
+                case GameRecordType.CardRevealed:
+                    animations.push(atPlayback(() => this.root.showReveal(record)));
+                    break;
                 case GameRecordType.SpellCopied: {
                     const appearance = cardAppearance(record.copy);
                     animations.push(atPlayback(() => this.root.showCopy(record.copy, appearance)));

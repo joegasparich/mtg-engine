@@ -78,7 +78,9 @@ export class GameEvent_ActivateAbility extends GameEvent {
             game.notePriorityAction();
 
         // 602.2b, 601.2i: The ability becomes activated once all costs have been paid.
-        record({ type: GameRecordType.AbilityActivated, ability: this.ability, player: this.player, sourceName, targets: this.targets });
+        const activation = {
+            type: GameRecordType.AbilityActivated as const, ability: this.ability, player: this.player, sourceName, targets: this.targets,
+        };
 
         const inputs: Ability["slate"] = {};
         if (this.ability.variableManaSymbols) inputs.X = [chosenX];
@@ -86,14 +88,15 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
         // 605.3b
         if (this.ability.def.isManaAbility) {
+            record(activation);
             const occurrence = this.ability.variableManaSymbols
                 ? copyAbilityForResolution(this.ability, this.player, inputs) : this.ability;
             this.resolveManaAbility(occurrence, record);
             return true;
         }
 
-        // Add ability to stack
-        game.stack.abilityActivated(this.player, this.ability, this.targets, inputs);
+        const stackAbility = game.stack.abilityActivated(this.player, this.ability, this.targets, inputs);
+        record({ ...activation, stackAbility });
 
         return true;
     }

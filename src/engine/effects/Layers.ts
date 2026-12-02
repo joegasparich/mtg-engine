@@ -65,6 +65,8 @@ export interface TimedEffect extends LayerEffect {
     timestamp(): number;
 }
 type States = Map<CardObject, Characteristics>;
+export type LayerCondition = (states: ReadonlyMap<CardObject, Readonly<Characteristics>>) => boolean;
+type LayerDuration = { holds: LayerCondition; end: () => void };
 type Plan = Map<CardObject, Instruction[]>;
 
 function sameOperand(a: unknown, b: unknown): boolean {
@@ -100,6 +102,7 @@ export class LayerSystem {
     private clock = 0;
     private readonly objects = new Set<CardObject>();
     private readonly registered = new Set<TimedEffect>();
+    private readonly durations = new Map<object, LayerDuration>();
     private context?: States;
     private simultaneous?: States;
     private readScope?: { states?: States };
@@ -117,11 +120,17 @@ export class LayerSystem {
     reset() {
         this.objects.clear();
         this.registered.clear();
+        this.durations.clear();
         this.invalidateSnapshots();
     }
 
     // 611.2c: Capture the resolving effect's objects, including their zone identity.
-    registerResolved(effect: LayerEffect, timestamp = this.nextTimestamp()) {
+    registerResolved(effect: LayerEffect, timestamp = this.nextTimestamp(), duration?: LayerDuration) {
+        // 611.2b: A conditional duration must hold when the effect starts.
+        if (duration && !duration.holds(this.evaluate())) {
+            duration.end();
+            return () => {};
+        }
         const objects = new Set(effect.select());
         const origin = (object: CardObject) => objects.has(object) ? object : this.resolvingSpells.get(object);
         const changes = effect.changes.map(part => {
@@ -134,7 +143,7 @@ export class LayerSystem {
             ...effect,
             changes,
             select: () => [...this.context.keys()].filter(object => objects.has(origin(object))),
-        }, timestamp);
+        }, timestamp, duration);
     }
 
     continuesFromSpell(entering: CardObject, spell: CardObject) {
@@ -148,11 +157,28 @@ export class LayerSystem {
     beginSimultaneousChanges() { this.simultaneous = this.evaluate(); }
     endSimultaneousChanges() { this.simultaneous = undefined; }
 
-    register(effect: LayerEffect, timestamp = this.nextTimestamp()) {
+    register(effect: LayerEffect, timestamp = this.nextTimestamp(), duration?: LayerDuration) {
         const timed = { ...effect, timestamp: () => timestamp };
         this.registered.add(timed);
+        if (duration) this.durations.set(timed, { holds: duration.holds, end: () => {
+            this.unregister(timed);
+            duration.end();
+        } });
         this.changed();
-        return () => { if (this.registered.delete(timed)) this.changed(); };
+        return () => this.unregister(timed);
+    }
+
+    // CR 611.2b: A duration can lapse after the ability is activated and before the effect starts.
+    watchDuration(holds: LayerCondition, end: () => void) {
+        const duration = { holds, end };
+        if (holds(this.evaluate())) this.durations.set(duration, duration);
+        else end();
+        return () => { this.durations.delete(duration); };
+    }
+
+    private unregister(effect: TimedEffect) {
+        this.durations.delete(effect);
+        if (this.registered.delete(effect)) this.changed();
     }
 
     invalidateSnapshots() {
@@ -209,6 +235,13 @@ export class LayerSystem {
             while (this.dirty) {
                 this.dirty = false;
                 const states = this.evaluate();
+                // 611.2a: End expired effects permanently using committed characteristics, never layer probes.
+                for (const [key, duration] of this.durations) {
+                    if (duration.holds(states)) continue;
+                    this.durations.delete(key);
+                    duration.end();
+                }
+                if (this.dirty) continue;
                 for (const [object, state] of states) {
                     if (!this.objects.has(object)) continue;
                     const notify = object.reconcileCharacteristics(state, states);

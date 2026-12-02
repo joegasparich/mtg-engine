@@ -1,12 +1,14 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Eye for an Eye and Jihad",
-    guidance: "Play Savannah Lions early. Choose white for Jihad once the opponent controls a white permanent. Hold {W}{W} for Eye for an Eye and choose an unblocked attacker before combat damage.",
+    name: "Arabian Nights Blue",
+    guidance: "Attack with Merchant Ship to gain life when it goes unblocked, and tap Sindbad to look for lands. Keep Old Man of the Sea tapped to hold a stolen creature, or use Twiddle and Unstable Mutation to break an opponent's control effect.",
     cards: {
-        "Eye for an Eye": 6,
-        Jihad: 6,
-        "Savannah Lions": 10,
-        Plains: 16,
+        "Merchant Ship": 7,
+        "Old Man of the Sea": 7,
+        Sindbad: 7,
+        "Unstable Mutation": 7,
+        Twiddle: 3,
+        Island: 22,
     },
 };

@@ -3,7 +3,7 @@ import { PlayerActions } from "@engine/actions";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
-import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,GameEvent_UntapForTurn,ManaPaymentDecision,OptionalDecision } from "@engine/events";
 import { GameEvent_CreateToken } from "@engine/events/GameEvent_CreateToken";
 import { GameRecordType } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -13,7 +13,7 @@ import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
-import { BasicLandType,Keyword } from "~/defs";
+import { BasicLandType,CardType,Keyword } from "~/defs";
 import { cardData } from "~/index";
 
 let player: Player;
@@ -132,7 +132,7 @@ test("Repentant Blacksmith prevents damage from a red source", () => {
     expect(smith.damageTaken).toBe(1);
 });
 
-test.each(["Dandân", "Island Fish Jasconius"])("%s needs an Island on both sides to attack and sacrifices itself on losing its last Island", name => {
+test.each(["Dandân", "Island Fish Jasconius", "Merchant Ship"])("%s needs an Island on both sides to attack and sacrifices itself on losing its last Island", name => {
     const island = permanent("Island");
     const fish = permanent(name);
     startMainPhase();
@@ -173,6 +173,205 @@ test("Fishliver Oil grants islandwalk only while attached", () => {
     expect(AbilityPart_Landwalk.hasLandwalk(bear, BasicLandType.Island)).toBe(true);
     destroy(player.battlefield.objects.find(p => p.name === "Fishliver Oil"));
     expect(AbilityPart_Landwalk.hasLandwalk(bear, BasicLandType.Island)).toBe(false);
+});
+
+test.each([false, true])("Merchant Ship's life-gain checks whether a blocker was declared (%s)", blocked => {
+    permanent("Island");
+    permanent("Island", opponent);
+    const ship = permanent("Merchant Ship");
+    const blocker = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    attack([ship]);
+    expect(game.stack.objects).toHaveLength(0);
+    expect(player.life).toBe(20);
+
+    if (blocked) {
+        block(blocker, ship);
+        destroy(blocker);
+        expect(game.stack.objects).toHaveLength(0);
+        expect(CombatManager.isBlocked(ship)).toBe(true);
+        expect(player.life).toBe(20);
+    } else {
+        passPriorityRound();
+        event(new GameEvent_Advance(opponent));
+        expect(game.currentStepIndex).toBe(StepIndex.DeclareBlockers);
+        expect(game.stack.objects).toHaveLength(1);
+        passPriorityRound();
+        expect(player.life).toBe(22);
+        expect(opponent.life).toBe(20);
+    }
+});
+
+test("Old Man of the Sea can stay tapped during untap and releases its target when it untaps", () => {
+    const djinn = permanent("Old Man of the Sea");
+    const target = permanent("Grizzly Bears", opponent);
+    const other = permanent("Island");
+    startMainPhase();
+    expect(djinn.abilities[1].targeter.canTarget(permanent("Air Elemental", opponent))).toBe(false);
+    activate(djinn, [target]);
+    expect(target.controller).toBe(player);
+
+    event(new GameEvent_TapCard(other));
+    stockLibrary(opponent);
+    event(new GameEvent_GoToNextTurn());
+    event(new GameEvent_GoToNextTurn());
+    expect(game.currentStepIndex).toBe(StepIndex.Untap);
+    expect(game.pendingOptionalChoice?.player).toBe(player);
+    expect(other.tapped).toBe(true);
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Accept);
+    expect(djinn.tapped).toBe(true);
+    expect(other.tapped).toBe(false);
+    expect(target.controller).toBe(player);
+
+    event(new GameEvent_UntapForTurn(player));
+    game.pendingOptionalChoice.submit(player, OptionalDecision.Decline);
+    expect(djinn.tapped).toBe(false);
+    expect(target.controller).toBe(opponent);
+    event(new GameEvent_TapCard(djinn));
+    expect(target.controller).toBe(opponent);
+});
+
+test("Old Man of the Sea releases a creature that grows stronger and never retakes it when it shrinks", () => {
+    const djinn = permanent("Old Man of the Sea");
+    const target = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    activate(djinn, [target]);
+    expect(target.zone).toBe(player.battlefield);
+    cast("Unstable Mutation", target);
+    expect(target.zone).toBe(opponent.battlefield);
+    destroy(player.battlefield.objects.find(card => card.name === "Unstable Mutation"));
+    expect(target.power).toBe(djinn.power);
+    expect(target.controller).toBe(opponent);
+});
+
+test.each(["untaps and retaps", "leaves the battlefield", "temporarily loses power"])("Old Man of the Sea cannot take its target if it %s before resolution", change => {
+    const djinn = permanent("Old Man of the Sea");
+    const target = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    event(new GameEvent_ActivateAbility(player, djinn, djinn.abilities[1], [target]));
+    expect(game.stack.objects).toHaveLength(1);
+    if (change === "untaps and retaps") {
+        event(new GameEvent_UntapCard(djinn));
+        event(new GameEvent_TapCard(djinn));
+    } else if (change === "leaves the battlefield") {
+        destroy(djinn);
+    } else {
+        djinn.power = 1;
+        djinn.power = 2;
+    }
+    passPriorityRound();
+    expect(game.stack.objects).toHaveLength(0);
+    expect(target.controller).toBe(opponent);
+});
+
+test("Old Man of the Sea watches each stack occurrence independently", () => {
+    const djinn = permanent("Old Man of the Sea");
+    const first = permanent("Grizzly Bears", opponent);
+    const second = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    const ability = djinn.abilities[1];
+    event(new GameEvent_ActivateAbility(player, djinn, ability, [first]));
+    event(new GameEvent_UntapCard(djinn));
+    event(new GameEvent_ActivateAbility(player, djinn, ability, [second]));
+    expect(game.stack.objects).toHaveLength(2);
+
+    passPriorityRound();
+    expect(second.controller).toBe(player);
+    passPriorityRound();
+    expect(first.controller).toBe(opponent);
+});
+
+test("Old Man of the Sea watches an activation that loses its source ability while paying the tap cost", () => {
+    const djinn = permanent("Old Man of the Sea");
+    const target = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    const [skipUntap, ability] = djinn.abilities;
+    const stop = gameEventManager.records.on(GameRecordType.BecomesTapped, () => {
+        djinn.abilities = [skipUntap];
+    }, { matches: record => record.permanent === djinn });
+    try {
+        event(new GameEvent_ActivateAbility(player, djinn, ability, [target]));
+    } finally {
+        stop();
+    }
+    expect(game.stack.objects).toHaveLength(1);
+    expect(djinn.abilities).toEqual([skipUntap]);
+
+    event(new GameEvent_UntapCard(djinn));
+    event(new GameEvent_TapCard(djinn));
+    passPriorityRound();
+    expect(target.controller).toBe(opponent);
+});
+
+test("Old Man of the Sea keeps control if the target stops being a creature or the source changes controllers", () => {
+    const djinn = permanent("Old Man of the Sea");
+    const target = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    activate(djinn, [target]);
+    target.types = [CardType.Artifact];
+    djinn.controller = opponent;
+    expect(target.controller).toBe(player);
+    destroy(djinn);
+    expect(target.controller).toBe(opponent);
+});
+
+test.each(["Island", "Grizzly Bears"])("Sindbad publicly reveals a drawn %s and keeps it only if it is a land", name => {
+    const sindbad = permanent("Sindbad");
+    startMainPhase();
+    const other = addTestCard(definition("Island"), player, player.hand);
+    const top = addTestCard(definition(name), player, player.library);
+    const outcomes: GameRecordType[] = [];
+    gameEventManager.records.on(GameRecordType.CardDrawn, ({ type }) => outcomes.push(type));
+    gameEventManager.records.on(GameRecordType.CardRevealed, ({ type }) => outcomes.push(type));
+    gameEventManager.records.on(GameRecordType.CardDiscarded, ({ type }) => outcomes.push(type));
+    activate(sindbad);
+
+    const destination = name === "Island" ? player.hand : player.graveyard;
+    expect(destination.objects.some(card => card.card === top.card)).toBe(true);
+    expect(player.hand.objects).toContain(other);
+    expect(outcomes).toEqual(name === "Island" ? [GameRecordType.CardDrawn, GameRecordType.CardRevealed]
+        : [GameRecordType.CardDrawn, GameRecordType.CardRevealed, GameRecordType.CardDiscarded]);
+    expect(game.observe(opponent).recentPublicActions).toContainEqual(expect.objectContaining({
+        type: GameRecordType.CardRevealed, player: player.id, source: expect.objectContaining({ name }),
+    }));
+    expect(game.observe(opponent).players[player.id].hand).toBeUndefined();
+});
+
+test("Sindbad ignores a card drawn by a replacement for its draw", () => {
+    const sindbad = permanent("Sindbad");
+    startMainPhase();
+    const top = addTestCard(definition("Grizzly Bears"), player, player.library);
+    const stop = gameEventManager.onCheck({ playerOrdered: check => {
+        if (check.event instanceof GameEvent_DrawCard)
+            check.replace(new GameEvent_DrawCard(player), { player, label: "Replace the draw with another draw" });
+    } });
+    try { activate(sindbad); }
+    finally { stop(); }
+    expect(player.hand.objects[0].card).toBe(top.card);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardDrawn)).toHaveLength(1);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardRevealed)).toHaveLength(0);
+    expect(gameEventManager.records.thisTurn(GameRecordType.CardDiscarded)).toHaveLength(0);
+});
+
+test("Unstable Mutation triggers on the enchanted creature's upkeep and its counters outlast the Aura", () => {
+    const target = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    cast("Unstable Mutation", target);
+    expect(target).toMatchObject({ power: 5, toughness: 5 });
+    event(new GameEvent_StepStart(player, StepIndex.Upkeep));
+    expect(game.stack.objects).toHaveLength(0);
+
+    event(new GameEvent_StepStart(opponent, StepIndex.Upkeep));
+    passPriorityRound();
+    expect(target.counters.get(CounterKind.MinusOneMinusOne)).toBe(1);
+    expect(target).toMatchObject({ power: 4, toughness: 4 });
+
+    event(new GameEvent_StepStart(opponent, StepIndex.Upkeep));
+    destroy(player.battlefield.objects.find(card => card.name === "Unstable Mutation"));
+    expect(target).toMatchObject({ power: 1, toughness: 1 });
+    passPriorityRound();
+    expect(target.retired).toBe(true);
+    expect(opponent.graveyard.objects.some(card => card.card === target.card)).toBe(true);
 });
 
 test("Giant Tortoise and Kird Ape recalculate their bonuses once per condition", () => {

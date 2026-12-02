@@ -48,7 +48,8 @@ export class DeclareAttackersStep implements Step {
 
 export class DeclareBlockersStep implements Step {
     onStart() {
-        CombatManager.beginNextBlockerDeclaration();
+        if (!CombatManager.beginNextBlockerDeclaration())
+            CombatManager.confirmBlocks();
     }
 
     canConfirm(): boolean {

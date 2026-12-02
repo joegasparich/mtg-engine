@@ -1,4 +1,4 @@
-import type { CardObject,Permanent,Spell,TriggeredStackAbility } from "@engine/GameObject";
+import type { CardObject,Permanent,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import type { CounterHolder,CounterKind } from "@engine/Counters";
 import type { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
 import type Player from "@engine/Player";
@@ -20,12 +20,15 @@ export enum GameRecordType {
     AbilityActivated = "AbilityActivated",
     TriggerTargetsChosen = "TriggerTargetsChosen",
     Attacks = "Attacks",
+    AttacksUnblocked = "AttacksUnblocked",
     BecomesBlockedBy = "BecomesBlockedBy",
     TappedForMana = "TappedForMana",
     TurnedFaceUp = "TurnedFaceUp",
     BecomesUntapped = "BecomesUntapped",
     BecomesTapped = "BecomesTapped",
     ZoneChanged = "ZoneChanged",
+    CardDrawn = "CardDrawn",
+    CardRevealed = "CardRevealed",
     CardDiscarded = "CardDiscarded",
     SpellCopied = "SpellCopied",
     DamageDealt = "DamageDealt",
@@ -54,6 +57,7 @@ interface AbilityActivated {
     readonly ability: Ability;
     readonly sourceName: string;
     readonly targets: readonly ActionTarget[];
+    readonly stackAbility?: StackAbility;
 }
 
 export interface DamageDealt {
@@ -81,6 +85,13 @@ interface CardDiscarded {
     readonly cause: DiscardCause;
     // CR 701.9c: An unrevealed discard into a hidden zone has undefined characteristics.
     readonly card?: CardObject;
+}
+
+export interface CardRevealed {
+    readonly type: GameRecordType.CardRevealed;
+    readonly card: CardObject;
+    readonly name: string;
+    readonly faceDownDescription?: string;
 }
 
 interface SpellCopied {
@@ -116,6 +127,13 @@ interface Attacks {
     readonly defender: Player;
 }
 
+interface AttacksUnblocked {
+    readonly type: GameRecordType.AttacksUnblocked;
+    readonly attacker: Permanent;
+    readonly defender: Player;
+    readonly combatNumber: number;
+}
+
 interface BecomesBlockedBy {
     readonly type: GameRecordType.BecomesBlockedBy;
     readonly attacker: Permanent;
@@ -146,10 +164,11 @@ type CountersChanged = CounterChange & (
     { readonly type: GameRecordType.CountersPut } | { readonly type: GameRecordType.CountersRemoved }
 );
 
-export type GameRecord = CardDiscarded | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
+export type GameRecord = CardDiscarded | CardRevealed | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
+    | { readonly type: GameRecordType.CardDrawn; readonly player: Player; readonly card: CardObject }
     | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
     | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone }
-    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | AttacksUnblocked | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

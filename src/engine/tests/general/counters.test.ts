@@ -163,3 +163,21 @@ test("each kind of power/toughness counter applies independently in layer 7c", (
     change(CounterKind.PlusOnePlusOne, CounterOperation.Remove, 2);
     expect([bear.power, bear.toughness]).toEqual([3, 2]);
 });
+
+test("opposing +1/+1 and -1/-1 counters are removed together even on a noncreature permanent", () => {
+    const [player] = game.players;
+    const bear = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    bear.types = [CardType.Artifact];
+    gameEventManager.performSimultaneous([
+        new GameEvent_ChangeCounters(bear, CounterKind.PlusOnePlusOne, CounterOperation.Put, 1),
+        new GameEvent_ChangeCounters(bear, CounterKind.MinusOneMinusOne, CounterOperation.Put, 2),
+    ]);
+    game.checkState();
+    expect(bear.counters).toEqual(new Map([[CounterKind.MinusOneMinusOne, 1]]));
+    expect(gameEventManager.records.batchesThisTurn.at(-1)).toMatchObject([
+        { type: GameRecordType.CountersRemoved, holder: bear, kind: CounterKind.PlusOnePlusOne, amount: 1 },
+        { type: GameRecordType.CountersRemoved, holder: bear, kind: CounterKind.MinusOneMinusOne, amount: 1 },
+    ]);
+    bear.types = [CardType.Creature];
+    expect(bear).toMatchObject({ power: 1, toughness: 1 });
+});

@@ -4,7 +4,7 @@ import { type DamageEffect,DamagePreventionSystem } from "@engine/effects/Damage
 import type gameEventManager from "@engine/events/GameEventManager";
 import type { GameEvent } from "@engine/events/GameEventManager";
 import type { CardObject,Permanent } from "@engine/GameObject";
-import { LayerSystem,type LayerEffect } from "./Layers";
+import { LayerSystem,type LayerCondition,type LayerEffect } from "./Layers";
 import { abilityGrant } from "./AbilityGrant";
 import { removeIf } from "@utility/arrayUtility";
 import type { AbilityDef,Keyword } from "~/defs";
@@ -78,7 +78,7 @@ type AbilityGrantEffect = {
 export type ContinuousEffect =
     | ({ kind: ContinuousEffectKind.EventCheck } & CheckRegistration)
     | { kind: ContinuousEffectKind.CheckOverride; allow: CheckRemovalOverride }
-    | { kind: ContinuousEffectKind.Layered; effect: LayerEffect; timestamp?: number }
+    | { kind: ContinuousEffectKind.Layered; effect: LayerEffect; timestamp?: number; forAsLongAs?: LayerCondition }
     | AbilityGrantEffect
     | { kind: ContinuousEffectKind.DamageEffect; rule: DamageEffect };
 
@@ -146,12 +146,14 @@ export class EffectSystem {
     }
 
     startContinuous(ability: Ability, effect: ContinuousEffect): () => void {
-        const stop = this.applyContinuous(ability, effect);
+        // Registration may end a conditional effect immediately, before it returns its cleanup.
+        let stop = () => {};
         const end = () => {
             if (this.activeContinuousEffects.delete(end))
                 stop();
         };
         this.activeContinuousEffects.add(end);
+        stop = this.applyContinuous(ability, effect, end);
         return end;
     }
 
@@ -167,7 +169,7 @@ export class EffectSystem {
         ];
     }
 
-    private applyContinuous(ability: Ability, effect: ContinuousEffect): () => void {
+    private applyContinuous(ability: Ability, effect: ContinuousEffect, end: () => void): () => void {
         switch (effect.kind) {
             case ContinuousEffectKind.EventCheck:
                 return this.onCheck(effect, { object: ability.source, keyword: ability.def.keyword, ability });
@@ -178,7 +180,8 @@ export class EffectSystem {
                 return this.damagePrevention.register(effect.rule,
                     { object: ability.source, keyword: ability.def.keyword, ability });
             case ContinuousEffectKind.Layered:
-                return this.layers.registerResolved(effect.effect, effect.timestamp);
+                return this.layers.registerResolved(effect.effect, effect.timestamp,
+                    effect.forAsLongAs && { holds: effect.forAsLongAs, end });
             case ContinuousEffectKind.AbilityGrant: {
                 const recipients = typeof effect.recipients === "function" ? effect.recipients : [...effect.recipients];
                 const timestamp = this.layers.nextTimestamp();
