@@ -8,7 +8,8 @@ import { AbilityPart_EventTrigger,type PrepareTrigger } from "./AbilityPart_Even
 
 @RegisterAbilityPart
 export class AbilityPart_Trigger_StepStart extends AbilityPart_EventTrigger {
-    step: keyof typeof StepIndex;
+    step?: keyof typeof StepIndex;
+    steps?: readonly (keyof typeof StepIndex)[];
     player?: GrammarKey;
     savePlayerAs?: GrammarKey;
     saveValues?: Readonly<Record<string, GrammarKey>>;
@@ -23,7 +24,7 @@ export class AbilityPart_Trigger_StepStart extends AbilityPart_EventTrigger {
             }
             prepare(inputs)();
         }, {
-            matches: event => event.stepIndex === StepIndex[this.step]
+            matches: event => (this.steps ? this.steps.some(step => event.stepIndex === StepIndex[step]) : event.stepIndex === StepIndex[this.step])
                 && (!this.player || event.player === resolveAbilityGrammar(this.player, this.ability)),
         });
     }

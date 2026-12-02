@@ -21,7 +21,7 @@ export class AbilityPart_Effect_Regenerate extends AbilityPart_Effect {
             kind: ContinuousEffectKind.EventCheck,
             playerOrdered: check => {
                 const destruction = check.event;
-                if (!(destruction instanceof GameEvent_DestroyPermanent) || destruction.permanent !== recipient
+                if (!(destruction instanceof GameEvent_DestroyPermanent) || destruction.permanent !== recipient || destruction.destructionOptions?.canRegenerate === false
                     || !(recipient.zone instanceof Battlefield) || destruction.oldZone !== recipient.zone) return;
                 const replacement = new GameEvent_RegeneratePermanent(recipient);
                 replacement.effect = effect;

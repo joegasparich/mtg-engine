@@ -43,18 +43,24 @@ export enum GameEventType {
     PhaseOut,
     PhaseIn,
     DrawCard,
+    ReplaceDraw,
     RevealCard,
     DestroyPermanent,
     DeclareAttacker,
     BeginBlockerDeclaration,
     BlockersDeclared,
     DeclareBlocker,
+    CheckLandSubtypeBlockRestriction,
     CheckBlockLimit,
+    CheckCombatDeclarationLimit,
     CheckManaCost,
     CheckManaSpending,
     CheckTappedMana,
     CheckRequiredBlock,
     CheckRequiredAttack,
+    CheckAttackBand,
+    CheckCardRevealed,
+    CheckPlayCard,
     CheckSummoningSickness,
     AttackersDeclared,
     BecomeBlocked,
@@ -81,7 +87,11 @@ export enum GameEventType {
     LoseMana,
     GainLife,
     LoseGame,
+    DrawGame,
+    EnterUntapped,
     ChangeCounters,
+    CheckCounterLimit,
+    Counter,
 }
 
 export interface TimestampAssignment {
@@ -101,7 +111,7 @@ export abstract class GameEvent {
     callback: () => void;
 
     get timestampAssignment(): TimestampAssignment | undefined { return undefined; }
-    get preparation(): { player: Player; prepare(resume: (events: GameEvent[]) => void): void } | undefined { return undefined; }
+    get preparation(): { player: Player; prepare(resume: (events: GameEvent[], before?: GameEvent[]) => void): void } | undefined { return undefined; }
 
     captureBeforeBatch?(): void;
 
@@ -331,6 +341,13 @@ class GameEventManager {
         const checked = this.effects.checkEvents([event], event);
         const preview = checked && this.effects.checkEvents([checked], checked, EventCheckPhase.PreviewCommit);
         return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview, this.choices.turnOrder));
+    }
+
+    wouldPerformUnchanged(event: GameEvent): boolean {
+        // CR 614.5: Inspect applicable replacements without choosing or consuming any of them.
+        return !this.gameOver?.() && this.effects.checkEvents([event], event) === event
+            && this.effects.checkEvents([event], event, EventCheckPhase.PreviewCommit) === event
+            && !this.effects.hasOutcomeReplacingEffect(event);
     }
 
     private readonly paymentCompletions = new WeakMap<GameEvent, (success: boolean) => void>();
@@ -608,7 +625,10 @@ class GameEventManager {
 
         // CR 400.6, 707.5: Determine replacement choices before committing any simultaneous moves.
         const prepare = () => {
-            const preparations = events.map(event => event.preparation).filter(preparation => preparation !== undefined);
+            const preparations = events.flatMap(event => {
+                const preparation = event.preparation;
+                return preparation ? [{ ...preparation,event }] : [];
+            });
             if (!preparations.length) {
                 this.orderTimestamps(events, resolveDamage);
                 return;
@@ -619,23 +639,30 @@ class GameEventManager {
                 preparations.sort((a, b) => players.indexOf(a.player) - players.indexOf(b.player));
             }
             this.commitPending = true;
+            const beforeEntry = new Set<GameEvent>();
             const next = (index: number) => {
                 if (index < preparations.length) {
-                    preparations[index].prepare(entryEvents => {
+                    const preparation = preparations[index];
+                    preparation.prepare((entryEvents, priorEvents = []) => {
                         // 122.6, 614.1c: Entry instructions such as counter placement commit in the zone-change batch.
-                        if (entryEvents.length) {
-                            this.checkForEffects(entryEvents);
-                            this.effects.checkEvents(entryEvents, undefined, EventCheckPhase.Commit);
-                            this.replaceBatch(entryEvents, () => {}, () => {
-                                events.push(...entryEvents);
-                                next(index + 1);
-                            });
-                        } else next(index + 1);
+                        const prepareActions = (actions: GameEvent[], finish: () => void) => {
+                            if (!actions.length) return finish();
+                            this.checkForEffects(actions);
+                            this.effects.checkEvents(actions, undefined, EventCheckPhase.Commit);
+                            this.replaceBatch(actions, () => {}, finish);
+                        };
+                        prepareActions(priorEvents, () => prepareActions(entryEvents, () => {
+                            for (const action of priorEvents) beforeEntry.add(action);
+                            events.splice(events.indexOf(preparation.event), 0, ...priorEvents);
+                            events.push(...entryEvents);
+                            next(index + 1);
+                        }));
                     });
                     return;
                 }
                 this.commitPending = false;
-                this.orderTimestamps(events, resolveDamage);
+                // CR 613.7m: Payments before entry and the entries themselves have different timestamps.
+                this.orderTimestamps(events.filter(event => !beforeEntry.has(event)), resolveDamage);
             };
             next(0);
         };

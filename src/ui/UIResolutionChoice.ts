@@ -144,6 +144,10 @@ export class UIResolutionChoice {
 
         this.cardSelection = new UICardSelection(() => this.update(), choice.max);
         this.cardSelection.setCards(board.options);
+        if (choice.presentation === CardChoicePresentation.MultiCardList) {
+            this.optionsList = this.cardOptionsList(choice, index => this.cardSelection.toggle(board.options[index]));
+            this.panel.append(this.optionsList);
+        }
         this.status.setAttribute("role", "status");
         this.panel.append(this.status);
 
@@ -305,6 +309,13 @@ export class UIResolutionChoice {
         if (this.choice.kind === DecisionKind.Cards) {
             this.status.textContent = `${this.cardSelection.count} of ${this.choice.max} selected`;
             this.confirm.disabled = this.cardSelection.count < (this.choice.min);
+            if (this.choice.presentation === CardChoicePresentation.MultiCardList) {
+                this.optionsList.querySelectorAll("button").forEach((button, index) => {
+                    const state = this.cardSelection.stateFor(this.board.options[index]);
+                    button.disabled = !state;
+                    button.setAttribute("aria-pressed", String(state === "selected"));
+                });
+            }
             this.board?.preview?.(this.cardSelection.selection);
         }
     }

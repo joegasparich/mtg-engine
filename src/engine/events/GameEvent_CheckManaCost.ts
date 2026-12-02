@@ -1,6 +1,6 @@
 import type { CardObject } from "@engine/GameObject";
 import { readCardState } from "@engine/CardState";
-import { type ManaCost,ManaUtility } from "@engine/mana";
+import { ManaColour,type ManaCost,ManaUtility } from "@engine/mana";
 import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
 
 export enum ManaCostAction {
@@ -12,6 +12,7 @@ export enum ManaCostAction {
 export class GameEvent_CheckManaCost extends GameEvent {
     type = GameEventType.CheckManaCost;
     label = "";
+    genericReduction = 0;
 
     private constructor(readonly action: ManaCostAction, readonly source: CardObject, readonly cost: ManaCost, readonly targetCount: number) {
         super();
@@ -21,6 +22,7 @@ export class GameEvent_CheckManaCost extends GameEvent {
         // 601.2f, 602.2b: Determine the total before activating mana abilities or paying any costs.
         const check = new GameEvent_CheckManaCost(action, source, cost, targetCount);
         gameEventManager.checkEvent(check);
+        check.cost[ManaColour.Generic] = Math.max(0, check.cost[ManaColour.Generic] - check.genericReduction);
         return check.cost;
     }
 

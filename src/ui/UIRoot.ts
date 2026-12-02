@@ -115,6 +115,7 @@ export default class UIRoot extends PIXI.Container {
         this.cardOverlay.eventMode = 'none';
         pixi.stage.addChild(this.turnTint, this.phaseLabel, this.battlefieldLayer, this.cardOverlay);
         gameEventManager.records.onBatch(records => this.boardAnimations.batch(records));
+        gameEventManager.onPerformed(GameEventType.All, () => this.cardPiles.refreshRevealedLibraries());
         gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
         pixi.ticker.add(ticker => this.animations.advance(ticker.deltaMS));
         pixi.renderer.on('resize', this.layoutBoard);
@@ -261,7 +262,7 @@ export default class UIRoot extends PIXI.Container {
             this.phaseLabel.text = this.turnTint.visible ? Step.toStringPhase(Step.phaseIndex(game.currentStepIndex)) : "";
             if (game.isOver) {
                 if (game.players.length <= 2 || gameWithVisibleResult === game) {
-                    const winner = game.remainingPlayers[0];
+                    const winner = game.winner;
                     turnLabel.textContent = winner ? (winner === this.viewingPlayer ? "You win" : `${winner.name} wins`) : "Draw";
                     if (!autoPass && !turnLabel.isConnected) this.matchStatus.prepend(turnLabel);
                 }

@@ -86,7 +86,7 @@ test("control and permission to attack with defender follow a live selection of 
             zone: ZoneKind.Battlefield, predicate: { cardSubtype: "Wall" }, saveAs: "WALLS",
         },
         AbilityPart_ControlPermanents: { continuous: true, permanentsFrom: "WALLS" },
-        AbilityPart_CanAttackWithDefender: { permanentsFrom: "WALLS" },
+        AbilityPart_CanAttackWithDefender: { continuous: true, permanentsFrom: "WALLS" },
     } }] }, player, player.battlefield);
     const second = addTestCard(wall, opponent, opponent.battlefield);
     for (const creature of [first, second]) {
@@ -260,7 +260,7 @@ test("setting an object's colour updates colour-dependent ability grants", () =>
     expect(creature.hasKeyword(Keyword.Flying)).toBe(false);
 
     for (const [colour, shouldFly] of [["U", true], ["B", false]] as const) {
-        const ability = makeAbility({ parts: { AbilityPart_Effect_SetColour: { target: "RECIPIENT", colour } } }, source);
+        const ability = makeAbility({ parts: { AbilityPart_Effect_SetColour: { permanentsFrom: "RECIPIENT", colour } } }, source);
         ability.slate.RECIPIENT = [creature];
         ability.fireSignal("default");
         expect(creature.colours).toEqual(new Set([colour]));

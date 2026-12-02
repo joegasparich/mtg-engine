@@ -42,13 +42,13 @@ export function combatShortcutAction(game: Game, decision: Extract<PlayerDecisio
     const confirm = decision.options.findIndex(option => option.kind === ActionKind.Confirm);
     if (confirm >= 0) return confirm;
     if (game.currentStepIndex === StepIndex.DeclareAttackers) {
-        const attacker = CombatManager.nextRequiredAttacker();
-        return decision.options.findIndex(option => option.kind === ActionKind.Attack && option.source === attacker?.id);
+        const edit = CombatManager.nextAttackEdit();
+        return decision.options.findIndex(option => option.kind === (edit?.withdraw ? ActionKind.Withdraw : ActionKind.Attack)
+            && option.source === edit?.attacker.id);
     }
-    for (const blocker of game.declarationPlayer.battlefield.objects) {
-        const attacker = CombatManager.nextRequiredBlock(blocker);
-        if (attacker) return decision.options.findIndex(option => option.kind === ActionKind.Block && option.source === blocker.id && option.target === attacker.id);
-    }
+    const edit = CombatManager.nextBlockEdit();
+    return decision.options.findIndex(option => option.kind === (edit?.attacker ? ActionKind.Block : ActionKind.Withdraw)
+        && option.source === edit?.blocker.id && option.target === edit?.attacker?.id);
 }
 
 export function endTurnAction(game: Game, decision: PlayerDecision) {

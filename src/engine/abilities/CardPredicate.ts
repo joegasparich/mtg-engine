@@ -8,9 +8,10 @@ import { matchesComparison } from "./NumericComparison";
 export function matchesCardPredicate(card: CardObject | CardState, predicate: CardPredicate = {}): boolean {
     const state = card instanceof CardObject ? readCardState(card) : card;
     const { attackedThisTurn, attacking, baseSubtype, blocking, cardName, cardType, anyOf, noneOf, cardSubtype, colour, controlledSinceTurnStart,
-        hasManaAbility, manaValueEquals, onBattlefield, tapped, unblocked, token, canBeSacrificed } = predicate;
+        hasManaAbility, manaValueEquals, onBattlefield, tapped, unblocked, token, enchanted, canBeSacrificed } = predicate;
     return (!onBattlefield || state.onBattlefield)
         && (token === undefined || state.token === token)
+        && (enchanted === undefined || state.enchanted === enchanted)
         // 202.3e: A spell's stack cost includes its own announced X.
         && (manaValueEquals === undefined || state.manaValue === manaValueEquals)
         && (!predicate.power || matchesComparison(state.power, predicate.power))
@@ -18,6 +19,7 @@ export function matchesCardPredicate(card: CardObject | CardState, predicate: Ca
         && (cardName === undefined || state.name === cardName)
         && (!predicate.originalSet || cardData.find(definition => definition.name === state.name)?.printing?.set === predicate.originalSet)
         && (!cardType || state.types.includes(cardType))
+        && (!predicate.cardSupertype || state.supertypes.includes(predicate.cardSupertype))
         && (!predicate.keyword || state.keywords.includes(predicate.keyword))
         && (!anyOf || anyOf.some(alternative => matchesCardPredicate(state, alternative)))
         && !noneOf?.some(alternative => matchesCardPredicate(state, alternative))

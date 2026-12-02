@@ -49,7 +49,7 @@ test("a draw, its nested zone move, and a simultaneous tap reach observers toget
     expect(batch).toHaveBeenCalledExactlyOnceWith([
         expect.objectContaining({ type: GameRecordType.ZoneChanged, oldObject: top, oldZone: player.library,
             newObject: player.hand.objects[0], newZone: player.hand }),
-        { type: GameRecordType.CardDrawn, player, card: player.hand.objects[0] },
+        { type: GameRecordType.CardDrawn, player, card: player.hand.objects[0], step: game.currentStepIndex },
         { type: GameRecordType.BecomesTapped, permanent },
     ]);
 });

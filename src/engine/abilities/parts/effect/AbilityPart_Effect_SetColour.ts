@@ -1,32 +1,39 @@
-import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
+import type { GrammarKey } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import { change,Layer } from "@engine/effects/Layers";
-import { Battlefield } from "@engine/Zone";
-import { CardObject } from "@engine/GameObject";
-import type { CardColour } from "~/defs";
-import { AbilityPart_ModeEffect } from "../AbilityPart_ModeEffect";
+import { Spell } from "@engine/GameObject";
+import { Stack } from "@engine/Stack";
+import { type CardColour,isCardColour } from "~/defs";
+import { AbilityPart_PermanentEffect } from "../AbilityPart_PermanentEffect";
 
 @RegisterAbilityPart
-export class AbilityPart_Effect_SetColour extends AbilityPart_ModeEffect {
-    target: GrammarKey;
-    colour: CardColour;
+export class AbilityPart_Effect_SetColour extends AbilityPart_PermanentEffect {
+    colour?: CardColour;
+    coloursFrom?: GrammarKey;
 
-    layerEffect() {
-        if (!this.continuous) return;
-        return { selectionKey: this.target,
-            select: () => getObjectsFromSlateInZones(this.ability, this.target, Battlefield),
-            changes: [change(Layer.Colour, () => [this.colour] as const, (state, colour) => {
-                state.colours = new Set([colour]);
-            })] };
+    private colours() {
+        return this.coloursFrom ? this.ability.readSlateValues(this.coloursFrom).filter(isCardColour)
+            : this.colour ? [this.colour] : [];
+    }
+
+    protected layerChanges() {
+        const resolved = this.continuous ? undefined : this.colours();
+        // CR 105.3, 613.1e: Replace existing colours in layer 5.
+        return [change(Layer.Colour, () => {
+            const colours = resolved ?? this.colours();
+            return colours.length ? [colours] as const : undefined;
+        }, (state, chosen) => {
+            state.colours = new Set(chosen);
+        })];
     }
 
     perform() {
-        const recipient = resolveAbilityGrammar(this.target, this.ability);
-        if (!(recipient instanceof CardObject) || !recipient.zone)
-            return;
-
-        // 105.3 and 611.2a: Replace the object's colours with no turn-based expiration.
-        recipient.colours = new Set([this.colour]);
+        super.perform();
+        const colours = this.colours();
+        if (!colours.length || this.duration !== undefined) return;
+        // CR 400.7a: The object's colour effect follows a resolving permanent spell onto the battlefield.
+        for (const recipient of getObjectsFromSlateInZones(this.ability, this.permanentsFrom, Stack))
+            if (recipient instanceof Spell) recipient.colours = new Set(colours);
     }
 }

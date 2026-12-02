@@ -5,10 +5,24 @@ import type Player from "@engine/Player";
 import { CardType } from "~/defs";
 
 export enum CounterKind {
+    Charge = "charge",
+    Hatchling = "hatchling",
+    Matrix = "matrix",
+    Pin = "pin",
+    Pupa = "pupa",
+    Dream = "dream",
+    Carrion = "carrion",
+    Glyph = "glyph",
+    Intervention = "intervention",
+    Sleep = "sleep",
     Corpse = "corpse",
     Doom = "doom",
     Mire = "mire",
     MinusOneMinusOne = "-1/-1",
+    MinusZeroMinusOne = "-0/-1",
+    MinusZeroMinusTwo = "-0/-2",
+    Poison = "poison",
+    Scream = "scream",
     PlusOnePlusZero = "+1/+0",
     PlusOnePlusOne = "+1/+1",
     Vitality = "vitality",
@@ -28,6 +42,8 @@ const empty: ReadonlyMap<CounterKind, number> = new Map();
 const statEffects = new WeakMap<CardObject, Map<CounterKind, TimedEffect>>();
 const statChanges: Partial<Record<CounterKind, readonly [number, number]>> = {
     [CounterKind.MinusOneMinusOne]: [-1, -1],
+    [CounterKind.MinusZeroMinusOne]: [0, -1],
+    [CounterKind.MinusZeroMinusTwo]: [0, -2],
     [CounterKind.PlusOnePlusZero]: [1, 0],
     [CounterKind.PlusOnePlusOne]: [1, 1],
 };

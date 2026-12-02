@@ -3,7 +3,7 @@ import { Texture } from "pixi.js";
 import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { basicLandColours,getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { loadImageFromExternalUrl } from "@utility/imageUtility";
-import { type CardColour,type CardDef,CardType,cardColours,definitionColours,type Keyword } from "~/defs";
+import { type CardColour,type CardDef,CardSupertype,CardType,cardColours,definitionColours,type Keyword } from "~/defs";
 import { abilityRulesText,isBasicLandType,spellModeText } from "~/rulesWords";
 import { type Box,displayRulesText,drawRulesText } from "./cardRulesText";
 import { cardTextRuns,drawCardSymbol,SymbolPlacement } from "./cardSymbols";
@@ -46,24 +46,26 @@ export function frameLayers(def: Readonly<CardDef>, state?: FrameState, kind = C
         const land = !colours.length && def.types.includes(CardType.Land);
         return { token: true, frame: land ? "l" : style.toLowerCase(), stats: `m15PT${land ? "C" : style}` };
     }
+    const legendary = def.supertypes?.includes(CardSupertype.Legendary);
     if (def.types.includes(CardType.Land) && colours.length <= 1) {
         const lands = (state?.subtypes ?? def.subtypes ?? []).filter(isBasicLandType);
         if (!colours.length && lands.length === 2) {
             const [left, right] = lands.map(type => `l${basicLandColours[type].toLowerCase()}`);
-            return { frame: left, rightFrame: right, stats: "m15PTC" };
+            return { frame: left, rightFrame: right, stats: "m15PTC", crown: legendary ? "m15CrownL" : undefined };
         }
         const colour = colours[0] ?? (lands.length === 1 ? basicLandColours[lands[0]] : undefined);
-        return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}` };
+        return { frame: colour ? `l${colour.toLowerCase()}` : "m15FrameL", stats: `m15PT${colour ?? "C"}`,
+            ...(legendary ? { crown: `m15Crown${colour ?? "L"}` } : {}) };
     }
-    return { frame: `m15Frame${style}`, stats: `m15PT${style}` };
+    return { frame: `m15Frame${style}`, stats: `m15PT${style}`, ...(legendary ? { crown: `m15Crown${style}` } : {}) };
 }
 
 export function frameKey(layers: ReturnType<typeof frameLayers>) {
     if (layers.token) return `token-m15/${layers.frame}`;
-    return layers.rightFrame ? `${layers.frame}/${layers.rightFrame}` : layers.frame;
+    return [layers.frame, layers.rightFrame, layers.crown].filter(Boolean).join("/");
 }
 
-type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "wordReplacements" | "types" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
+type FaceState = Pick<Characteristics, "definition" | "abilities" | "name" | "wordReplacements" | "types" | "supertypes" | "subtypes" | "power" | "toughness" | "basePower" | "baseToughness">;
 
 function faceRules(def: Readonly<CardDef>, state?: Readonly<FaceState>) {
     const printed = def.abilities ?? [];
@@ -103,21 +105,21 @@ function faceRules(def: Readonly<CardDef>, state?: Readonly<FaceState>) {
         if (entry.text) lines.push(entry.text);
     }
     const rulesText = displayRulesText(lines.join("\n"));
-    const manaSymbol = mana.length === 1 && lines.length === 1 && isBasicLandType(def.name) ? mana[0] : undefined;
+    const manaSymbol = mana.length === 1 && lines.length === 1 && def.supertypes?.includes(CardSupertype.Basic) ? mana[0] : undefined;
     return { rulesText, manaSymbol, inactiveKeywords };
 }
 
 export function faceValues(def: Readonly<CardDef>, state?: Readonly<FaceState>, damage = 0) {
     const types = state?.types ?? def.types;
+    const supertypes = state?.supertypes ?? def.supertypes ?? [];
     const subtypes = state?.subtypes ?? def.subtypes ?? [];
-    const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
     const creature = types.includes(CardType.Creature);
     const power = state?.power ?? def.power ?? 0;
     const toughness = (state?.toughness ?? def.toughness ?? 0) - damage;
     const printedStats = state ? undefined : def.powerToughnessText?.split("/");
     const ink = (value: number, base: number) => value > base ? green : value < base ? red : normal;
     return {
-        name: state?.name ?? def.name, types, subtypes, basic, ...faceRules(state?.definition ?? def, state),
+        name: state?.name ?? def.name, types, supertypes, subtypes, ...faceRules(state?.definition ?? def, state),
         power: creature ? printedStats?.[0] ?? String(power) : "",
         toughness: creature ? printedStats?.[1] ?? String(toughness) : "",
         powerInk: ink(power, state?.basePower ?? def.power),
@@ -132,10 +134,11 @@ function sameWords(a: readonly string[], b: readonly string[]) {
 }
 
 export function sameFace(a: FaceValues | undefined, b: FaceValues) {
-    return a && a.name === b.name && a.rulesText === b.rulesText && a.basic === b.basic && a.manaSymbol === b.manaSymbol
+    return a && a.name === b.name && a.rulesText === b.rulesText && a.manaSymbol === b.manaSymbol
         && a.power === b.power && a.toughness === b.toughness
         && a.powerInk === b.powerInk && a.toughnessInk === b.toughnessInk
-        && sameWords(a.types, b.types) && sameWords(a.subtypes, b.subtypes) && sameWords(a.inactiveKeywords, b.inactiveKeywords);
+        && sameWords(a.types, b.types) && sameWords(a.supertypes, b.supertypes)
+        && sameWords(a.subtypes, b.subtypes) && sameWords(a.inactiveKeywords, b.inactiveKeywords);
 }
 
 function drawLine(ctx: CanvasRenderingContext2D, box: Box, parts: { text: string; ink: string }[], centered = false) {
@@ -168,7 +171,7 @@ export class CardFace {
 
     constructor(private readonly def: Readonly<CardDef>, private readonly art: Texture,
         private readonly frame: CanvasImageSource | undefined, private readonly stats: Texture, private readonly landSymbols?: Texture,
-        private readonly token = false, private readonly setSymbol?: Texture, width = WIDTH) {
+        private readonly token = false, private readonly setSymbol?: Texture, width = WIDTH, private readonly crown?: Texture) {
         this.values = faceValues(def);
         this.canvas = createFaceCanvas(width);
         this.paint(this.canvas, this.values);
@@ -221,6 +224,11 @@ export class CardFace {
         ctx.drawImage(this.art.source.resource, (crop?.x ?? 0) + (width - sw) / 2, (crop?.y ?? 0) + (height - sh) / 2, sw, sh,
             artWindow.x, artWindow.y, artWindow.width, artWindow.height);
         ctx.drawImage(frame, 0, 0, WIDTH, HEIGHT);
+        if (this.crown) {
+            // Card Conjurer's M15 Legendary crown pack supplies the overlay bounds.
+            ctx.drawImage(this.crown.source.resource, WIDTH * 41 / 1500, HEIGHT * 40 / 2100,
+                WIDTH * 1418 / 1500, HEIGHT * 350 / 2100);
+        }
 
         const cost = cardTextRuns(this.def.cost ?? "");
         const pipSize = 32;
@@ -238,8 +246,9 @@ export class CardFace {
         const changed = "#1749bf";
         const typeParts: { text: string; ink: string }[] = [];
         if (this.token) typeParts.push({ text: "Token ", ink: normal });
-        if (values.basic)
-            typeParts.push({ text: "Basic ", ink: normal });
+        values.supertypes.forEach(word => typeParts.push({
+            text: word + " ", ink: this.def.supertypes?.includes(word) ? normal : changed,
+        }));
         values.types.forEach((word, i) => typeParts.push({
             text: (i ? " " : "") + word, ink: this.def.types.includes(word) ? normal : changed,
         }));
@@ -294,7 +303,7 @@ function blendLandFrames(left: Texture, right: Texture) {
 }
 
 export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def), width = WIDTH) {
-    const { frame, rightFrame, stats } = layers;
+    const { frame, rightFrame, stats, crown } = layers;
     const key = `${frameKey(layers)}@${width}`;
     let variants = faces.get(def);
     if (!variants) {
@@ -306,7 +315,7 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def), 
         const base = `${import.meta.env.BASE_URL}frames/m15/`;
         const frameBase = layers.token ? `${import.meta.env.BASE_URL}frames/token-m15/` : base;
         const back = def === faceDownCreature;
-        const basic = def.types.includes(CardType.Land) && isBasicLandType(def.name);
+        const basic = def.supertypes?.includes(CardSupertype.Basic);
         pending = Promise.all([
             back ? loadCardBack() : loadImageFromExternalUrl(def.image_url),
             back ? undefined : loadImageFromExternalUrl(frameBase + frame + ".webp"),
@@ -315,11 +324,12 @@ export function loadCardFace(def: Readonly<CardDef>, layers = frameLayers(def), 
             rightFrame ? loadImageFromExternalUrl(base + rightFrame + ".webp") : undefined,
             def.printing && !back ? loadImageFromExternalUrl(
                 `${import.meta.env.BASE_URL}set-symbols/${def.printing.set}-${def.printing.rarity}.svg`) : undefined,
+            crown ? loadImageFromExternalUrl(base + crown + ".webp") : undefined,
             loadCardFonts(),
-        ]).then(([art, left, plate, landSymbols, right, setSymbol]) => {
-            if (art && (back || left) && plate && (!rightFrame || right)) {
+        ]).then(([art, left, plate, landSymbols, right, setSymbol, crownArt]) => {
+            if (art && (back || left) && plate && (!rightFrame || right) && (!crown || crownArt)) {
                 const background = right ? blendLandFrames(left, right) : left?.source.resource;
-                return new CardFace(def, art, background, plate, landSymbols, layers.token, setSymbol, width);
+                return new CardFace(def, art, background, plate, landSymbols, layers.token, setSymbol, width, crownArt);
             }
             variants.delete(key);
         });

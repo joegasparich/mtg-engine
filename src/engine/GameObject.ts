@@ -11,7 +11,7 @@ import { abilityGrant } from "@engine/effects/AbilityGrant";
 import { change,faceDownCreature,Layer,type Characteristics,type LayerChange,type TimedEffect } from "@engine/effects/Layers";
 import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
-import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
+import { GameEvent_CheckAttachment,GameEvent_CheckPlayCard,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type GameEvent,GameEvent_CheckControlChange } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
@@ -19,7 +19,7 @@ import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { Battlefield,Zone } from "@engine/Zone";
 import { removeItem } from "@utility/arrayUtility";
-import { type AbilityDef,type CardColour,type CardDef,definitionColours,CardType,Keyword } from "~/defs";
+import { type AbilityDef,type CardColour,type CardDef,definitionColours,CardSupertype,CardType,Keyword } from "~/defs";
 import { readWord,WordKind } from "~/rulesWords";
 
 let idCounter = 0;
@@ -129,7 +129,8 @@ export class CardObject extends GameObject {
     bindDefinition(def: Readonly<CardDef>): Characteristics {
         const cost = def.cost ? [...ManaUtility.parseManaString<ManaCost>(def.cost)] as ManaCost : undefined;
         const colours = new Set(definitionColours(def));
-        return { wordReplacements: [], definition: def, name: def.name, types: def.types, subtypes: def.subtypes ?? [], cost,
+        return { wordReplacements: [], definition: def, name: def.name, types: def.types,
+            supertypes: def.supertypes ?? [], subtypes: def.subtypes ?? [], cost,
             colours, baseColours: colours,
             power: def.power, toughness: def.toughness, basePower: def.power, baseToughness: def.toughness,
             abilities: (def.abilities ?? []).map(ability => this.createAbility(ability)) };
@@ -165,7 +166,7 @@ export class CardObject extends GameObject {
             if (effect.followsResolution) entering.addObjectEffect(effect.changes, false, effect.timestamp());
     }
 
-    protected addObjectEffect(changes: readonly LayerChange[], followsResolution = false,
+    addObjectEffect(changes: readonly LayerChange[], followsResolution = false,
         timestamp = gameEventManager.effects.layers.nextTimestamp()) {
         const effect = { changes, select: () => [this], timestamp: () => timestamp, followsResolution };
         this.localEffects.add(effect);
@@ -177,6 +178,8 @@ export class CardObject extends GameObject {
     get types() { return this.characteristics.types; }
     set types(types: readonly CardType[]) { this.baseValues.types = [...types]; this.changed(); }
     hasType(type: CardType) { return this.types.includes(type); }
+    get supertypes() { return this.characteristics.supertypes; }
+    hasSupertype(type: CardSupertype) { return this.supertypes.includes(type); }
     get subtypes() { return this.characteristics.subtypes; }
     set subtypes(subtypes: readonly string[]) { this.baseValues.subtypes = [...subtypes]; this.changed(); }
     get baseSubtypes() { return this.baseValues.subtypes; }
@@ -261,6 +264,8 @@ export class CardObject extends GameObject {
 
         // 117.1a and 116.2a: Other spells and land plays use main-phase timing.
         if (!instruction && !this.hasType(CardType.Instant) && !game.canActAsSorcery(this.owner))
+            return false;
+        if (!gameEventManager.checkEvent(new GameEvent_CheckPlayCard(this)))
             return false;
 
         const proposed = this.proposedSpell(instruction);
@@ -424,8 +429,17 @@ export class Permanent extends CardObject {
         this.changed();
     }
 
+    private worldSince?: number;
+    get worldSinceSequence() { return this.worldSince; }
+
     override reconcileCharacteristics(state: Characteristics, states: ReadonlyMap<CardObject, Characteristics>) {
         super.reconcileCharacteristics(state, states);
+        // CR 704.5k: Simultaneous changes share this sequence independently of layer timestamps.
+        if (this.zone instanceof Battlefield) {
+            if (state.supertypes.includes(CardSupertype.World))
+                this.worldSince ??= gameEventManager.effects.layers.reconciliationSequence;
+            else this.worldSince = undefined;
+        }
         if (!state.types.includes(CardType.Creature))
             CombatManager.removeFromCombat(this);
         const controller = state.controller;
@@ -567,7 +581,8 @@ export class Spell extends CardObject {
     override get resolvedDamageSource() { return this.resolvedPermanent; }
 
     constructor(card: Card, readonly caster: Player, targets: readonly ActionTarget[],
-        chosenX = 0, readonly chosenMode?: number, readonly additionalCostCard?: CardObject, faceDown = false) {
+        chosenX = 0, readonly chosenMode?: number, readonly additionalCostCard?: CardObject, faceDown = false,
+        readonly targetDivision?: readonly number[]) {
         super(card, chosenMode, chosenX);
         this.faceDown = faceDown;
         this.chosenTargets = [...targets];
@@ -597,7 +612,8 @@ export class Spell extends CardObject {
 }
 
 export class StackAbility extends GameObject {
-    readonly ability: Ability;
+    private resolvingAbility: Ability;
+    get ability() { return this.resolvingAbility; }
     private chosenTargets: readonly ActionTarget[];
     get targets() { return this.chosenTargets; }
 
@@ -605,10 +621,24 @@ export class StackAbility extends GameObject {
         private readonly signal: string, inputs: Ability["slate"] = {}, targets: readonly ActionTarget[] = []) {
         super();
         this.chosenTargets = [...targets];
-        this.ability = copyAbilityForResolution(ability, controller, inputs);
+        this.resolvingAbility = copyAbilityForResolution(ability, controller, inputs);
     }
 
     chooseTriggerTargets(ready: () => void) {
+        const definitions = this.ability.triggerModes;
+        if (definitions) {
+            // CR 603.3c: Choose a legal mode first, using the trigger's captured context for its targets.
+            const modes = definitions.map(definition => copyAbilityForResolution(definition, this.controller, this.ability.slate));
+            const legal = (index: number) => !!modes[index] && (modes[index].targeter?.hasLegalTargets() ?? true);
+            const options = modes.map((mode, index) => ({ text: mode.getRulesText(), enabled: legal(index) }));
+            if (options.some(option => option.enabled)) game.requestModeChoice({ player: this.controller,
+                sourceName: this.source.name, required: true, options,
+            }, index => {
+                this.resolvingAbility = modes[index];
+                this.chooseTriggerTargets(ready);
+            }, legal);
+            return;
+        }
         const targeter = this.ability.targeter;
         if (!targeter) {
             ready();

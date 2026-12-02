@@ -21,8 +21,11 @@ export enum CardSet {
     Unlimited = "2ed",
     ArabianNights = "arn",
     Antiquities = "atq",
+    Legends = "leg",
     MagicPlayerRewards2003 = "p03",
     ThirtiethAnniversaryTokens = "t30a",
+    DominariaUnitedTokens = "tdmu",
+    ZendikarTokens = "tzen",
 }
 
 export enum CardRarity {
@@ -42,6 +45,7 @@ export interface CardDef {
     aiTips?: readonly string[],
     powerToughnessText?: string,
     types: readonly CardType[],
+    supertypes?: readonly CardSupertype[],
     subtypes?: string[],
     colours?: readonly CardColour[],
     cost: string, // {3}{G}{G}
@@ -70,6 +74,12 @@ export enum CardType {
     Instant = "Instant",
     Artifact = "Artifact",
     Enchantment = "Enchantment",
+}
+
+export enum CardSupertype {
+    Basic = "Basic",
+    Legendary = "Legendary",
+    World = "World",
 }
 
 export enum AttachmentSubtype {
@@ -107,11 +117,13 @@ export type CardPredicate = {
     power?: NumericComparison;
     toughness?: NumericComparison;
     cardType?: CardType;
+    cardSupertype?: CardSupertype;
     keyword?: Keyword;
     anyOf?: readonly CardPredicate[];
     noneOf?: readonly CardPredicate[];
     onBattlefield?: boolean;
     token?: boolean;
+    enchanted?: boolean;
     canBeSacrificed?: boolean;
     cardSubtype?: string;
     attackedThisTurn?: boolean;
@@ -129,6 +141,7 @@ export type CardPredicate = {
 export enum AbilityActivator {
     Any = "Any",
     Owner = "Owner",
+    Opponent = "Opponent",
 }
 
 export type AbilityDef = {
@@ -138,10 +151,11 @@ export type AbilityDef = {
     activateString?: string;
     activator?: AbilityActivator;
     activationModes?: readonly (Pick<AbilityDef, "parts"> & { rulesText: string })[];
+    triggerModes?: readonly (Pick<AbilityDef, "parts"> & { rulesText: string })[];
     keyword?: Keyword;
     isManaAbility?: boolean;
     parts: Record<ClassName, object> & {
-        SimpleAura?: { predicate?: CardPredicate };
+        SimpleAura?: { predicate?: CardPredicate; controlledBy?: GrammarKey; opponentControlled?: boolean };
     };
 };
 
@@ -153,6 +167,7 @@ export function isAbilityDef(value: unknown): value is AbilityDef {
 
 export enum Keyword {
     Banding = "banding",
+    BandsWithOther = "bands with other",
     Defender = "defender",
     DoubleStrike = "double strike",
     Fear = "fear",
@@ -160,7 +175,9 @@ export enum Keyword {
     Flying = "flying",
     Haste = "haste",
     Indestructible = "indestructible",
+    Rampage = "rampage",
     Reach = "reach",
+    Shroud = "shroud",
     Trample = "trample",
     Vigilance = "vigilance",
 }

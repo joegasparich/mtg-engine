@@ -17,6 +17,7 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
     assignments: readonly DamageAssignment[];
     saveAs?: string;
     beforeDamageSignal?: string;
+    afterDamageSignal?: string;
     onDamageToRecipientSignal?: string;
 
     perform(effect: OneShotEffect) {
@@ -39,8 +40,10 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
             ? Array.from(amounts, ([target, amount]) => new GameEvent_DealDamage(source, target, amount)) : [];
         if (this.saveAs)
             this.ability.slate[this.saveAs] = events;
-        if (!events.length)
+        if (!events.length) {
+            if (this.afterDamageSignal) effect.continueResolution(() => this.ability.fireSignal(this.afterDamageSignal));
             return;
+        }
         if (this.beforeDamageSignal)
             this.ability.fireSignal(this.beforeDamageSignal);
         let dealtToRecipient = false;
@@ -52,9 +55,10 @@ export class AbilityPart_Effect_DealDamage extends AbilityPart_Effect {
             effect.emit(events[0]);
         else
             effect.performSimultaneous(events);
-        if (stop) effect.continueResolution(() => {
-            stop();
+        if (stop || this.afterDamageSignal) effect.continueResolution(() => {
+            stop?.();
             if (dealtToRecipient) this.ability.fireSignal(this.onDamageToRecipientSignal);
+            if (this.afterDamageSignal) this.ability.fireSignal(this.afterDamageSignal);
         });
     }
 }

@@ -1,10 +1,11 @@
-import type { GrammarKey } from "@engine/abilities";
+import { type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { getObjectsFromSlateInZones } from "@engine/abilities/ZoneSelection";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_ChangeCardZone } from "@engine/events";
 import { game } from "@engine/Game";
 import { CardObject } from "@engine/GameObject";
+import Player from "@engine/Player";
 import { Battlefield,Zone,ZoneKind } from "@engine/Zone";
 import { AttachmentSubtype,CardType } from "~/defs";
 import { AbilityPart_Effect } from "./AbilityPart_Effect";
@@ -15,6 +16,7 @@ export class AbilityPart_Effect_ChangeZones extends AbilityPart_Effect {
     destination: Exclude<ZoneKind, ZoneKind.Stack>;
     orderOnTop = false;
     outSignal?: string;
+    controllerFrom?: GrammarKey;
 
     perform(effect: OneShotEffect) {
         const cards = new Set(getObjectsFromSlateInZones(this.ability, this.target, Zone));
@@ -53,8 +55,8 @@ export class AbilityPart_Effect_ChangeZones extends AbilityPart_Effect {
             return;
 
         // 110.2a: A permanent enters under the control of the player putting it onto the battlefield.
-        const controller = ability.controller ?? ability.source.controller;
-        if (controller)
+        const controller = this.controllerFrom ? resolveAbilityGrammar(this.controllerFrom, ability) : ability.controller ?? ability.source.controller;
+        if (controller instanceof Player)
             return new GameEvent_ChangeCardZone(card, controller.battlefield, { controller });
     }
 }

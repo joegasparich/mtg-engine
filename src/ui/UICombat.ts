@@ -5,6 +5,7 @@ import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 import { actionMenu,advanceGame,canRequestEndTurn,humanHasDecision,requestEndTurn } from "./playerInput";
 import { CardObject,Permanent } from "@engine/GameObject";
 import { CombatManager } from "@engine/CombatManager";
+import { CombatDeclarationKind } from "@engine/events/GameEvent_CardInteractionChecks";
 import type { CombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
@@ -278,11 +279,14 @@ export class UICombat {
         if (!declaring)
             return;
 
+        const limit = CombatManager.declarationLimit(attacking ? CombatDeclarationKind.Attack : CombatDeclarationKind.Block);
+        const capped = Number.isFinite(limit);
         const count = attacking ? attackers.size : [...blockers].reduce((total, [blocker, targets]) =>
-            total + (blocker.controller === actor ? targets.size : 0), 0);
+            total + (blocker.controller === actor ? (capped ? Number(targets.size > 0) : targets.size) : 0), 0);
         const noun = attacking ? 'attacker' : 'block';
         this.heading.textContent = this.formingBand ? 'Form attacking band' : Step.toString(step);
         const selection = this.formingBand ? `${this.bandSelection.count} in this band`
+            : capped ? `${count} of ${limit} ${attacking ? 'attackers' : 'blockers'} selected`
             : `${count} ${noun}${count === 1 ? '' : 's'} selected`;
         this.status.textContent = `${actor?.name ?? '—'} · ${selection}`;
         this.confirm.textContent = count ? (attacking ? 'Confirm attackers' : 'Confirm blocks') : (attacking ? 'No attacks' : 'No blocks');
@@ -290,11 +294,13 @@ export class UICombat {
         if (attacking) {
             this.instruction.textContent = this.choosingDefender ? `Click the player ${this.choosingDefender.displayName} should attack. Esc cancels.` : this.formingBand
                 ? 'Choose which attackers join this band. Up to one can lack banding.'
+                : this.confirm.disabled && capped ? 'Select attackers that satisfy as many requirements as the limit allows.'
                 : this.confirm.disabled ? 'Select every creature required to attack.' : 'Select highlighted creatures to attack.';
         } else if (this.selectedBlocker) {
             this.instruction.textContent = `Click a highlighted attacker for ${this.selectedBlocker.displayName} to block. Esc cancels selection.`;
         } else if (this.confirm.disabled) {
-            this.instruction.textContent = 'Assign every required block before confirming.';
+            this.instruction.textContent = capped ? 'Assign blockers that satisfy as many requirements as the limit allows.'
+                : 'Assign every required block before confirming.';
         } else {
             this.instruction.textContent = 'Click a blue creature to block, then choose its attacker. Select an assigned blocker to edit it.';
         }

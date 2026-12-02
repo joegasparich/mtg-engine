@@ -75,7 +75,8 @@ export class GameEvent_ActivateAbility extends GameEvent {
             if (!this.manaPlan) return false;
         }
         const sourceName = this.permanent.displayName;
-        const paid = activation.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX, this.player, costCard);
+        const paid = activation.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX, this.player, costCard,
+            this.manaPlan?.activationValues);
         return afterSuccess(paid, () => this.finishActivation(activation, chosenX, sourceName, record));
     }
 

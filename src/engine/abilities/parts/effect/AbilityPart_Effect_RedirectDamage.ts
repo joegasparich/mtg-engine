@@ -39,6 +39,13 @@ export class AbilityPart_Effect_RedirectDamage extends AbilityPart_RuleEffect {
         const destination = resolveAbilityGrammar(this.to, this.ability);
         if (!canReceiveDamage(recipient) || !canReceiveDamage(destination))
             return;
+        if (this.sourcesFrom) {
+            const sources = [...this.ability.readSlateValues(this.sourcesFrom)];
+            // CR 614.9: Redirect every hit from the selected source for the duration.
+            return { kind: ContinuousEffectKind.DamageEffect,
+                rule: { kind: DamageRedirectionKind.EveryHit,
+                    destination, matches: hit => hit.recipient === recipient && sources.includes(hit.source) } };
+        }
         if (this.nextHitFrom) {
             const source = resolveAbilityGrammar(this.nextHitFrom, ability);
             if (!(source instanceof CardObject)) return;

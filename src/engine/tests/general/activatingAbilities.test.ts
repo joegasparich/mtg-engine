@@ -91,8 +91,8 @@ test("a once-per-turn restriction belongs to the ability through control changes
     const opponent = game.addPlayer([]);
     startMainPhase();
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [
-        { parts: { AbilityPart_Activate_OnceEachTurn: {} } },
-        { parts: { AbilityPart_Activate_OnceEachTurn: {} } },
+        { parts: { AbilityPart_Activate_LimitEachTurn: {} } },
+        { parts: { AbilityPart_Activate_LimitEachTurn: {} } },
     ] }, player, player.battlefield);
     const [first, second] = source.abilities;
     gameEventManager.addEvents([

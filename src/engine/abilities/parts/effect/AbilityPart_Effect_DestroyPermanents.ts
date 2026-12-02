@@ -1,4 +1,5 @@
 import { RegisterAbilityPart } from "@engine/abilities/registry";
+import type { ResolutionPreview } from "@engine/abilities/ResolutionPreview";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { GameEvent_DestroyPermanent } from "@engine/events";
 import { Permanent } from "@engine/GameObject";
@@ -11,11 +12,13 @@ export class AbilityPart_Effect_DestroyPermanents extends AbilityPart_Effect {
     saveAs?: string;
     outSignal?: string;
 
+    private recipients() {
+        return this.ability.readSlateValues(this.permanentsFrom)
+            .filter((object): object is Permanent => object instanceof Permanent && object.zone instanceof Battlefield);
+    }
+
     perform(effect: OneShotEffect) {
-        const objects = this.ability.slate[this.permanentsFrom] ?? [];
-        const events = objects
-            .filter((object): object is Permanent => object instanceof Permanent && object.zone instanceof Battlefield)
-            .map(permanent => new GameEvent_DestroyPermanent(permanent));
+        const events = this.recipients().map(permanent => new GameEvent_DestroyPermanent(permanent));
 
         // 608.2f and 701.8a: Destroy the permanents simultaneously into their owners' graveyards.
         if (events.length)
@@ -31,5 +34,12 @@ export class AbilityPart_Effect_DestroyPermanents extends AbilityPart_Effect {
                     this.ability.fireSignal(this.outSignal);
             });
         }
+    }
+
+    previewResolution(signal: string, preview: ResolutionPreview) {
+        if (signal !== this.inSignal) return;
+        const destroyed = this.recipients().filter(permanent => preview.destroy(permanent));
+        if (this.saveAs) this.ability.slate[this.saveAs] = destroyed;
+        if (this.outSignal) preview.fireSignal(this.outSignal);
     }
 }

@@ -92,8 +92,10 @@ export class PlayerAction_PlayCard extends PlayerAction {
             return;
         }
         target.chooseTargets(player, targets => {
-            if (this.canPlay(player, mode))
-                this.castSpell(player, x, targets, mode);
+            this.object.withCastingX(x, () => target.chooseTargetDivision(player, targets, division => {
+                if (this.canPlay(player, mode))
+                    this.castSpell(player, x, targets, mode, division);
+            }));
         }, {
             x, required: !!this.instruction,
             canPayForCount: count => playerActionManager.canPayForSpell(this.object, player, x, this.instruction, count),
@@ -105,14 +107,14 @@ export class PlayerAction_PlayCard extends PlayerAction {
             && (mode === undefined || this.object.canChooseSpellMode(mode, this.instruction));
     }
 
-    private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number) {
+    private castSpell(player: Player, x: number, targets: readonly ActionTarget[], mode?: number, targetDivision?: readonly number[]) {
         if (!playerActionManager.canPayForSpell(this.object, player, x, this.instruction, targets.length))
             return;
         const proposed = this.object.proposedSpell(this.instruction);
         const mana = GameEvent_CheckManaCost.forSpell(proposed, x, targets.length);
         const cast = (card?: CardObject) => {
             const commit = (selectedMana?: SelectedManaPayment) => gameEventManager.addEvent(
-                new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, payMana: true, selectedMana }, this.instruction));
+                new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, payMana: true, selectedMana, targetDivision }, this.instruction));
             if (this.instruction && !game.infiniteMana)
                 ManaPaymentSelection.forInstruction(player, this.instruction, card).choose(mana, this.instruction.faceDown ? "Face-down creature" : this.object.name, commit, this.mayDeclineManaAbilities);
             else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card);

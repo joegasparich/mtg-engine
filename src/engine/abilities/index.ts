@@ -1,4 +1,4 @@
-import { CardObject,Permanent,Spell } from "@engine/GameObject";
+import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
 import { game } from "@engine/Game";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
@@ -31,12 +31,12 @@ function expandParts(parts: AbilityDef["parts"]): [string, object][] {
         if (name !== "SimpleAura")
             return Array.isArray(config) ? config.map(part => [name, part]) : [[name, config]];
 
-        const { predicate } = parts.SimpleAura;
+        const { predicate,controlledBy,opponentControlled } = parts.SimpleAura;
         const target = "ENCHANTED";
         const attachment = "ATTACHMENT";
         return [
-            ["AbilityPart_AuraTarget", { targets: [{ saveAs: target, predicate, validTargets: [TargetTypeKeys.Permanent] }] }],
-            ["AbilityPart_Attach", { inSignal: HardcodedSignals.SpellResolve, target, saveAs: attachment, predicate }],
+            ["AbilityPart_AuraTarget", { targets: [{ saveAs: target, predicate, controlledBy, validTargets: [TargetTypeKeys.Permanent] }] }],
+            ["AbilityPart_Attach", { inSignal: HardcodedSignals.SpellResolve, target, saveAs: attachment, predicate, controlledBy, opponentControlled }],
             ["AbilityPart_Aura", { attachmentFrom: attachment }],
         ];
     });
@@ -95,6 +95,10 @@ export function resolveAbilityGrammar(key: GrammarKey, ability: Ability): unknow
     for (const property of properties) {
         if (result instanceof Player && property === GrammarProperty.Life) {
             result = result.life;
+            continue;
+        }
+        if (result instanceof StackAbility && property === GrammarProperty.Controller) {
+            result = result.controller;
             continue;
         }
         if (!(result instanceof CardObject))

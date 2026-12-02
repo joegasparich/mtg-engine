@@ -17,7 +17,7 @@ export class AbilityPart_RequireAttack extends AbilityPart_RuleEffect {
                 for (const event of events) {
                     if (event instanceof GameEvent_CheckRequiredAttack
                         && (event.attacker === subject() || event.attacker.controller === subject()))
-                        event.required = true;
+                        event.requirements++;
                 }
             },
         };

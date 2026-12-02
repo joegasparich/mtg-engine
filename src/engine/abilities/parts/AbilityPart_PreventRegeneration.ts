@@ -1,4 +1,5 @@
 import type { GrammarKey } from "@engine/abilities";
+import type { ResolutionPreview } from "@engine/abilities/ResolutionPreview";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { type ContinuousEffect,ContinuousEffectKind } from "@engine/effects/EffectSystem";
 import { GameEvent_DestroyPermanent,GameEvent_RegeneratePermanent } from "@engine/events";
@@ -8,6 +9,11 @@ import { AbilityPart_RuleEffect } from "./AbilityPart_RuleEffect";
 @RegisterAbilityPart
 export class AbilityPart_PreventRegeneration extends AbilityPart_RuleEffect {
     recipient?: GrammarKey;
+
+    previewResolution(signal: string, preview: ResolutionPreview) {
+        if (signal === this.inSignal && !this.continuous && !this.recipient)
+            preview.preventRegeneration();
+    }
     protected get activeZone() { return this.recipient ? ZoneKind.Battlefield : ZoneKind.Stack; }
 
     protected rule(): ContinuousEffect {

@@ -60,7 +60,7 @@ test("an Aura enters attached under its caster's control and follows state-based
 test("an Aura's changed colour applies during attachment checks on entry", () => {
     expect(game.stack.spellCast(caster, aura, [target])).toBe(true);
     const [spell] = game.stack.objects;
-    const recolour = makeAbility({ parts: { AbilityPart_Effect_SetColour: { target: "RECIPIENT", colour: "G" } } }, aura);
+    const recolour = makeAbility({ parts: { AbilityPart_Effect_SetColour: { permanentsFrom: "RECIPIENT", colour: "G" } } }, aura);
     recolour.slate.RECIPIENT = [spell];
     recolour.fireSignal("default");
     target.grantAbility({ parts: { AbilityPart_Protection: { colour: "W" } } }, target);

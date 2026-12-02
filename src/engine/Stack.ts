@@ -12,7 +12,7 @@ import { game } from "@engine/Game";
 import { CardObject,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { ManaPaymentSelection,type RequiredManaSpend } from "@engine/SelectedManaPayment";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
-import { ManaColour } from "@engine/mana";
+import { ManaColour,type ManaAmount } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Zone,ZoneKind } from "@engine/Zone";
 import { CardType } from "~/defs";
@@ -59,7 +59,8 @@ export class Stack extends Zone<Spell | StackAbility> {
             if (proposed.def.spellModes ? !proposed.canChooseSpellMode(chosenMode) : chosenMode !== undefined)
                 return false;
             const targeter = proposed.getSpellTargeter(chosenMode);
-            return targeter ? targeter.validateTargets(targets) : targets.length === 0;
+            return targeter ? targeter.validateTargets(targets) && targeter.validateTargetDivision(targets, payment.targetDivision)
+                : targets.length === 0 && payment.targetDivision === undefined;
         });
         if (!legal)
             return false;
@@ -76,20 +77,23 @@ export class Stack extends Zone<Spell | StackAbility> {
             if (!requiredSpend) return false;
         } else if (payment.payMana && !playerActionManager.canAutoPayManaCost(manaCost, caster, payment.card)) return false;
 
-        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, faceDown: instruction?.faceDown, targets, chosenX, chosenMode, additionalCostCard: payment.card });
+        const move = new GameEvent_ChangeCardZone(handObject, this, { controller: caster, faceDown: instruction?.faceDown,
+            targets, chosenX, chosenMode, additionalCostCard: payment.card, targetDivision: payment.targetDivision });
         // 601.2a,g–i: Put the spell on the stack, then pay its locked-in costs before priority.
         let cast: ActionResult = false;
         move.then(() => {
             const spell = move.newObject;
             if (!(spell instanceof Spell)) return;
             const payAdditional = () => !cost || spell.getCastingCost()?.pay(payment.card) === true;
+            let spent: ManaAmount | undefined = payment.selectedMana && !game.infiniteMana ? payment.selectedMana.spend : undefined;
             const paid = payment.selectedMana && !game.infiniteMana
                 ? playerActionManager.paySelectedMana(caster, manaCost, payment.selectedMana, payAdditional, requiredSpend)
-                : payment.payMana ? playerActionManager.payManaCost(manaCost, caster, payAdditional, payment.card) : payAdditional();
+                : payment.payMana ? playerActionManager.payManaCost(manaCost, caster, payAdditional, payment.card, amount => { spent = amount; }) : payAdditional();
             cast = actionResult(finish => observeResult(paid, success => {
                 if (success) {
                     // CR 601.2i: The spell becomes cast only after all costs have been paid.
-                    gameEventManager.records.publish([{ type: GameRecordType.SpellCast, player: caster, spell }], []);
+                    gameEventManager.records.publish([{ type: GameRecordType.SpellCast, player: caster, spell,
+                        ...(spent ? { manaPayment: { spent, cost: manaCost } } : {}) }], []);
                     instruction?.onCast(spell);
                 } else gameEventManager.performImmediate(new GameEvent_ChangeCardZone(spell, caster.hand));
                 finish(success);
@@ -253,12 +257,16 @@ export class Stack extends Zone<Spell | StackAbility> {
 
     private resolveSpellEffects(spell: Spell): boolean {
         const target = spell.spellTargeter;
-        if (target && !target.applyLegalTargets(spell.targets))
+        if (target && !target.applyLegalTargets(spell.targets, spell.targetDivision))
             return false;
 
         gameEventManager.effects.resolveFrom(spell, () => {
-            for (const ability of spell.abilities)
+            const controller = spell.controller;
+            for (const ability of spell.abilities) {
+                // CR 109.5, 608.2c: "You" in a resolving spell refers to its controller.
+                ability.slate.CONTROLLER = [controller];
                 ability.fireSignal(HardcodedSignals.SpellResolve);
+            }
         });
         return true;
     }

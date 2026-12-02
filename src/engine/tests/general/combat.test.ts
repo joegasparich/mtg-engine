@@ -856,7 +856,7 @@ test("confirmation enforces legal required attacks and records only confirmed at
         check: ({ events }) => {
             for (const event of events) {
                 if (event instanceof GameEvent_CheckRequiredAttack && requiredCreatures.includes(event.attacker))
-                    event.required = true;
+                    event.requirements++;
             }
         },
     });

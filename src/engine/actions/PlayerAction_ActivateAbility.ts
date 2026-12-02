@@ -45,8 +45,9 @@ export class PlayerAction_ActivateAbility extends PlayerAction<Permanent> {
         const selection = ability.activationPaymentSelection(player);
         const cost = (x: number) => ability.activationManaCost(undefined, x);
         const max = Math.min(playerActionManager.maxAffordableVariablePayment(selection, symbols, cost),
-            ability.targeter?.maxTargetsForChosenX ?? Infinity);
+            ability.targeter?.maxTargetsForChosenX ?? Infinity, ability.maximumX);
         const min = ability.minimumX;
+        if (min === max && Number.isFinite(ability.maximumX)) return this.chooseManaTypes(player, ability, mode, min);
         if (max >= min)
             game.requestNumberChoice({ kind: ResolutionChoiceKind.X, player, sourceName: this.object.name, min, max },
                 x => this.chooseManaTypes(player, ability, mode, x), x => game.infiniteMana || selection.canPay(cost(x)));

@@ -317,7 +317,7 @@ test("each blocker advances toward its attacker in the same declaration batch", 
     mount(creature, 110);
     const otherView = mount(other, 210);
     board.batch([source, other].map(blocker => ({
-        type: GameRecordType.BecomesBlockedBy, attacker: creature, blocker, combatNumber: 1,
+        type: GameRecordType.BecomesBlockedBy, attacker: creature, attackerController: creature.controller, blocker, combatNumber: 1,
     })));
     queue.advance(120);
     expect(sourceView.animationOffset.x).toBeGreaterThan(0);

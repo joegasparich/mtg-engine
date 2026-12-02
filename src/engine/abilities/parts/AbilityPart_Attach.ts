@@ -4,6 +4,7 @@ import { RegisterAbilityPart } from "@engine/abilities/registry";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
 import type { OneShotEffect } from "@engine/effects/EffectSystem";
 import { CardObject,Permanent } from "@engine/GameObject";
+import { game } from "@engine/Game";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager from "@engine/events/GameEventManager";
 import { Battlefield } from "@engine/Zone";
@@ -16,6 +17,8 @@ export class AbilityPart_Attach extends AbilityPart_Effect {
     target: GrammarKey;
     saveAs?: string;
     predicate?: CardPredicate;
+    controlledBy?: GrammarKey;
+    opponentControlled = false;
     private stopListening?: () => void;
 
     setup(ability: Ability) {
@@ -45,6 +48,9 @@ export class AbilityPart_Attach extends AbilityPart_Effect {
     }
 
     canAttachTo(target: CardObject) {
-        return target.zone instanceof Battlefield && matchesCardPredicate(target, this.predicate);
+        const controller = this.ability.source.controller ?? this.ability.source.owner;
+        return target.zone instanceof Battlefield && matchesCardPredicate(target, this.predicate)
+            && (!this.controlledBy || target.controller === resolveAbilityGrammar(this.controlledBy, this.ability))
+            && (!this.opponentControlled || game.opponentsOf(controller).includes(target.controller));
     }
 }

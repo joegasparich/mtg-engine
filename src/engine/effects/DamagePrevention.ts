@@ -17,7 +17,7 @@ export enum DamageRedirectionKind {
     EveryHit = "RedirectEveryHit",
 }
 
-type DamageMatch = (hit: Pick<GameEvent_DealDamage, "source" | "recipient" | "damageKind">) => boolean;
+type DamageMatch = (hit: Pick<GameEvent_DealDamage, "source" | "recipient" | "damageKind" | "effect" | "effect">) => boolean;
 
 export type DamageRedirection =
     | { kind: DamageRedirectionKind.NextHit; recipient: DamageRecipient; destination: DamageRecipient; source: CardObject }
@@ -47,6 +47,7 @@ export type DamagePrevention =
 export enum DamageReplacementKind {
     BeforeDamage = "BeforeDamage",
     AdditionalHit = "AdditionalHit",
+    ChangeAmount = "ChangeAmount",
 }
 
 export type DamageEffect = DamagePrevention | DamageRedirection | {
@@ -60,6 +61,9 @@ export type DamageEffect = DamagePrevention | DamageRedirection | {
     recipient: DamageRecipient;
     references?: readonly CardObject[];
     createHit(hit: GameEvent_DealDamage): GameEvent_DealDamage;
+} | {
+    kind: DamageReplacementKind.ChangeAmount;
+    replaceAmount(hit: GameEvent_DealDamage): number | undefined;
 };
 
 export type DamagePreventionChoices = {
@@ -201,6 +205,13 @@ export class DamagePreventionSystem {
                 }
                 return true;
             }
+            if (effect.kind === DamageReplacementKind.ChangeAmount) {
+                const [hit] = eligible;
+                hit.appliedOnce.add(rule);
+                hit.amount = effect.replaceAmount(hit.event.withAmount(hit.amount)) ?? hit.amount;
+                applied(rule);
+                return true;
+            }
             const destination = "destination" in effect ? effect.destination : undefined;
             // A live selection can be empty when a pending replacement choice resumes.
             if (effect.kind === DamageRedirectionKind.EveryHit && !destination)
@@ -338,6 +349,7 @@ export class DamagePreventionSystem {
             return false;
         if (effect.kind === DamageReplacementKind.BeforeDamage) return effect.matches(hit);
         if (effect.kind === DamageReplacementKind.AdditionalHit) return hit.recipient === effect.recipient;
+        if (effect.kind === DamageReplacementKind.ChangeAmount) return effect.replaceAmount(hit.withAmount(amount)) !== undefined;
         if ("destination" in effect) {
             const { destination } = effect;
             return !!destination && destination !== hit.recipient && hit.canDealDamage(destination)
@@ -367,7 +379,8 @@ export class DamagePreventionSystem {
                 return "destination" in effect && this.matches(other, hit.event.withRecipient(effect.destination, hit.amount), hit.originalEvent);
             });
         };
-        const repeatable = a.rule.effect.kind === DamageRedirectionKind.EveryHit || a.rule.effect.kind === DamagePreventionKind.EveryHit;
+        const repeatable = a.rule.effect.kind === DamageRedirectionKind.EveryHit || a.rule.effect.kind === DamagePreventionKind.EveryHit
+            || a.rule.effect.kind === DamageReplacementKind.ChangeAmount;
         return (a.rule !== b.rule || repeatable) && !a.hits.some(hit => b.hits.includes(hit))
             && !couldEnable(a, b.rule) && !couldEnable(b, a.rule);
     }
@@ -404,6 +417,8 @@ export class DamagePreventionSystem {
         const { event, amount } = hits[0];
         if (additionalHit) return `${name} · deal ${additionalHit.amount} damage to ${additionalHit.recipientName}`;
         if (rule.effect.kind === DamageReplacementKind.BeforeDamage) return rule.effect.label;
+        if (rule.effect.kind === DamageReplacementKind.ChangeAmount)
+            return `${name} · change damage to ${rule.effect.replaceAmount(event.withAmount(amount))}`;
         if (rule.effect.kind === DamagePreventionKind.PerPoint)
             return `${name} · ${rule.effect.label}`;
         if (rule.effect.kind === DamageRedirectionKind.EveryHit || rule.effect.kind === DamageRedirectionKind.NextHit) {

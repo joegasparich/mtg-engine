@@ -268,6 +268,10 @@ export class EffectSystem {
         return this.replacementOptions(event).values().next().value?.player;
     }
 
+    hasOutcomeReplacingEffect(event: GameEvent): boolean {
+        return [...this.replacementOptions(event).values()].some(replacement => replacement.result !== event);
+    }
+
     // CR 614.5, 616.1f: Each effect gets one opportunity for this event. Discover
     // applicable effects again after the player applies or declines one.
     resolveReplacements(propose: () => GameEvent | undefined, checkSubstitute: (event: GameEvent) => GameEvent | undefined,

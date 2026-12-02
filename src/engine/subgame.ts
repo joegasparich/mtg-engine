@@ -50,7 +50,7 @@ export class Subgame {
 // CR 103.1, 730.2: The randomly selected participant chooses who takes the first turn.
 export function startSubgame(child: Game, request: Subgame, options: Parameters<Game["startGame"]>[0], close?: () => void) {
     gameEventManager.onGamePerformed(GameEventType.LoseGame, () => {
-        const winner = child.remainingPlayers[0]?.id ?? null;
+        const winner = child.winner?.id ?? null;
         // Leave the child after all notifications for the simultaneous loss batch have run.
         queueMicrotask(() => {
             request.finish(winner);

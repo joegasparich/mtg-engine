@@ -9,11 +9,12 @@ import type { DamageRecipient,GameEvent_DealDamage } from "./GameEvent_DealDamag
 import type { GameEvent } from "./GameEventManager";
 import type { CardState } from "@engine/CardState";
 import type { Ability } from "@engine/abilities/Ability";
-import type { ManaAmount } from "@engine/mana";
+import type { ManaAmount,ManaPaymentCost } from "@engine/mana";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { GameEvent_ActivateAbility } from "./GameEvent_ActivateAbility";
 import type { CoinSide } from "./GameEvent_CoinFlipped";
 import type { CardType } from "~/defs";
+import type { StepIndex } from "@engine/Step";
 
 export enum GameRecordType {
     LandPlayed = "LandPlayed",
@@ -23,6 +24,7 @@ export enum GameRecordType {
     TriggerTargetsChosen = "TriggerTargetsChosen",
     Attacks = "Attacks",
     AttacksUnblocked = "AttacksUnblocked",
+    BecomesBlocked = "BecomesBlocked",
     BecomesBlockedBy = "BecomesBlockedBy",
     TappedForMana = "TappedForMana",
     TurnedFaceUp = "TurnedFaceUp",
@@ -39,6 +41,7 @@ export enum GameRecordType {
     LifeGained = "LifeGained",
     ObjectLeftGame = "ObjectLeftGame",
     PlayerLost = "PlayerLost",
+    GameDrawn = "GameDrawn",
     CountersPut = "CountersPut",
     CountersRemoved = "CountersRemoved",
     CoinFlipped = "CoinFlipped",
@@ -70,6 +73,7 @@ interface AbilityActivated {
 export interface DamageDealt {
     readonly type: GameRecordType.DamageDealt;
     readonly source: CardObject;
+    readonly sourceName: string;
     readonly sourceTypes: readonly CardType[];
     readonly recipient: DamageRecipient;
     readonly amount: number;
@@ -91,6 +95,7 @@ interface CardDiscarded {
     readonly type: GameRecordType.CardDiscarded;
     readonly player: Player;
     readonly cause: DiscardCause;
+    readonly effectController?: Player;
     // CR 701.9c: An unrevealed discard into a hidden zone has undefined characteristics.
     readonly card?: CardObject;
 }
@@ -120,6 +125,7 @@ interface SpellCast {
     readonly type: GameRecordType.SpellCast;
     readonly player: Player;
     readonly spell: Spell;
+    readonly manaPayment?: { readonly spent: ManaAmount; readonly cost: ManaPaymentCost };
 }
 
 interface TappedForMana {
@@ -157,7 +163,14 @@ interface AttacksUnblocked {
 interface BecomesBlockedBy {
     readonly type: GameRecordType.BecomesBlockedBy;
     readonly attacker: Permanent;
+    readonly attackerController: Player;
     readonly blocker: Permanent;
+    readonly combatNumber: number;
+}
+
+interface BecomesBlocked {
+    readonly type: GameRecordType.BecomesBlocked;
+    readonly attacker: Permanent;
     readonly combatNumber: number;
 }
 
@@ -177,6 +190,7 @@ interface CounterChange {
     readonly holder: CounterHolder;
     readonly kind: CounterKind;
     readonly amount: number;
+    readonly total: number;
     readonly cause: GameEvent_ChangeCounters;
 }
 
@@ -185,10 +199,11 @@ type CountersChanged = CounterChange & (
 );
 
 export type GameRecord = CardDiscarded | CardRevealed | CoinFlipped | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
-    | { readonly type: GameRecordType.CardDrawn; readonly player: Player; readonly card: CardObject }
+    | { readonly type: GameRecordType.CardDrawn; readonly player: Player; readonly card: CardObject; readonly step: StepIndex }
+    | { readonly type: GameRecordType.GameDrawn }
     | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
     | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone; readonly wasPhasedOut: boolean }
-    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | PhasingChanged | Attacks | AttacksUnblocked | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | PhasingChanged | Attacks | AttacksUnblocked | BecomesBlocked | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;
@@ -205,6 +220,8 @@ export class GameRecordStream {
     private readonly preparations = new Set<PrepareListener>();
 
     private readonly batches: (readonly GameRecord[])[] = [];
+    private previousTurns = new WeakMap<Player, readonly (readonly GameRecord[])[]>();
+    private turnPlayer?: Player;
 
     get batchesThisTurn(): readonly (readonly GameRecord[])[] { return this.batches; }
 
@@ -212,12 +229,19 @@ export class GameRecordStream {
         return this.batches.flatMap(batch => batch.filter(record => hasType(record, type)));
     }
 
-    startTurn() {
+    lastTurn<T extends GameRecordType>(player: Player, type: T): RecordOfType<T>[] {
+        return this.previousTurns.get(player)?.flatMap(batch => batch.filter(record => hasType(record, type))) ?? [];
+    }
+
+    startTurn(player?: Player) {
+        if (this.turnPlayer) this.previousTurns.set(this.turnPlayer, this.batches.slice());
+        this.turnPlayer = player;
         this.batches.length = 0;
     }
 
     reset() {
         this.startTurn();
+        this.previousTurns = new WeakMap();
         this.listeners.clear();
         this.preparations.clear();
     }

@@ -7,6 +7,7 @@ import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
+import { isPubliclyRevealed } from "@engine/PlayerObservation";
 import { Exile,Graveyard,Library,type Zone } from "@engine/Zone";
 
 type CardPile = {
@@ -16,6 +17,7 @@ type CardPile = {
     surface: HTMLElement;
     caption: HTMLElement;
     cards: readonly CardObject[];
+    displayedTop?: CardObject;
 };
 
 export class UICardPiles {
@@ -123,7 +125,30 @@ export class UICardPiles {
             }
             pile.cards = cards;
             if (this.pile === pile) this.renderPile();
+            if (zone instanceof Library) this.refreshLibrary(pile, zone);
         };
+    }
+
+    refreshRevealedLibraries() {
+        for (const pile of this.piles)
+            if (pile.zone instanceof Library) this.refreshLibrary(pile, pile.zone);
+    }
+
+    private refreshLibrary(pile: CardPile, library: Library) {
+        const top = library.getTopCard();
+        const revealed = top && isPubliclyRevealed(top) ? top : undefined;
+        const label = `${pile.label} (${library.objects.length})${revealed ? ` · ${revealed.displayName}` : ""}`;
+        pile.control.title = label;
+        pile.control.setAttribute("aria-label", label);
+        if (pile.displayedTop === revealed) return;
+        pile.displayedTop = revealed;
+        if (revealed) pile.surface.replaceChildren(cardImage(revealed));
+        else {
+            const back = document.createElement("img");
+            back.src = cardBackUrl;
+            back.alt = "";
+            pile.surface.replaceChildren(back);
+        }
     }
 
     openForTargeting(targeter: UITargeter) {

@@ -5,14 +5,14 @@ import { ManaPaymentSelection,type RequiredManaSpend,type SelectedManaPayment } 
 import { PlayerActions } from "@engine/actions/index";
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import type { TargetZone } from "@engine/abilities/parts/AbilityPart_Target";
-import { CardObject,GameObject,Permanent,Spell } from "@engine/GameObject";
+import { CardObject,GameObject,Permanent,Spell,StackAbility,TriggeredStackAbility } from "@engine/GameObject";
 import { CombatManager } from "@engine/CombatManager";
 import { GameEvent_ActivateAbility } from "@engine/events";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { ManaColour,type ManaPaymentCost,ManaUtility } from "@engine/mana";
+import { type ManaAmount,ManaColour,type ManaPaymentCost,ManaUtility } from "@engine/mana";
 import Player,{ AutoPassMode } from "@engine/Player";
 import { PhaseIndex,Step,StepIndex } from "@engine/Step";
 import { Battlefield } from "@engine/Zone";
@@ -23,18 +23,21 @@ export enum TargetType {
     Player = 1 << 0,
     Permanent = 1 << 1,
     Spell = 1 << 2,
+    ActivatedAbility = 1 << 3,
 }
 export enum TargetTypeKeys {
     None = "None",
     Player = "Player",
     Permanent = "Permanent",
     Spell = "Spell",
+    ActivatedAbility = "ActivatedAbility",
 }
 export const TargetTypesMap: Record<TargetTypeKeys, TargetType> = {
     [TargetTypeKeys.None]: TargetType.None,
     [TargetTypeKeys.Player]: TargetType.Player,
     [TargetTypeKeys.Permanent]: TargetType.Permanent,
     [TargetTypeKeys.Spell]: TargetType.Spell,
+    [TargetTypeKeys.ActivatedAbility]: TargetType.ActivatedAbility,
 };
 
 export type ActionTarget = GameObject | Player;
@@ -60,6 +63,8 @@ export function getTargetTypeKey(target: ActionTarget): TargetTypeKeys {
         return TargetTypeKeys.Permanent;
     if (target instanceof Spell && target.zone === game.stack)
         return TargetTypeKeys.Spell;
+    if (target instanceof StackAbility && !(target instanceof TriggeredStackAbility) && target.zone === game.stack)
+        return TargetTypeKeys.ActivatedAbility;
     if (target instanceof Player && game.remainingPlayers.includes(target))
         return TargetTypeKeys.Player;
     return TargetTypeKeys.None;
@@ -162,11 +167,12 @@ class PlayerActionManager {
                 return cardActions;
 
             if (actor === game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareAttackers
-                && CombatManager.canAttack(object)) {
+                && CombatManager.canSelectAttacker(object)) {
                 cardActions.push(new PlayerActions.DeclareAttacker(object));
             }
 
-            if (actor === game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareBlockers && CombatManager.canBlockAnyAttackers(object)) {
+            if (actor === game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareBlockers
+                && CombatManager.canSelectBlocker(object)) {
                 cardActions.push(new PlayerActions.DeclareBlocker(object));
             }
         }
@@ -209,7 +215,7 @@ class PlayerActionManager {
 
         let budget = total - fixedValue;
         if (colour !== ManaColour.Generic)
-            budget = Math.min(budget, selection.spending.availableAs(byType, colour) - fixedCost[colour]);
+            budget = Math.min(budget, selection.spending.availableAs(byType, colour, fixedCost) - fixedCost[colour]);
         let max = Math.floor(budget / symbols);
         // CR 601.2f, 602.2b: A reduction can make a higher X affordable after the cost is determined.
         while (max < Number.MAX_SAFE_INTEGER) {
@@ -222,7 +228,7 @@ class PlayerActionManager {
     }
 
     public payManaCost(cost: ManaPaymentCost, actor: Player,
-        payOtherCosts?: () => ActionResult, reservedManaSource?: CardObject): ActionResult {
+        payOtherCosts?: () => ActionResult, reservedManaSource?: CardObject, onSpent?: (spend: ManaAmount) => void): ActionResult {
         if (game.infiniteMana)
             return payOtherCosts?.() ?? true;
 
@@ -232,6 +238,7 @@ class PlayerActionManager {
             const spend = GameEvent_CheckManaSpending.forPlayer(actor).automaticPayment(cost, actor.spendableMana(cost.spell));
             return !!spend && afterSuccess(payOtherCosts?.() ?? true, () => {
                 actor.spendMana(spend, cost.spell);
+                onSpent?.(spend);
                 return true;
             });
         });

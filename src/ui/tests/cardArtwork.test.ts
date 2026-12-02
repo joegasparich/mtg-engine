@@ -8,7 +8,7 @@ import type { Spell } from "@engine/GameObject";
 import Game,{ game } from "@engine/Game";
 import { addTestCard,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { CardFace,faceValues,frameKey,frameLayers,sameFace } from "@ui/cardFace";
-import { BasicLandType,type CardDef,CardRarity,CardSet,CardType,Keyword } from "~/defs";
+import { BasicLandType,type CardDef,CardRarity,CardSet,CardSupertype,CardType,Keyword } from "~/defs";
 import { cardData,tokenDefinitions } from "~/index";
 import { WordKind } from "~/rulesWords";
 
@@ -85,7 +85,7 @@ test("Earthbind crosses out Flying on Dragon Whelp after its trigger resolves an
 test("the original face of a variable creature retains its stars and a live face shows its evaluated stats", () => {
     const horse = cardData.find(card => card.name === "Nightmare");
     expect(faceValues(horse)).toMatchObject({ power: "*", toughness: "*" });
-    expect(faceValues(horse, { ...horse, definition: horse, abilities: [], wordReplacements: [], subtypes: horse.subtypes,
+    expect(faceValues(horse, { ...horse, definition: horse, abilities: [], wordReplacements: [], supertypes: [], subtypes: horse.subtypes,
         power: 3, toughness: 3, basePower: 3, baseToughness: 3 })).toMatchObject({ power: "3", toughness: "3" });
 });
 
@@ -108,6 +108,13 @@ test("every catalogue printing has a bundled set symbol in its rarity", () => {
     expect(printing("Forest")).toEqual({ set: CardSet.Alpha, rarity: CardRarity.Common });
     expect(printing("Volcanic Island")).toEqual({ set: CardSet.Beta, rarity: CardRarity.Rare });
     expect(printing("Abu Ja'far")).toEqual({ set: CardSet.ArabianNights, rarity: CardRarity.Uncommon });
+});
+
+test.each([["Nicol Bolas", "m15CrownM"], ["Karakas", "m15CrownL"]])("%s renders its legendary supertype and crown", (name, crown) => {
+    const definition = cardData.find(card => card.name === name);
+    expect(faceValues(definition).supertypes).toEqual([CardSupertype.Legendary]);
+    expect(frameLayers(definition).crown).toBe(crown);
+    expect(existsSync(`public/frames/m15/${crown}.webp`)).toBe(true);
 });
 
 test("frames follow the card's colour, including the white frame for both Circles", () => {
@@ -148,7 +155,7 @@ test("a basic land's symbol and accessible rules follow its current land type", 
 
 test("a dual land shows its two frame colours and updates both the frame and mana text when its types change", () => {
     const bayou = cardData.find(card => card.name === "Bayou");
-    expect(faceValues(bayou)).toMatchObject({ basic: false, rulesText: "{T}: Add {B} or {G}." });
+    expect(faceValues(bayou)).toMatchObject({ supertypes: [], rulesText: "{T}: Add {B} or {G}." });
     expect(frameLayers(bayou)).toEqual({ frame: "lb", rightFrame: "lg", stats: "m15PTC" });
 
     const subtypes = ["Swamp"];
@@ -159,7 +166,7 @@ test("a dual land shows its two frame colours and updates both the frame and man
     const player = game.addPlayer([]);
     const land = addTestCard(bayou, player, player.battlefield);
     land.subtypes = subtypes;
-    expect(faceValues(bayou, land.characteristics)).toMatchObject({ basic: false, manaSymbol: undefined, rulesText: "{T}: Add {B}." });
+    expect(faceValues(bayou, land.characteristics)).toMatchObject({ supertypes: [], manaSymbol: undefined, rulesText: "{T}: Add {B}." });
 });
 
 test("a changed land word updates both the lord's face and the ability it grants", () => {

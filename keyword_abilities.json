@@ -6,6 +6,13 @@
             "AbilityPart_Banding": {}
         }
     },
+    "bands with other": {
+        "keyword": "bands with other",
+        "rulesText": "Bands with other",
+        "parts": {
+            "AbilityPart_Banding": { "groupFrom": "BAND_GROUP" }
+        }
+    },
     "defender": {
         "keyword": "defender",
         "rulesText": "Defender",
@@ -56,6 +63,21 @@
         "rulesText": "Reach",
         "parts": {
             "AbilityPart_Reach": {}
+        }
+    },
+    "shroud": {
+        "keyword": "shroud",
+        "rulesText": "Shroud",
+        "parts": {
+            "AbilityPart_Shroud": {}
+        }
+    },
+    "rampage": {
+        "keyword": "rampage",
+        "rulesText": "Rampage",
+        "parts": {
+            "AbilityPart_Trigger_BecomesBlocked": { "outSignal": "BLOCKED" },
+            "AbilityPart_Rampage": { "inSignal": "BLOCKED", "amount": "RAMPAGE" }
         }
     },
     "trample": {

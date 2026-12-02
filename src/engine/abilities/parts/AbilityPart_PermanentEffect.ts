@@ -21,6 +21,11 @@ function sourceRemainsControlled({ source, controller }: Ability): LayerConditio
 function activationDuration(duration: EffectDuration) {
     if (duration === EffectDuration.WhileSourceControlled) return sourceRemainsControlled;
     if (duration === EffectDuration.WhileSourceTapped) return sourceRemainsTapped;
+    if (duration === EffectDuration.WhileSourceControlledAndTapped) return (ability: Ability): LayerCondition => {
+        const controlled = sourceRemainsControlled(ability);
+        const tapped = sourceRemainsTapped(ability);
+        return states => controlled(states) && tapped(states);
+    };
 }
 
 export abstract class AbilityPart_PermanentEffect extends AbilityPart_ModeEffect {
@@ -76,12 +81,16 @@ export abstract class AbilityPart_PermanentEffect extends AbilityPart_ModeEffect
         });
         if (this.duration === EffectDuration.UntilEndOfTurn) {
             gameEventManager.onGamePerformed(GameEventType.Cleanup, end, { once: true });
-        } else if (this.duration === EffectDuration.UntilNextUpkeep) {
+        } else if (this.duration === EffectDuration.UntilNextUpkeep || this.duration === EffectDuration.UntilEndOfNextUpkeep) {
             // 611.2a: The controller is fixed when the effect is created.
             const controller = this.ability.controller ?? source.controller ?? source.owner;
-            gameEventManager.onGamePerformed<GameEvent_StepStart>(GameEventType.StepStart, end, {
-                once: true, matches: event => event.stepIndex === StepIndex.Upkeep && event.player === controller,
-            });
+            const upkeep = { once: true, matches: (event: GameEvent_StepStart | GameEvent_StepEnd) =>
+                event.stepIndex === StepIndex.Upkeep && event.player === controller };
+            const endOfNext = this.duration === EffectDuration.UntilEndOfNextUpkeep;
+            gameEventManager.onGamePerformed<GameEvent_StepStart>(GameEventType.StepStart, () => {
+                if (endOfNext) gameEventManager.onGamePerformed<GameEvent_StepEnd>(GameEventType.StepEnd, end, upkeep);
+                else end();
+            }, upkeep);
         } else if (this.duration === EffectDuration.UntilEndOfCombat) {
             // CR 511.2: The effect lasts through the end of combat step.
             gameEventManager.onGamePerformed<GameEvent_StepEnd>(GameEventType.StepEnd, end, {

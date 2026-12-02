@@ -4,7 +4,7 @@ import type { CardObject } from "@engine/GameObject";
 import type { ManaCost } from "@engine/mana";
 import type Player from "@engine/Player";
 import { Battlefield } from "@engine/Zone";
-import { type CardColour,type CardDef,CardType } from "~/defs";
+import { type CardColour,type CardDef,type CardSupertype,CardType } from "~/defs";
 
 // CR 613.1–4. Numeric order is the order of application.
 export enum Layer {
@@ -17,6 +17,7 @@ export interface Characteristics {
     name: string;
     cost?: ManaCost;
     types: readonly CardType[];
+    supertypes: readonly CardSupertype[];
     subtypes: readonly string[];
     colours: ReadonlySet<CardColour>;
     baseColours: ReadonlySet<CardColour>;
@@ -101,6 +102,8 @@ function reaches(from: TimedEffect, to: TimedEffect, prerequisites: (effect: Tim
 
 export class LayerSystem {
     private clock = 0;
+    private reconciliation = 0;
+    get reconciliationSequence() { return this.reconciliation; }
     private readonly objects = new Set<CardObject>();
     private readonly registered = new Set<TimedEffect>();
     private readonly durations = new Map<object, LayerDuration>();
@@ -261,6 +264,7 @@ export class LayerSystem {
                     duration.end();
                 }
                 if (this.dirty) continue;
+                ++this.reconciliation;
                 for (const [object, state] of states)
                     if (state.controller && object.zone instanceof Battlefield)
                         this.settledControl.set(object, { controller: state.controller, assignments: assignments.get(object) });

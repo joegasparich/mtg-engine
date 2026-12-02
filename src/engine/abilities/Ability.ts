@@ -24,6 +24,7 @@ export interface ManaOutput {
     mana: ManaAmount;
     choices: readonly ManaAmount[];
     restricted?: readonly RestrictedMana[];
+    activationValues?: Readonly<Record<string, number>>;
 }
 
 interface AbilitySlate {
@@ -135,11 +136,14 @@ export class Ability {
 
     get activator(): Player {
         // CR 602.2: The controller, or owner if there is no controller, activates by default.
-        if (this.def.activator === AbilityActivator.Any && game?.priorityHolder) return game.priorityHolder;
+        if ((this.def.activator === AbilityActivator.Any || this.def.activator === AbilityActivator.Opponent)
+            && game?.priorityHolder) return game.priorityHolder;
         return this.def.activator === AbilityActivator.Owner ? this.source.owner : this.source.controller ?? this.source.owner;
     }
 
     canBeActivatedBy(player: Player) {
+        if (this.def.activator === AbilityActivator.Opponent)
+            return game.opponentsOf(this.source.controller ?? this.source.owner).includes(player);
         return this.def.activator === AbilityActivator.Any || this.activator === player;
     }
 
@@ -161,13 +165,23 @@ export class Ability {
     private modes?: readonly Ability[];
 
     get activationModes(): readonly Ability[] | undefined {
-        const { activationModes, parts } = this.originalDefinition;
+        const { activationModes } = this.originalDefinition;
         if (!activationModes) return;
-        return this.modes ??= activationModes.map(mode => {
-            const combined = { ...parts };
+        return this.modes ??= this.createModes(activationModes);
+    }
+
+    get triggerModes(): readonly Ability[] | undefined {
+        const { triggerModes } = this.originalDefinition;
+        if (!triggerModes) return;
+        return this.createModes(triggerModes);
+    }
+
+    private createModes(modes: NonNullable<AbilityDef["activationModes"]>) {
+        return modes.map(mode => {
+            const combined = { ...this.originalDefinition.parts };
             for (const [name, config] of Object.entries(mode.parts))
                 combined[name] = combined[name] ? [combined[name], config].flat() : config;
-            const ability = makeAbility({ ...this.originalDefinition, activationModes: undefined,
+            const ability = makeAbility({ ...this.originalDefinition, activationModes: undefined, triggerModes: undefined,
                 rulesText: mode.rulesText, parts: combined }, this.source, this.grantedBy);
             ability.wordSource = () => this.wordReplacements;
             return ability;
@@ -180,7 +194,8 @@ export class Ability {
         return mode === undefined ? this : undefined;
     }
     get isFreeTap() {
-        return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap
+        return this.activationParts.filter(part => part instanceof AbilityPart_Activate_Tap).length === 1
+            && this.activationParts.every(part => part instanceof AbilityPart_Activate_Tap || part.hasFreeAlternative)
             && !this.activationManaCost(ManaCostAction.ActivateAbility).some(amount => amount > 0);
     }
     get triggered() { return this.parts.some(part => part instanceof AbilityPart_Trigger); }
@@ -208,6 +223,10 @@ export class Ability {
 
     get minimumX() {
         return this.activationParts.reduce((minimum, part) => Math.max(minimum, part.minimumX), 0);
+    }
+
+    get maximumX() {
+        return this.activationParts.reduce((maximum, part) => Math.min(maximum, part.maximumX), Infinity);
     }
 
     get activationCardCost() {
@@ -254,8 +273,9 @@ export class Ability {
     }
 
     payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0,
-        spentOnX?: ManaAmount, player = this.controller ?? this.activator, costCard?: CardObject): ActionResult {
-        if (!Number.isSafeInteger(x) || x < this.minimumX || (x !== 0 && !this.variableManaSymbols)) return false;
+        spentOnX?: ManaAmount, player = this.controller ?? this.activator, costCard?: CardObject,
+        activationValues?: ManaOutput["activationValues"]): ActionResult {
+        if (!Number.isSafeInteger(x) || x < this.minimumX || x > this.maximumX || (x !== 0 && !this.variableManaSymbols)) return false;
         const cardCost = this.activationCardCost;
         if (cardCost ? !cardCost.options().includes(costCard) : costCard !== undefined) return false;
         if (this.manaSpentOnXKey) {
@@ -266,7 +286,7 @@ export class Ability {
         const cost = this.activationManaCost(action, x, spentOnX);
         if (!Number.isSafeInteger(ManaUtility.getManaValue(cost))) return false;
         const payParts = () => (!cardCost || cardCost.options().includes(costCard))
-            && performEach(this.activationParts, part => part.payCost(part.cardCost ? costCard : undefined));
+            && performEach(this.activationParts, part => part.payCost(part.cardCost ? costCard : undefined, activationValues));
         if (selected) {
             if (!this.activationPaymentSelection(player).validate(cost, selected)) return false;
             return playerActionManager.paySelectedMana(player, cost, selected, payParts);
@@ -301,7 +321,9 @@ export class Ability {
                 ManaUtility.addMana(mana, option.mana);
                 const restricted = output.restricted || option.restricted
                     ? [...(output.restricted ?? []), ...(option.restricted ?? [])] : undefined;
-                return { mana, choices: [...output.choices, ...option.choices], restricted };
+                const activationValues = output.activationValues || option.activationValues
+                    ? { ...output.activationValues, ...option.activationValues } : undefined;
+                return { mana, choices: [...output.choices, ...option.choices], restricted, activationValues };
             }));
         }
         return outputs;

@@ -7,10 +7,10 @@ import { ZoneKind } from "@engine/Zone";
 import { AbilityPart_Trigger } from "./AbilityPart_Trigger";
 
 // Leaves-the-battlefield triggers capture the pre-move state and queue only after a successful move.
-export type PrepareTrigger = (inputs?: Ability["slate"], beforeMoveSignal?: string) => () => void;
+export type PrepareTrigger = (inputs?: Ability["slate"], beforeMoveSignal?: string) => (committedInputs?: Ability["slate"]) => void;
 
 export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
-    sourceZone: ZoneKind.Battlefield | ZoneKind.Graveyard = ZoneKind.Battlefield;
+    sourceZone: ZoneKind.Battlefield | ZoneKind.Graveyard | ZoneKind.Exile = ZoneKind.Battlefield;
     private stopListening?: () => void;
 
     protected abstract subscribe(prepare: PrepareTrigger): () => void;
@@ -34,14 +34,17 @@ export abstract class AbilityPart_EventTrigger extends AbilityPart_Trigger {
             const controller = delayedController ?? ability.source.controller ?? ability.source.owner;
             const trigger = TriggeredStackAbility.create(controller, ability, this.outSignal, inputs);
             if (beforeMoveSignal) trigger?.ability.fireSignal(beforeMoveSignal);
-            return () => {
+            return committedInputs => {
                 if (consumed) return;
                 if (delayedController && !recurring) {
                     // 603.7b: Consume the one-shot registration at the specified event.
                     consumed = true;
                     stop();
                 }
-                if (trigger) game.stack.queueTrigger(trigger);
+                if (trigger) {
+                    Object.assign(trigger.ability.slate, committedInputs);
+                    game.stack.queueTrigger(trigger);
+                }
             };
         });
         return stop;

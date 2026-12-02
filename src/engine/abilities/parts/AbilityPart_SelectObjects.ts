@@ -10,6 +10,7 @@ import { AbilityPart_SlateValue } from "./AbilityPart_SlateValue";
 export enum CombatRelation {
     BandedWith = "BandedWith",
     BlockingOrBlockedBy = "BlockingOrBlockedBy",
+    Blocking = "Blocking",
 }
 
 @RegisterAbilityPart
@@ -22,13 +23,18 @@ export class AbilityPart_SelectObjects extends AbilityPart_SlateValue implements
     opponentsOf?: GrammarKey;
     predicate?: CardPredicate;
     excludeSource?: boolean;
+    includeSource = false;
     combatRelation?: CombatRelation;
     ifAnyFrom?: GrammarKey;
+    ifNoneFrom?: GrammarKey;
     protected readonly activeZone = ZoneKind.Battlefield;
 
     protected values() {
         if (this.ifAnyFrom && !this.ability.readSlateValues(this.ifAnyFrom).length) return [];
+        if (this.ifNoneFrom && this.ability.readSlateValues(this.ifNoneFrom).length) return [];
         const selected = selectObjects(this.ability, this);
+        if (this.includeSource && this.ability.source.zone?.kind === this.zone && !selected.includes(this.ability.source))
+            selected.push(this.ability.source);
         if (!this.combatRelation) return selected;
         const [creature] = selected;
         if (!(creature instanceof Permanent)) return [];
@@ -39,6 +45,7 @@ export class AbilityPart_SelectObjects extends AbilityPart_SlateValue implements
         // CR 509.1g–h: Use the actual blocking relationships, including blocks of a band.
         if (!CombatManager.isAttacking(creature) && !CombatManager.isBlocking(creature)) return [];
         return [...CombatManager.blockRelationships()].flatMap(([blocker, attacker]) =>
-            blocker === creature ? [attacker] : attacker === creature && CombatManager.isBlocking(blocker) ? [blocker] : []);
+            blocker === creature && this.combatRelation !== CombatRelation.Blocking ? [attacker]
+                : attacker === creature && CombatManager.isBlocking(blocker) ? [blocker] : []);
     }
 }

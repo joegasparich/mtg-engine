@@ -1,5 +1,6 @@
 import type Player from "@engine/Player";
 import type { Ability,ManaOutput } from "@engine/abilities/Ability";
+import type { ResolutionPreview } from "@engine/abilities/ResolutionPreview";
 import type { CastingCost } from "@engine/CastingCost";
 import type { GameEvent } from "@engine/events/GameEventManager";
 import type { Characteristics,LayerEffect } from "@engine/effects/Layers";
@@ -11,7 +12,10 @@ export enum EntryReplacementOrder {
     Other,
 }
 
-export type FinishEntryReplacement = (instruction?: GameEvent | (() => void)) => void;
+export type FinishEntryReplacement = (instruction?: GameEvent | (() => void) | {
+    readonly beforeEntry: readonly GameEvent[];
+    apply(): void;
+}) => void;
 
 export abstract class AbilityPart {
     ability: Ability;
@@ -19,6 +23,7 @@ export abstract class AbilityPart {
     layerEffect?(): LayerEffect;
     reconcileLayers?(states: ReadonlyMap<CardObject, Characteristics>): void;
     continuousValues?(key: string): readonly unknown[] | undefined;
+    previewResolution?(signal: string, preview: ResolutionPreview): void;
 
     resolvePermanentSpell?(spell: Spell): GameEvent;
     readonly entryReplacementOrder: EntryReplacementOrder = EntryReplacementOrder.Other;

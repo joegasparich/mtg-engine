@@ -9,13 +9,14 @@ import { getSelectionZones } from "@engine/abilities/ZoneSelection";
 import { GameEvent_CheckTarget,TargetingSource } from "@engine/events/GameEvent_CardInteractionChecks";
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
+import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import { targetName } from "@engine/PlayerObservation";
 import Player from "@engine/Player";
 import { ZoneKind } from "@engine/Zone";
-import type { CardPredicate } from "~/defs";
+import type { CardPredicate,CardType } from "~/defs";
 import { AbilityPart } from "./AbilityPart";
 
 // 400.2: Hand and library are hidden zones.
@@ -32,8 +33,14 @@ export enum TargetChooser {
 
 export type TargetConfig = {
     readonly saveAs: string;
-    readonly chooser?: TargetChooser;
+    readonly chooser?: TargetChooser | GrammarKey;
     readonly count?: number | GrammarKey;
+    readonly minimumCount?: number;
+    readonly maximumCount?: number;
+    readonly divideAmount?: number;
+    readonly saveDivisionAs?: GrammarKey;
+    readonly combatOpponentOf?: GrammarKey;
+    readonly blockedByThisTurn?: GrammarKey;
     readonly validTargets?: readonly TargetTypeKeys[];
     readonly zone?: TargetZone;
     readonly zoneOf?: GrammarKey;
@@ -45,6 +52,9 @@ export type TargetConfig = {
     readonly predicate?: CardPredicate;
     readonly attachedTo?: CardPredicate;
     readonly notTargetedByOtherSource?: CardPredicate;
+    readonly targetsControlledPermanent?: GrammarKey;
+    readonly sharesTypeWith?: GrammarKey;
+    readonly sharedTypes?: readonly CardType[];
 };
 
 type EarlierTargets = ReadonlyMap<GrammarKey, readonly ActionTarget[]>;
@@ -62,6 +72,13 @@ const targetTypesByZone: Record<TargetZone, () => readonly TargetTypeKeys[]> = {
     [ZoneKind.Graveyard]: () => [],
 };
 
+function divisions(total: number, count: number): number[][] {
+    if (count < 1 || total < count) return [];
+    if (count === 1) return [[total]];
+    return Array.from({ length: total - count + 1 }, (_, index) => index + 1)
+        .flatMap(amount => divisions(total - amount, count - 1).map(tail => [amount, ...tail]));
+}
+
 function usesCastingX(predicate?: CardPredicate): boolean {
     return predicate?.manaValueEquals === "THIS.chosenX"
         || !!predicate?.anyOf?.some(usesCastingX) || !!predicate?.noneOf?.some(usesCastingX);
@@ -76,6 +93,37 @@ export class AbilityPart_Target extends AbilityPart {
         // The stack stores targets in order, so only one group's count may be inferred from the total.
         if (variable.length > 1) throw new Error("Only one target configuration can choose any number of targets");
         return variable[0];
+    }
+
+    private get divisionTarget() {
+        return this.targets.find(config => config.divideAmount !== undefined);
+    }
+
+    chooseTargetDivision(player: Player, targets: readonly ActionTarget[], finish: (division?: readonly number[]) => void) {
+        const config = this.divisionTarget;
+        if (!config) { finish(); return; }
+        const group = this.groupTargets(targets)?.[this.targets.indexOf(config)];
+        if (!group) return;
+        const options = divisions(config.divideAmount, group.length);
+        if (options.length === 1) { finish(options[0]); return; }
+        if (!options.length) return;
+        const choice = {
+            kind: ResolutionChoiceKind.Option as const, player, sourceName: this.ability.source.name,
+            prompt: "Divide the damage among the chosen targets.",
+            options: options.map(amounts => amounts.map((amount, index) => `${targetName(group[index])}: ${amount}`).join(", ")),
+            submit: (actor: Player, index: number) => game.submitResolutionChoice(choice, actor,
+                () => Number.isInteger(index) && !!options[index], () => finish(options[index])),
+        };
+        game.openResolutionChoice(choice);
+    }
+
+    validateTargetDivision(targets: readonly ActionTarget[], amounts?: readonly number[]): boolean {
+        const config = this.divisionTarget;
+        if (!config) return amounts === undefined;
+        const group = this.groupTargets(targets)?.[this.targets.indexOf(config)];
+        return !!group && amounts?.length === group.length
+            && amounts.every(amount => Number.isSafeInteger(amount) && amount >= 1)
+            && amounts.reduce((total, amount) => total + amount, 0) === config.divideAmount;
     }
 
     get requiredCount(): number {
@@ -116,6 +164,12 @@ export class AbilityPart_Target extends AbilityPart {
         return [...this.candidates(config, earlier)].filter(target => this.canTargetWith(config, target, earlier)).length;
     }
 
+    private chooser(config: TargetConfig, player: Player): Player | undefined {
+        if (!config.chooser || config.chooser === TargetChooser.Controller) return player;
+        const chooser = resolveAbilityGrammar(config.chooser, this.ability);
+        return chooser instanceof Player ? chooser : undefined;
+    }
+
     get maxTargetsForChosenX(): number {
         const groups = this.targets.filter(config => config.count === "THIS.chosenX");
         return Math.min(Infinity, ...groups.map(config => this.legalCount(config)));
@@ -149,6 +203,8 @@ export class AbilityPart_Target extends AbilityPart {
 
             const canSelectTarget = (target: ActionTarget) => withX(() =>
                 this.canTargetWith(config, target, earlier)
+                && this.targets.filter(other => (other.sharesTypeWith ?? other.blockedByThisTurn) === config.saveAs).every(other =>
+                    this.legalCount(other, new Map(earlier).set(config.saveAs, [target])) >= this.countFor(other))
                 && (!variable || variable.zoneOf !== config.saveAs
                     || this.legalCount(variable, new Map(earlier).set(config.saveAs, [target])) >= variableCount));
             const candidates = () => this.candidates(config, earlier);
@@ -172,7 +228,10 @@ export class AbilityPart_Target extends AbilityPart {
             // 602.2b and 601.2c: Choices proceed in text order before any costs are paid.
             if (config.chooser === TargetChooser.Opponent && !original)
                 chooseOpponent(player, source.name, opponent => { if (opponent) pick(opponent); });
-            else pick(player);
+            else {
+                const chooser = original ? player : this.chooser(config, player);
+                if (chooser) pick(chooser);
+            }
         };
         const begin = (count: number) => chooseGroup(0, new Map(), count);
         if (originals || !variable) {
@@ -187,12 +246,14 @@ export class AbilityPart_Target extends AbilityPart {
             scope ? Math.max(0, ...[...this.candidates(scope)].filter(target => this.canTargetWith(scope, target))
                 .map(target => this.legalCount(variable, new Map([[scope.saveAs, [target]]]))))
                 : this.legalCount(variable));
-        while (max > 0 && !canPay(max)) max--;
-        if (max === 0) {
-            if (canPay(0)) begin(0);
+        max = Math.min(variable.maximumCount ?? Infinity, max);
+        const min = variable.minimumCount ?? 0;
+        while (max >= min && !canPay(max)) max--;
+        if (max <= min) {
+            if (max === min) begin(min);
             return;
         }
-        game.requestNumberChoice({ kind: ResolutionChoiceKind.TargetCount, player, sourceName: source.name, required, max }, begin, canPay);
+        game.requestNumberChoice({ kind: ResolutionChoiceKind.TargetCount, player, sourceName: source.name, required, min, max }, begin, canPay);
     }
 
     hasLegalTargetMatching(matches: (target: ActionTarget) => boolean): boolean {
@@ -200,7 +261,7 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     hasLegalTargets(instruction?: PlayInstruction): boolean {
-        if (!this.requiredCount) return true;
+        if (!this.requiredCount && !this.variableTarget?.minimumCount) return true;
         const { source } = this.ability;
         if (source.chosenX === undefined && source.zone === source.owner.hand && source.variableManaSymbols > 0
             && this.targets.some(config => usesCastingX(config.predicate))) {
@@ -219,10 +280,13 @@ export class AbilityPart_Target extends AbilityPart {
         }
 
         return this.targets.every(config => {
-            const required = this.countFor(config);
+            const required = config.count === TargetCount.Any ? config.minimumCount ?? 0 : this.countFor(config);
             if (required === 0) return true;
             if (config.chooser === TargetChooser.Opponent
                 && !game.opponentsOf(this.ability.controller ?? this.ability.activator).length) return false;
+            const related = this.targets.find(other => other.saveAs === (config.sharesTypeWith ?? config.blockedByThisTurn));
+            if (related) return [...this.candidates(related)].some(first => this.canTargetWith(related, first)
+                && this.legalCount(config, new Map([[related.saveAs, [first]]])) >= required);
             let legal = 0;
             for (const target of this.candidates(config))
                 if (this.canTargetWith(config, target) && ++legal === required) return true;
@@ -233,7 +297,7 @@ export class AbilityPart_Target extends AbilityPart {
     private groupTargets(targets: readonly ActionTarget[]) {
         const extra = targets.length - this.requiredCount;
         const variable = this.variableTarget;
-        if (extra < 0 || (extra > 0 && !variable)) return;
+        if (extra < (variable?.minimumCount ?? 0) || extra > (variable?.maximumCount ?? (variable ? Infinity : 0))) return;
         let offset = 0;
         return this.targets.map(config => {
             const count = config === variable ? extra : this.countFor(config);
@@ -260,7 +324,7 @@ export class AbilityPart_Target extends AbilityPart {
         });
     }
 
-    applyLegalTargets(targets: readonly ActionTarget[]): boolean {
+    applyLegalTargets(targets: readonly ActionTarget[], division?: readonly number[]): boolean {
         const groups = this.groupTargets(targets);
         if (!groups) return false;
         let legalCount = 0;
@@ -269,6 +333,9 @@ export class AbilityPart_Target extends AbilityPart {
             const legal = groups[index].filter(target => this.canTargetWith(config, target, earlier));
             earlier.set(config.saveAs, groups[index]);
             this.ability.slate[config.saveAs] = legal;
+            // CR 608.2b: Illegal targets lose their shares. Other targets retain the announced amounts.
+            if (config.saveDivisionAs && division)
+                this.ability.slate[config.saveDivisionAs] = legal.map(target => division[groups[index].indexOf(target)]);
             legalCount += legal.length;
         }
         // 608.2b: A spell or ability still resolves if at least one chosen target remains legal.
@@ -280,6 +347,23 @@ export class AbilityPart_Target extends AbilityPart {
     }
 
     protected canTargetWith(config: TargetConfig, target: ActionTarget, earlier?: EarlierTargets): boolean {
+        if (config.blockedByThisTurn) {
+            const blocker = earlier?.get(config.blockedByThisTurn)?.[0];
+            // CR 115.9: Use completed blocks from this turn, including those in an earlier combat.
+            if (!blocker || !gameEventManager.records.thisTurn(GameRecordType.BecomesBlockedBy)
+                .some(record => record.attacker === target && record.blocker === blocker)) return false;
+        }
+        if (config.sharesTypeWith) {
+            const first = earlier?.get(config.sharesTypeWith)?.[0];
+            if (!(target instanceof CardObject) || !(first instanceof CardObject)
+                || !config.sharedTypes?.some(type => first.hasType(type) && target.hasType(type))) return false;
+        }
+        if (config.combatOpponentOf) {
+            const creature = resolveAbilityGrammar(config.combatOpponentOf, this.ability);
+            if (![...CombatManager.blockRelationships()].some(([blocker, attacker]) =>
+                (blocker === creature && attacker === target) || (attacker === creature && blocker === target)))
+                return false;
+        }
         if (config.excludeSource && target === this.ability.source) return false;
         if (config.opponentsOf) {
             const player = target instanceof Player ? target : target instanceof CardObject ? target.controller : undefined;
@@ -314,10 +398,18 @@ export class AbilityPart_Target extends AbilityPart {
             if (host?.zone?.kind !== ZoneKind.Battlefield || !matchesCardPredicate(host, config.attachedTo))
                 return false;
         }
+        if (config.targetsControlledPermanent) {
+            const controller = resolveAbilityGrammar(config.targetsControlledPermanent, this.ability);
+            if (!(target instanceof Spell || target instanceof StackAbility) || !target.targets.some(chosen =>
+                chosen instanceof Permanent && chosen.zone?.kind === ZoneKind.Battlefield && chosen.controller === controller)) return false;
+        }
+        // CR 602.2a and 605.3b: A nonmana activated ability on the stack is distinct from its source.
+        if (target instanceof StackAbility)
+            return matchesCardPredicate(target.source, config.predicate);
         // 115.5: A spell on the stack can't target itself.
         const kind = this.ability.activatable || this.ability.triggered ? TargetingSource.Ability : TargetingSource.Spell;
         return target instanceof CardObject && (!(target instanceof Spell) || target !== this.ability.source)
             && matchesCardPredicate(target, config.predicate)
-            && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target, kind));
+            && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target, kind, config.predicate));
     }
 }

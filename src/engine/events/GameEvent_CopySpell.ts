@@ -16,7 +16,8 @@ export class GameEvent_CopySpell extends GameEvent {
         super();
         // 707.10: Bind fresh abilities to the copy and inherit the original casting decisions.
         const card = new Card(definition, controller, CardKind.SpellCopy);
-        this.copy = new Spell(card, controller, original.targets, original.chosenX, original.chosenMode, original.additionalCostCard);
+        this.copy = new Spell(card, controller, original.targets, original.chosenX, original.chosenMode, original.additionalCostCard,
+            false, original.targetDivision);
         this.label = `Player ${controller.id} copied ${original.logName}`;
     }
 

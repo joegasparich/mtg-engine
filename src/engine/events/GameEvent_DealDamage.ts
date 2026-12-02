@@ -71,7 +71,8 @@ export class GameEvent_DealDamage extends GameEvent {
         // 120.3a,e: Creature damage is marked here. Player damage contributes to the simultaneous life-loss result.
         if (this.recipient instanceof Permanent)
             this.recipient.damageTaken += this.amount;
-        record({ type: GameRecordType.DamageDealt, source: this.source, sourceTypes: [...this.source.types],
+        record({ type: GameRecordType.DamageDealt, source: this.source, sourceName: this.source.name,
+            sourceTypes: [...this.source.types],
             recipient: this.recipient, amount: this.amount, cause: this });
         return true;
     }

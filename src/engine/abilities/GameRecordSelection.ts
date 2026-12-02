@@ -1,5 +1,6 @@
 import { type Ability,type GrammarKey,resolveAbilityGrammar } from "@engine/abilities";
 import { matchesCardPredicate } from "@engine/abilities/CardPredicate";
+import { selectPlayers } from "@engine/abilities/PlayerSelection";
 import type { CardState } from "@engine/CardState";
 import gameEventManager from "@engine/events/GameEventManager";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
@@ -17,7 +18,7 @@ type ZoneChangeFilter = {
 export type GameRecordFilter =
     | { type: GameRecordType.AbilityActivated; ability?: GrammarKey }
     | { type: GameRecordType.ZoneChanged; before?: ZoneChangeFilter; after?: ZoneChangeFilter }
-    | { type: GameRecordType.DamageDealt; source?: GrammarKey; recipient?: GrammarKey }
+    | { type: GameRecordType.DamageDealt; source?: GrammarKey; recipient?: GrammarKey; opponentsOf?: GrammarKey }
     | { type: Exclude<GameRecordType, GameRecordType.AbilityActivated | GameRecordType.ZoneChanged | GameRecordType.DamageDealt> };
 
 function matchesZone(ability: Ability, filter: ZoneChangeFilter | undefined, object: CardObject, zone: Zone | undefined, state: CardState) {
@@ -46,7 +47,8 @@ export function selectRecordsThisTurn(ability: Ability, filter: GameRecordFilter
             const recipient = filter.recipient === undefined ? undefined : resolveAbilityGrammar(filter.recipient, ability);
             return records.thisTurn(filter.type).filter(record =>
                 (filter.source === undefined || record.source === source)
-                && (filter.recipient === undefined || record.recipient === recipient));
+                && (filter.recipient === undefined || record.recipient === recipient)
+                && (!filter.opponentsOf || selectPlayers(ability, { opponentsOf: filter.opponentsOf }).some(player => player === record.recipient)));
         }
         default:
             return records.thisTurn(filter.type);

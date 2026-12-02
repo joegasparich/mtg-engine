@@ -3,8 +3,10 @@ import { type CardState,snapshotCardState } from "@engine/CardState";
 import type { ActionTarget } from "@engine/actions";
 import { CardKind } from "@engine/Card";
 import { CombatManager } from "@engine/CombatManager";
+import type { LayerChange } from "@engine/effects/Layers";
 import { type CounterKind,CounterOperation } from "@engine/Counters";
 import { GameEvent_ChangeCounters } from "./GameEvent_ChangeCounters";
+import { GameEvent_EnterUntapped } from "./GameEvent_CardInteractionChecks";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import type Player from "@engine/Player";
@@ -37,14 +39,17 @@ type ZoneChangeOptions = {
     bottomOfLibrary?: boolean;
     faceDown?: { readonly description: string };
     controller?: Player;
+    putOntoBattlefieldBy?: Player;
     attachedTo?: CardObject;
     illegalAttachmentDestination?: Graveyard;
     targets?: readonly ActionTarget[];
+    targetDivision?: readonly number[];
     chosenX?: number;
     chosenMode?: number;
     additionalCostCard?: CardObject;
     entersTapped?: boolean;
     entryCounters?: ReadonlyMap<CounterKind, number>;
+    entryLayerChanges?: (permanent: Permanent) => readonly LayerChange[];
 };
 
 export class GameEvent_ChangeCardZone extends GameEvent {
@@ -100,15 +105,26 @@ export class GameEvent_ChangeCardZone extends GameEvent {
             ? this.oldObject : undefined;
     }
 
-    override get preparation() {
-        const { oldObject, newZone } = this;
-        if (!(newZone instanceof Battlefield) || !this.canMove)
-            return undefined;
-        const player = this.options?.controller ?? oldObject.controller ?? oldObject.owner;
-        return { player, prepare: (resume: (events: GameEvent[]) => void) => this.prepareEntry(player, resume) };
+    get incomingController() {
+        // 110.2b: A resolving permanent spell uses the same controller as its entry preview.
+        return this.resolvesPermanentSpell && this.oldObject instanceof Spell ? this.oldObject.caster
+            : this.options?.controller ?? this.oldObject.controller ?? this.oldObject.owner;
     }
 
-    private prepareEntry(controller: Player, resume: (events: GameEvent[]) => void) {
+    get putOntoBattlefieldBy() {
+        // CR 110.2a: The player putting a permanent onto the battlefield and its controller may differ.
+        return this.options?.putOntoBattlefieldBy ?? this.effect?.ability.controller ?? this.incomingController;
+    }
+
+    override get preparation() {
+        const { newZone } = this;
+        if (!(newZone instanceof Battlefield) || !this.canMove)
+            return undefined;
+        const player = this.incomingController;
+        return { player, prepare: (resume: (events: GameEvent[], before?: GameEvent[]) => void) => this.prepareEntry(player, resume) };
+    }
+
+    private prepareEntry(controller: Player, resume: (events: GameEvent[], before?: GameEvent[]) => void) {
         const { oldObject } = this;
         const spell = this.resolvesPermanentSpell && oldObject instanceof Spell ? oldObject : undefined;
         // 110.2b: A spell's caster remains the default controller if control of the spell changed.
@@ -116,9 +132,12 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         entering.faceDown = spell?.faceDown ?? false;
         entering.faceDownInfo = spell?.faceDownInfo;
         spell?.carryResolutionEffectsTo(entering);
+        if (this.options?.entryLayerChanges)
+            entering.addObjectEffect(this.options.entryLayerChanges(entering));
         if (this.options?.entersTapped) entering.tapped = true;
         const entryEvents: GameEvent[] = Array.from(this.options?.entryCounters ?? [], ([kind, count]) =>
             new GameEvent_ChangeCounters(entering, kind, CounterOperation.Put, count));
+        const priorEvents: GameEvent[] = [];
 
         // 614.5, 616.1c,f: Each replacement gets one opportunity. Copying can supply new ones.
         const applied = new Set<AbilityPart>();
@@ -127,14 +146,22 @@ export class GameEvent_ChangeCardZone extends GameEvent {
                 .filter(part => part.replaceEntry && !applied.has(part))
                 .sort((a, b) => a.entryReplacementOrder - b.entryReplacementOrder);
             if (!part) {
+                // CR 614.12: Check battlefield entry restrictions using the permanent as it would enter.
+                if (!entering.tapped && !gameEventManager.checkEvent(new GameEvent_EnterUntapped(entering)))
+                    entering.tapped = true;
                 this.entering = entering;
-                resume(entryEvents);
+                resume(entryEvents, priorEvents);
                 return;
             }
             applied.add(part);
             part.replaceEntry(entering, instruction => {
                 if (typeof instruction === "function") this.entryInstructions.push(instruction);
-                else if (instruction) entryEvents.push(instruction);
+                else if (instruction instanceof GameEvent) entryEvents.push(instruction);
+                else if (instruction) {
+                    // CR 614.1c: An as-enters payment happens before the permanent reaches the battlefield.
+                    priorEvents.push(...instruction.beforeEntry);
+                    this.entryInstructions.push(instruction.apply);
+                }
                 next();
             }, spell);
         };
@@ -150,7 +177,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         // 400.7: Each zone change creates a new rules object for the same physical card.
         const controller = options?.controller ?? oldObject.controller ?? oldObject.owner;
         if (newZone instanceof Stack) {
-            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode, options.additionalCostCard, !!options.faceDown);
+            this.newObject = new Spell(oldObject.card, controller, options.targets, options.chosenX, options.chosenMode,
+                options.additionalCostCard, !!options.faceDown, options.targetDivision && [...options.targetDivision]);
             if (options.faceDown) this.newObject.faceDownInfo = { id: this.newObject.id, description: options.faceDown.description };
         } else if (newZone instanceof Battlefield) {
             const permanent = this.entering;
@@ -171,6 +199,10 @@ export class GameEvent_ChangeCardZone extends GameEvent {
             }
         } else {
             this.newObject = new CardObject(oldObject.card);
+            if (newZone.kind === ZoneKind.Exile && options?.faceDown) {
+                this.newObject.faceDown = true;
+                this.newObject.faceDownInfo = { id: this.newObject.id, description: options.faceDown.description };
+            }
         }
 
         const before = this.beforeMove ?? snapshotCardState(oldObject);
@@ -191,11 +223,13 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         const newObject = this.newObject;
         const destination = this.newZone;
         // CR 708.9: Reveal the old face when it moves off the battlefield or stack.
-        if (oldObject.faceDown && !newObject.faceDown) record(cardReveal(oldObject));
+        const revealed = oldObject.faceDown && !newObject.faceDown
+            && (origin?.kind !== ZoneKind.Exile || destination.kind !== ZoneKind.Hand && destination.kind !== ZoneKind.Library);
+        if (revealed) record(cardReveal(oldObject));
         record(() => ({ type: GameRecordType.ZoneChanged, oldObject, oldZone: origin, before,
             newObject, newZone: destination, after: snapshotCardState(newObject), cause: this }));
         const identity = options?.faceDown ? newObject.logName : oldObject.logName;
-        const reveal = oldObject.faceDown && !newObject.faceDown ? ` (revealed: ${oldObject.card.def.name})` : "";
+        const reveal = revealed ? ` (revealed: ${oldObject.card.def.name})` : "";
         this.label = `Card ${identity} changed zones from ${oldZone?.name} to ${destination.name}${reveal}`;
         return true;
     }
@@ -204,7 +238,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
 export class GameEvent_DestroyPermanent extends GameEvent_ChangeCardZone {
     type = GameEventType.DestroyPermanent;
 
-    constructor(readonly permanent: Permanent) {
+    constructor(readonly permanent: Permanent, readonly destructionOptions?: { readonly canRegenerate?: boolean }) {
         super(permanent, permanent.owner.graveyard);
         this.label = `Permanent ${permanent.logName} destroyed`;
     }
@@ -272,8 +306,9 @@ export class GameEvent_DiscardCard extends GameEvent_ChangeCardZone {
             return false;
 
         const hidden = this.newZone === this.player.library;
+        const ability = this.effect?.ability;
         record({ type: GameRecordType.CardDiscarded, player: this.player, cause: this.cause,
-            card: hidden ? undefined : this.cardObject });
+            card: hidden ? undefined : this.cardObject, effectController: ability?.controller ?? ability?.source.controller });
         this.label = hidden ? `Player ${this.player.id} discarded a card to the top of their library`
             : `Player ${this.player.id} discarded ${this.cardObject.logName}`;
         return true;

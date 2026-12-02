@@ -6,10 +6,10 @@ export class GameEvent_CheckManaSpending extends GameEvent {
     type = GameEventType.CheckManaSpending;
     readonly spending = new ManaSpending();
 
-    private constructor(readonly player: Player) { super(); }
+    private constructor(readonly player: Player, readonly includeSpellOnly: boolean) { super(); }
 
-    static forPlayer(player: Player): ManaSpending {
-        const check = new GameEvent_CheckManaSpending(player);
+    static forPlayer(player: Player, includeSpellOnly = true): ManaSpending {
+        const check = new GameEvent_CheckManaSpending(player, includeSpellOnly);
         gameEventManager.checkEvent(check);
         return check.spending;
     }

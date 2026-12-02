@@ -505,7 +505,7 @@
                         "saveAs": "SACRIFICED"
                     },
                     "AbilityPart_Activate_DuringSteps": { "steps": ["Upkeep"], "turn": "Yours" },
-                    "AbilityPart_Activate_OnceEachTurn": {},
+                    "AbilityPart_Activate_LimitEachTurn": {},
                     "AbilityPart_Target": {
                         "targets": [
                             {

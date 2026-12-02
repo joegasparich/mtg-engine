@@ -6,6 +6,8 @@ import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { ZoneKind } from "@engine/Zone";
 import { Step } from "@engine/Step";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
+import { GameEvent_CheckCardRevealed } from "@engine/events/GameEvent_CheckCardRevealed";
+import gameEventManager from "@engine/events/GameEventManager";
 import { keywordRemindersFor } from "~/keywordReminders";
 import { spellModeText } from "~/rulesWords";
 
@@ -57,8 +59,16 @@ export function canInspect(game: Game, viewer: Player | null, player: Player | u
 export function canSeeCard(game: Game, viewer: Player | null, card: CardObject, zone = card.zone?.kind) {
     if (zone !== ZoneKind.Hand && zone !== ZoneKind.Library) return true;
     if (zone === ZoneKind.Hand && canInspect(game, viewer, card.owner)) return true;
+    if (isPubliclyRevealed(card, zone)) return true;
     const look = game.pendingResolutionChoice;
     return !!look?.lookAtOptions && canInspect(game, viewer, look.player) && look.options.includes(card);
+}
+
+export function isPubliclyRevealed(card: CardObject, zone = card.zone?.kind): boolean {
+    if ((zone !== ZoneKind.Hand && zone !== ZoneKind.Library) || zone !== card.zone?.kind) return false;
+    const check = new GameEvent_CheckCardRevealed(card, zone);
+    gameEventManager.checkEvent(check);
+    return check.revealed;
 }
 
 export function observeCard(game: Game, viewer: Player, card: CardObject) {
@@ -72,7 +82,7 @@ export function observeCard(game: Game, viewer: Player, card: CardObject) {
         zone: card.zone?.kind, kind: card.card.kind, faceDown: card.faceDown,
         faceDownDescription: card.faceDown ? card.faceDownInfo?.description : undefined,
         inspectedName: card.faceDown && (game.isOver || canInspect(game, viewer, card.controller)) ? card.card.def.name : undefined,
-        types: [...state.types], subtypes: [...state.subtypes], colours: [...state.colours],
+        types: [...state.types], supertypes: [...state.supertypes], subtypes: [...state.subtypes], colours: [...state.colours],
         printedManaCost: state.definition.cost, manaCost: state.cost && [...state.cost], power: state.power, toughness: state.toughness,
         rules: state.abilities.map(ability => ability.getRulesText(state.wordReplacements)).filter(Boolean),
         modes: state.definition.spellModes?.map(mode => spellModeText(mode, state.wordReplacements)),
@@ -100,12 +110,18 @@ export function observeGame(game: Game, viewer: Player) {
         viewer: viewer.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
         priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
         chooser: game.hasDecisionFor(viewer) ? viewer.id : game.decisionPlayer?.id, isOver: game.isOver,
-        players: game.players.map(player => ({
-            id: player.id, name: player.name, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
-            manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
-            hand: canInspect(game, viewer, player) ? player.hand.objects.map(card) : undefined,
-            battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),
-        })),
+        players: game.players.map(player => {
+            const inspect = canInspect(game, viewer, player);
+            const hand = inspect ? player.hand.objects : player.hand.objects.filter(object => isPubliclyRevealed(object));
+            const top = player.library.getTopCard();
+            return {
+                id: player.id, name: player.name, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
+                manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
+                hand: inspect || hand.length ? hand.map(card) : undefined,
+                libraryTop: top && isPubliclyRevealed(top) ? card(top) : undefined,
+                battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),
+            };
+        }),
         exile: game.exile.objects.map(card), stack: game.stack.objects.map(stackEntry),
         resolving: game.stack.resolvingObject && stackEntry(game.stack.resolvingObject),
         attackers: Array.from(CombatManager.attackingCreatures, ([attacker, defender]) =>

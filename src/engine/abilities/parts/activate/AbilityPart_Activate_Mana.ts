@@ -6,9 +6,13 @@ import { AbilityPart_Activate } from "./AbilityPart_Activate";
 export class AbilityPart_Activate_Mana extends AbilityPart_Activate {
     cost: string;
     minX = 0;
+    xFromCounter?: CounterKind;
 
     get variableManaSymbols() { return ManaUtility.countVariableSymbols(this.cost); }
-    override get minimumX() { return this.minX; }
+    override get minimumX() { return this.xFromCounter ? this.counterCount : this.minX; }
+    override get maximumX() { return this.xFromCounter ? this.counterCount : Infinity; }
+
+    private get counterCount() { return this.ability.source.counters.get(this.xFromCounter) ?? 0; }
 
     addManaCost(total: ManaCost) {
         const cost = ManaUtility.parseManaString<ManaCost>(this.cost);
@@ -16,3 +20,4 @@ export class AbilityPart_Activate_Mana extends AbilityPart_Activate {
             total[i] += cost[i];
     }
 }
+import type { CounterKind } from "@engine/Counters";

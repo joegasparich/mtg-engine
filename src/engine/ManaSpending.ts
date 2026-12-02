@@ -1,12 +1,21 @@
-import { ManaColour,type ManaAmount,type ManaCost,type ManaPaymentCost,ManaUtility } from "./mana";
+import { ManaColour,type ManaAmount,type ManaPaymentCost,ManaUtility } from "./mana";
 
 const types = [ManaColour.W, ManaColour.U, ManaColour.B, ManaColour.R, ManaColour.G, ManaColour.Colourless] as const;
 type ManaType = typeof types[number];
 const zero: ManaAmount = [0, 0, 0, 0, 0, 0];
+const anyType: ReadonlySet<ManaType> = new Set(types);
+const unrestrictedTypes = types.map(() => anyType);
 
 // CR 609.4b: Permissions affect which pips mana can pay. Payments always contain the actual mana spent.
 export class ManaSpending {
     private readonly sources = types.map(type => new Set<ManaType>([type]));
+    private spellUsesAnyType = false;
+
+    allowAnyTypeForSpell() { this.spellUsesAnyType = true; }
+
+    private sourcesFor(cost?: ManaPaymentCost) {
+        return cost?.spell && this.spellUsesAnyType ? unrestrictedTypes : this.sources;
+    }
 
     allow(from: ManaType, as: ManaType) {
         // CR 609.4a: "As though" effects can enable one another, in either order.
@@ -16,20 +25,22 @@ export class ManaSpending {
         }
     }
 
-    availableAs(pool: Readonly<ManaAmount>, colour: ManaColour): number {
+    availableAs(pool: Readonly<ManaAmount>, colour: ManaColour, cost?: ManaPaymentCost): number {
         let available = 0;
-        for (const source of this.sources[colour]) available += pool[source];
+        for (const source of this.sourcesFor(cost)[colour]) available += pool[source];
         return available;
     }
 
     hasAlternative(cost: ManaPaymentCost, pool?: ManaAmount): boolean {
+        const sources = this.sourcesFor(cost);
         return types.some(type => cost[type] > (cost.exactSpend?.[type] ?? 0)
-            && this.sources[type].size > 1
-            && (!pool || [...this.sources[type]].filter(source => pool[source] > 0).length > 1));
+            && sources[type].size > 1
+            && (!pool || [...sources[type]].filter(source => pool[source] > 0).length > 1));
     }
 
-    specificDemandFor(type: number, cost: ManaCost): number {
-        return types.reduce((sum, pip) => sum + (this.sources[pip].has(type) ? cost[pip] : 0), 0);
+    specificDemandFor(type: number, cost: ManaPaymentCost): number {
+        const sources = this.sourcesFor(cost);
+        return types.reduce((sum, pip) => sum + (sources[pip].has(type) ? cost[pip] : 0), 0);
     }
 
     canPay(cost: ManaPaymentCost, pool: ManaAmount): boolean {
@@ -53,8 +64,9 @@ export class ManaSpending {
         if (ManaUtility.getManaValue(cost) > ManaUtility.asGeneric(pool)) return;
         const spent: ManaAmount = [...zero];
         const flexible: ManaType[] = [];
+        const sources = this.sourcesFor(cost);
         for (const type of types) {
-            if (cost[type] && this.sources[type].size > 1) {
+            if (cost[type] && sources[type].size > 1) {
                 spent[type] = cost.exactSpend?.[type] ?? 0;
                 flexible.push(type);
             } else spent[type] = cost[type];
@@ -77,7 +89,6 @@ export class ManaSpending {
             }
         }
 
-        const sources = this.sources;
         const genericOrder = automatic ? types.toReversed() : types;
         function* assign(index: number): Generator<ManaAmount> {
             if (index < flexible.length) {

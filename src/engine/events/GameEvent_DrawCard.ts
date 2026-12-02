@@ -4,12 +4,14 @@ import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEve
 import type { CardObject } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { type AppendGameRecord,GameRecordType } from "./GameRecord";
+import { game } from "@engine/Game";
+import type { Ability } from "@engine/abilities";
 
 export class GameEvent_DrawCard extends GameEvent {
     type = GameEventType.DrawCard;
     drawnCard?: CardObject;
 
-    constructor(readonly player: Player) {
+    constructor(readonly player: Player, readonly appliedReplacements: ReadonlySet<Ability> = new Set()) {
         super();
         this.label = `Player ${this.player.id} drawing card from library`;
     }
@@ -30,7 +32,7 @@ export class GameEvent_DrawCard extends GameEvent {
             if (!move.newObject || move.newZone !== this.player.hand) return false;
             this.drawnCard = move.newObject;
             this.label = `Player ${this.player.id} drew ${top.logName} from library`;
-            record({ type: GameRecordType.CardDrawn, player: this.player, card: this.drawnCard });
+            record({ type: GameRecordType.CardDrawn, player: this.player, card: this.drawnCard, step: game.currentStepIndex });
             return true;
         });
     }

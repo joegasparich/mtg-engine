@@ -16,10 +16,8 @@ export class PlayerAction_DeclareAttacker extends PlayerAction<Permanent> {
         if (!this.canEdit(player)) return;
         const choices = targets ?? CombatManager.potentialAttackTargetsFor(this.object);
         const [defender] = choices;
-        if (choices.length !== 1 || !(defender instanceof Player) || !CombatManager.canAttack(this.object, defender)) return;
-
-        gameEventManager.revision++;
-        CombatManager.attackingCreatures.set(this.object, defender);
+        if (choices.length !== 1 || !(defender instanceof Player)) return;
+        CombatManager.assignAttacker(this.object, defender);
     }
 
     withdraw(player: Player): boolean {

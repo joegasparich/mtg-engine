@@ -1,4 +1,5 @@
 import type { ActionResult } from "@engine/ActionResult";
+import type { ManaOutput } from "@engine/abilities/Ability";
 import type { CardObject } from "@engine/GameObject";
 import type { ManaCost } from "@engine/mana";
 import { AbilityPart } from "../AbilityPart";
@@ -15,6 +16,8 @@ export abstract class AbilityPart_Activate extends AbilityPart {
 
     get variableManaSymbols() { return 0; }
     get minimumX() { return 0; }
+    get maximumX() { return Infinity; }
+    get hasFreeAlternative() { return false; }
     get cardCost(): ActivationCardCost | undefined { return undefined; }
     addManaCost?(total: ManaCost): void;
 
@@ -22,7 +25,7 @@ export abstract class AbilityPart_Activate extends AbilityPart {
         return true;
     }
 
-    payCost(_card?: CardObject): ActionResult {
+    payCost(_card?: CardObject, _values?: ManaOutput["activationValues"]): ActionResult {
         return true;
     }
 

@@ -5,6 +5,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/b/1/b1623d57-4729-4796-b3f7-f1837a05c6ed.jpg",
         "artist": "Jesper Myrfors",
         "types": ["Land"],
+        "supertypes": ["Basic"],
         "subtypes": ["Plains"],
         "abilities": []
     },
@@ -14,6 +15,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/9/0/90a57c0e-fa61-45ef-955d-d296403967d5.jpg",
         "artist": "Mark Poole",
         "types": ["Land"],
+        "supertypes": ["Basic"],
         "subtypes": ["Island"],
         "abilities": []
     },
@@ -23,6 +25,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/6176936d-72e2-4205-8871-4c5a4f1cb2d8.jpg",
         "artist": "Dan Frazier",
         "types": ["Land"],
+        "supertypes": ["Basic"],
         "subtypes": ["Swamp"],
         "abilities": []
     },
@@ -32,6 +35,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/e/a/eace2c85-976c-425e-9800-5a6ccbd91b56.jpg",
         "artist": "Douglas Shuler",
         "types": ["Land"],
+        "supertypes": ["Basic"],
         "subtypes": ["Mountain"],
         "abilities": []
     },
@@ -41,6 +45,7 @@
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f1c8cb0-38eb-408b-94e8-16db83999b3b.jpg",
         "artist": "Christopher Rush",
         "types": ["Land"],
+        "supertypes": ["Basic"],
         "subtypes": ["Forest"],
         "abilities": []
     }

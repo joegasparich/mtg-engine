@@ -44,7 +44,8 @@ export class AbilityPart_Trigger_TappedForMana extends AbilityPart_Trigger {
                 game.stack.queueTrigger(trigger);
             }
         });
-        if (ability.def.isManaAbility) gameEventManager.onCheck(this.preview);
+        // CR 106.12a: These triggers depend on the amount after replacements, including in payment previews.
+        if (ability.def.isManaAbility) gameEventManager.onCheck({ check: this.preview, beforeCommit: true });
     }
 
     private readonly preview = ({ events }: EventCheck) => {

@@ -4,11 +4,12 @@ import type { Ability } from "@engine/abilities";
 import playerActionManager,{ Targeter } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CeaseToExist,shouldCeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { CombatManager } from "@engine/CombatManager";
+import { CounterKind,countersOn } from "@engine/Counters";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { GameEvent_BeginTurn,GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
 import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCombatDamageChoice,GameEvent_SubmitCombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import {
-    type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type ReplacementOrderChoice,
+    type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type PublicCardSelection,type ReplacementOrderChoice,
     GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,type OptionChoice,ManaPaymentDecision,
     type ModeChoice,type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
@@ -21,7 +22,7 @@ import { ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import { GameEvent_TakeSpecialAction } from "@engine/events/GameEvent_TakeSpecialAction";
 import gameEventManager,{ type GameEvent,GameEvent_Log,GameEventType } from "@engine/events/GameEventManager";
 import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedManaPayment";
-import { CardObject,Spell,StackAbility } from "@engine/GameObject";
+import { CardObject,type Permanent,Spell,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
@@ -30,6 +31,7 @@ import { Battlefield,Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 import { observeGame,publicAction } from "@engine/PlayerObservation";
 import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
 import { Subgame } from "@engine/subgame";
+import { CardSupertype } from "~/defs";
 
 class GameOptions {
     allowAutoSkip = false;
@@ -222,9 +224,11 @@ export default class Game {
     get pendingCombatDamageChoice() { return this.combatDamageChoice; }
     get hasPendingPlayerInput() { return !!(this.pendingSubgame || this.pendingTargeter || this.hasPendingResolutionChoice || this.combatDamageChoice); }
     get remainingPlayers() { return this.players.filter(player => player.lossReason === undefined); }
+    drawn = false;
     get isOver() {
-        return this.players.some(player => player.lossReason !== undefined) && this.remainingPlayers.length <= 1;
+        return this.drawn || (this.players.some(player => player.lossReason !== undefined) && this.remainingPlayers.length <= 1);
     }
+    get winner() { return this.isOver && !this.drawn ? this.remainingPlayers[0] : undefined; }
 
     // CR 101.4: Keep seat IDs stable, including when the active player has left.
     turnOrder(start = this.currentTurnPlayerID): Player[] {
@@ -408,7 +412,8 @@ export default class Game {
             this.submitResolutionChoice(choice, this.decisionMakerFor(choice.player), () => true, () => {
                 if (!options.length) return resume([]);
                 const updated = { ...details, options };
-                if (!updated.presentation || updated.presentation === CardChoicePresentation.ChaosOrbThrow) {
+                if (!updated.presentation || updated.presentation === CardChoicePresentation.ChaosOrbThrow
+                    || updated.presentation === CardChoicePresentation.MultiCardList) {
                     updated.count = Math.min(updated.count, options.length);
                     if (updated.minCount !== undefined) updated.minCount = Math.min(updated.minCount, updated.count);
                 }
@@ -808,7 +813,7 @@ export default class Game {
         gameEventManager.addEvent(new GameEvent_BeginTurn(player, () => {
             this.currentTurnPlayerID = player.id;
             this.turnNumber = number;
-            gameEventManager.records.startTurn();
+            gameEventManager.records.startTurn(player);
             this.recentPublicActions.length = 0;
             player.lastTurnStartedAt = number;
             // 614.10b: Actions following skipped turns happen first in the next turn actually taken.
@@ -926,6 +931,9 @@ export default class Game {
                 player.attemptedDrawFromEmptyLibrary = false;
                 actions.push(new GameEvent_LoseGame(player, GameLossReason.EmptyLibrary));
             }
+            // CR 704.5c: A player with ten or more poison counters loses the game.
+            if ((countersOn(player).get(CounterKind.Poison) ?? 0) >= 10)
+                actions.push(new GameEvent_LoseGame(player, GameLossReason.Poison));
             for (const permanent of player.battlefield.objects)
                 permanent.checkState(actions);
         }
@@ -934,7 +942,46 @@ export default class Game {
             if (object.retired) this.objectsToCease.delete(object);
             else actions.push(new GameEvent_CeaseToExist(object));
         }
-        return actions;
+
+        // CR 704.5k: A tie for the newest world permanent puts all worlds into graveyards.
+        const worlds = this.remainingPlayers.flatMap(player => player.battlefield.objects
+            .filter(permanent => permanent.hasSupertype(CardSupertype.World)));
+        if (worlds.length > 1) {
+            const newestSequence = Math.max(...worlds.map(permanent => permanent.worldSinceSequence ?? 0));
+            const newest = worlds.filter(permanent => permanent.worldSinceSequence === newestSequence);
+            for (const permanent of worlds)
+                if (newest.length !== 1 || newest[0] !== permanent)
+                    actions.push(new GameEvent_ChangeCardZone(permanent, permanent.owner.graveyard));
+        }
+        // CR 101.4, 704.3, 704.5j: Make choices in turn order before committing the simultaneous actions.
+        const legends = this.turnOrder().flatMap(player => [...Map.groupBy(player.battlefield.objects
+            .filter(permanent => permanent.hasSupertype(CardSupertype.Legendary)), permanent => permanent.name).values()]
+            .filter(group => group.length > 1).map(group => ({ player, group })));
+        return { actions, legends };
+    }
+
+    private chooseLegends(actions: GameEvent[], legends: readonly { player: Player; group: Permanent[] }[]) {
+        const previous: PublicCardSelection[] = [];
+        const choose = (index: number) => {
+            if (index === legends.length) {
+                gameEventManager.performSimultaneous(actions);
+                return;
+            }
+            const { player, group } = legends[index];
+            this.requestResolutionChoice({
+                player, options: group, count: 1, presentation: CardChoicePresentation.SingleCardOnBoard,
+                sourceName: "Legend rule", prompt: `Choose which ${group[0].name} to keep.`,
+                visibility: CardChoiceVisibility.Public, earlierChoices: [...previous],
+            }, ([kept]) => {
+                if (kept) {
+                    previous.push({ player, cards: [kept], label: "Keeps" });
+                    for (const permanent of group)
+                        if (permanent !== kept) actions.push(new GameEvent_ChangeCardZone(permanent, permanent.owner.graveyard));
+                }
+                choose(index + 1);
+            });
+        };
+        choose(0);
     }
 
     private settleState(): boolean {
@@ -945,10 +992,12 @@ export default class Game {
         if (this.options && (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.OpeningHand))
             return false;
 
-        const actions = gameEventManager.effects.layers.withSnapshot(() => this.stateBasedActions());
+        const { actions, legends } = gameEventManager.effects.layers.withSnapshot(() => this.stateBasedActions());
 
         // 117.5 and 704.3: Repeat the checks before putting waiting triggers on the stack.
-        const handlingActions = actions.length > 0 && (gameEventManager.performSimultaneous(actions) || this.hasPendingResolutionChoice);
+        if (legends.length) this.chooseLegends(actions, legends);
+        const handlingActions = legends.length > 0
+            || (actions.length > 0 && (gameEventManager.performSimultaneous(actions) || this.hasPendingResolutionChoice));
         const triggersAdded = !handlingActions && !this.declarationPlayer && !this.hasPendingPlayerInput
             && this.stack.putWaitingTriggersOnStack();
         if (this.options && this.currentStepIndex === StepIndex.Cleanup && (handlingActions || triggersAdded))

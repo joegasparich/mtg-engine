@@ -764,7 +764,10 @@ test("a creature's death trigger from a casting cost goes above the spell", () =
     new PlayerActions.PlayCard(spell).perform(player);
     game.pendingResolutionChoice.submit(player, [creature]);
     expect(pay).toHaveBeenCalledOnce();
-    expect(cast).toHaveBeenCalledExactlyOnceWith({ type: GameRecordType.SpellCast, player, spell: game.stack.objects[0] });
+    expect(cast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        type: GameRecordType.SpellCast, player, spell: game.stack.objects[0],
+        manaPayment: expect.objectContaining({ spent: [0, 0, 1, 0, 0, 0] }),
+    }));
     expect(game.stack.objects).toMatchObject([{ card: spell.card }, { source: creature }]);
     passPriorityRound();
     expect(player.life).toBe(21);

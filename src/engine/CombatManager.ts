@@ -1,5 +1,4 @@
-import { AbilityPart_Banding } from "@engine/abilities/parts/AbilityPart_Banding";
-import { GameEvent_CheckBlockLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
+import { CombatDeclarationKind,GameEvent_CheckAttackBand,GameEvent_CheckBlockLimit,GameEvent_CheckCombatDeclarationLimit,GameEvent_CheckRequiredAttack,GameEvent_CheckRequiredBlock,GameEvent_DeclareAttacker,GameEvent_DeclareBlocker,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_BeginBlockerDeclaration } from "@engine/events/GameEvent_BeginBlockerDeclaration";
 import { GameEvent_BlockersDeclared } from "@engine/events/GameEvent_BlockersDeclared";
 import { GameEvent_AttackersDeclared } from "@engine/events/GameEvent_AttackersDeclared";
@@ -14,6 +13,17 @@ import Player from "@engine/Player";
 import { Battlefield } from "@engine/Zone";
 import gameEventManager from "@engine/events/GameEventManager";
 import { CardType,Keyword } from "~/defs";
+
+type Requirement<T> = { readonly object: T; readonly count: number; readonly selected: boolean };
+
+function highestRequirements<T>(choices: Requirement<T>[], limit: number) {
+    return choices.filter(choice => choice.count > 0)
+        .sort((a, b) => b.count - a.count || Number(b.selected) - Number(a.selected)).slice(0, limit);
+}
+
+function requirementCount<T>(choices: readonly Requirement<T>[]) {
+    return choices.reduce((total, choice) => total + choice.count, 0);
+}
 
 export class CombatManager {
     private static readonly labelGroups = new Map<object, ReadonlyMap<Permanent, string>>();
@@ -94,7 +104,7 @@ export class CombatManager {
             // 702.22e–f: A confirmed band persists when its banding creature leaves combat.
             const band = CombatManager.bands[bandIndex];
             band.delete(permanent);
-            if (!band.size || (!CombatManager.attackersConfirmed && !AbilityPart_Banding.allowsBand(band)))
+            if (!band.size || (!CombatManager.attackersConfirmed && !CombatManager.allowsBand(band)))
                 CombatManager.bands.splice(bandIndex, 1);
         }
 
@@ -122,13 +132,14 @@ export class CombatManager {
         return true;
     }
 
-    private static validBands(player: Player, groups: readonly Iterable<Permanent>[]): boolean {
+    private static validBands(player: Player, groups: readonly Iterable<Permanent>[],
+        attacks: ReadonlyMap<Permanent, Player> = this.attackingCreatures): boolean {
         const assigned = new Set<Permanent>();
         for (const group of groups) {
             const members = new Set<Permanent>();
             let defender: Player;
             for (const member of group) {
-                const target = CombatManager.attackingCreatures.get(member);
+                const target = attacks.get(member);
                 if (!target || member.controller !== player || assigned.has(member) || (defender && defender !== target))
                     return false;
 
@@ -136,27 +147,68 @@ export class CombatManager {
                 assigned.add(member);
                 members.add(member);
             }
-            if (!AbilityPart_Banding.allowsBand(members))
+            if (!CombatManager.allowsBand(members))
                 return false;
         }
         return true;
     }
 
-    static canConfirmAttackers(attacks: ReadonlyMap<Permanent, Player> = CombatManager.attackingCreatures) {
-        return CombatManager.validBands(CombatManager.attackingPlayer, CombatManager.bands) && !CombatManager.nextRequiredAttacker(attacks);
+    private static allowsBand(members: ReadonlySet<Permanent>) {
+        const check = new GameEvent_CheckAttackBand(members);
+        gameEventManager.checkEvent(check);
+        return check.allowed;
     }
 
-    static nextRequiredAttacker(attacks: ReadonlyMap<Permanent, Player> = CombatManager.attackingCreatures) {
-        const player = CombatManager.attackingPlayer;
-        if (!player) return;
+    static declarationLimit(kind: CombatDeclarationKind): number {
+        const check = new GameEvent_CheckCombatDeclarationLimit(kind);
+        gameEventManager.checkEvent(check);
+        return check.maxCreatures;
+    }
 
-        // 508.1c–d: An attack requirement can only compel a legal attack.
-        for (const creature of player.battlefield.objects) {
-            if (attacks.has(creature) || !CombatManager.canAttack(creature))
-                continue;
-            const check = new GameEvent_CheckRequiredAttack(creature);
+    private static hasAttackSlot(attacker: Permanent) {
+        return this.attackingCreatures.has(attacker)
+            || this.attackingCreatures.size < this.declarationLimit(CombatDeclarationKind.Attack);
+    }
+
+    static canSelectAttacker(attacker: Permanent) {
+        return this.hasAttackSlot(attacker) && this.canAttack(attacker);
+    }
+
+    static assignAttacker(attacker: Permanent, defender: Player) {
+        if (!this.hasAttackSlot(attacker) || !this.canAttack(attacker, defender)) return;
+        gameEventManager.revision++;
+        this.attackingCreatures.set(attacker, defender);
+    }
+
+    private static attackRequirements(attacks: ReadonlyMap<Permanent, Player>): Requirement<Permanent>[] {
+        return (this.attackingPlayer?.battlefield.objects ?? []).flatMap(attacker => {
+            if (!this.canAttack(attacker)) return [];
+            const check = new GameEvent_CheckRequiredAttack(attacker);
             gameEventManager.checkEvent(check);
-            if (check.required) return creature;
+            return [{ object: attacker, count: check.requirements, selected: attacks.has(attacker) }];
+        });
+    }
+
+    static canConfirmAttackers(attacks: ReadonlyMap<Permanent, Player> = this.attackingCreatures) {
+        const limit = this.declarationLimit(CombatDeclarationKind.Attack);
+        if (attacks.size > limit || !this.validBands(this.attackingPlayer, this.bands, attacks)
+            || [...attacks].some(([attacker, defender]) => !this.canAttack(attacker, defender))) return false;
+
+        // CR 508.1c–d: Satisfy as many attack requirements as the creature limit permits.
+        const requirements = this.attackRequirements(attacks);
+        return requirementCount(requirements.filter(requirement => requirement.selected))
+            === requirementCount(highestRequirements(requirements, limit));
+    }
+
+    static nextAttackEdit(): { attacker: Permanent; withdraw?: boolean } | undefined {
+        const attacks = this.attackingCreatures;
+        const limit = this.declarationLimit(CombatDeclarationKind.Attack);
+        const requirements = highestRequirements(this.attackRequirements(attacks), limit);
+        const missing = requirements.find(requirement => !requirement.selected)?.object;
+        if (!missing) return;
+        if (attacks.size < limit) return { attacker: missing };
+        for (const attacker of attacks.keys()) {
+            if (!requirements.some(requirement => requirement.object === attacker)) return { attacker, withdraw: true };
         }
     }
 
@@ -179,8 +231,22 @@ export class CombatManager {
         return check.maxAttackers;
     }
 
+    private static selectedBlockers(defender: Player, blocks: ReadonlyMap<Permanent, ReadonlySet<Permanent>>) {
+        // CR 802.4b: Check each defending player's complete declaration independently.
+        return [...blocks].filter(([blocker, targets]) => blocker.controller === defender && targets.size > 0);
+    }
+
+    private static hasBlockSlot(blocker: Permanent) {
+        return !!this.blockingCreatures.get(blocker)?.size || this.selectedBlockers(blocker.controller, this.blockingCreatures).length
+            < this.declarationLimit(CombatDeclarationKind.Block);
+    }
+
+    static canSelectBlocker(blocker: Permanent) {
+        return this.hasBlockSlot(blocker) && this.canBlockAnyAttackers(blocker);
+    }
+
     static assignBlock(blocker: Permanent, attacker: Permanent) {
-        if (!CombatManager.canBlockAttacker(blocker, attacker))
+        if (!this.hasBlockSlot(blocker) || !this.canBlockAttacker(blocker, attacker))
             return;
 
         const limit = CombatManager.blockLimit(blocker);
@@ -195,34 +261,55 @@ export class CombatManager {
         CombatManager.blockingCreatures.set(blocker, assigned);
     }
 
-    static canConfirmBlocks(blocks: ReadonlyMap<Permanent, ReadonlySet<Permanent>> = CombatManager.blockingCreatures): boolean {
-        const defender = game.declarationPlayer;
-        if (!defender)
-            return true;
-
-        for (const blocker of defender.battlefield.objects) {
-            const limit = CombatManager.blockLimit(blocker);
+    private static blockRequirements(defender: Player, blocks: ReadonlyMap<Permanent, ReadonlySet<Permanent>>) {
+        return defender.battlefield.objects.map(blocker => {
             const assigned = blocks.get(blocker);
-            const legal = CombatManager.potentialBlockTargetsFor(blocker);
-            // 509.1a–b: Each declared block must obey the creature's limit and restrictions.
-            if (assigned && (assigned.size > limit || [...assigned].some(attacker => !legal.includes(attacker))))
-                return false;
-
-            if (CombatManager.nextRequiredBlock(blocker, legal, limit, assigned))
-                return false;
-        }
-        return true;
+            const limit = this.blockLimit(blocker);
+            const choices = this.potentialBlockTargetsFor(blocker).map(attacker => {
+                const check = new GameEvent_CheckRequiredBlock(blocker, attacker);
+                gameEventManager.checkEvent(check);
+                return { object: attacker, count: check.requirements, selected: !!assigned?.has(attacker) };
+            });
+            const required = highestRequirements(choices, limit);
+            return { object: { blocker, required }, count: requirementCount(required), selected: !!assigned?.size,
+                selectedCount: requirementCount(choices.filter(choice => choice.selected)) };
+        });
     }
 
-    static nextRequiredBlock(blocker: Permanent, legal = CombatManager.potentialBlockTargetsFor(blocker), limit = CombatManager.blockLimit(blocker),
-        assigned: ReadonlySet<Permanent> = CombatManager.blockingCreatures.get(blocker)) {
-        // CR 509.1c: Maximize satisfied requirements. Prefer existing blocks when tied.
-        return legal.map(attacker => {
-            const check = new GameEvent_CheckRequiredBlock(blocker, attacker);
-            gameEventManager.checkEvent(check);
-            return { attacker, count: check.requirements, assigned: !!assigned?.has(attacker) };
-        }).sort((a, b) => b.count - a.count || Number(b.assigned) - Number(a.assigned))
-            .slice(0, limit).find(block => block.count > 0 && !block.assigned)?.attacker;
+    static canConfirmBlocks(blocks: ReadonlyMap<Permanent, ReadonlySet<Permanent>> = this.blockingCreatures): boolean {
+        const defender = game.declarationPlayer;
+        if (!defender) return true;
+        const limit = this.declarationLimit(CombatDeclarationKind.Block);
+        const selected = this.selectedBlockers(defender, blocks);
+        // CR 509.1a–b: Check the number of distinct blockers and each creature's declaration.
+        if (selected.length > limit || selected.some(([blocker, assigned]) => assigned.size > this.blockLimit(blocker)
+            || [...assigned].some(attacker => !this.canBlockAttacker(blocker, attacker)))) return false;
+
+        // CR 509.1c: Maximize requirements across the declaration, including multi-blockers.
+        const requirements = this.blockRequirements(defender, blocks);
+        return requirements.reduce((total, requirement) => total + requirement.selectedCount, 0)
+            === requirementCount(highestRequirements(requirements, limit));
+    }
+
+    static nextBlockEdit(): { blocker: Permanent; attacker?: Permanent } | undefined {
+        const defender = game.declarationPlayer;
+        if (!defender) return;
+        const blocks = this.blockingCreatures;
+        const limit = this.declarationLimit(CombatDeclarationKind.Block);
+        const selected = this.selectedBlockers(defender, blocks);
+        const choices = highestRequirements(this.blockRequirements(defender, blocks), limit).map(choice => choice.object);
+        for (const { blocker, required } of choices) {
+            const missing = required.find(requirement => !requirement.selected)?.object;
+            if (!missing) continue;
+            const assigned = blocks.get(blocker);
+            if (!assigned?.size && selected.length >= limit) {
+                const replace = selected.find(([candidate]) => !choices.some(choice => choice.blocker === candidate));
+                if (replace) return { blocker: replace[0] };
+                continue;
+            }
+            const blockerLimit = this.blockLimit(blocker);
+            return blockerLimit > 1 && assigned?.size >= blockerLimit ? { blocker } : { blocker, attacker: missing };
+        }
     }
 
     static confirmBlocks() {
@@ -246,8 +333,12 @@ export class CombatManager {
             return false;
 
         const members = CombatManager.bandMembers(attacker);
-        for (const member of members)
+        for (const member of members) {
+            // CR 509.3c: This transition happens only when the attacker was unblocked.
+            if (!CombatManager.blockedAttackers.has(member))
+                record({ type: GameRecordType.BecomesBlocked, attacker: member, combatNumber: CombatManager.combatNumber });
             CombatManager.blockedAttackers.add(member);
+        }
 
         if (blocker) {
             const blocked = CombatManager.effectiveBlocks.get(blocker) ?? new Set<Permanent>();
@@ -255,7 +346,8 @@ export class CombatManager {
                 if (blocked.has(member)) continue;
                 blocked.add(member);
                 // 509.3d: Each new attacker/blocker pair counts, including blocks created by effects.
-                record({ type: GameRecordType.BecomesBlockedBy, attacker: member, blocker, combatNumber: CombatManager.combatNumber });
+                record({ type: GameRecordType.BecomesBlockedBy, attacker: member, attackerController: member.controller,
+                    blocker, combatNumber: CombatManager.combatNumber });
             }
             CombatManager.effectiveBlocks.set(blocker, blocked);
         }
@@ -358,7 +450,7 @@ export class CombatManager {
     }
 
     static hasAnyAttackers(player: Player): boolean {
-        if (!player) return false;
+        if (!player || this.declarationLimit(CombatDeclarationKind.Attack) <= 0) return false;
         for (const permanent of player.battlefield.objects) {
             if (CombatManager.canAttack(permanent))
                 return true;
@@ -368,6 +460,7 @@ export class CombatManager {
     }
 
     static hasAnyBlockers(player: Player): boolean {
+        if (this.declarationLimit(CombatDeclarationKind.Block) <= 0) return false;
         for (const permanent of player.battlefield.objects) {
             if (CombatManager.canBlockAnyAttackers(permanent))
                 return true;

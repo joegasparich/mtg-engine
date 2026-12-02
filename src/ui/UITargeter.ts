@@ -5,7 +5,7 @@ import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
 import { subject,targetName } from "@engine/PlayerObservation";
 import { game } from "@engine/Game";
-import { CardObject } from "@engine/GameObject";
+import { CardObject,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { autobind } from "@utility/typeUtility";
 import { drawArrow,targetingArrowStyle } from "./drawUtility";
@@ -52,7 +52,7 @@ export class UITargeter {
                 this.playerAreas.push(this.root.playerToUIPlayer.get(player).addTargetArea(() => this.select(player)));
             }
         }
-        if (request.originalTargets || request.targetType === TargetType.Player
+        if (request.originalTargets || request.targetType === TargetType.Player || request.targetType & TargetType.ActivatedAbility
             || (game.players.length > 2 && request.targetType & TargetType.Player)) {
             this.controls = document.createElement("section");
             this.controls.className = "card-selection-panel";
@@ -75,6 +75,7 @@ export class UITargeter {
         arrow.onRender = () => {
             let tip: PIXI.PointData = this.root.mousePos;
             if (target instanceof Player) tip = this.root.playerToUIPlayer.get(target)?.targetAnchor.getGlobalPosition();
+            else if (target instanceof StackAbility) tip = this.root.stackAbilityPosition(target);
             else if (target instanceof CardObject) {
                 const view = this.root.getCardView(target);
                 tip = view?.parent ? view.getGlobalPosition() : this.root.getPileCardPosition(target);
@@ -166,6 +167,12 @@ export class UITargeter {
         if (targetType & TargetType.Player) {
             for (const player of game.remainingPlayers)
                 if (this.canSelect(player)) button(player.name, () => this.select(player));
+        }
+        if (targetType & TargetType.ActivatedAbility) {
+            for (const target of targetCandidates(this.request)) {
+                if (target instanceof StackAbility && this.canSelect(target))
+                    button(`${target.source.displayName} · ${target.ability.getRulesText()}`, () => this.select(target));
+            }
         }
         if (originalTargets) {
             const original = originalTargets[chosen.length];

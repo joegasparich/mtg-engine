@@ -22,4 +22,5 @@ export interface CastingPayment {
     readonly selectedMana?: SelectedManaPayment;
     readonly card?: CardObject;
     readonly payMana?: boolean;
+    readonly targetDivision?: readonly number[];
 }

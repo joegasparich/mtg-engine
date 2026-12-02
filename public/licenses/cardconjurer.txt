@@ -1,10 +1,13 @@
 Modern M15 frames and power/toughness plates from Card Conjurer
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/m15/regular
 
+M15 Legendary crowns, sized and positioned through the upstream crown pack:
+https://github.com/Investigamer/cardconjurer/blob/2fcddba8966156d484cedf54d8214996748dd5e1/data/scripts/versions/m15/legendCrowns.js
+
 Modern M15 token frames from the same Card Conjurer revision
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/frames/token/m15/regular
 
-Expansion symbols from the same revision (lea, leb, arn, atq, and 8ed for the P03 Rukh token)
+Expansion symbols from the same revision (lea, leb, arn, atq, leg, dmu for the TDMU tokens, zen for the TZEN token, and 8ed for the P03 tokens)
 https://github.com/Investigamer/cardconjurer/tree/2fcddba8966156d484cedf54d8214996748dd5e1/img/setSymbols/official
 
 The T30A Wasp uses the 30a-c.svg symbol from the updated Card Conjurer collection

@@ -16,6 +16,7 @@ export enum CardChoicePresentation {
     Board,
     Look,
     SingleCardList,
+    MultiCardList,
     SingleCardOnBoard,
     ChaosOrbThrow,
 }
@@ -34,7 +35,7 @@ type CardChoiceDetails = {
     readonly options: readonly CardObject[];
     preview?(selection: readonly CardObject[]): void;
 } & (
-    { readonly count: number; readonly minCount?: number; readonly presentation?: CardChoicePresentation.Board }
+    { readonly count: number; readonly minCount?: number; readonly presentation?: CardChoicePresentation.Board | CardChoicePresentation.MultiCardList }
     | { readonly count: number; readonly minCount: 0; readonly presentation: CardChoicePresentation.ChaosOrbThrow; readonly source: CardObject }
     | { readonly count: 0; readonly minCount?: never; readonly presentation: CardChoicePresentation.Look }
     | { readonly count: 1; readonly minCount?: never; readonly presentation: CardChoicePresentation.SingleCardOnBoard }

@@ -18,7 +18,7 @@
                         }
                     },
                     "AbilityPart_SelectObjects": { "continuous": true, "target": "THIS.attachedTo", "saveAs": "ENCHANTED_WALL" },
-                    "AbilityPart_CanAttackWithDefender": { "permanentsFrom": "ENCHANTED_WALL" }
+                    "AbilityPart_CanAttackWithDefender": { "continuous": true, "permanentsFrom": "ENCHANTED_WALL" }
                 }
             }
         ]
@@ -845,7 +845,7 @@
                 "rulesText": "Target spell or permanent becomes {color:W}.",
                 "parts": {
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] }] },
-                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "W" }
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET", "colour": "W" }
                 }
             }
         ]
@@ -1930,7 +1930,7 @@
                 "rulesText": "Target spell or permanent becomes {color:U}.",
                 "parts": {
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] }] },
-                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "U" }
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET", "colour": "U" }
                 }
             }
         ]
@@ -2224,7 +2224,7 @@
                 "rulesText": "Target spell or permanent becomes {color:B}.",
                 "parts": {
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] }] },
-                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "B" }
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET", "colour": "B" }
                 }
             }
         ]
@@ -2988,7 +2988,7 @@
                 "rulesText": "Target spell or permanent becomes {color:R}.",
                 "parts": {
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] }] },
-                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "R" }
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET", "colour": "R" }
                 }
             }
         ]
@@ -4236,7 +4236,7 @@
               "priorityPhases": ["Combat"],
               "activateString": "{0}: Untap enchanted creature", "parts": {
                 "AbilityPart_Activate_DuringSteps": { "turn": "Yours" },
-                "AbilityPart_Activate_OnceEachTurn": {},
+                "AbilityPart_Activate_LimitEachTurn": {},
                 "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "THIS.attachedTo" }
             } }
         ]
@@ -4332,7 +4332,7 @@
                 "rulesText": "Target spell or permanent becomes {color:G}.",
                 "parts": {
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "validTargets": ["Spell", "Permanent"] }] },
-                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "target": "TARGET", "colour": "G" }
+                    "AbilityPart_Effect_SetColour": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET", "colour": "G" }
                 }
             }
         ]
@@ -5324,7 +5324,7 @@
         "abilities": [{ "rulesText": "All {land:Swamp:plural} are 1/1 {color:B} creatures that are still lands.", "parts": {
             "AbilityPart_SelectObjects": { "continuous": true, "zone": "battlefield", "predicate": { "cardType": "Land", "cardSubtype": "Swamp" }, "saveAs": "SWAMPS" },
             "AbilityPart_AddCardType": { "continuous": true, "permanentsFrom": "SWAMPS", "cardType": "Creature" },
-            "AbilityPart_Effect_SetColour": { "continuous": true, "target": "SWAMPS", "colour": "B" },
+            "AbilityPart_Effect_SetColour": { "continuous": true, "permanentsFrom": "SWAMPS", "colour": "B" },
             "AbilityPart_SetBasePowerToughness": { "continuous": true, "permanentsFrom": "SWAMPS", "power": 1, "toughness": 1 }
         } }]
     },

@@ -276,7 +276,7 @@ export class ManaPaymentSelection {
             sources = sources.filter(source => (this.tapWeights.get(source.permanent) ?? 0) <= budget);
         const upper = manaBounds(available, sources);
         if (ManaUtility.getManaValue(cost) > upper.total || !this.spending.canPay(cost, upper.byType)) return;
-        const demand: ManaCost = cost.slice() as ManaCost;
+        const demand = Object.assign(cost.slice() as ManaCost, { spell: cost.spell });
         for (const source of sources) {
             source.cost.forEach((amount, colour) => { demand[colour] += amount; });
         }
@@ -291,8 +291,8 @@ export class ManaPaymentSelection {
         const score = (source: Source) => {
             let specific = 0;
             for (let type = 0; type < source.adds.length; type++) {
-                const missing = cost[type] - this.spending.availableAs(available, type);
-                if (missing > 0) specific += Math.min(missing, this.spending.availableAs(source.adds, type));
+                const missing = cost[type] - this.spending.availableAs(available, type, cost);
+                if (missing > 0) specific += Math.min(missing, this.spending.availableAs(source.adds, type, cost));
             }
             specific = Math.min(specific, ManaUtility.asGeneric(source.adds));
             return specific * (ManaUtility.getManaValue(cost) + 1) + Math.min(cost[6], ManaUtility.asGeneric(source.adds) - specific);
