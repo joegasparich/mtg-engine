@@ -288,7 +288,7 @@ class GameEventManager {
         if (this.gameOver?.()) return false;
         const checked = this.effects.checkEvents([event], event);
         const preview = checked && this.effects.checkEvents([checked], checked, EventCheckPhase.PreviewCommit);
-        return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview));
+        return !!preview && (!isDamage(preview) || this.effects.damagePrevention.preview(preview, this.choices.turnOrder));
     }
 
     private readonly paymentCompletions = new WeakMap<GameEvent, (success: boolean) => void>();

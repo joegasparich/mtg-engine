@@ -110,7 +110,7 @@ export type CardPredicate = {
     cardSubtype?: string;
     attackedThisTurn?: boolean;
     controlledSinceTurnStart?: boolean;
-    colour?: CardColour;
+    colour?: CardColour | { from: GrammarKey };
     // Match the subtype before continuous type changes are applied.
     baseSubtype?: string;
     tapped?: boolean;

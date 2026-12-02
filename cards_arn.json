@@ -89,6 +89,45 @@
         ]
     },
     {
+        "name": "Eye for an Eye",
+        "printing": { "set": "arn", "rarity": "uncommon" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/2/9/2933ca2a-097b-44f4-ae56-ad524d26fd06.jpg",
+        "artist": "Mark Poole",
+        "types": ["Instant"],
+        "cost": "{W}{W}",
+        "priorityPhases": "All",
+        "abilities": [{
+            "rulesText": "The next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and Eye for an Eye deals that much damage to that source's controller.",
+            "parts": {
+                "AbilityPart_Effect_ChooseDamageSource": { "inSignal": "SPELL_RESOLVE", "saveAs": "SOURCE", "outSignal": "CHOSEN" },
+                "AbilityPart_Effect_ReflectNextDamage": { "inSignal": "CHOSEN", "sourceFrom": "SOURCE" }
+            }
+        }]
+    },
+    {
+        "name": "Jihad",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/b/6/b6c7705a-2987-4ef1-92b1-2c55d989ec6f.jpg",
+        "artist": "Brian Snõddy",
+        "types": ["Enchantment"],
+        "cost": "{W}{W}{W}",
+        "abilities": [{
+            "rulesText": "As this enchantment enters, choose a color and an opponent.\n{color:W:capital} creatures get +2/+1 as long as the chosen player controls a nontoken permanent of the chosen color.\nWhen the chosen player controls no nontoken permanents of the chosen color, sacrifice this enchantment.",
+            "parts": {
+                "AbilityPart_AsEnters": { "outSignal": "CHOOSE_COLOUR", "inSignal": "CHOSEN" },
+                "AbilityPart_Effect_ChooseColour": { "inSignal": "CHOOSE_COLOUR", "chooser": "THIS.controller", "saveAs": "COLOUR", "outSignal": "CHOOSE_OPPONENT" },
+                "AbilityPart_ChooseOpponent": { "inSignal": "CHOOSE_OPPONENT", "saveAs": "OPPONENT", "outSignal": "CHOSEN" },
+                "AbilityPart_SelectObjects": [
+                    { "continuous": true, "zone": "battlefield", "controlledBy": "OPPONENT", "predicate": { "token": false, "colour": { "from": "COLOUR" } }, "saveAs": "MATCHING_PERMANENTS" },
+                    { "continuous": true, "zone": "battlefield", "ifAnyFrom": "MATCHING_PERMANENTS", "predicate": { "cardType": "Creature", "colour": "W" }, "saveAs": "CREATURES" }
+                ],
+                "AbilityPart_ModifyPowerToughness": { "continuous": true, "permanentsFrom": "CREATURES", "power": 2, "toughness": 1 },
+                "AbilityPart_Trigger_NoPermanents": { "permanentsFrom": "MATCHING_PERMANENTS" },
+                "AbilityPart_Effect_SacrificePermanents": { "permanentsFrom": "THIS" }
+            }
+        }]
+    },
+    {
         "name": "King Suleiman",
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/d/4d3dce0f-2168-4f63-b2f9-156a11beeea7.jpg",

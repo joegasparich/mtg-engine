@@ -445,3 +445,24 @@ test("controller fallback selects the first resolved player and selects nothing 
     ability.slate.FIRST = [owner];
     expect(select()).toEqual([]);
 });
+
+test("selection and targeting share a live chosen-colour predicate", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const bears = cardData[GRIZZLY_BEARS];
+    const twoColours = addTestCard({ ...bears, colours: ["W", "G"] }, player, player.battlefield);
+    const predicate = { colour: { from: "COLOUR" } };
+    const source = addTestCard({ ...bears, abilities: [{ parts: {
+        AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, predicate, saveAs: "MATCHES" },
+        AbilityPart_Target: { zone: ZoneKind.Battlefield, predicate, saveAs: "TARGET" },
+    } }] }, player, player.battlefield);
+    const { slate, targeter } = source.abilities[0];
+    expect(slate.MATCHES).toEqual([]);
+    expect(targeter.canTarget(twoColours)).toBe(false);
+    slate.COLOUR = ["G"];
+    expect(slate.MATCHES).toEqual([twoColours, source]);
+    slate.COLOUR = ["W"];
+    expect(slate.MATCHES).toEqual([twoColours]);
+    expect(targeter.canTarget(twoColours)).toBe(true);
+    expect(targeter.canTarget(source)).toBe(false);
+});

@@ -45,6 +45,7 @@ export type DamagePrevention =
 
 export enum DamageReplacementKind {
     BeforeDamage = "BeforeDamage",
+    AdditionalHit = "AdditionalHit",
 }
 
 export type DamageEffect = DamagePrevention | DamageRedirection | {
@@ -52,6 +53,12 @@ export type DamageEffect = DamagePrevention | DamageRedirection | {
     matches: DamageMatch;
     apply(): void;
     label: string;
+} | {
+    kind: DamageReplacementKind.AdditionalHit;
+    source: CardObject;
+    recipient: DamageRecipient;
+    references?: readonly CardObject[];
+    createHit(hit: GameEvent_DealDamage): GameEvent_DealDamage;
 };
 
 export type DamagePreventionChoices = {
@@ -62,8 +69,8 @@ export type DamagePreventionChoices = {
 };
 
 type Registration = { effect: DamageEffect; by: CheckSource; remaining: number };
-type Hit = { event: GameEvent_DealDamage; originalIndex: number; amount: number; appliedOnce: Set<Registration> };
-type Application = { rule: Registration; hits: Hit[]; capacity: number };
+type Hit = { event: GameEvent_DealDamage; originalEvent: GameEvent_DealDamage; originalIndex: number; amount: number; appliedOnce: Set<Registration> };
+type Application = { rule: Registration; hits: Hit[]; capacity: number; additionalHit?: GameEvent_DealDamage };
 
 function isPoints(effect: DamageEffect) {
     return effect.kind === DamagePreventionKind.Points || effect.kind === DamagePreventionKind.PerPoint
@@ -87,6 +94,7 @@ export class DamagePreventionSystem {
     getSourceReferences(): CardObject[] {
         const references: CardObject[] = [];
         for (const { effect } of this.rules) {
+            if ("references" in effect && effect.references) references.push(...effect.references);
             if ("source" in effect) {
                 references.push(effect.source);
                 if (effect.source.resolvedDamageSource)
@@ -107,17 +115,16 @@ export class DamagePreventionSystem {
         return references;
     }
 
-    preview(hit: GameEvent_DealDamage): boolean {
-        const destinationPlayers = [...this.rules].flatMap(({ effect }) => {
-            const destination = "destination" in effect && effect.destination;
-            return destination ? [hit.getAffectedPlayer(destination)] : [];
-        });
-        const players = [...new Set([hit.affectedPlayer, ...destinationPlayers])];
+    preview(hit: GameEvent_DealDamage, turnOrder: DamagePreventionChoices["turnOrder"]): boolean {
         let willDealDamage = false;
         this.resolve([hit], {
-            turnOrder: () => players,
+            turnOrder,
             chooseEffect: (_player, _options, resume) => resume(0),
-            allocate: (_player, _hits, total, _action, resume) => resume([total]),
+            allocate: (_player, hits, total, _action, resume) => resume(hits.map(hit => {
+                const amount = Math.min(hit.amount, total);
+                total -= amount;
+                return amount;
+            })),
         }, ([resolved]) => { willDealDamage = resolved.length > 0; }, false);
         return willDealDamage;
     }
@@ -125,7 +132,7 @@ export class DamagePreventionSystem {
     resolve(events: readonly GameEvent_DealDamage[], choices: DamagePreventionChoices,
         commit: (resolved: readonly GameEvent_DealDamage[][], afterDamage: readonly (() => void)[]) => void, consume = true) {
         const hits: Hit[] = events.map((event, originalIndex) => ({
-            event, originalIndex, amount: event.canDealDamage() ? event.amount : 0,
+            event, originalEvent: event, originalIndex, amount: event.canDealDamage() ? event.amount : 0,
             appliedOnce: new Set<Registration>(),
         }));
         const remaining = new Map([...this.rules].map(rule => [rule,
@@ -146,21 +153,37 @@ export class DamagePreventionSystem {
                 if (capacity <= 0)
                     continue;
                 const applicable = hits.filter(hit => hit.amount > 0 && hit.event.affectedPlayer === player
-                    && !hit.appliedOnce.has(rule) && this.matches(rule, hit.event, events[hit.originalIndex], hit.amount));
+                    && !hit.appliedOnce.has(rule) && this.matches(rule, hit.event, hit.originalEvent, hit.amount));
                 if (!applicable.length)
                     continue;
 
-                if (isPoints(rule.effect))
+                const { effect } = rule;
+                if (isPoints(effect)) {
                     applications.push({ rule, hits: applicable, capacity });
-                else
-                    applications.push(...applicable.map(hit => ({ rule, hits: [hit], capacity })));
+                } else {
+                    for (const hit of applicable) {
+                        const additionalHit = effect.kind === DamageReplacementKind.AdditionalHit
+                            ? effect.createHit(hit.event.withAmount(hit.amount)) : undefined;
+                        applications.push({ rule, hits: [hit], capacity, additionalHit });
+                    }
+                }
             }
             return applications;
         };
 
         const apply = (application: Application, player: Player, resume: () => void, competing = false): boolean => {
-            const { rule, hits: eligible, capacity } = application;
+            const { rule, hits: eligible, capacity, additionalHit } = application;
             const { effect } = rule;
+            if (additionalHit) {
+                const [hit] = eligible;
+                remaining.set(rule, 0);
+                applied(rule);
+                // CR 614.6, 616.1f: Damage supplied by a replacement joins the same event.
+                if (additionalHit.canDealDamage())
+                    hits.push({ event: additionalHit, originalEvent: additionalHit, originalIndex: hit.originalIndex,
+                        amount: additionalHit.amount, appliedOnce: new Set(hit.appliedOnce) });
+                return true;
+            }
             if (effect.kind === DamageReplacementKind.BeforeDamage) {
                 remaining.set(rule, 0);
                 if (consume) {
@@ -192,7 +215,7 @@ export class DamagePreventionSystem {
                     // 614.5: All portions of the original hit share the redirection history.
                     hit.appliedOnce.add(rule);
                     // 614.9: The redirected portion has the original source and a new recipient.
-                    const redirected = hits.find(other => other.originalIndex === hit.originalIndex
+                    const redirected = hits.find(other => other.originalEvent === hit.originalEvent && other.originalIndex === hit.originalIndex
                         && other.event.recipient === destination);
                     if (redirected)
                         redirected.amount += amount;
@@ -259,7 +282,7 @@ export class DamagePreventionSystem {
                 const options = applications.filter((entry, index) => !applications.slice(0, index)
                     .some(previous => this.equivalent(previous, entry)));
                 const independent = options.find(entry => options.every(other => entry === other
-                    || this.independent(entry, other, events)));
+                    || this.independent(entry, other)));
                 if (!independent) {
                     choices.chooseEffect(player, options.map(entry => this.describe(entry)), index => {
                         if (apply(options[index], player, advance, true))
@@ -291,22 +314,26 @@ export class DamagePreventionSystem {
                     resolved[originalIndex].push(event.withAmount(amount));
             }
             // Each original hit's completion callback runs once, after all of its remaining damage.
-            for (const portions of resolved) {
+            if (consume) resolved.forEach((portions, index) => {
+                const last = portions.at(-1);
+                if (!last) return;
+                last.callback = events[index].callback;
                 for (const event of portions.slice(0, -1))
                     event.callback = undefined;
-            }
+            });
             commit(resolved, afterDamage);
         };
         advance();
     }
 
     private matches({ effect, by }: Registration, hit: GameEvent_DealDamage, originalEvent: GameEvent_DealDamage, amount = hit.amount): boolean {
-        if (effect.kind === DamageReplacementKind.BeforeDamage) return effect.matches(hit);
         if (effect.kind === DamagePreventionKind.PerPoint)
             return hit.recipient === effect.recipient;
         // CR 609.7a: A chosen permanent spell also identifies the permanent it becomes.
         if ("source" in effect && hit.source !== effect.source && hit.source !== effect.source.resolvedDamageSource)
             return false;
+        if (effect.kind === DamageReplacementKind.BeforeDamage) return effect.matches(hit);
+        if (effect.kind === DamageReplacementKind.AdditionalHit) return hit.recipient === effect.recipient;
         if ("destination" in effect) {
             const { destination } = effect;
             return !!destination && destination !== hit.recipient && hit.canDealDamage(destination)
@@ -327,15 +354,18 @@ export class DamagePreventionSystem {
         return effect.matches?.(hit) ?? true;
     }
 
-    private independent(a: Application, b: Application, events: readonly GameEvent_DealDamage[]): boolean {
-        const couldRedirectTo = ({ rule, hits }: Application, other: Registration) => {
+    private independent(a: Application, b: Application): boolean {
+        const couldEnable = ({ rule, hits, additionalHit }: Application, other: Registration) => {
             const { effect } = rule;
-            return "destination" in effect && hits.some(hit =>
-                !hit.appliedOnce.has(other) && this.matches(other, hit.event.withRecipient(effect.destination, hit.amount), events[hit.originalIndex]));
+            return hits.some(hit => {
+                if (hit.appliedOnce.has(other)) return false;
+                if (additionalHit) return this.matches(other, additionalHit, additionalHit);
+                return "destination" in effect && this.matches(other, hit.event.withRecipient(effect.destination, hit.amount), hit.originalEvent);
+            });
         };
         const repeatable = a.rule.effect.kind === DamageRedirectionKind.EveryHit || a.rule.effect.kind === DamagePreventionKind.EveryHit;
         return (a.rule !== b.rule || repeatable) && !a.hits.some(hit => b.hits.includes(hit))
-            && !couldRedirectTo(a, b.rule) && !couldRedirectTo(b, a.rule);
+            && !couldEnable(a, b.rule) && !couldEnable(b, a.rule);
     }
 
     private equivalent(a: Application, b: Application): boolean {
@@ -365,9 +395,10 @@ export class DamagePreventionSystem {
         return false;
     }
 
-    private describe({ rule, hits, capacity }: Application): string {
+    private describe({ rule, hits, capacity, additionalHit }: Application): string {
         const name = rule.by.object.name;
         const { event, amount } = hits[0];
+        if (additionalHit) return `${name} · deal ${additionalHit.amount} damage to ${additionalHit.recipientName}`;
         if (rule.effect.kind === DamageReplacementKind.BeforeDamage) return rule.effect.label;
         if (rule.effect.kind === DamagePreventionKind.PerPoint)
             return `${name} · ${rule.effect.label}`;

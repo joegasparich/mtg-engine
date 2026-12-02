@@ -4,9 +4,11 @@ import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
 import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,ManaPaymentDecision } from "@engine/events";
+import { GameEvent_CreateToken } from "@engine/events/GameEvent_CreateToken";
+import { GameRecordType } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
-import type { Permanent } from "@engine/GameObject";
+import { type Permanent,Spell } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
@@ -503,4 +505,83 @@ test("Shahrazad applies life loss to every multiplayer nonwinner before checking
     expect(game.players.map(seat => seat.life)).toEqual([0, 1, 7, 5]);
     expect(game.remainingPlayers).toEqual([opponent, third, fourth]);
     expect(game.stack.isResolving).toBe(false);
+});
+
+test("Eye for an Eye chooses a spell on the stack and deals damage simultaneously with it", () => {
+    startMainPhase();
+    const bolt = addTestCard(definition("Lightning Bolt"), opponent, opponent.hand);
+    expect(game.stack.spellCast(opponent, bolt, [player])).toBe(true);
+    const spell = game.stack.objects.at(-1);
+    if (!(spell instanceof Spell)) throw new Error("Expected Lightning Bolt on the stack");
+    cast("Eye for an Eye");
+    expect(game.pendingResolutionChoice.options).toContain(spell);
+    game.pendingResolutionChoice.submit(player, [spell]);
+    expect([player.life, opponent.life]).toEqual([20, 20]);
+    passPriorityRound();
+    const batch = gameEventManager.records.batchesThisTurn.find(batch => batch.some(record => record.type === GameRecordType.DamageDealt));
+    expect(batch).toMatchObject([
+        { source: spell, recipient: player, amount: 3 },
+        { source: { name: "Eye for an Eye" }, recipient: opponent, amount: 3 },
+    ]);
+    expect([player.life, opponent.life]).toEqual([17, 17]);
+});
+
+test("Eye for an Eye applies once, uses the source's current controller, and expires at cleanup", () => {
+    const third = game.addPlayer([]);
+    stockLibrary(player, 8);
+    const attacker = permanent("Savannah Lions", opponent);
+    const other = permanent("Savannah Lions", opponent);
+    startMainPhase();
+    cast("Eye for an Eye");
+    game.pendingResolutionChoice.submit(player, [attacker]);
+    event(new GameEvent_DealDamage(attacker, other, 1));
+    event(new GameEvent_DealDamage(other, player, 1));
+    attacker.controller = third;
+    event(new GameEvent_DealDamage(attacker, player, 2, DamageKind.Combat));
+    event(new GameEvent_DealDamage(attacker, player, 2, DamageKind.Combat));
+    const reflected = gameEventManager.records.thisTurn(GameRecordType.DamageDealt)
+        .filter(record => record.source.name === "Eye for an Eye");
+    expect(reflected).toMatchObject([{ recipient: third, amount: 2, cause: { damageKind: DamageKind.Noncombat } }]);
+    expect([player.life, opponent.life, third.life]).toEqual([15, 20, 18]);
+    cast("Eye for an Eye");
+    game.pendingResolutionChoice.submit(player, [attacker]);
+    cleanup();
+    event(new GameEvent_DealDamage(attacker, player, 1));
+    expect([player.life, third.life]).toEqual([14, 18]);
+});
+
+test("Jihad tracks only the chosen opponent's nontoken permanents and boosts every white creature", () => {
+    const chosen = game.addPlayer([]);
+    stockLibrary(player, 8);
+    const own = permanent("Savannah Lions");
+    const opposing = permanent("Savannah Lions", opponent);
+    const bears = permanent("Grizzly Bears", chosen);
+    permanent("Grizzly Bears", opponent);
+    event(new GameEvent_CreateToken(chosen, definition("Grizzly Bears")));
+    startMainPhase();
+    cast("Jihad");
+    game.pendingColourChoice.submit(player, "G");
+    expect(player.battlefield.objects.map(p => p.name)).not.toContain("Jihad");
+    game.pendingOptionChoice.submit(player, 1);
+    const jihad = player.battlefield.objects.find(card => card.name === "Jihad");
+    expect([own.power, own.toughness, opposing.power, opposing.toughness, bears.power]).toEqual([4, 2, 4, 2, 2]);
+    jihad.controller = opponent;
+    moveTestCard(bears, chosen.hand);
+    expect([own.power, opposing.power]).toEqual([2, 2]);
+    expect(game.stack.objects).toMatchObject([{ source: jihad, controller: opponent }]);
+    permanent("Grizzly Bears", chosen);
+    expect(own.power).toBe(4);
+    passPriorityRound();
+    expect(player.graveyard.objects.map(card => card.name)).toContain("Jihad");
+    expect([own.power, opposing.power]).toEqual([2, 2]);
+});
+
+test("Jihad triggers immediately if the chosen opponent controls no matching permanent on entry", () => {
+    permanent("Plains", opponent);
+    startMainPhase();
+    cast("Jihad");
+    game.pendingColourChoice.submit(player, "W");
+    expect(game.stack.objects).toMatchObject([{ source: { name: "Jihad" } }]);
+    passPriorityRound();
+    expect(player.graveyard.objects.map(card => card.name)).toContain("Jihad");
 });

@@ -680,3 +680,49 @@ test("preventing damage to one recipient of an instruction still deals damage to
     ability.fireSignal("default");
     expect([protectedPlayer.life, opponent.life]).toEqual([20, 18]);
 });
+
+function reflectNextHit(source: CardObject) {
+    const ability = makeAbility({ parts: {
+        AbilityPart_Effect_ReflectNextDamage: { sourceFrom: "SOURCE" },
+    } }, circle);
+    ability.slate.SOURCE = [source];
+    ability.fireSignal("default");
+}
+
+test.each([
+    { first: "Finite shield", reflected: 1 },
+    { first: "Circle of Protection", reflected: 2 },
+])("additional damage uses the amount at replacement time when $first applies first", ({ first, reflected }) => {
+    const source = addTestCard(redCreature, opponent, opponent.battlefield);
+    reflectNextHit(source);
+    shield(protectedPlayer, 1);
+    shield(opponent, 1);
+    const damage = hit(source, 3);
+    const completed = vi.fn();
+    damage.then(completed);
+    expect(gameEventManager.checkEvent(damage)).toBe(true);
+    gameEventManager.addEvent(damage);
+    const choice = game.pendingReplacementChoice;
+    if (choice?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected competing damage replacements");
+    choice.submit(protectedPlayer, choice.options.findIndex(label => label.startsWith(first)));
+    expect([protectedPlayer.life, opponent.life]).toEqual([18, 20 - reflected]);
+    expect(completed).toHaveBeenCalledTimes(1);
+});
+
+test("an affected player can allocate prevention between original and additional damage to themselves", () => {
+    const source = addTestCard(redCreature, protectedPlayer, protectedPlayer.battlefield);
+    reflectNextHit(source);
+    shield(protectedPlayer, 4);
+    const damage = hit(source, 3);
+    expect(gameEventManager.checkEvent(damage)).toBe(true);
+    gameEventManager.addEvent(damage);
+    const order = game.pendingReplacementChoice;
+    if (order?.kind !== ResolutionChoiceKind.ReplacementOrder) throw new Error("Expected competing damage replacements");
+    order.submit(protectedPlayer, order.options.findIndex(label => label.startsWith(circle.name)));
+    const allocation = game.pendingReplacementChoice;
+    if (allocation?.kind !== ResolutionChoiceKind.DamagePreventionAllocation) throw new Error("Expected a prevention allocation");
+    expect(allocation.hits.map(hit => hit.source)).toEqual([source, circle]);
+    allocation.submit(protectedPlayer, [1, 3]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.DamageDealt)).toMatchObject([{ source, amount: 2 }]);
+    expect(protectedPlayer.life).toBe(18);
+});

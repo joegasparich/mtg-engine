@@ -19,7 +19,7 @@ export function matchesCardPredicate(card: CardObject | CardState, predicate: Ca
         && (!predicate.keyword || state.keywords.includes(predicate.keyword))
         && (!anyOf || anyOf.some(alternative => matchesCardPredicate(state, alternative)))
         && !noneOf?.some(alternative => matchesCardPredicate(state, alternative))
-        && (!colour || state.colours.has(colour))
+        && (colour === undefined || (typeof colour === "string" && state.colours.has(colour)))
         && (!baseSubtype || state.baseSubtypes.includes(baseSubtype))
         && (attackedThisTurn === undefined || state.attackedThisTurn === attackedThisTurn)
         && (controlledSinceTurnStart === undefined || state.controlledSinceTurnStart === controlledSinceTurnStart)

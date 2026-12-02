@@ -27,6 +27,15 @@ export function bindPartConfig(config: object, ability: Ability, cache: WeakMap<
             continue;
         }
 
+        if (key === "colour" && typeof value?.from === "string") {
+            // A chosen colour is a value, so text-changing effects only apply to literal colour words.
+            defineComputedProperty(writable(), key, () => {
+                const chosen = resolveAbilityGrammar(value.from, ability);
+                return isCardColour(chosen) ? chosen : value;
+            });
+            continue;
+        }
+
         if (colourFields.has(key) && isCardColour(value)) {
             defineComputedProperty(writable(), key, () => readWord(value, WordKind.Colour, ability.wordReplacements));
             continue;
