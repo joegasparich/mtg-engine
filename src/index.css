@@ -588,3 +588,140 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
 }
 .subgame-board header { padding: 0.3rem 1rem; text-align: center; }
 .subgame-board iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+
+.match-setup label[hidden], .match-setup form[hidden] { display: none; }
+
+.draft-table {
+    box-sizing: border-box;
+    width: min(100%, 88rem);
+    align-self: start;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    color: #eef5ee;
+}
+.draft-table h1 { margin: 0; font-size: clamp(1.65rem, 3vw, 2.4rem); }
+.draft-progress { margin: .4rem 0 1.2rem; color: #f1d69e; }
+.draft-muted { color: #bbcec8; }
+.draft-table > [role="status"] { min-height: 1.3em; margin: .85rem 0; }
+.draft-seats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .6rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.draft-seats li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .3rem .8rem;
+    padding: .65rem .85rem;
+    border: 1px solid #4c706d;
+    border-radius: 7px;
+    background: #132d35;
+}
+.draft-seats .draft-seat-ready { border-color: #84bc9a; }
+.draft-picking, .draft-builder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    align-items: start;
+    gap: 1rem;
+}
+.draft-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    gap: .65rem;
+}
+.draft-table button { width: auto; margin: 0; }
+.draft-grid .draft-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: .4rem;
+    padding: .4rem;
+    min-width: 0;
+    border: 1px solid #567574;
+    border-radius: 8px;
+    background: #1b383e;
+    text-align: left;
+    line-height: 1.2;
+}
+.draft-grid .draft-card:hover { background: #284b50; }
+.draft-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.55;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #13272c;
+}
+.draft-grid .draft-card[aria-pressed="true"] {
+    background: #33463f;
+    border-color: #f1d69e;
+    box-shadow: inset 0 0 0 1px #f1d69e;
+}
+.draft-card-name {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .2rem .5rem;
+    padding: 0 .2rem;
+    font-size: .88rem;
+}
+.draft-mana-cost { color: #f1d69e; font-size: .82rem; }
+.draft-card-type { padding: 0 .2rem .15rem; color: #bbcec8; font-size: .75rem; }
+.draft-preview {
+    position: sticky;
+    top: .75rem;
+    padding: 1rem;
+    border: 1px solid #54726d;
+    border-radius: 8px;
+    background: #102c34;
+}
+.draft-preview h3 { margin: .4rem 0 .7rem; }
+.draft-preview p { margin: 0 0 .65rem; }
+.draft-preview canvas { display: block; width: min(100%, 13rem); height: auto; margin: 0 auto 1rem; border-radius: 7px; }
+.draft-rules { white-space: pre-line; }
+.draft-preview-alternative {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.draft-preview button { width: 100%; margin-top: .5rem; }
+.draft-table .draft-primary { color: #172a29; background: #f1d69e; border-color: #f1d69e; }
+.draft-table .draft-primary:hover:not(:disabled) { background: #ffe2a6; }
+.draft-table button:disabled { opacity: .5; cursor: default; transform: none; }
+.draft-builder h2 { margin: 0 0 .45rem; }
+.draft-builder section > p { margin: 0 0 1rem; }
+.draft-lands { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+.draft-lands label { margin: 0; color: #e1eee8; font-size: .8rem; }
+.draft-lands input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: .4rem;
+    border: 1px solid #54726d;
+    border-radius: 5px;
+    background: #13252d;
+    color: #eef5ee;
+    font: inherit;
+}
+.draft-deck-count { font-weight: 700; }
+.draft-deck-detail { margin-top: 1rem; }
+
+@media (max-width: 42rem) {
+    .draft-picking, .draft-builder { grid-template-columns: minmax(0, 1fr); }
+    .draft-preview {
+        position: sticky;
+        inset: auto 0 .25rem;
+        min-width: 0;
+        max-height: 43vh;
+        overflow: auto;
+        box-shadow: 0 0 1rem #000a;
+    }
+    .draft-preview canvas { display: none; }
+    .draft-preview-alternative { position: static; width: auto; height: auto; clip-path: none; }
+    .draft-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

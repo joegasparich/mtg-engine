@@ -3,7 +3,7 @@ import { DecisionsPlayer,requestDecision } from "~/ai/decisionsPlayer";
 import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
 import type { createAIControls } from "@ui/decisionModelControl";
 import { PlaytestLog } from "~/ai/playtestLog";
-import { assignBotPersonalities } from "~/ai/botPersonalities";
+import { assignBotPersonalities,type BotPersonality } from "~/ai/botPersonalities";
 import { TableChat } from "~/ai/tableChat";
 import { advanceGame,setHumanPlayer } from "@ui/playerInput";
 import Game,{ game } from "@engine/Game";
@@ -32,6 +32,7 @@ interface MatchSetup {
     decks: readonly DeckList[];
     botsOnly: boolean;
     botChatEnabled: boolean;
+    personalities?: ReadonlyMap<number, BotPersonality>;
 }
 
 function matchSeats(setup: MatchSetup | SubgameBoard) {
@@ -39,7 +40,7 @@ function matchSeats(setup: MatchSetup | SubgameBoard) {
         name, deck: structuredClone(deck), ...setup.controllers[seat],
     }));
     const firstBot = setup.botsOnly ? 0 : 1;
-    const assigned = assignBotPersonalities(setup.decks.slice(firstBot).map((_, index) => index + firstBot));
+    const assigned = setup.personalities ?? assignBotPersonalities(setup.decks.slice(firstBot).map((_, index) => index + firstBot));
     return setup.decks.map((deck, seat) => ({
         name: assigned.get(seat)?.name, deck: deckCardIndexes(deck), guidance: deck.guidance, personality: assigned.get(seat),
     }));

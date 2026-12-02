@@ -8,6 +8,16 @@ For frame sources and instructions on adding special card layouts, see [Card ren
 
 Choose **Alpha/Beta** or **Arabian Nights** under **Deck set** in match setup. Each player receives a different themed deck from that set. See [Set deck collections](DECK_COLLECTIONS.md) for guidance on adding future sets.
 
+## Booster Draft
+
+Choose **Booster Draft** under **Format**. The four-seat pod supports one human and three bots or four bots. Everyone opens the same set each round, takes one card privately, and passes the rest. Passing alternates left and right, with a review of your own picks between packs. Build a deck of at least 40 cards using your picks and freely available basic lands, then play a four-player free-for-all. [Wizards’ Booster Draft rules](https://magic.wizards.com/en/formats/booster-draft)
+
+The default of two Beta packs and two Arabian Nights packs gives each player 46 picks. The Beta packs provide a broader card pool and the Arabian Nights packs add variety. Each early core set is also available as a three-pack draft, and six Arabian Nights packs make a 48-pick standalone draft. Drafting existed in early Magic, but sets were first designed for Limited with Mirage. Wizards later used Beta packs for a Rochester Draft exhibition. [Mark Rosewater’s account of early Limited](https://magic.wizards.com/en/news/making-magic/30-years-part-1) · [Wizards’ Beta Rochester Draft](https://www.youtube.com/watch?v=2rGoY4A4isg)
+
+Alpha, Beta, and Unlimited packs have 11 common, three uncommon, and one rare slot. Basics can occupy any of those slots. Arabian Nights packs have six common-sheet and two uncommon-sheet slots. The generators sample from the implemented catalogue with approximate rarity weights. [Alpha](https://www.lethe.xyz/mtg/collation/lea.html) · [Beta](https://www.lethe.xyz/mtg/collation/leb.html) · [Unlimited](https://www.lethe.xyz/mtg/collation/2ed.html) · [Arabian Nights](https://www.lethe.xyz/mtg/collation/arn.html)
+
+During drafting and deckbuilding, each bot sends only its current pack and own picks to the selected **Responses model**. It carries a private colour and archetype plan across picks. Local draft bots fill in when the model is unavailable. Once the game starts, gameplay bots use the selected **AI mode** and the normal playtest server.
+
 ## Development
 
 Use Node 24 (`nvm use`); the minimum supported version is Node 22.17.
@@ -21,7 +31,7 @@ The local playtest saves the latest game to `logs/latest-game.jsonl`. Opening dr
 - `npm run build`: create a production build in `dist/`.
 - `npm run preview`: serve the production build locally.
 
-The local Vite development and preview servers provide the credentialed `POST /api/decisions` route. A separately hosted build needs a server for that route to play against OpenAI. Card artwork loads from Scryfall.
+The local Vite development and preview servers provide the credentialed `POST /api/decisions` and `POST /api/draft` routes. A separately hosted build needs a server for those routes to play and draft against OpenAI. Card artwork loads from Scryfall.
 
 To set breakpoints in VS Code, start the dev server and select **Debug browser app**. **Debug tests** runs Vitest under the debugger.
 

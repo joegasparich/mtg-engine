@@ -1,0 +1,245 @@
+import { DraftAI,draftCardDescription } from "~/ai/draftAI";
+import type { DecisionModel } from "~/ai/decisionModel.mjs";
+import type { DeckList } from "~/decks/deckCollections";
+import { boosterSets,type BoosterSet } from "~/draft/formats";
+import { basicLands,buildDraftDeck,draftDeckMinimum,draftDeckSize } from "~/draft/deck";
+import { Draft,type DraftCard,DraftPhase } from "~/draft/draft";
+import { suggestDraftDeck } from "~/draft/localDraft";
+import { loadCardFace } from "./cardFace";
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+}
+
+function button(label: string, action: () => void, style?: string) {
+    const control = element("button", style, label);
+    control.type = "button";
+    control.onclick = action;
+    return control;
+}
+
+function cardTile(card: DraftCard, action: () => void) {
+    const { name, cost, type, stats } = draftCardDescription(card);
+    const tile = button("", action, "draft-card");
+    const art = element("img");
+    art.alt = "";
+    art.loading = "lazy";
+    art.src = card.definition.image_url;
+    const heading = element("span", "draft-card-name");
+    heading.append(element("strong", undefined, name), element("span", "draft-mana-cost", cost));
+    tile.append(art, heading, element("span", "draft-card-type", stats ? `${type} · ${stats}` : type));
+    return tile;
+}
+
+function cardPreview(container: HTMLElement, card?: DraftCard) {
+    if (!card) {
+        container.replaceChildren(element("p", "draft-muted", "Select a card to see its details."));
+        return;
+    }
+    const { name, cost, type, stats, rules } = draftCardDescription(card);
+    const printing = element("p", "draft-muted", boosterSets[card.set].label);
+    const title = element("h3", undefined, name);
+    const details = element("div", "draft-preview-text");
+    details.append(element("p", "draft-mana-cost", cost), element("p", undefined, stats ? `${type} · ${stats}` : type),
+        element("p", "draft-rules", rules), element("p", "draft-muted", card.definition.artist));
+    container.replaceChildren(printing, title, details);
+    void loadCardFace(card.definition).then(face => {
+        if (!face || !title.isConnected) return;
+        const canvas = element("canvas");
+        canvas.width = face.canvas.width;
+        canvas.height = face.canvas.height;
+        canvas.getContext("2d")?.drawImage(face.canvas, 0, 0);
+        canvas.setAttribute("aria-hidden", "true");
+        details.classList.add("draft-preview-alternative");
+        title.after(canvas);
+    }).catch(() => { /* Keep the text preview if artwork or fonts fail to load. */ });
+}
+
+function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[]) {
+    return new Promise<DeckList>(resolve => {
+        const builder = element("div", "draft-builder");
+        const section = element("section");
+        const heading = element("h2", undefined, "Build your deck");
+        const instruction = element("p", "draft-muted",
+            "Choose at least 40 cards from your picks and any number of basic lands. Eligible cards you leave out go to your sideboard.");
+        const poolGrid = element("div", "draft-grid");
+        const preview = element("aside", "draft-preview");
+        const detail = element("div", "draft-deck-detail");
+        const landsPanel = element("div", "draft-lands");
+        const status = element("p", "draft-deck-count");
+        status.setAttribute("aria-live", "polite");
+        const suggested = suggestDraftDeck(pool).deck;
+        const selected = new Set<number>();
+        const tiles = new Map<number, HTMLButtonElement>();
+        const lands = new Map(basicLands.map(land => {
+            const label = element("label", undefined, land);
+            const input = element("input");
+            input.type = "number";
+            input.min = "0";
+            input.step = "1";
+            input.value = "0";
+            input.addEventListener("input", update);
+            label.append(input);
+            landsPanel.append(label);
+            return [land, input];
+        }));
+        const finish = button("Lock deck", () => {
+            const built = currentDeck();
+            if (built) resolve(built.main);
+        }, "draft-primary");
+        function deck() {
+            return {
+                cards: [...selected],
+                lands: Object.fromEntries([...lands].map(([land, input]) => [land, input.valueAsNumber])),
+            };
+        }
+        function currentDeck() {
+            return buildDraftDeck(pool, deck(), "Play to the board early and hold removal for threats you cannot race or block.");
+        }
+        function update() {
+            const size = draftDeckSize(deck());
+            status.textContent = Number.isFinite(size) ? `${size} cards · ${draftDeckMinimum} minimum · ${selected.size} drafted` : "Enter a basic land count.";
+            finish.disabled = !currentDeck();
+        }
+        for (const card of [...pool].sort((a, b) => a.definition.name.localeCompare(b.definition.name))) {
+            const tile = cardTile(card, () => {
+                cardPreview(detail, card);
+                if (selected.has(card.id)) selected.delete(card.id);
+                else selected.add(card.id);
+                tile.setAttribute("aria-pressed", String(selected.has(card.id)));
+                update();
+            });
+            tile.setAttribute("aria-pressed", "false");
+            tile.title = "Toggle card in main deck";
+            tile.addEventListener("focus", () => cardPreview(detail, card));
+            tiles.set(card.id, tile);
+            poolGrid.append(tile);
+        }
+        const suggest = button("Suggest a deck", () => {
+            selected.clear();
+            suggested.cards.forEach(id => selected.add(id));
+            for (const [id, tile] of tiles) tile.setAttribute("aria-pressed", String(selected.has(id)));
+            for (const [land, input] of lands) input.value = String(suggested.lands[land] ?? 0);
+            update();
+        });
+        section.append(heading, instruction, poolGrid);
+        cardPreview(detail);
+        const controls = element("div", "draft-deck-controls");
+        controls.append(element("h3", undefined, "Add basic lands"), landsPanel, status, suggest, finish);
+        preview.append(controls, detail);
+        builder.append(section, preview);
+        parent.replaceChildren(builder);
+        update();
+        heading.tabIndex = -1;
+        heading.focus();
+    });
+}
+
+export async function runDraft(parent: HTMLElement, rounds: readonly BoosterSet[], seats: readonly string[],
+    hasHuman: boolean, getModel: () => DecisionModel) {
+    const draft = new Draft(rounds);
+    const bots = new DraftAI(getModel);
+    const heading = element("h1", undefined, "Booster Draft");
+    const progress = element("p", "draft-progress");
+    const seatsRow = element("ul", "draft-seats");
+    const status = element("p", "draft-muted");
+    status.setAttribute("role", "status");
+    const content = element("div", "draft-content");
+    parent.append(heading, progress, seatsRow, status, content);
+    const botSeats = seats.map((_, seat) => seat).filter(seat => !hasHuman || seat !== 0);
+
+    function renderProgress(announce = "") {
+        progress.textContent = draft.phase === DraftPhase.DeckBuilding ? "Deck construction"
+            : `Pack ${draft.round} of ${draft.roundCount} · ${boosterSets[draft.set].label} · ${draft.phase === DraftPhase.Review ? "Review picks" : `Pick ${draft.pickNumber} · Pass ${draft.direction}`}`;
+        seatsRow.replaceChildren(...draft.publicSeats().map(({ picks, ready }, seat) => {
+            const item = element("li", ready ? "draft-seat-ready" : "");
+            item.append(element("strong", undefined, seats[seat]), element("span", "draft-muted",
+                `${picks} ${picks === 1 ? "pick" : "picks"}${ready ? " · Ready" : ""}`));
+            return item;
+        }));
+        const fallback = bots.usingLocalBots ? "Draft model unavailable. Using local bots."
+            : bots.usedFallback ? "Local bots filled in for some model decisions." : "";
+        status.textContent = [announce, fallback].filter(Boolean).join(" ");
+    }
+
+    function humanPick() {
+        const { pack } = draft.view(0);
+        return new Promise<void>(resolve => {
+            const layout = element("div", "draft-picking");
+            const grid = element("div", "draft-grid");
+            const sidebar = element("aside", "draft-preview");
+            const preview = element("div");
+            const picks = new Map<DraftCard, HTMLButtonElement>();
+            let selected: DraftCard;
+            const confirm = button("Draft selected card", () => {
+                if (!selected || !draft.pick(0, selected.id)) return;
+                content.replaceChildren();
+                renderProgress("Pick locked. Waiting for the table…");
+                resolve();
+            }, "draft-primary");
+            confirm.disabled = true;
+            for (const card of pack) {
+                const tile = cardTile(card, () => {
+                    picks.get(selected)?.setAttribute("aria-pressed", "false");
+                    selected = card;
+                    tile.setAttribute("aria-pressed", "true");
+                    cardPreview(preview, card);
+                    confirm.textContent = `Draft ${card.definition.name}`;
+                    confirm.disabled = false;
+                });
+                tile.setAttribute("aria-pressed", "false");
+                picks.set(card, tile);
+                grid.append(tile);
+            }
+            if (pack.length === 1) picks.get(pack[0]).click();
+            else cardPreview(preview);
+            sidebar.append(preview, confirm);
+            layout.append(grid, sidebar);
+            content.replaceChildren(layout);
+        });
+    }
+
+    async function review() {
+        if (!hasHuman) return;
+        await new Promise<void>(resolve => {
+            const grid = element("div", "draft-grid");
+            const preview = element("div");
+            for (const card of draft.view(0).pool) grid.append(cardTile(card, () => cardPreview(preview, card)));
+            const next = rounds[draft.round];
+            const sidebar = element("aside", "draft-preview");
+            cardPreview(preview);
+            sidebar.append(preview, button(`Open ${boosterSets[next].label} pack`, () => resolve(), "draft-primary"));
+            const layout = element("div", "draft-picking");
+            layout.append(grid, sidebar);
+            content.replaceChildren(layout);
+        });
+    }
+
+    while (draft.phase !== DraftPhase.DeckBuilding) {
+        renderProgress(hasHuman ? "" : "Bots are choosing cards…");
+        if (draft.phase === DraftPhase.Review) {
+            await review();
+            draft.openNextPack();
+            continue;
+        }
+        const human = hasHuman ? humanPick() : undefined;
+        const picks = botSeats.map(async seat => {
+            draft.pick(seat, await bots.pick(draft, seat));
+            renderProgress();
+        });
+        await Promise.all([human, ...picks]);
+        // Paint progress while an all-bot draft runs without network requests.
+        if (!hasHuman && bots.usingLocalBots) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    }
+
+    renderProgress("Bots are building their decks…");
+    const human = hasHuman ? openDeckBuilder(content, draft.view(0).pool) : undefined;
+    const botDecks = Promise.all(botSeats.map(seat => bots.build(draft.view(seat).pool, seat)));
+    const [humanDeck, decks] = await Promise.all([human, botDecks]);
+    content.replaceChildren();
+    renderProgress("Starting the four-player game…");
+    return humanDeck ? [humanDeck, ...decks] : decks;
+}

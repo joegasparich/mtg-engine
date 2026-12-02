@@ -2,6 +2,8 @@ import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
 import type { BotPersonality } from "~/ai/botPersonalities";
 import { quickTestDeck } from "~/decks/quickTest";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
+import { DraftDecisionKind,type DraftRequest } from "~/ai/draftProtocol.mjs";
+import { DraftFormat } from "~/draft/formats";
 
 const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
@@ -12,21 +14,24 @@ const renderer = vi.hoisted(() => ({
 vi.mock("@ui/UIRoot", () => renderer);
 
 function stubSetupForm() {
+    const select = () => Object.assign(new EventTarget(), { value: "", append: vi.fn(), parentElement: { hidden: false } });
     const fields = {
         startGame: Object.assign(new EventTarget(), { disabled: false }),
         quickTest: Object.assign(new EventTarget(), { disabled: false }),
-        players: Object.assign(new EventTarget(), { value: "2" }),
+        players: select(),
         mode: Object.assign(new EventTarget(), { value: "play" }),
         botChat: Object.assign(new EventTarget(), { checked: true }),
-        deckSet: Object.assign(new EventTarget(), { value: "", append: vi.fn() }),
+        deckSet: select(),
+        format: select(),
+        draftFormat: select(),
     };
     const form = Object.assign(new EventTarget(), {
         elements: { namedItem: (key: keyof typeof fields) => fields[key] },
-        querySelector: () => ({ append: vi.fn() }), parentElement: { remove: vi.fn() },
+        querySelector: () => ({ append: vi.fn() }), parentElement: { append: vi.fn(), remove: vi.fn() },
     });
     vi.stubGlobal("document", {
         querySelector: () => form,
-        createElement: () => Object.assign(new EventTarget(), { append: vi.fn() }),
+        createElement: () => Object.assign(new EventTarget(), { append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn() }),
     });
     return { form, ...fields };
 }
@@ -121,6 +126,7 @@ test("Quick Test starts a human and one Decisions bot with the quick-test deck d
         ["mtg-engine.playerCount", "4"], ["mtg-engine.gameMode", "spectate"],
         ["mtg-engine.aiMode", AIMode.Responses], ["mtg-engine.botChat", "false"],
         ["mtg-engine.deckSet", DeckSet.ArabianNights],
+        ["mtg-engine.format", "draft"],
     ]);
     const write = vi.fn();
     vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: write });
@@ -199,5 +205,62 @@ test("match setup preferences survive refreshes before a match starts", async ()
         third.mode.value = "play";
         third.mode.dispatchEvent(new Event("change"));
         expect((await reload()).mode.value).toBe("play");
+    } finally { vi.unstubAllGlobals(); }
+});
+
+test("a four-bot draft passes private packs, builds decks, and starts a normal four-player game", async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const { form, format, draftFormat, mode, players, botChat } = stubSetupForm();
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("localStorage", { getItem: (): string | null => null, setItem: vi.fn() });
+    vi.stubGlobal("location", new URL("http://playtest.example/"));
+    const decisions: DraftRequest[] = [];
+    const send = vi.fn(async (url: string, init: RequestInit) => {
+        expect(url).toBe("/api/draft");
+        const request: DraftRequest = JSON.parse(init.body as string);
+        decisions.push(request);
+        if (request.kind === DraftDecisionKind.Pick) {
+            return Response.json({ answer: { id: request.pack[0].id, colours: ["R"], archetype: "Red tempo" } });
+        }
+        const cards = request.pool.slice(0, 23).map(card => card.id);
+        return Response.json({ answer: { cards, basicLands: [0, 0, 0, 17, 0], guidance: "Red tempo" } });
+    });
+    vi.stubGlobal("fetch", send);
+    try {
+        await import("~/main");
+        format.value = "draft";
+        format.dispatchEvent(new Event("change"));
+        expect(players.parentElement.hidden).toBe(true);
+        expect(players.value).toBe("2");
+        expect(draftFormat.value).toBe(DraftFormat.BetaArabianNights);
+        expect(draftFormat.parentElement.hidden).toBe(false);
+        mode.value = "spectate";
+        botChat.checked = false;
+        form.dispatchEvent(new Event("submit", { cancelable: true }));
+        await vi.waitFor(() => expect(form.parentElement.remove).toHaveBeenCalledOnce());
+        const { game } = await import("@engine/Game");
+        expect(game.players).toHaveLength(4);
+        const builds = decisions.filter(decision => decision.kind === DraftDecisionKind.Build);
+        expect(builds).toHaveLength(4);
+        expect(new Set(builds.flatMap(build => build.pool.map(card => card.id))).size).toBe(46 * 4);
+        for (const [seat, build] of builds.entries()) {
+            expect(build.plan).toEqual({ colours: ["R"], archetype: "Red tempo" });
+            expect(build.pool).toHaveLength(46);
+            const { hand, library } = game.players[seat];
+            expect([...hand.objects, ...library.objects].map(card => card.name).sort()).toEqual([
+                ...build.pool.slice(0, 23).map(card => card.name), ...Array<string>(17).fill("Mountain"),
+            ].sort());
+        }
+        expect(decisions.filter(decision => decision.kind === DraftDecisionKind.Pick)).toHaveLength(42 * 4);
+        const firstPacks = decisions.slice(0, 4).map(decision => decision.kind === DraftDecisionKind.Pick
+            ? decision.pack.map(card => card.id) : []);
+        expect(new Set(firstPacks.flat()).size).toBe(60);
+        for (const [seat, decision] of decisions.slice(4, 8).entries()) {
+            if (decision.kind !== DraftDecisionKind.Pick) throw new Error("Expected a pick.");
+            expect(decision.pack.map(card => card.id)).toEqual(firstPacks[(seat + 3) % 4].slice(1));
+            expect(decision.pool.map(card => card.id)).toEqual(firstPacks[seat].slice(0, 1));
+            expect(decision.plan).toEqual({ colours: ["R"], archetype: "Red tempo" });
+        }
     } finally { vi.unstubAllGlobals(); }
 });

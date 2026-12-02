@@ -18,6 +18,7 @@ type ArtBounds = { x: number; y: number; width: number; height: number };
 export enum CardSet {
     Alpha = "lea",
     Beta = "leb",
+    Unlimited = "2ed",
     ArabianNights = "arn",
     MagicPlayerRewards2003 = "p03",
     ThirtiethAnniversaryTokens = "t30a",

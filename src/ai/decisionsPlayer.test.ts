@@ -12,6 +12,7 @@ import { addTestCard,BASIC_DECK,passPriorityRound,startMainPhase } from "@engine
 import { actionMenu,setHumanPlayer,viewingPlayer } from "@ui/playerInput";
 import { cardData } from "~/index";
 import { AIMode,DecisionModel,type DecisionExplanation } from "./decisionModel.mjs";
+import { DraftDecisionKind } from "./draftProtocol.mjs";
 import { DecisionsPlayer } from "./decisionsPlayer";
 import { prepareOpenAIDecision } from "./openaiDecisions";
 import { assignBotPersonalities } from "./botPersonalities";
@@ -358,6 +359,25 @@ test("the local relay supplies the server credential and returns the answers and
     expect(send).toHaveBeenCalledWith("https://api.openai.com/v1/decisions", expect.objectContaining({
         method: "POST", headers: { Authorization: "Bearer test-key", "Content-Type": "application/json" },
     }));
+});
+
+test.each([DraftDecisionKind.Pick, DraftDecisionKind.Build])("the draft relay sends a private %s request to Responses", async kind => {
+    const answer = kind === DraftDecisionKind.Pick ? { id: 2, archetype: "Midrange", colours: ["G"] }
+        : { cards: [1], basicLands: [0, 0, 0, 0, 39], guidance: "Green midrange" };
+    const send = vi.fn<typeof fetch>(async () => Response.json({ status: "completed",
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(answer) }] }],
+    }));
+    const pool = [{ id: 1, name: "Grizzly Bears" }];
+    const pack = [{ id: 2, name: "Giant Growth" }, { id: 3, name: "Fireball" }];
+    const request = { model: DecisionModel.Luna, kind, pool, pack, opponentPool: [{ name: "Black Lotus" }] };
+    const result = await relayDecision(request, send, undefined, undefined, undefined, "/api/draft");
+    expect(result.end).toHaveBeenCalledWith(JSON.stringify({ answer }));
+    expect(send.mock.lastCall[0]).toBe("https://api.openai.com/v1/responses");
+    const body = JSON.parse(send.mock.lastCall[1].body as string);
+    expect(body).toMatchObject({ model: DecisionModel.Luna, store: false });
+    expect(body.input[0].content).toContain(kind === DraftDecisionKind.Pick ? "provisional archetype" : "40-card Limited deck");
+    expect(JSON.parse(body.input[1].content)).toEqual(kind === DraftDecisionKind.Pick ? { pool, pack } : { pool });
+    expect(body.text.format).toMatchObject({ strict: true, name: `draft_${kind}` });
 });
 
 test("the full bot roster has one permanent name per personality", () => {

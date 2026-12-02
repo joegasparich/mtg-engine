@@ -20,6 +20,9 @@
     <main class="match-setup">
       <form id="match-setup">
         <h1>Set up a game</h1>
+        <label>Format
+          <select name="format"></select>
+        </label>
         <label>Players
           <select name="players"><option value="2">2 players</option><option value="4">4 players</option></select>
         </label>
@@ -28,6 +31,9 @@
         </label>
         <label>Deck set
           <select name="deckSet"></select>
+        </label>
+        <label hidden>Draft packs
+          <select name="draftFormat"></select>
         </label>
         <div id="ai-settings"></div>
         <label class="match-setup-toggle"><input type="checkbox" name="botChat" checked> Bot chat</label>
