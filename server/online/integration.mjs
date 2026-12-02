@@ -246,6 +246,22 @@ test("invalid origins and oversized requests do not affect the table", async t =
     assert.equal(visitor.frame.stage, "seating");
 });
 
+test("online model requests are unlimited when the hourly cap is unset", async () => {
+    let calls = 0;
+    const model = modelBroker(() => "test-key", undefined, async () => {
+        calls++;
+        return Response.json({ answers: [] });
+    });
+    const input = { api: "Decisions", model: "gpt-6-luna", input: [], questions: [{ type: "choice" }] };
+    await Promise.all(Array.from({ length: 5 }, () => model("/api/decisions", input)));
+    assert.equal(calls, 5);
+});
+
+test("an explicit zero budget disables online model requests", async () => {
+    const model = modelBroker(() => "test-key", 0, async () => assert.fail("No requests should be sent"));
+    await assert.rejects(() => model("/api/decisions", {}), /hourly bot request budget/);
+});
+
 test("the model budget is shared between requests and rolls over", async () => {
     let now = 0;
     const model = modelBroker(() => "test-key", 1, async () => new Response(JSON.stringify({ answers: [] })), () => now);

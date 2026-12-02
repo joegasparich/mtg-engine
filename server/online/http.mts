@@ -25,17 +25,19 @@ const mime: Readonly<Record<string, string>> = {
     ".txt": "text/plain; charset=utf-8",
 };
 
-export function modelBroker(getKey: () => string, hourlyLimit: number, send: typeof fetch = fetch,
+export function modelBroker(getKey: () => string, hourlyLimit?: number, send: typeof fetch = fetch,
     now = Date.now): ModelBroker {
     let requests: number[] = [];
     return async (route: ModelRoute, body: unknown, signal?: AbortSignal) => {
         if (!getKey()) throw new Error("The server has no AI key configured.");
         if (signal?.aborted) throw signal.reason;
-        const sentAt = now();
-        requests = requests.filter(time => sentAt - time < 60 * minute);
-        if (requests.length >= hourlyLimit)
-            throw new Error("The server has reached its hourly bot request budget. Retry when the budget is available.");
-        requests.push(sentAt);
+        if (hourlyLimit !== undefined) {
+            const sentAt = now();
+            requests = requests.filter(time => sentAt - time < 60 * minute);
+            if (requests.length >= hourlyLimit)
+                throw new Error("The server has reached its hourly bot request budget. Retry when the budget is available.");
+            requests.push(sentAt);
+        }
         const reply = await callModel(route, body, getKey, send, signal);
         if (reply.status !== 200)
             throw new Error("error" in reply.data ? String(reply.data.error) : "The AI request failed.");
