@@ -112,9 +112,12 @@ export class EffectSystem {
     private readonly eventChecks = new Map<CheckListener | ReplacementListener, CheckRegistration & { source?: CheckSource }>();
     private readonly checkOverrides = new Set<CheckRemovalOverride>();
     private readonly activeContinuousEffects = new Set<() => void>();
-    readonly layers = new LayerSystem(callback => this.events.afterSimultaneousChanges(callback));
+    readonly layers: LayerSystem;
 
-    constructor(private readonly events: EventDispatcher, private readonly choose: ChooseReplacement) {}
+    constructor(private readonly events: EventDispatcher, private readonly choose: ChooseReplacement,
+        canChangeControl: (permanent: CardObject, previous: Player, next: Player) => boolean) {
+        this.layers = new LayerSystem(callback => this.events.afterSimultaneousChanges(callback), canChangeControl);
+    }
 
     private resolvingSource?: CardObject;
     private readonly appliedListeners = new Set<(source: CardObject) => void>();

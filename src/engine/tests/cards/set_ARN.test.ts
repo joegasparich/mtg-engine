@@ -3,7 +3,8 @@ import { PlayerActions } from "@engine/actions";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
 import { CounterKind } from "@engine/Counters";
-import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,GameEvent_UntapForTurn,ManaPaymentDecision,OptionalDecision } from "@engine/events";
+import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,GameEvent_UntapForTurn,ManaPaymentDecision,OptionalDecision } from "@engine/events";
+import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import { GameEvent_CreateToken } from "@engine/events/GameEvent_CreateToken";
 import { GameRecordType } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
@@ -11,6 +12,7 @@ import Game,{ game } from "@engine/Game";
 import { type Permanent,Spell } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import type Player from "@engine/Player";
+import { DecisionKind } from "@engine/PlayerDecision";
 import { StepIndex } from "@engine/Step";
 import { addTestCard,keepGraveyardOrder,moveTestCard,passPriorityRound,startMainPhase,stockLibrary } from "@engine/tests/testData";
 import { BasicLandType,CardType,Keyword } from "~/defs";
@@ -59,6 +61,143 @@ function block(blocker: Permanent, attacker: Permanent) {
     event(new GameEvent_Advance(opponent));
     expect(CombatManager.isBlocking(blocker)).toBe(true);
 }
+
+test("Cuombajj Witches chooses its opponent in multiplayer before paying the tap cost", () => {
+    const third = game.addPlayer([]);
+    const witches = permanent("Cuombajj Witches");
+    for (const seat of game.players) stockLibrary(seat);
+    startMainPhase({ openingHandSize: 0 });
+
+    new PlayerActions.ActivateAbility(witches, witches.abilities[0]).perform(player);
+    expect(game.pendingTargeter?.player).toBe(player);
+    game.pendingTargeter.onTargeted([opponent]);
+    const chooseOpponent = game.pendingOptionChoice;
+    expect(chooseOpponent?.player).toBe(player);
+    chooseOpponent.submit(player, game.opponentsOf(player).indexOf(third));
+    expect(witches.tapped).toBe(false);
+    expect(game.stack.objects).toHaveLength(0);
+    expect(game.pendingTargeter?.player).toBe(third);
+    const decision = game.currentDecision(third);
+    if (decision?.kind !== DecisionKind.Targets) throw Error("Expected the selected opponent to choose a target");
+    const target = [decision.options.findIndex(option => option.label === opponent.name)];
+    expect(game.submitDecision(opponent, decision.id, target)).toBe(false);
+    expect(game.submitDecision(third, decision.id, target)).toBe(true);
+
+    expect(witches.tapped).toBe(true);
+    expect(game.stack.objects.at(-1)).toMatchObject({ controller: player, targets: [opponent, opponent] });
+    passPriorityRound();
+    expect(opponent.life).toBe(18);
+});
+
+test("Cuombajj Witches deals damage to the surviving target after the other becomes illegal", () => {
+    const witches = permanent("Cuombajj Witches");
+    const creature = permanent("Grizzly Bears", opponent);
+    startMainPhase();
+    new PlayerActions.ActivateAbility(witches, witches.abilities[0]).perform(player);
+    game.pendingTargeter.onTargeted([creature]);
+    expect(game.pendingTargeter?.player).toBe(opponent);
+    game.pendingTargeter.onTargeted([player]);
+    moveTestCard(creature, opponent.graveyard);
+    passPriorityRound();
+    expect(player.life).toBe(19);
+});
+
+test("Erg Raiders deal damage only on their controller's end step if they did not attack", () => {
+    const raiders = permanent("Erg Raiders");
+    startMainPhase();
+    event(new GameEvent_StepStart(opponent, StepIndex.End));
+    expect(game.stack.objects).toHaveLength(0);
+    event(new GameEvent_StepStart(player, StepIndex.End));
+    expect(game.stack.objects).toMatchObject([{ source: raiders }]);
+    moveTestCard(raiders, player.graveyard);
+    passPriorityRound();
+    expect(player.life).toBe(18);
+});
+
+test("Erg Raiders remember a declared attack after leaving combat", () => {
+    const raiders = permanent("Erg Raiders");
+    startMainPhase();
+    attack([raiders]);
+    CombatManager.removeFromCombat(raiders);
+    event(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toHaveLength(0);
+    expect(player.life).toBe(20);
+});
+
+test.each(["enters", "changes controllers", "returns to the trigger's controller"])("Erg Raiders trigger without dealing damage if it %s that turn", how => {
+    const raiders = how === "enters" ? undefined : permanent("Erg Raiders", how === "changes controllers" ? opponent : player);
+    startMainPhase();
+    if (!raiders) cast("Erg Raiders");
+    if (how === "changes controllers") raiders.controller = player;
+    event(new GameEvent_GoToStep(StepIndex.End));
+    expect(game.stack.objects).toMatchObject([{ source: { name: "Erg Raiders" } }]);
+    if (how === "returns to the trigger's controller") {
+        raiders.controller = opponent;
+        raiders.controller = player;
+        raiders.controller = opponent;
+    }
+    passPriorityRound();
+    expect(player.life).toBe(20);
+});
+
+test("Guardian Beast grants indestructible only to its controller's noncreature artifacts while untapped", () => {
+    const guardian = permanent("Guardian Beast");
+    const ring = permanent("Sol Ring");
+    const lotus = permanent("Black Lotus");
+    const scimitar = permanent("Dancing Scimitar");
+    const otherRing = permanent("Sol Ring", opponent);
+    startMainPhase();
+
+    expect(ring.hasKeyword(Keyword.Indestructible)).toBe(true);
+    ring.controller = opponent;
+    expect(ring.controller).toBe(player);
+    destroy(ring);
+    destroy(scimitar);
+    destroy(otherRing);
+    event(new GameEvent_SacrificePermanent(player, lotus));
+    expect(player.battlefield.objects).toEqual([guardian, ring]);
+    expect(otherRing.retired).toBe(true);
+
+    event(new GameEvent_TapCard(guardian));
+    expect(ring.hasKeyword(Keyword.Indestructible)).toBe(false);
+    destroy(ring);
+    expect(ring.retired).toBe(true);
+});
+
+test("Guardian Beast blocks new Aura attachments without removing Auras already attached", () => {
+    const guardian = permanent("Guardian Beast");
+    const first = permanent("Sol Ring");
+    const second = permanent("Sol Ring");
+    startMainPhase();
+    const warp = addTestCard(definition("Warp Artifact"), player, player.hand);
+    expect(warp.spellTargeter.canTarget(first)).toBe(false);
+    event(new GameEvent_TapCard(guardian));
+    cast("Warp Artifact", first);
+    const attached = player.battlefield.objects.find(permanent => permanent.name === "Warp Artifact");
+    expect(attached.attachedTo).toBe(first);
+    event(new GameEvent_UntapCard(guardian));
+    event(new GameEvent_AttachPermanent(attached, second));
+    expect(attached.hasLegalAttachment()).toBe(true);
+    expect(attached.attachedTo).toBe(first);
+});
+
+test("Guardian Beast prevents a controller change from an Aura already attached to a protected artifact", () => {
+    const guardian = permanent("Guardian Beast");
+    const ring = permanent("Sol Ring");
+    startMainPhase();
+    event(new GameEvent_TapCard(guardian));
+    cast("Steal Artifact", ring);
+    const aura = player.battlefield.objects.find(permanent => permanent.name === "Steal Artifact");
+    event(new GameEvent_UntapCard(guardian));
+
+    aura.controller = opponent;
+    expect(ring.controller).toBe(player);
+    expect(aura.attachedTo).toBe(ring);
+    event(new GameEvent_TapCard(guardian));
+    expect(ring.controller).toBe(opponent);
+    event(new GameEvent_UntapCard(guardian));
+    expect(ring.controller).toBe(opponent);
+});
 
 test("Army of Allah, Piety and Sandstorm affect only the creatures in the specified combat role", () => {
     const attacker = permanent("Grizzly Bears");

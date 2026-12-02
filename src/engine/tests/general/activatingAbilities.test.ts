@@ -217,7 +217,7 @@ test("targeted activations require a choice and each stack occurrence keeps its 
         ...cardData[GRIZZLY_BEARS],
         abilities: [{ parts: {
             AbilityPart_Activate_Mana: { cost: "{R}" },
-            AbilityPart_Target: { saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] },
+            AbilityPart_Target: { targets: [{ saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] }] },
             AbilityPart_Effect_DealDamage: { source: "THIS", assignments: [{ target: "RECIPIENT", amount: 1 }] },
         } }],
     }, player, player.battlefield);
@@ -294,7 +294,7 @@ test.each([true, false])("a two-target ability resolves only if a target remains
     startMainPhase();
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
         AbilityPart_Activate_Mana: { cost: "{1}" },
-        AbilityPart_Target: { count: 2, saveAs: "TARGETS", validTargets: [TargetTypeKeys.Permanent] },
+        AbilityPart_Target: { targets: [{ count: 2, saveAs: "TARGETS", validTargets: [TargetTypeKeys.Permanent] }] },
         AbilityPart_Effect_TapPermanents: { permanentsFrom: "TARGETS" },
         AbilityPart_Effect_GainLife: { target: "THIS.controller", amount: 1 },
     } }] }, player, player.battlefield);
@@ -377,7 +377,7 @@ test("each delayed ability remembers its own activation target without targeting
     const source = addTestCard({
         ...cardData[GRIZZLY_BEARS], abilities: [{ parts: {
             AbilityPart_Activate_Mana: { cost: "{0}" },
-            AbilityPart_Target: { validTargets: [TargetTypeKeys.Player], saveAs: "PLAYER" },
+            AbilityPart_Target: { targets: [{ validTargets: [TargetTypeKeys.Player], saveAs: "PLAYER" }] },
             AbilityPart_Effect_CreateDelayedAbility: { passValues: ["PLAYER"], delayedAbility: { parts: {
                 AbilityPart_Trigger_StepStart: { step: "End" },
                 AbilityPart_Effect_GainLife: { target: "PLAYER", amount: 1 },

@@ -1,14 +1,18 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Arabian Nights Blue",
-    guidance: "Attack with Merchant Ship to gain life when it goes unblocked, and tap Sindbad to look for lands. Keep Old Man of the Sea tapped to hold a stolen creature, or use Twiddle and Unstable Mutation to break an opponent's control effect.",
+    name: "Arabian Nights Black",
+    guidance: "Attack with Erg Raiders and use Cuombajj Witches when the opponent's damage choice is worth the risk. Keep Guardian Beast untapped to shield your artifacts from Nevinyrral's Disk, or tap the opposing Beast with Twiddle before playing Steal Artifact.",
     cards: {
-        "Merchant Ship": 7,
-        "Old Man of the Sea": 7,
-        Sindbad: 7,
-        "Unstable Mutation": 7,
+        "Cuombajj Witches": 7,
+        "Erg Raiders": 7,
+        "Guardian Beast": 7,
+        "Sol Ring": 5,
+        "Nevinyrral's Disk": 3,
+        "Steal Artifact": 4,
         Twiddle: 3,
-        Island: 22,
+        Swamp: 12,
+        "Underground Sea": 10,
+        Island: 2,
     },
 };

@@ -3,6 +3,7 @@ import { game } from "@engine/Game";
 import { ManaUtility } from "@engine/mana";
 import Player from "@engine/Player";
 import { CombatManager } from "@engine/CombatManager";
+import { TargetTypeKeys } from "@engine/actions/PlayerActionManager";
 import { type AbilityDef,CardType,isAbilityDef } from "~/defs";
 import { Ability } from ".";
 
@@ -34,7 +35,7 @@ function expandParts(parts: AbilityDef["parts"]): [string, object][] {
         const target = "ENCHANTED";
         const attachment = "ATTACHMENT";
         return [
-            ["AbilityPart_AuraTarget", { saveAs: target, predicate }],
+            ["AbilityPart_AuraTarget", { targets: [{ saveAs: target, predicate, validTargets: [TargetTypeKeys.Permanent] }] }],
             ["AbilityPart_Attach", { inSignal: HardcodedSignals.SpellResolve, target, saveAs: attachment, predicate }],
             ["AbilityPart_Aura", { attachmentFrom: attachment }],
         ];

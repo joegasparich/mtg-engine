@@ -21,7 +21,7 @@ test.each([false, true])("a delayed trigger captures named values and chooses it
     creator.slate.UNRELATED = [opponent];
     createDelayedAbility(creator, { parts: {
         AbilityPart_Trigger_StepStart: { step: "End", player: "CONTROLLER", outSignal: "GAIN" },
-        AbilityPart_Target: { validTargets: [TargetTypeKeys.Player], saveAs: "TARGET" },
+        AbilityPart_Target: { targets: [{ validTargets: [TargetTypeKeys.Player], saveAs: "TARGET" }] },
         AbilityPart_Effect_GainLife: { inSignal: "GAIN", target: "TARGET", amount: "AMOUNT" },
     } }, ["AMOUNT"]);
     expect(game.stack.objects).toHaveLength(0);

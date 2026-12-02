@@ -39,8 +39,10 @@ test("black spells cannot choose protected targets and targets are rechecked on 
         types: [CardType.Sorcery],
         abilities: [{ parts: {
             AbilityPart_Target: {
-                saveAs: "CHOSEN", validTargets: [TargetTypeKeys.Permanent],
-                predicate: { cardType: CardType.Creature },
+                targets: [{
+                    saveAs: "CHOSEN", validTargets: [TargetTypeKeys.Permanent],
+                    predicate: { cardType: CardType.Creature },
+                }]
             },
             AbilityPart_Effect_DestroyPermanents: destroyChosen,
         } }],

@@ -8,7 +8,7 @@ import { change,type Characteristics,Layer,type LayerEffect } from "@engine/effe
 import { replaceRulesWord } from "@engine/effects/TextChanges";
 import { WordKind } from "~/rulesWords";
 import { statModifier } from "@engine/effects/PowerToughness";
-import { CardChoicePresentation,CardChoiceVisibility,GameEvent_ChangeCardZone,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent,OptionalDecision,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
+import { CardChoicePresentation,CardChoiceVisibility,GameEvent_ChangeCardZone,GameEvent_CheckControlChange,GameEvent_DestroyPermanent,GameEvent_SacrificePermanent,OptionalDecision,GameEvent_TapCard,GameEvent_UntapCard } from "@engine/events";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import gameEventManager from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -56,6 +56,28 @@ function landEffect(from: BasicLandType, to: BasicLandType) {
         AbilityPart_SetBasicLandType: { continuous: true, permanentsFrom: "LANDS", landType: to },
     } }] };
 }
+
+test("a prohibited resolved gain of control never starts, and an existing grant resumes when a later one ends", () => {
+    const third = game.addPlayer([]);
+    const target = addTestCard(bears, player, player.battlefield);
+    const gainControl = (controller: Player) => layers.registerResolved({ select: () => [target],
+        changes: [change(Layer.Control, () => [controller] as const, (state, next) => { state.controller = next; })] });
+    const stopChecking = gameEventManager.onCheck(check => check.removeWhere(event =>
+        event instanceof GameEvent_CheckControlChange && event.permanent === target));
+    gainControl(opponent);
+    stopChecking();
+    expect(target.controller).toBe(player);
+
+    const earlier = gainControl(opponent);
+    const later = gainControl(third);
+    expect(target.controller).toBe(third);
+    gameEventManager.onCheck(check => check.removeWhere(event => event instanceof GameEvent_CheckControlChange
+        && event.previousController === third));
+    later();
+    expect(target.controller).toBe(opponent);
+    earlier();
+    expect(target.controller).toBe(player);
+});
 
 test("nested queries reuse characteristics and leave temporary casting values inside their preview", () => {
     const target = addTestCard(bears, player, player.hand);

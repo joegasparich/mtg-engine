@@ -1,8 +1,6 @@
 import type { GrammarKey } from "@engine/abilities";
+import { chooseOpponent } from "@engine/abilities/PlayerSelection";
 import { RegisterAbilityPart } from "@engine/abilities/registry";
-import { type OptionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import { game } from "@engine/Game";
-import type Player from "@engine/Player";
 import { AbilityPart_Effect } from "./effect/AbilityPart_Effect";
 
 @RegisterAbilityPart
@@ -15,25 +13,11 @@ export class AbilityPart_ChooseOpponent extends AbilityPart_Effect {
         const player = ability.controller ?? ability.source.controller;
         if (!player)
             return;
-        const opponents = game.opponentsOf(player);
-        const finish = (opponent?: Player) => {
+        // CR 102.2, 608.2d: In a duel the opponent is determined. Otherwise choose on resolution.
+        chooseOpponent(player, ability.source.name, opponent => {
             ability.slate[this.saveAs] = opponent ? [opponent] : [];
             if (this.outSignal)
                 ability.fireSignal(this.outSignal);
-        };
-        // CR 102.2, 608.2d: In a duel the opponent is determined. Otherwise choose on resolution.
-        if (opponents.length <= 1) {
-            finish(opponents[0]);
-            return;
-        }
-
-        const choice: OptionChoice = {
-            kind: ResolutionChoiceKind.Option, player, sourceName: ability.source.name, prompt: "Choose an opponent.",
-            options: opponents.map(opponent => opponent.name),
-            submit: (actor, index) => game.submitResolutionChoice(choice, actor,
-                () => Number.isInteger(index) && index >= 0 && index < opponents.length,
-                () => finish(opponents[index])),
-        };
-        game.openResolutionChoice(choice);
+        });
     }
 }

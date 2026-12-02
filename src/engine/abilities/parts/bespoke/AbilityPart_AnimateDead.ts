@@ -12,6 +12,7 @@ import { CardObject,Permanent,type Spell } from "@engine/GameObject";
 import { Battlefield,Graveyard,ZoneKind } from "@engine/Zone";
 import { type AbilityDef,CardType } from "~/defs";
 import { AbilityPart_AuraTarget } from "../AbilityPart_AuraTarget";
+import type { TargetConfig } from "../AbilityPart_Target";
 
 enum AnimateDeadSignal {
     Return = "RETURN",
@@ -26,16 +27,15 @@ const sacrificeWhenAuraLeaves: AbilityDef = {
 
 @RegisterAbilityPart
 export class AbilityPart_AnimateDead extends AbilityPart_AuraTarget {
-    override readonly zone = ZoneKind.Graveyard;
-    override saveAs = "ENCHANTED";
+    override readonly targets: readonly TargetConfig[] = [{ zone: ZoneKind.Graveyard, saveAs: "ENCHANTED" }];
     private stopListening?: () => void;
 
     // 400.7, 707.2: The changed enchant restriction belongs to this battlefield object.
     private static readonly returns = new WeakMap<Permanent, GameEvent_ChangeCardZone | undefined>();
 
-    override get requiredCount() {
+    protected override countFor(config: TargetConfig) {
         // 115.1b,d: Only the Aura spell targets. Both triggers have a permanent as their source.
-        return this.ability.source instanceof Permanent ? 0 : 1;
+        return this.ability.source instanceof Permanent ? 0 : super.countFor(config);
     }
 
     canAttachTo(target: CardObject) {

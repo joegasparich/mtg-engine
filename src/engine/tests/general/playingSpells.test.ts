@@ -11,7 +11,7 @@ import { type Spell,StackAbility } from "@engine/GameObject";
 import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
-import { addTestCard,FOREST,GRIZZLY_BEARS,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
+import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase,startTestGame,stockLibrary } from "@engine/tests/testData";
 import { type CardDef,CardType } from "~/defs";
 import { cardData } from "~/index";
 
@@ -33,7 +33,7 @@ test("a variable target count can be cancelled and locks the number of distinct 
     startMainPhase();
     const spell = addTestCard({
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{G}",
-        abilities: [{ parts: { AbilityPart_Target: { count: TargetCount.Any, validTargets: [TargetTypeKeys.Player], saveAs: "PLAYERS" } } }],
+        abilities: [{ parts: { AbilityPart_Target: { targets: [{ count: TargetCount.Any, validTargets: [TargetTypeKeys.Player], saveAs: "PLAYERS" }] } } }],
     }, player, player.hand);
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
     const action = new PlayerActions.PlayCard(spell);
@@ -62,14 +62,42 @@ test("a variable target count can be cancelled and locks the number of distinct 
     expect(game.stack.objects[0].targets).toEqual([player, other]);
 });
 
+test("a variable count is announced before targets are chosen and each group retains its own targets", () => {
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const creature = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+    addTestCard(cardData[FOREST], player, player.battlefield);
+    const card = addTestCard({
+        ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{G}",
+        abilities: [{ parts: { AbilityPart_Target: { targets: [
+            { validTargets: [TargetTypeKeys.Permanent], predicate: { cardType: CardType.Creature }, saveAs: "CREATURE" },
+            { count: TargetCount.Any, validTargets: [TargetTypeKeys.Player], saveAs: "PLAYERS" },
+        ] } } }],
+    }, player, player.hand);
+
+    new PlayerActions.PlayCard(card).perform(player);
+    game.pendingTargetCountChoice.submit(player, 2);
+    expect(game.pendingTargeter.validateTargets([opponent])).toBe(false);
+    game.pendingTargeter.onTargeted([creature]);
+    game.pendingTargeter.onTargeted([player, opponent]);
+    const spell = game.stack.objects[0] as Spell;
+    expect(spell.targets).toEqual([creature, player, opponent]);
+
+    moveTestCard(creature, opponent.graveyard);
+    passPriorityRound();
+    expect(spell.abilities[0].slate).toMatchObject({ PLAYERS: [player, opponent], CREATURE: [] });
+});
+
 test("shows each mode, rejects unavailable choices, and can cancel before choosing targets", () => {
     const other = game.addPlayer([]);
     startMainPhase();
     const targetCreature = { rulesText: "Choose a creature", parts: { AbilityPart_Target: {
-        saveAs: "CREATURE", validTargets: [TargetTypeKeys.Permanent],
-        predicate: { cardType: CardType.Creature },
+        targets: [{
+            saveAs: "CREATURE", validTargets: [TargetTypeKeys.Permanent],
+            predicate: { cardType: CardType.Creature },
+        }]
     } } };
-    const targetPlayer = { rulesText: "Choose a player", parts: { AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] } } };
+    const targetPlayer = { rulesText: "Choose a player", parts: { AbilityPart_Target: { targets: [{ saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] }] } } };
     const def: CardDef = {
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{G}", abilities: [],
         spellModes: [{ abilities: [targetCreature] },
@@ -115,7 +143,7 @@ test("announces the mode before X and preserves each spell's mode until it resol
                 AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "THIS.controller", amount: 1 },
             } }] },
             { abilities: [{ rulesText: "Target player gains life", parts: {
-                AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] },
+                AbilityPart_Target: { targets: [{ saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] }] },
                 AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "PLAYER", amount: 2 },
             } }] },
         ],
@@ -223,11 +251,11 @@ test("manaValueEquals accepts a number or a numeric slate reference", () => {
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const forest = addForestToHand(player);
     const ability = makeAbility({ parts: {
-        AbilityPart_Target: { predicate: { manaValueEquals: "AMOUNT" } },
+        AbilityPart_Target: { targets: [{ predicate: { manaValueEquals: "AMOUNT" } }] },
     } }, bears);
     expect(matchesCardPredicate(forest, { manaValueEquals: 0 })).toBe(true);
     expect(matchesCardPredicate(bears, { manaValueEquals: 0 })).toBe(false);
-    const filter = ability.targeter.predicate;
+    const filter = ability.targeter.targets[0].predicate;
     expect(matchesCardPredicate(bears, filter)).toBe(false);
     ability.slate.AMOUNT = [2];
     expect(matchesCardPredicate(bears, filter)).toBe(true);
@@ -241,8 +269,8 @@ test("an X-dependent alternative must be affordable and match X before casting a
     const source = addTestCard({
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{X}{U}",
         abilities: [{ parts: {
-            AbilityPart_Target: { saveAs: "SPELL", validTargets: [TargetTypeKeys.Spell],
-                predicate: { anyOf: [{ manaValueEquals: "THIS.chosenX" }, { cardType: CardType.Artifact }] } },
+            AbilityPart_Target: { targets: [{ saveAs: "SPELL", validTargets: [TargetTypeKeys.Spell],
+                predicate: { anyOf: [{ manaValueEquals: "THIS.chosenX" }, { cardType: CardType.Artifact }] } }] },
             AbilityPart_Effect_GainLife: { inSignal: "SPELL_RESOLVE", target: "THIS.controller", amount: 1 },
         } }],
     }, player, player.hand);
@@ -279,8 +307,8 @@ test("an X-dependent alternative must be affordable and match X before casting a
 test("multiple targets can use different alternatives but must share one affordable X", () => {
     const bears = cardData[GRIZZLY_BEARS];
     const source = addTestCard({ ...bears, cost: "{X}", abilities: [{ parts: {
-        AbilityPart_Target: { validTargets: [TargetTypeKeys.Permanent], count: 2,
-            predicate: { anyOf: [{ cardType: CardType.Artifact }, { manaValueEquals: "THIS.chosenX" }] } },
+        AbilityPart_Target: { targets: [{ validTargets: [TargetTypeKeys.Permanent], count: 2,
+            predicate: { anyOf: [{ cardType: CardType.Artifact }, { manaValueEquals: "THIS.chosenX" }] } }] },
     } }] }, player, player.hand);
     addTestCard(bears, player, player.battlefield);
     const blocker = addTestCard({ ...bears, cost: "{3}" }, player, player.battlefield);
@@ -294,7 +322,7 @@ test("multiple targets can use different alternatives but must share one afforda
 
 test("noneOf can require an affordable X different from every candidate's mana value", () => {
     const source = addTestCard({ ...cardData[GRIZZLY_BEARS], cost: "{X}", abilities: [{ parts: {
-        AbilityPart_Target: { zone: "battlefield", predicate: { noneOf: [{ manaValueEquals: "THIS.chosenX" }] } },
+        AbilityPart_Target: { targets: [{ zone: "battlefield", predicate: { noneOf: [{ manaValueEquals: "THIS.chosenX" }] } }] },
     } }] }, player, player.hand);
     addTestCard(cardData[FOREST], player, player.battlefield).tapped = true;
     expect(source.spellTargeter.hasLegalTargets()).toBe(false);
@@ -307,7 +335,7 @@ test("cancelling targets after announcing X leaves the spell and mana available"
     startMainPhase();
     const spell = addTestCard({
         ...cardData[GRIZZLY_BEARS], types: [CardType.Instant], cost: "{X}{G}",
-        abilities: [{ parts: { AbilityPart_Target: { saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] } } }],
+        abilities: [{ parts: { AbilityPart_Target: { targets: [{ saveAs: "PLAYER", validTargets: [TargetTypeKeys.Player] }] } } }],
     }, player, player.hand);
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);
     player.manaPool[ManaColour.R] = 1;
@@ -327,8 +355,10 @@ test("anyOf alternatives must also satisfy the shared fields, and player eligibi
     const spell = addTestCard({
         ...creature, types: [CardType.Instant], abilities: [{ parts: {
             AbilityPart_Target: {
-                saveAs: "TARGET", validTargets: [TargetTypeKeys.Player, TargetTypeKeys.Permanent],
-                predicate: { anyOf: [{ cardType: CardType.Creature }, { cardType: CardType.Artifact }], tapped: true },
+                targets: [{
+                    saveAs: "TARGET", validTargets: [TargetTypeKeys.Player, TargetTypeKeys.Permanent],
+                    predicate: { anyOf: [{ cardType: CardType.Creature }, { cardType: CardType.Artifact }], tapped: true },
+                }]
             },
         } }],
     }, player, player.hand);
@@ -353,7 +383,7 @@ test.each([
     const creature = cardData[GRIZZLY_BEARS];
     const source = addTestCard({
         ...creature, types: [CardType.Instant], cost: "{G}", abilities: [{ parts: {
-            AbilityPart_Target: { saveAs: "TARGET", validTargets: [key] },
+            AbilityPart_Target: { targets: [{ saveAs: "TARGET", validTargets: [key] }] },
         } }],
     }, player, player.hand);
     const inHand = addTestCard(creature, other, other.hand);

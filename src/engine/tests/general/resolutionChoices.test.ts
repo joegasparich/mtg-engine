@@ -133,7 +133,7 @@ test("an optional payment runs its success effect once after the cost is paid", 
     const [first, second] = lands(caster, 2);
     const spell = addTestCard({
         ...testSpell, abilities: [{ parts: {
-            AbilityPart_Target: { saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] },
+            AbilityPart_Target: { targets: [{ saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] }] },
             AbilityPart_Effect_ChooseManaPayment: { inSignal: "SPELL_RESOLVE", cost: "{G}{G}", onPaySignal: "PAID" },
             AbilityPart_Effect_GainLife: { inSignal: "PAID", target: "RECIPIENT", amount: 3 },
         } }],
@@ -168,7 +168,7 @@ test("a variable mana payment validates the payer and records only the amount ac
     payer.manaPool[ManaColour.U] = 1;
     const spell = addTestCard({
         ...testSpell, abilities: [{ parts: {
-            AbilityPart_Target: { saveAs: "PAYER", validTargets: [TargetTypeKeys.Player] },
+            AbilityPart_Target: { targets: [{ saveAs: "PAYER", validTargets: [TargetTypeKeys.Player] }] },
             AbilityPart_Effect_PayAnyMana: { inSignal: "SPELL_RESOLVE", player: "PAYER", saveAs: "PAID", outSignal: "GAIN" },
             AbilityPart_Effect_GainLife: { inSignal: "GAIN", target: "PAYER", amount: "PAID" },
         } }],
@@ -384,7 +384,7 @@ test("an optional payment combines fixed mana and the spell's X and charges the 
     const [forest] = lands(payer, 1);
     payer.manaPool[ManaColour.R] = 2;
     const spell = addTestCard({ ...testSpell, cost: "{X}", abilities: [{ parts: {
-        AbilityPart_Target: { saveAs: "PAYER", validTargets: [TargetTypeKeys.Player] },
+        AbilityPart_Target: { targets: [{ saveAs: "PAYER", validTargets: [TargetTypeKeys.Player] }] },
         AbilityPart_Effect_ChooseManaPayment: { inSignal: "SPELL_RESOLVE", player: "PAYER", cost: "{X}{G}" },
     } }] }, caster, caster.hand);
     expect(game.stack.spellCast(caster, spell, [payer], 2)).toBe(true);
@@ -404,7 +404,7 @@ test.each([0, 1, 2])("a three-option choice resolves only the selected effect on
     const recipient = game.addPlayer([]);
     startMainPhase();
     const spell = addTestCard({ ...testSpell, abilities: [{ parts: {
-        AbilityPart_Target: { saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] },
+        AbilityPart_Target: { targets: [{ saveAs: "RECIPIENT", validTargets: [TargetTypeKeys.Player] }] },
         AbilityPart_Choice: { inSignal: "SPELL_RESOLVE", options: [1, 2, 3].map(amount => ({
             label: `Gain ${amount} life`, effect: { AbilityPart_Effect_GainLife: { target: "RECIPIENT", amount } },
         })) },

@@ -67,6 +67,7 @@ export enum GameEventType {
     SubmitCombatDamageChoice,
     CheckTarget,
     CheckAttachment,
+    CheckControlChange,
     DealDamage,
     AddMana,
     AttachPermanent,
@@ -119,6 +120,15 @@ export class GameEvent_Log extends GameEvent {
     }
 }
 
+export class GameEvent_CheckControlChange extends GameEvent {
+    type = GameEventType.CheckControlChange;
+    label = "";
+
+    constructor(readonly permanent: CardObject, readonly previousController: Player, readonly newController: Player) {
+        super();
+    }
+}
+
 type Listener = (event: GameEvent) => void;
 type GameSubscription = { notify: Listener } | { capture: (pending: readonly GameEvent[]) => Listener };
 type CapturedListeners = ReadonlyMap<GameEventType, readonly Listener[]>;
@@ -136,7 +146,8 @@ class GameEventManager {
     readonly records = new GameRecordStream();
     manualGraveyardOrdering = false;
     private simultaneousRecords?: { records: PendingGameRecord[]; captured: GameRecordBatchListener[] };
-    readonly effects = new EffectSystem(this, (player, options, resume) => this.choices.chooseEffect(player, options, resume));
+    readonly effects: EffectSystem = new EffectSystem(this, (player, options, resume) => this.choices.chooseEffect(player, options, resume),
+        (permanent, previous, next) => this.checkEvent(new GameEvent_CheckControlChange(permanent, previous, next)));
     private readonly eventPerformedListenersByType = new Map<GameEventType, Set<Listener>>();
     private readonly gameListenersByType = new Map<GameEventType, Set<GameSubscription>>();
     private checkSource?: CheckSource;
@@ -286,7 +297,7 @@ class GameEventManager {
         this.performAllEvents();
     }
 
-    checkEvent(event: GameEvent) {
+    checkEvent(event: GameEvent): boolean {
         if (this.gameOver?.()) return false;
         const checked = this.effects.checkEvents([event], event);
         const preview = checked && this.effects.checkEvents([checked], checked, EventCheckPhase.PreviewCommit);

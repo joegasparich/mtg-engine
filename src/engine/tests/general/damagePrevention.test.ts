@@ -477,7 +477,7 @@ test("a targeted stack ability keeps its departed target eligible as a damage so
     const target = addTestCard(redCreature, opponent, opponent.battlefield);
     const permanent = addTestCard({ ...redCreature, abilities: [{ parts: {
         AbilityPart_Activate_Mana: { cost: "{0}" },
-        AbilityPart_Target: { saveAs: "TARGET", validTargets: ["Permanent"] },
+        AbilityPart_Target: { targets: [{ saveAs: "TARGET", validTargets: ["Permanent"] }] },
     } }] }, protectedPlayer, protectedPlayer.battlefield);
     gameEventManager.addEvent(new GameEvent_ActivateAbility(protectedPlayer, permanent, permanent.abilities[0], [target]));
     const newCard = moveTestCard(target, opponent.graveyard);

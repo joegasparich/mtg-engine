@@ -12,7 +12,7 @@ import { change,faceDownCreature,Layer,type Characteristics,type LayerChange,typ
 import { GameEvent_CheckLandPlayLimit } from "@engine/events/GameEvent_CheckLandPlayLimit";
 import { GameEvent_CheckTappedMana } from "@engine/events/GameEvent_CheckTappedMana";
 import { GameEvent_CheckAttachment,GameEvent_CheckSummoningSickness,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
-import gameEventManager,{ type GameEvent } from "@engine/events/GameEventManager";
+import gameEventManager,{ type GameEvent,GameEvent_CheckControlChange } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { game } from "@engine/Game";
 import { ManaAmount,ManaColour,ManaCost,ManaUtility } from "@engine/mana";
@@ -372,7 +372,13 @@ export class Permanent extends CardObject {
 
     protected override get initialController() { return this.retired ? this.currentController : this.baseController; }
     override get controller() { return super.controller; }
-    override set controller(player: Player) { this.baseController = player; this.changed(); }
+    override set controller(player: Player) {
+        const previous = this.controller;
+        if (this.zone instanceof Battlefield && previous !== player
+            && !gameEventManager.checkEvent(new GameEvent_CheckControlChange(this, previous, player))) return;
+        this.baseController = player;
+        this.changed();
+    }
 
     override reconcileCharacteristics(state: Characteristics, states: ReadonlyMap<CardObject, Characteristics>) {
         super.reconcileCharacteristics(state, states);

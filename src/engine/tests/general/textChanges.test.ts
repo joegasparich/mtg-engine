@@ -48,20 +48,20 @@ test("changing the colour word for X affects only that card's payment restrictio
 test("part fields and nested filters read the current word while slate keys and shared definitions stay literal", () => {
     const parts = {
         AbilityPart_Landwalk: { landType: Forest },
-        AbilityPart_Target: { predicate: { cardSubtype: Forest }, saveAs: Forest },
+        AbilityPart_Target: { targets: [{ predicate: { cardSubtype: Forest }, saveAs: Forest }] },
     };
     const def = { ...cardData.find(card => card.name === "Grizzly Bears"), abilities: [{ parts }] };
     const edited = addTestCard(def, player, player.battlefield);
     const other = addTestCard(def, player, player.battlefield);
     const ability = edited.abilities[0];
     const walk = ability.parts.find(part => part instanceof AbilityPart_Landwalk);
-    const filter = ability.targeter.predicate;
+    const filter = ability.targeter.targets[0].predicate;
 
     const stop = layers.register({ select: () => [edited], changes: [replaceRulesWord({ kind: WordKind.BasicLandType, from: Forest, to: Island })] });
     expect(walk.landType).toBe(Island);
     expect(filter.cardSubtype).toBe(Island);
-    expect(ability.targeter.saveAs).toBe(Forest);
-    expect(other.abilities[0].targeter.predicate.cardSubtype).toBe(Forest);
+    expect(ability.targeter.targets[0].saveAs).toBe(Forest);
+    expect(other.abilities[0].targeter.targets[0].predicate.cardSubtype).toBe(Forest);
     expect(parts.AbilityPart_Landwalk.landType).toBe(Forest);
     stop();
     expect(walk.landType).toBe(Forest);
@@ -92,7 +92,7 @@ test("changing a spell's target restriction rechecks its original target on reso
     const spellCard = addTestCard({
         ...cardData.find(card => card.name === "Disenchant"), types: [CardType.Instant],
         abilities: [{ parts: {
-            AbilityPart_Target: { validTargets: ["Permanent"], predicate: { cardSubtype: Forest }, saveAs: "LAND" },
+            AbilityPart_Target: { targets: [{ validTargets: ["Permanent"], predicate: { cardSubtype: Forest }, saveAs: "LAND" }] },
             AbilityPart_Effect_DestroyPermanents: { inSignal: "SPELL_RESOLVE", permanentsFrom: "LAND" },
         } }],
     }, player, player.hand);

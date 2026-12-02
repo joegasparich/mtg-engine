@@ -146,9 +146,11 @@
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "anyOf": [{ "cardSubtype": "Djinn" }, { "cardSubtype": "Efreet" }] }
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "anyOf": [{ "cardSubtype": "Djinn" }, { "cardSubtype": "Efreet" }] }
+                        }]
                     },
                     "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
                 }
@@ -448,9 +450,11 @@
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "CREATURE",
-                        "validTargets": ["Permanent"],
-                        "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": "THIS.power" } }
+                        "targets": [{
+                            "saveAs": "CREATURE",
+                            "validTargets": ["Permanent"],
+                            "predicate": { "cardType": "Creature", "power": { "operator": "<=", "compareTo": "THIS.power" } }
+                        }]
                     },
                     "AbilityPart_OldManOfTheSea": { "target": "CREATURE" }
                 }
@@ -594,6 +598,34 @@
         ]
     },
     {
+        "name": "Cuombajj Witches",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/9/7995c3f9-a147-43c9-9f82-470924818a4c.jpg",
+        "artist": "Kaja Foglio",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Wizard"],
+        "cost": "{B}{B}",
+        "power": 1,
+        "toughness": 3,
+        "abilities": [{
+            "rulesText": "{T}: This creature deals 1 damage to any target and 1 damage to any target of an opponent's choice.",
+            "activateString": "{T}: Deal 1 damage to any target and 1 damage to any target of an opponent's choice",
+            "priorityPhases": "All",
+            "parts": {
+                "AbilityPart_Activate_Tap": {},
+                "AbilityPart_Target": {
+                    "targets": [
+                        { "saveAs": "FIRST", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } },
+                        { "saveAs": "SECOND", "chooser": "Opponent", "validTargets": ["Player", "Permanent"], "predicate": { "cardType": "Creature" } }
+                    ]
+                },
+                "AbilityPart_Effect_DealDamage": {
+                    "source": "THIS", "assignments": [{ "target": "FIRST", "amount": 1 }, { "target": "SECOND", "amount": 1 }]
+                }
+            }
+        }]
+    },
+    {
         "name": "El-Hajjâj",
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c4b610d3-2005-4347-bcda-c30b5b7972e5.jpg",
@@ -612,6 +644,44 @@
                 }
             }
         ]
+    },
+    {
+        "name": "Erg Raiders",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/5/35c73a97-531d-4dd5-8236-39b89c183c38.jpg",
+        "artist": "Dameon Willich",
+        "types": ["Creature"],
+        "subtypes": ["Human", "Warrior"],
+        "cost": "{1}{B}",
+        "power": 2,
+        "toughness": 3,
+        "abilities": [{
+            "rulesText": "At the beginning of your end step, if this creature didn't attack this turn, it deals 2 damage to you unless it came under your control this turn.",
+            "parts": { "AbilityPart_ErgRaiders": {} }
+        }]
+    },
+    {
+        "name": "Guardian Beast",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/9/9/9941f83b-2903-4eab-ac6d-5313e3978fa3.jpg",
+        "artist": "Ken Meyer, Jr.",
+        "types": ["Creature"],
+        "subtypes": ["Beast"],
+        "cost": "{3}{B}",
+        "power": 2,
+        "toughness": 4,
+        "abilities": [{
+            "rulesText": "As long as this creature is untapped, noncreature artifacts you control can't be enchanted, they have indestructible, and other players can't gain control of them. This effect doesn't remove Auras already attached to those artifacts.",
+            "parts": {
+                "AbilityPart_SelectObjects": [
+                    { "continuous": true, "target": "THIS", "predicate": { "tapped": false }, "saveAs": "UNTAPPED" },
+                    { "continuous": true, "zone": "battlefield", "controlledBy": "THIS.controller", "ifAnyFrom": "UNTAPPED",
+                        "predicate": { "cardType": "Artifact", "noneOf": [{ "cardType": "Creature" }] }, "saveAs": "ARTIFACTS" }
+                ],
+                "AbilityPart_GrantAbility": { "continuous": true, "permanentsFrom": "ARTIFACTS", "grant": { "keyword": "indestructible" } },
+                "AbilityPart_GuardianBeast": { "artifactsFrom": "ARTIFACTS" }
+            }
+        }]
     },
     {
         "name": "Hasran Ogress",
@@ -728,10 +798,12 @@
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "cardType": "Creature" },
-                        "excludeSource": true
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "cardType": "Creature" },
+                            "excludeSource": true
+                        }]
                     },
                     "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0, "toughness": 2 }
                 }
@@ -769,7 +841,7 @@
                 "priorityPhases": ["Combat"],
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{R}" },
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Wall" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Wall" } }] },
                     "AbilityPart_Effect_TapPermanents": { "permanentsFrom": "TARGET" }
                 }
             }
@@ -828,7 +900,7 @@
                 "priorityPhases": ["Combat"],
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_PreventRegeneration": { "recipient": "TARGET", "duration": "UntilEndOfTurn" }
                 }
             }
@@ -901,7 +973,7 @@
             {
                 "rulesText": "Destroy target permanent.",
                 "parts": {
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield" },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield" }] },
                     "AbilityPart_Effect_DestroyPermanents": { "inSignal": "SPELL_RESOLVE", "permanentsFrom": "TARGET" }
                 }
             }
@@ -1001,9 +1073,11 @@
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "cardType": "Creature", "attacking": true }
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "cardType": "Creature", "attacking": true }
+                        }]
                     },
                     "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0 }
                 }
@@ -1028,7 +1102,7 @@
                 "priorityPhases": ["Combat"],
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_ModifyPowerToughness": { "permanentsFrom": "TARGET", "power": 1, "toughness": 1, "duration": "UntilEndOfTurn" }
                 }
             }
@@ -1051,9 +1125,11 @@
                     "AbilityPart_Activate_Mana": { "cost": "{8}" },
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "RECIPIENT",
-                        "validTargets": ["Player", "Permanent"],
-                        "predicate": { "cardType": "Creature" }
+                        "targets": [{
+                            "saveAs": "RECIPIENT",
+                            "validTargets": ["Player", "Permanent"],
+                            "predicate": { "cardType": "Creature" }
+                        }]
                     },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 4 }] }
                 }
@@ -1114,10 +1190,12 @@
                     "AbilityPart_Activate_Mana": { "cost": "{2}" },
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "cardType": "Creature", "attacking": true },
-                        "controlledBy": "CONTROLLER"
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "cardType": "Creature", "attacking": true },
+                            "controlledBy": "CONTROLLER"
+                        }]
                     },
                     "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" },
                     "AbilityPart_PreventAllDamage": [
@@ -1143,7 +1221,7 @@
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{2}" },
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_GrantAbility": { "permanentsFrom": "TARGET", "duration": "UntilEndOfTurn", "grant": { "keyword": "flying" } }
                 }
             }
@@ -1165,7 +1243,7 @@
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{3}" },
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" }
                 }
             }
@@ -1186,7 +1264,7 @@
                 "parts": {
                     "AbilityPart_Activate_Mana": { "cost": "{2}" },
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_GrantAbility": {
                         "permanentsFrom": "TARGET",
                         "duration": "UntilEndOfTurn",
@@ -1295,9 +1373,11 @@
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Activate_DuringSteps": { "steps": ["EndOfCombat"] },
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "cardType": "Creature", "attacking": true }
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "cardType": "Creature", "attacking": true }
+                        }]
                     },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "TARGET", "amount": 1 }] }
                 }
@@ -1326,7 +1406,7 @@
                 "priorityPhases": ["Combat"],
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Elephant" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardSubtype": "Elephant" } }] },
                     "AbilityPart_Effect_Regenerate": { "recipient": "TARGET" }
                 }
             }
@@ -1347,9 +1427,11 @@
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
                     "AbilityPart_Target": {
-                        "saveAs": "TARGET",
-                        "zone": "battlefield",
-                        "predicate": { "cardType": "Creature", "keyword": "flying" }
+                        "targets": [{
+                            "saveAs": "TARGET",
+                            "zone": "battlefield",
+                            "predicate": { "cardType": "Creature", "keyword": "flying" }
+                        }]
                     },
                     "AbilityPart_SetBasePowerToughness": { "duration": "UntilEndOfTurn", "permanentsFrom": "TARGET", "power": 0 }
                 }
@@ -1396,7 +1478,7 @@
                 "priorityPhases": ["Combat"],
                 "parts": {
                     "AbilityPart_Activate_Tap": {},
-                    "AbilityPart_Target": { "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } },
+                    "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_Effect_PreventDamage": { "target": "TARGET", "amount": 1 }
                 }
             }

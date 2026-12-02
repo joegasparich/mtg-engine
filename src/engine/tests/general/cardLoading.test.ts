@@ -62,8 +62,8 @@ test("SimpleAura expands into three parts using one filter for targeting and att
     const auraPart = parts.find(part => part instanceof AbilityPart_Aura);
 
     expect(parts).toHaveLength(3);
-    expect(targeting.predicate).toBe(attachment.predicate);
-    expect(targeting.saveAs).toBe(attachment.target);
+    expect(targeting.targets[0].predicate).toBe(attachment.predicate);
+    expect(targeting.targets[0].saveAs).toBe(attachment.target);
     expect(attachment.saveAs).toBe(auraPart.attachmentFrom);
     expect(targeting.validateTargets([target])).toBe(false);
 

@@ -1,7 +1,7 @@
 import { GameRecordType } from "@engine/events/GameRecord";
 import { getBasicLandMana } from "@engine/abilities/BasicLandMana";
 import { getObjectsFromSlateInZones,selectObjectsFromZone } from "@engine/abilities/ZoneSelection";
-import { PlayerAction_ActivateAbility,TargetType,TargetTypeKeys } from "@engine/actions";
+import { PlayerAction_ActivateAbility,TargetType } from "@engine/actions";
 import { CardChoiceVisibility } from "@engine/events";
 import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionChecks";
 import gameEventManager,{ type EventCheck } from "@engine/events/GameEventManager";
@@ -202,7 +202,7 @@ test("an unscoped graveyard target can return a card from another player's grave
     const source = addTestCard({
         ...cardData.find(card => card.name === "Resurrection"),
         abilities: [{ parts: {
-            AbilityPart_Target: { zone: ZoneKind.Graveyard, saveAs: "CHOSEN", predicate: { cardType: CardType.Creature } },
+            AbilityPart_Target: { targets: [{ zone: ZoneKind.Graveyard, saveAs: "CHOSEN", predicate: { cardType: CardType.Creature } }] },
             AbilityPart_Effect_ChangeZones: { inSignal: "SPELL_RESOLVE", target: "CHOSEN", destination: ZoneKind.Battlefield },
         } }],
     }, player, player.hand);
@@ -234,7 +234,7 @@ test("a configured battlefield target scopes the activation request to the chose
         ...creature,
         abilities: [{ parts: {
             AbilityPart_Activate_Mana: { cost: "{0}" },
-            AbilityPart_Target: { zone: ZoneKind.Battlefield, zoneOf: "THIS.controller", saveAs: "CHOSEN" },
+            AbilityPart_Target: { targets: [{ zone: ZoneKind.Battlefield, zoneOf: "THIS.controller", saveAs: "CHOSEN" }] },
         } }],
     }, player, player.battlefield);
     const opposingPermanent = addTestCard(creature, opponent, opponent.battlefield);
@@ -258,10 +258,9 @@ test("a configured stack target can choose a spell other than itself", () => {
     const source = addTestCard({
         ...creature,
         types: [CardType.Instant],
-        abilities: [{ parts: { AbilityPart_Target: { zone: ZoneKind.Stack, saveAs: "CHOSEN" } } }],
+        abilities: [{ parts: { AbilityPart_Target: { targets: [{ zone: ZoneKind.Stack, saveAs: "CHOSEN" }] } } }],
     }, player, player.hand);
 
-    expect(source.spellTargeter.targetTypes).toEqual([TargetTypeKeys.Spell]);
     expect(source.spellTargeter.hasLegalTargets()).toBe(false);
     expect(game.stack.spellCast(opponent, target)).toBe(true);
     const [targetSpell] = game.stack.objects;
@@ -454,7 +453,7 @@ test("selection and targeting share a live chosen-colour predicate", () => {
     const predicate = { colour: { from: "COLOUR" } };
     const source = addTestCard({ ...bears, abilities: [{ parts: {
         AbilityPart_SelectObjects: { continuous: true, zone: ZoneKind.Battlefield, predicate, saveAs: "MATCHES" },
-        AbilityPart_Target: { zone: ZoneKind.Battlefield, predicate, saveAs: "TARGET" },
+        AbilityPart_Target: { targets: [{ zone: ZoneKind.Battlefield, predicate, saveAs: "TARGET" }] },
     } }] }, player, player.battlefield);
     const { slate, targeter } = source.abilities[0];
     expect(slate.MATCHES).toEqual([]);

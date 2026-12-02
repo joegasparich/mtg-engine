@@ -27,7 +27,7 @@ beforeEach(() => {
 function castTestSpell(parts: CardDef["abilities"][number]["parts"]) {
     const spell = addTestCard({
         ...cardData[FOREST], name: "Test mana spell", cost: "", types: [CardType.Sorcery], subtypes: [],
-        abilities: [{ parts: { AbilityPart_Target: { saveAs: "TARGET", validTargets: ["Player"] }, ...parts } }],
+        abilities: [{ parts: { AbilityPart_Target: { targets: [{ saveAs: "TARGET", validTargets: ["Player"] }] }, ...parts } }],
     }, caster, caster.hand);
     expect(game.stack.spellCast(caster, spell, [opponent])).toBe(true);
     passPriorityRound();

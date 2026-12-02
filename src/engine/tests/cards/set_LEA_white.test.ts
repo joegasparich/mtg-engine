@@ -77,8 +77,10 @@ describe("Guardian Angel", () => {
         cost: "{R}",
         abilities: [{ parts: {
             AbilityPart_Target: {
-                saveAs: "VICTIM", validTargets: [TargetTypeKeys.Permanent],
-                predicate: { cardType: CardType.Creature },
+                targets: [{
+                    saveAs: "VICTIM", validTargets: [TargetTypeKeys.Permanent],
+                    predicate: { cardType: CardType.Creature },
+                }]
             },
             AbilityPart_Effect_DealDamage: { inSignal: "SPELL_RESOLVE", source: "THIS", assignments: [{ target: "VICTIM", amount: 3 }] },
         } }],
@@ -440,8 +442,10 @@ describe("Death Ward", () => {
         const plains = addTestCard(cardData.find(card => card.name === "Plains"), caster, caster.battlefield);
         const removal = addTestCard({ ...deathWard, name: "Test destruction spell", abilities: [{ parts: {
             AbilityPart_Target: {
-                saveAs: "TARGET", validTargets: [TargetTypeKeys.Permanent],
-                predicate: { cardType: CardType.Creature, onBattlefield: true },
+                targets: [{
+                    saveAs: "TARGET", validTargets: [TargetTypeKeys.Permanent],
+                    predicate: { cardType: CardType.Creature, onBattlefield: true },
+                }]
             },
             AbilityPart_Effect_DestroyPermanents: { inSignal: "SPELL_RESOLVE", permanentsFrom: "TARGET" },
         } }] }, opponent, opponent.hand);
@@ -2280,7 +2284,7 @@ describe("Reverse Damage", () => {
         const burn = addTestCard({
             ...cardData[ANCESTRAL_RECALL],
             abilities: [{ parts: {
-                AbilityPart_Target: { saveAs: "TARGET", validTargets: ["Player"] },
+                AbilityPart_Target: { targets: [{ saveAs: "TARGET", validTargets: ["Player"] }] },
                 AbilityPart_Effect_DealDamage: { inSignal: "SPELL_RESOLVE", source: "THIS", assignments: [{ target: "TARGET", amount: 3 }] },
             } }],
         }, opponent, opponent.hand);
