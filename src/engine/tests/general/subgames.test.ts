@@ -13,7 +13,7 @@ async function openChild(request: Subgame) {
     ChildGame.init();
     const { game: child } = await import("@engine/Game");
     for (const { name, deck } of request.players) child.addPlayer(deck, name);
-    startSubgame(child, request, { allowAutoSkip: false, mulligans: true });
+    startSubgame(child, request, { allowAutoSkip: false, mulligans: true }, winner => request.finish(winner));
     const chooser = child.currentDecision();
     expect(chooser.chooser).toBe(request.startingSeatChooser);
     expect(child.submitDecision(chooser.chooser, chooser.id, 0)).toBe(true);

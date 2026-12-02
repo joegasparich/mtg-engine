@@ -3,6 +3,7 @@ import type Game from "@engine/Game";
 import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
+import type { ManaAmount } from "@engine/mana";
 import { ZoneKind } from "@engine/Zone";
 import { Step } from "@engine/Step";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
@@ -52,7 +53,7 @@ export function publicAction(record: GameRecord) {
 
 // CR 400.2, 402.3, 708.5 and 724.4: Looking permissions depend on the viewer.
 export function canInspect(game: Game, viewer: Player | null, player: Player | undefined) {
-    return !!viewer && !!player && (viewer === player || game.decisionMakerFor(player) === viewer);
+    return !!viewer && !!player && (viewer === player || player.lossReason === undefined && game.decisionMakerFor(player) === viewer);
 }
 
 // CR 401.2, 402.3: A private look grants access only to the specified objects.
@@ -71,8 +72,11 @@ export function isPubliclyRevealed(card: CardObject, zone = card.zone?.kind): bo
     return check.revealed;
 }
 
-export function observeCard(game: Game, viewer: Player, card: CardObject) {
+export function observeCard(game: Game, viewer: Player | null, card: CardObject, includeArtwork = false) {
     if (!canSeeCard(game, viewer, card)) return;
+    // CR 708.9: Face-down spells and permanents are revealed at the end of the game.
+    const revealAtEnd = card.zone?.kind === ZoneKind.Battlefield || card.zone?.kind === ZoneKind.Stack;
+    const inspectFace = card.faceDown && (revealAtEnd && game.isOver || canInspect(game, viewer, card.controller));
     const state = card.characteristics;
     const reminders = keywordRemindersFor(state);
     const permanent = card instanceof Permanent ? card : undefined;
@@ -82,7 +86,9 @@ export function observeCard(game: Game, viewer: Player, card: CardObject) {
         zone: card.zone?.kind, kind: card.card.kind, faceDown: card.faceDown,
         commander: game.commander?.isCommander(card.card) || undefined,
         faceDownDescription: card.faceDown ? card.faceDownInfo?.description : undefined,
-        inspectedName: card.faceDown && (game.isOver || canInspect(game, viewer, card.controller)) ? card.card.def.name : undefined,
+        inspectedName: inspectFace ? card.card.def.name : undefined,
+        ...includeArtwork && !card.faceDown
+            ? { printing: state.definition.printing?.set, image: state.definition.image_url } : {},
         types: [...state.types], supertypes: [...state.supertypes], subtypes: [...state.subtypes], colours: [...state.colours],
         printedManaCost: state.definition.cost, manaCost: state.cost && [...state.cost], power: state.power, toughness: state.toughness,
         rules: state.abilities.map(ability => ability.getRulesText(state.wordReplacements)).filter(Boolean),
@@ -96,9 +102,9 @@ export function observeCard(game: Game, viewer: Player, card: CardObject) {
     };
 }
 
-export function observeGame(game: Game, viewer: Player) {
-    if (!game.players.includes(viewer)) throw new Error("Observer must be a player in this game");
-    const card = (object: CardObject) => observeCard(game, viewer, object);
+export function observeGame(game: Game, viewer: Player | null, includeArtwork = false) {
+    if (viewer !== null && !game.players.includes(viewer)) throw new Error("Observer must be a player in this game");
+    const card = (object: CardObject) => observeCard(game, viewer, object, includeArtwork);
     const stackEntry = (object: Spell | StackAbility) => object instanceof StackAbility
         ? { id: object.id, source: object.source.id, name: object.source.displayName, controller: object.controller.id,
             rules: object.ability.getRulesText(), targets: object.targets.map(subject), zone: ZoneKind.Stack }
@@ -109,7 +115,7 @@ export function observeGame(game: Game, viewer: Player) {
     return {
         lookingAt: looking.map(card),
         recentPublicActions: structuredClone(game.recentPublicActions),
-        viewer: viewer.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
+        viewer: viewer?.id ?? null, winner: game.winner?.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
         priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
         chooser: game.hasDecisionFor(viewer) ? viewer.id : game.decisionPlayer?.id, isOver: game.isOver,
         players: game.players.map(player => {
@@ -119,7 +125,7 @@ export function observeGame(game: Game, viewer: Player) {
             const commander = commanderRules?.commanderFor(player);
             return {
                 id: player.id, name: player.name, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
-                manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
+                manaPool: [...player.manaPool] as ManaAmount, handSize: player.hand.objects.length, librarySize: player.library.objects.length,
                 hand: inspect || hand.length ? hand.map(card) : undefined,
                 libraryTop: top && isPubliclyRevealed(top) ? card(top) : undefined,
                 battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),

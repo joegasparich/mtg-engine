@@ -1,8 +1,5 @@
 import { loadEnv, type Connect, type Plugin, type ResolvedConfig } from "vite";
-import { AIMode,DecisionModel } from "../src/ai/decisionModel.mjs";
-import { responsesAnswer,responsesBody,responsesJSON } from "./responses.mjs";
-import { tableChatAnswer,tableChatBody } from "./tableChat.mjs";
-import { draftBody } from "./draft.mjs";
+import { callModel,ModelRoute } from "./modelService.mjs";
 import { latestGameWriter } from "./latestGame.mjs";
 
 // The playtest server owns the credential. Only a local browser can use this relay.
@@ -46,56 +43,8 @@ export function decisionsMiddleware(getKey: () => string, send: typeof fetch = f
                 return reply(status, { saved: status === 200 });
             } catch { return reply(500, { error: "Could not write the latest game log." }); }
         }
-        const key = getKey();
-        if (!key) return reply(503, { error: "Set OPENAI_API_KEY in the project's .env.local, then retry." });
-        const decisions = !draft && !tableChat && request?.api === AIMode.Decisions;
-        let planning = false;
-        let body;
-        if (draft) {
-            body = draftBody(request);
-            if (!body) return reply(400, { error: "Expected a draft pick or deck-building request." });
-        } else if (tableChat) {
-            body = tableChatBody(request);
-            if (!body) return reply(400, { error: "Expected a table chat request." });
-        } else {
-            const validModel = decisions ? request.model === DecisionModel.Luna
-                : request?.api === AIMode.Responses && Object.values(DecisionModel).includes(request.model);
-            if (!validModel || !Array.isArray(request.input) || request.questions?.length !== 1 || request.questions[0]?.type !== "choice")
-                return reply(400, { error: "Expected one fixed-choice game decision." });
-            if (decisions) {
-                body = { model: request.model, input: request.input, questions: request.questions, prompt_cache_options: request.prompt_cache_options };
-            } else {
-                if (!Array.isArray(request.questions[0].choices) || !request.questions[0].choices.length)
-                    return reply(400, { error: "Expected numbered game choices." });
-                planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
-                try { body = responsesBody(request, planning); }
-                catch { return reply(400, { error: "Invalid game input for the Responses API." }); }
-            }
-        }
-        try {
-            const response = await send(`https://api.openai.com/v1/${decisions ? "decisions" : "responses"}`, {
-                method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-                signal: AbortSignal.timeout(draft ? 30_000 : tableChat ? 25_000 : decisions ? 45_000 : 180_000),
-            });
-            if (!response.ok) {
-                const reason = response.status === 401 || response.status === 403 ? "Check the API key and model access."
-                    : response.status === 429 ? "Check your quota or retry in a moment." : "Retry the decision.";
-                return reply(response.status, { error: `OpenAI returned HTTP ${response.status}. ${reason}` });
-            }
-            const result = await response.json();
-            if (draft) return reply(200, { answer: responsesJSON(result), usage: result.usage });
-            if (tableChat) {
-                const answer = tableChatAnswer(result, request);
-                return answer ? reply(200, { ...answer, usage: result.usage })
-                    : reply(502, { error: "OpenAI returned an invalid table chat reply." });
-            }
-            if (decisions) return reply(200, { answers: result.answers, usage: result.usage });
-            const answer = responsesAnswer(result, request.questions[0], planning);
-            return reply(200, { answers: answer ? [answer] : [], usage: result.usage });
-        } catch {
-            return reply(502, { error: "The playtest server could not reach OpenAI. Retry the decision." });
-        }
+        const result = await callModel(route as ModelRoute, request, getKey, send);
+        reply(result.status, result.data);
     };
 }
 

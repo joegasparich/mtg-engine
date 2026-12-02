@@ -139,10 +139,11 @@ export default class Game {
             ? this.turnOrder()[0] : null);
     }
 
-    observe(viewer: Player | number) {
+    observe(viewer: Player | number | null, includeArtwork = false) {
         if (this !== game) throw new Error("Game is no longer active");
         const player = typeof viewer === "number" ? this.players[viewer] : viewer;
-        return gameEventManager.effects.layers.withSnapshot(() => observeGame(this, player));
+        if (player === undefined) throw new Error("Unknown observer seat");
+        return gameEventManager.effects.layers.withSnapshot(() => observeGame(this, player, includeArtwork));
     }
 
     private get firstOpeningChoice(): ResolutionChoice | undefined {

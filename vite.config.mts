@@ -9,6 +9,6 @@ export default defineConfig({
     build: {
         sourcemap: true,
         // Card definitions look up ability parts by their registered class names.
-        rolldownOptions: { output: { keepNames: true } },
+        rolldownOptions: { input: ['index.html', 'online.html'], output: { keepNames: true } },
     },
 });

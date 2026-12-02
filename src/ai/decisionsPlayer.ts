@@ -59,6 +59,7 @@ export class DecisionsPlayer {
             deckGuidance?: string;
             personality?: BotPersonality;
             tableChat?: TableChat;
+            waitForResume?: () => Promise<void> | undefined;
         } = {}) {}
 
     retry() {
@@ -83,7 +84,7 @@ export class DecisionsPlayer {
 
     // Called after the engine settles. Declaration edits may lead to a new decision without a game event.
     async tick() {
-        if (this.pending || this.failed) return;
+        if (this.pending || this.failed || this.options.waitForResume?.()) return;
         const decision = this.game.currentDecision(this.seat);
         if (!decision) return;
         this.pending = true;
@@ -168,6 +169,8 @@ export class DecisionsPlayer {
             }
             const preview = submit && this.previewChoice(decision, answer);
             if (preview) await preview;
+            const resume = this.options.waitForResume?.();
+            if (resume) await resume;
             const accepted = submit?.() ?? false;
             if (accepted && usesScratchpad && api !== AIMode.Decisions && typeof scratchpadUpdate === "string") {
                 this.scratchpad = scratchpadUpdate.trim();
