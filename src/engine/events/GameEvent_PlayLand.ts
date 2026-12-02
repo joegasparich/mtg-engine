@@ -15,7 +15,7 @@ export class GameEvent_PlayLand extends GameEvent_ChangeCardZone {
         this.label = `Player ${player.id} played ${handObject.logName}`;
     }
 
-    protected override get canMove() {
+    override get canMove() {
         return super.canMove && this.handObject.hasType(CardType.Land) && this.handObject.owner === this.player
             && this.handObject.canPlay(this.instruction);
     }

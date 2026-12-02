@@ -51,7 +51,14 @@ export function createPlayerStatus(player: Player, schedule = (apply: () => void
     life.className = "player-life";
     life.setAttribute("aria-live", "polite");
     element.append(name, life);
+    const commanderDamage = game.commander && document.createElement("span");
+    if (commanderDamage) {
+        commanderDamage.className = "commander-damage";
+        commanderDamage.setAttribute("aria-live", "polite");
+        element.append(commanderDamage);
+    }
     let previousLife: string;
+    let previousDamage: string;
     let hadPriority: boolean;
     const refresh = () => {
         const displayName = player === viewingPlayer() ? "You" : player.name;
@@ -62,6 +69,13 @@ export function createPlayerStatus(player: Player, schedule = (apply: () => void
             hadPriority = hasPriority;
         }
         const text = playerLifeText(player);
+        if (commanderDamage) {
+            const damage = game.commander.damageTo(player).map(({ name, amount }) => `${name} ${amount}/21`).join(" · ");
+            if (damage !== previousDamage) {
+                previousDamage = damage;
+                schedule(() => { commanderDamage.textContent = damage; });
+            }
+        }
         if (text === previousLife) return;
         previousLife = text;
         schedule(() => {

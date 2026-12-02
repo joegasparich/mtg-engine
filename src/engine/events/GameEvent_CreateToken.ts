@@ -14,7 +14,7 @@ export class GameEvent_CreateToken extends GameEvent_ChangeCardZone {
         super(new CardObject(new Card(definition, creator, CardKind.Token)), creator.battlefield, { controller: creator });
     }
 
-    protected override get canMove() {
+    override get canMove() {
         // CR 111.5: An instant or sorcery cannot be created as a token.
         const types = this.oldObject.card.def.types;
         return !types.includes(CardType.Instant) && !types.includes(CardType.Sorcery) && super.canMove;

@@ -37,7 +37,8 @@ export class AbilityPart_Effect_ChangeZones extends AbilityPart_Effect {
 
         if (this.destination !== ZoneKind.Battlefield) {
             // 400.3: Cards go to their owner's library, hand, or graveyard.
-            const zone = this.destination === ZoneKind.Exile ? game.exile : card.owner[this.destination];
+            const zone = this.destination === ZoneKind.Exile ? game.exile
+                : this.destination === ZoneKind.Command ? game.commander?.zone : card.owner[this.destination];
             if (zone && zone !== card.zone) {
                 const move = new GameEvent_ChangeCardZone(card, zone);
                 move.putsOnTopOfLibrary = this.orderOnTop && this.destination === ZoneKind.Library;

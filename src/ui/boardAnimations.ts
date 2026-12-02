@@ -44,7 +44,7 @@ export class BoardAnimations {
         const view = this.root.getCardView(subject);
         if (view?.parent) return view.animationOffset.getGlobalPosition();
         return this.root.stackAbilityPosition(ability) ?? this.lastPositions.get(subject)
-            ?? this.root.zonePosition(subject.zone) ?? this.root.playerStatusPosition(subject.owner);
+            ?? this.root.zonePosition(subject.zone, subject.owner) ?? this.root.playerStatusPosition(subject.owner);
     }
 
     private targetPosition(target: ActionTarget) {

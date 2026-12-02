@@ -309,24 +309,24 @@ export class ManaPaymentSelection {
         misses.add(key);
     }
 
-    choose(cost: ManaPaymentCost, sourceName: string, finish: (payment: SelectedManaPayment) => void, mayDeclineManaAbilities = false, cancel = () => {}) {
+    choose(cost: ManaPaymentCost, sourceName: string, finish: (payment: SelectedManaPayment) => void, mayDeclineManaAbilities = false, cancel?: () => void) {
         // CR 601.2g: A cast with no mana payment does not open a mana-ability window.
         if (!ManaUtility.getManaValue(cost)) return finish({ activations: [], spend: empty() });
         const actions = this.maximumUses();
-        if (!actions.length) return this.chooseSources(cost, sourceName, finish, mayDeclineManaAbilities);
+        if (!actions.length) return this.chooseSources(cost, sourceName, finish, mayDeclineManaAbilities, this.initial, cancel);
         // Plan optional actions without paying their costs until the player commits the payment.
         const chooseUses = (special?: ManaActionUses) => {
             const funds = special ? this.withManaAction(special) : this.initial;
             const options: { label: string; select(): void }[] = [];
             if (this.planFrom(cost, funds, this.sources, new Set()))
                 options.push({ label: "Continue to payment", select: () =>
-                    this.chooseSources(cost, sourceName, payment => finish({ ...payment, special }), false, funds) });
+                    this.chooseSources(cost, sourceName, payment => finish({ ...payment, special }), false, funds, cancel) });
             for (const { action, count } of actions) {
                 if ((!special || special.action === action) && (special?.count ?? 0) < count)
                     options.push({ label: action.label, select: () => chooseUses({ action, count: (special?.count ?? 0) + 1 }) });
             }
             if (this.automatic || mayDeclineManaAbilities)
-                options.push({ label: "Cancel payment", select: cancel });
+                options.push({ label: "Cancel payment", select: cancel ?? (() => {}) });
             const choice: OptionChoice = {
                 kind: ResolutionChoiceKind.Option, player: this.player, sourceName,
                 prompt: `Choose mana actions. Mana available: ${ManaUtility.formatAmount(funds.restricted.spendable(funds.pool, cost.spell)) || "{0}"}.`,
@@ -340,7 +340,7 @@ export class ManaPaymentSelection {
     }
 
     private chooseSources(cost: ManaPaymentCost, sourceName: string, finish: (payment: SelectedManaPayment) => void,
-        mayDeclineManaAbilities: boolean, initial = this.initial) {
+        mayDeclineManaAbilities: boolean, initial: Funds, cancel?: () => void) {
         const available = initial.restricted.spendable(initial.pool, cost.spell);
         if (this.automatic && !this.spending.hasAlternative(cost, manaBounds(available, this.sources).byType)) {
             const activations = this.findActivations(cost, initial);
@@ -374,6 +374,7 @@ export class ManaPaymentSelection {
                 options.push({ label: "Decline to activate mana abilities", select: () => {} });
             if (options.length === 1) return options[0].select();
             if (!options.length) return;
+            if (cancel) options.push({ label: "Cancel payment", select: cancel });
             const choice: OptionChoice = {
                 kind: ResolutionChoiceKind.Option, player: this.player, sourceName,
                 prompt: "Choose how to pay the mana cost.", options: options.map(option => option.label),

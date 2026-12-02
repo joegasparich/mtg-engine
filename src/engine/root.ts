@@ -6,13 +6,14 @@ import { PlaytestLog } from "~/ai/playtestLog";
 import { assignBotPersonalities,type BotPersonality } from "~/ai/botPersonalities";
 import { TableChat } from "~/ai/tableChat";
 import { advanceGame,setHumanPlayer } from "@ui/playerInput";
-import Game,{ game } from "@engine/Game";
+import Game,{ game,GameVariant } from "@engine/Game";
 import UIRoot,{ initRenderer, pixi, uiRoot } from "@ui/UIRoot";
 import { CardDef } from "~/defs";
 import { cardData } from "~/index";
 import { startSubgame,type Subgame } from "@engine/subgame";
 import type Player from "@engine/Player";
 import type { DeckList } from "~/decks/deckCollections";
+import { type CommanderDeckList,resolveCommanderDeck } from "~/decks/commanderDeck";
 
 declare global {
     interface Window {
@@ -28,21 +29,32 @@ function deckCardIndexes(deck: DeckList) {
     });
 }
 
-interface MatchSetup {
-    decks: readonly DeckList[];
+type MatchSetup = {
     botsOnly: boolean;
     botChatEnabled: boolean;
     personalities?: ReadonlyMap<number, BotPersonality>;
-}
+} & ({ variant?: GameVariant.Regular; decks: readonly DeckList[] }
+    | { variant: GameVariant.Commander; decks: readonly CommanderDeckList[] });
 
-function matchSeats(setup: MatchSetup | SubgameBoard) {
+type MatchSeat = {
+    name?: string;
+    deck: readonly (number | CardDef)[];
+    commander?: CardDef;
+    guidance?: string;
+    personality?: BotPersonality;
+};
+
+function matchSeats(setup: MatchSetup | SubgameBoard): MatchSeat[] {
     if ("request" in setup) return setup.request.players.map(({ name, deck }, seat) => ({
         name, deck: structuredClone(deck), ...setup.controllers[seat],
     }));
+    const decks: Pick<MatchSeat, "deck" | "commander" | "guidance">[] = setup.variant === GameVariant.Commander
+        ? setup.decks.map(list => ({ ...resolveCommanderDeck(list), guidance: list.guidance }))
+        : setup.decks.map(list => ({ deck: deckCardIndexes(list), guidance: list.guidance }));
     const firstBot = setup.botsOnly ? 0 : 1;
     const assigned = setup.personalities ?? assignBotPersonalities(setup.decks.slice(firstBot).map((_, index) => index + firstBot));
-    return setup.decks.map((deck, seat) => ({
-        name: assigned.get(seat)?.name, deck: deckCardIndexes(deck), guidance: deck.guidance, personality: assigned.get(seat),
+    return decks.map((deck, seat) => ({
+        ...deck, name: assigned.get(seat)?.name, personality: assigned.get(seat),
     }));
 }
 
@@ -50,8 +62,9 @@ export async function startGame(
     setup: MatchSetup | SubgameBoard,
     controls: ReturnType<typeof createAIControls>,
 ) {
+    const controllers = matchSeats(setup);
     await initRenderer();
-    Game.init();
+    Game.init("request" in setup ? GameVariant.Regular : setup.variant);
 
     window.cards = cardData;
 
@@ -60,8 +73,7 @@ export async function startGame(
             advanceGame();
     });
 
-    const controllers = matchSeats(setup);
-    const seats = controllers.map(({ deck, name }) => game.addPlayer(deck, name));
+    const seats = controllers.map(({ deck, name, commander }) => game.addPlayer(deck, name, commander));
     const personalities = new Map(seats.flatMap(({ id }) => controllers[id].personality
         ? [[id, controllers[id].personality] as const] : []));
     const human = seats.find(player => !personalities.has(player.id)) ?? null;

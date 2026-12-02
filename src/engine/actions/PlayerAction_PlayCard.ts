@@ -19,6 +19,10 @@ export class PlayerAction_PlayCard extends PlayerAction {
     constructor(card: CardObject, private readonly instruction?: PlayInstruction) { super(card, card.def.priorityPhases); }
 
     label() {
+        if (game.commander?.canCast(this.object.owner, this.object)) {
+            const tax = game.commander.tax(this.object.card);
+            return `Cast ${this.object.name} from the command zone${tax ? ` (+{${tax}})` : ""}`;
+        }
         return `Play ${this.object.name}`;
     }
 
@@ -103,7 +107,7 @@ export class PlayerAction_PlayCard extends PlayerAction {
     }
 
     private canPlay(player: Player, mode?: number): boolean {
-        return player === this.object.owner && this.object.zone === player.hand && this.object.canPlay(this.instruction)
+        return player === this.object.owner && this.object.canPlay(this.instruction)
             && (mode === undefined || this.object.canChooseSpellMode(mode, this.instruction));
     }
 
@@ -117,7 +121,8 @@ export class PlayerAction_PlayCard extends PlayerAction {
                 new GameEvent_CastSpell(player, this.object, targets, x, mode, { card, payMana: true, selectedMana, targetDivision }, this.instruction));
             if (this.instruction && !game.infiniteMana)
                 ManaPaymentSelection.forInstruction(player, this.instruction, card).choose(mana, this.instruction.faceDown ? "Face-down creature" : this.object.name, commit, this.mayDeclineManaAbilities);
-            else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card);
+            else ManaPaymentSelection.offerForAutoPay(player, mana, this.object.name, commit, card,
+                game.commander?.canCast(player, this.object) ? () => {} : undefined);
         };
         const cost = proposed.getCastingCost(mode);
         if (!cost) {

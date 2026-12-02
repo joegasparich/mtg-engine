@@ -80,6 +80,7 @@ export function observeCard(game: Game, viewer: Player, card: CardObject) {
     return {
         id: card.id, name: card.displayName, owner: card.owner.id, controller: state.controller?.id,
         zone: card.zone?.kind, kind: card.card.kind, faceDown: card.faceDown,
+        commander: game.commander?.isCommander(card.card) || undefined,
         faceDownDescription: card.faceDown ? card.faceDownInfo?.description : undefined,
         inspectedName: card.faceDown && (game.isOver || canInspect(game, viewer, card.controller)) ? card.card.def.name : undefined,
         types: [...state.types], supertypes: [...state.supertypes], subtypes: [...state.subtypes], colours: [...state.colours],
@@ -104,6 +105,7 @@ export function observeGame(game: Game, viewer: Player) {
         : card(object);
     const look = game.pendingResolutionChoice;
     const looking = look?.lookAtOptions && canInspect(game, viewer, look.player) ? look.options : [];
+    const commanderRules = game.commander;
     return {
         lookingAt: looking.map(card),
         recentPublicActions: structuredClone(game.recentPublicActions),
@@ -114,14 +116,18 @@ export function observeGame(game: Game, viewer: Player) {
             const inspect = canInspect(game, viewer, player);
             const hand = inspect ? player.hand.objects : player.hand.objects.filter(object => isPubliclyRevealed(object));
             const top = player.library.getTopCard();
+            const commander = commanderRules?.commanderFor(player);
             return {
                 id: player.id, name: player.name, life: player.life, lossReason: player.lossReason, counters: Object.fromEntries(player.counters),
                 manaPool: [...player.manaPool], handSize: player.hand.objects.length, librarySize: player.library.objects.length,
                 hand: inspect || hand.length ? hand.map(card) : undefined,
                 libraryTop: top && isPubliclyRevealed(top) ? card(top) : undefined,
                 battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),
+                commander: commander && { name: commander.def.name, tax: commanderRules.tax(commander) },
+                commanderDamageTaken: commanderRules?.damageTo(player),
             };
         }),
+        commandZone: commanderRules?.zone.objects.map(card),
         exile: game.exile.objects.map(card), stack: game.stack.objects.map(stackEntry),
         resolving: game.stack.resolvingObject && stackEntry(game.stack.resolvingObject),
         attackers: Array.from(CombatManager.attackingCreatures, ([attacker, defender]) =>

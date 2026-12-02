@@ -8,6 +8,10 @@ For frame sources and instructions on adding special card layouts, see [Card ren
 
 Choose **Alpha/Beta**, **Arabian Nights**, **Antiquities**, **Revised**, or **Legends** under **Deck set** in match setup. Each player receives a different themed deck from that set. The four Revised decks use only Revised cards and feature Kird Ape, Serendib Efreet, The Rack, and Atog. The six Legends decks feature Kobolds, Auras, black life drain, multicoloured legends, flying creatures, and rampage. See [Set deck collections](DECK_COLLECTIONS.md) for guidance on adding future sets.
 
+## Commander
+
+Choose **Commander (EDH)** under **Format** for a four-player free-for-all. Pick an Elder Dragon to play against three bots, leave the pick on **Random**, or watch four bots play. Each of the five 100-card decks uses the implemented cards from Alpha through Legends and follows modern Commander deck rules. Each commander starts beside its owner’s library, with the recast tax above the card. Click your commander when its slot highlights to cast it. Each player’s status tracks combat damage received from each commander. [Wizards’ Commander rules](https://magic.wizards.com/en/rules)
+
 ## Booster Draft
 
 Choose **Booster Draft** under **Format**. The four-seat pod supports one human and three bots or four bots. Everyone opens the same set each round, takes one card privately, and passes the rest. Passing alternates left and right, with a review of your own picks between packs. Build a deck of at least 40 cards using your picks and freely available basic lands, then play a four-player free-for-all. [Wizards’ Booster Draft rules](https://magic.wizards.com/en/formats/booster-draft)

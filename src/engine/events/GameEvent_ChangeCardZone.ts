@@ -36,6 +36,7 @@ export function beforeZoneChange(prepare: (move: GameEvent_ChangeCardZone) => ((
 }
 
 type ZoneChangeOptions = {
+    failedCast?: boolean;
     bottomOfLibrary?: boolean;
     faceDown?: { readonly description: string };
     controller?: Player;
@@ -68,6 +69,8 @@ export class GameEvent_ChangeCardZone extends GameEvent {
 
     private beforeMove?: CardState;
 
+    get failedCast() { return this.options?.failedCast ?? false; }
+
     captureBeforeBatch() {
         this.beforeMove = this.canMove ? snapshotCardState(this.oldObject) : undefined;
     }
@@ -83,7 +86,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
         return { card, player, destination: this.newZone.kind, assign: (timestamp: number) => { this.timestamp = timestamp; } };
     }
 
-    protected get canMove() {
+    get canMove() {
         // 400.1: Both players' battlefield lists represent the same zone.
         const origin = this.oldObject.zone;
         if (this.oldObject.phasedOut || this.oldObject.owner.lossReason !== undefined) return false;
@@ -258,7 +261,7 @@ export class GameEvent_SacrificePermanent extends GameEvent_ChangeCardZone {
         super(permanent, permanent.owner.graveyard);
     }
 
-    protected override get canMove() {
+    override get canMove() {
         // 701.21a: Only a permanent's controller can sacrifice it.
         return this.permanent.controller === this.player && this.permanent.zone instanceof Battlefield && super.canMove;
     }
@@ -281,22 +284,11 @@ export enum DiscardCause {
 export class GameEvent_DiscardCard extends GameEvent_ChangeCardZone {
     type = GameEventType.DiscardCard;
 
-    chooseDestination?: (finish: (destination: Zone) => void) => void;
-
     constructor(readonly player: Player, readonly cardObject: CardObject, readonly cause: DiscardCause) {
         super(cardObject, player.graveyard);
     }
 
-    override get preparation() {
-        if (!this.chooseDestination || !this.canMove) return super.preparation;
-        return { player: this.player, prepare: (resume: (events: GameEvent[]) => void) => this.chooseDestination(destination => {
-            this.newZone = destination;
-            this.putsOnTopOfLibrary = destination === this.player.library;
-            resume([]);
-        }) };
-    }
-
-    protected override get canMove() {
+    override get canMove() {
         // 701.9a: Discard from the owner's hand.
         return this.cardObject.owner === this.player && this.cardObject.zone === this.player.hand && super.canMove;
     }

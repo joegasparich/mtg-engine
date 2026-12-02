@@ -93,7 +93,8 @@ class PlayerActionManager {
             const actions = new Map<CardObject, PlayerAction[]>();
 
             const otherBattlefields = game.players.filter(player => player !== actor).map(player => player.battlefield);
-            for (const zone of [actor.hand, actor.battlefield, ...otherBattlefields]) {
+            for (const zone of [actor.hand, game.commander?.zone, actor.battlefield, ...otherBattlefields]) {
+                if (!zone) continue;
                 for (const object of zone.objects) {
                     const cardActions = this.getCardActions(object, actor, ignoreManaAbilities);
 
@@ -147,7 +148,7 @@ class PlayerActionManager {
         if (!actor || game.hasPendingPlayerInput || actor !== game.activePlayer())
             return [];
 
-        if (object.zone === actor.hand && object.owner === actor) {
+        if (object.canPlayFrom(actor)) {
             if (object.canPlay() && (object.hasType(CardType.Land) || this.canPayForSpell(object, actor)
                 || (object.variableManaSymbols && this.maxAffordableX(object, actor) >= 0)))
                 cardActions.push(new PlayerActions.PlayCard(object));

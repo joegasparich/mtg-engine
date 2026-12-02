@@ -9,7 +9,8 @@ export function manaInformation(game: Game, decision: PlayerDecision) {
     if (decision.kind !== DecisionKind.Actions) return {};
     const player = game.players[decision.chooser];
     const offered = new Set(decision.options.filter(o => o.kind === ActionKind.Play).map(o => o.source));
-    const spells = player.hand.objects.filter(card => offered.has(card.id) && !card.hasType(CardType.Land));
+    const castable = [...player.hand.objects, ...(game.commander?.zone.objects ?? [])];
+    const spells = castable.filter(card => offered.has(card.id) && !card.hasType(CardType.Land));
     const instants = player.hand.objects.filter(card => card.hasType(CardType.Instant)).map(card => ({
         id: card.id, name: card.displayName, cost: baseSpellCost(card),
     }));

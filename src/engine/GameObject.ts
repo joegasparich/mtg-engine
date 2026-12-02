@@ -256,8 +256,13 @@ export class CardObject extends GameObject {
         gameEventManager.effects.layers.forget(this);
     }
 
+    canPlayFrom(player: Player, instruction?: PlayInstruction) {
+        return this.owner === player && (this.zone === player.hand
+            || (!instruction && !!game.commander?.canCast(player, this)));
+    }
+
     canPlay(instruction?: PlayInstruction) {
-        if (this.zone !== this.owner.hand || (instruction
+        if (!this.canPlayFrom(this.owner, instruction) || (instruction
             ? !instruction.source || instruction.card !== this || instruction.source !== game.stack.resolvingObject
             : game.priorityPlayer !== this.owner))
             return false;

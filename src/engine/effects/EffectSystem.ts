@@ -25,6 +25,7 @@ export interface ReplacementOptions {
     label: string;
     onApply?: () => void;
     confirm?: (resume: (accepted: boolean) => void) => void;
+    repeatAfterApply?: boolean;
 }
 
 export interface ReplacementCheck {
@@ -283,8 +284,8 @@ export class EffectSystem {
             const options = this.replacementOptions(event, used);
             if (!options.size) return finish(event);
             const apply = (listener: ReplacementListener, current: GameEvent, option: ReplacementOffer) => {
-                used.add(listener);
                 const resolve = (accepted: boolean) => {
+                    if (!accepted || !option.repeatAfterApply) used.add(listener);
                     if (accepted) {
                         if (option.source) this.applied(option.source.object);
                         option.onApply?.();

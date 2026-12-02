@@ -88,9 +88,11 @@ export function getObjectsFromSlateInZones<T extends readonly ZoneClass[]>(abili
 }
 
 export function getSelectionZones(ability: Ability, { zone, zoneOf }: ZoneSelection): readonly Zone[] {
-    // 400.1: Exile and the stack are shared. The battlefield is stored in player partitions.
+    // 400.1: Exile, stack, and command are shared. The battlefield is stored in player partitions.
     if (zone === ZoneKind.Stack || zone === ZoneKind.Exile)
         return [game[zone]];
+    if (zone === ZoneKind.Command)
+        return game.commander ? [game.commander.zone] : [];
 
     if (!zoneOf)
         return game.remainingPlayers.map(player => player[zone]);

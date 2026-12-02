@@ -7,6 +7,7 @@ export enum GameLossReason {
     Effect,
     EmptyLibrary,
     Poison,
+    CommanderDamage,
 }
 
 export class GameEvent_LoseGame extends GameEvent {

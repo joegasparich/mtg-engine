@@ -9,18 +9,21 @@ import { AbilityPart_RuleEffect } from "./AbilityPart_RuleEffect";
 export class AbilityPart_DiscardToLibrary extends AbilityPart_RuleEffect {
     protected rule(): ContinuousEffect {
         const controller = this.reference("THIS.controller");
-        return { kind: ContinuousEffectKind.EventCheck, beforeCommit: true, check: ({ committing, events }) => {
-            if (!committing) return;
-            for (const event of events) {
-                if (!(event instanceof GameEvent_DiscardCard) || event.cause !== DiscardCause.Effect
-                    || event.player !== controller() || event.newZone !== event.player.graveyard) continue;
-
-                const { player, cardObject } = event;
-                event.chooseDestination ??= finish => game.requestOptionalChoice({
+        return { kind: ContinuousEffectKind.EventCheck, playerOrdered: ({ event, replace }) => {
+            if (!(event instanceof GameEvent_DiscardCard) || event.cause !== DiscardCause.Effect || !event.canMove
+                || event.player !== controller() || event.newZone !== event.player.graveyard) return;
+            const { player, cardObject } = event;
+            replace(event, {
+                player, label: "Discard to the top of your library instead",
+                confirm: resume => game.requestOptionalChoice({
                     player, sourceName: this.ability.source.name, prompt: `Where do you want to discard ${cardObject.name}?`,
                     acceptLabel: "Top of library", declineLabel: "Graveyard",
-                }, decision => finish(decision === OptionalDecision.Accept ? player.library : player.graveyard));
-            }
+                }, decision => resume(decision === OptionalDecision.Accept)),
+                onApply: () => {
+                    event.newZone = player.library;
+                    event.putsOnTopOfLibrary = true;
+                },
+            });
         } };
     }
 }

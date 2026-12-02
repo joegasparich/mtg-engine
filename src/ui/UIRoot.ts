@@ -123,7 +123,7 @@ export default class UIRoot extends PIXI.Container {
         this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)));
         this.zones.set(game.stack, this.stack);
         const removeCard = ({ object, zone }: Pick<GameEvent_CeaseToExist, "object" | "zone">) => {
-            const updatePile = this.cardPiles.capturePile(zone);
+            const updatePile = this.cardPiles.capturePile(zone, object.owner);
             this.animations.enqueue(atPlayback(() => {
                 const view = this.getCardView(object);
                 if (view) {
@@ -155,6 +155,7 @@ export default class UIRoot extends PIXI.Container {
         devControls.append(
             createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
                 this.syncSpecialActions();
+                this.cardPiles.refreshCommanders();
             }),
             ...aiControls.labels,
             ...(autoPass ? [autoPass.smartLabel] : []),
@@ -251,6 +252,7 @@ export default class UIRoot extends PIXI.Container {
                 this.announceCardSelection();
             }
             this.syncSpecialActions();
+            this.cardPiles.refreshCommanders();
         });
 
         let gameWithVisibleResult: typeof game;
@@ -480,8 +482,10 @@ export default class UIRoot extends PIXI.Container {
         piles.className = 'player-piles';
         piles.setAttribute('role', 'group');
         piles.setAttribute('aria-label', `${player.name}’s piles`);
-        piles.append(this.cardPiles.addPile(player.library, `${player.name}’s library`),
-            this.cardPiles.addPile(player.graveyard, `${player.name}’s graveyard`));
+        piles.append(this.cardPiles.addPile(player.library, `${player.name}’s library`));
+        if (game.commander)
+            piles.append(this.cardPiles.addPile(game.commander.zone, `${player.name}’s command zone`, player));
+        piles.append(this.cardPiles.addPile(player.graveyard, `${player.name}’s graveyard`));
         if (bottom) seat.append(aiControls, piles);
         else seat.append(piles, aiControls);
         document.body.append(seat);
@@ -544,8 +548,8 @@ export default class UIRoot extends PIXI.Container {
             return atPlayback(this.cardPiles.capturePile(newZone));
         const appearance = cardAppearance(newObject, newZone.kind);
         const departure = cardAppearance(oldObject, oldZone?.kind);
-        const leavePile = this.cardPiles.capturePile(oldZone);
-        const enterPile = this.cardPiles.capturePile(newZone);
+        const leavePile = this.cardPiles.capturePile(oldZone, oldObject.owner);
+        const enterPile = this.cardPiles.capturePile(newZone, newObject.owner);
         const attachedTo = newObject instanceof Permanent ? newObject.attachedTo : undefined;
         const readableSpell = newZone.kind === ZoneKind.Stack && newObject instanceof Spell && !newObject.isPermanent;
         const travelMS = 550;
@@ -563,7 +567,7 @@ export default class UIRoot extends PIXI.Container {
             const source = view?.battlefieldGroup?.battlefield ?? this.zones.get(oldZone);
             const host = this.getCardView(attachedTo)?.battlefieldGroup;
             const destination = this.zones.get(newZone);
-            const transform = view?.parent ? view.getGlobalTransform() : this.cardPiles.pileTransform(oldZone);
+            const transform = view?.parent ? view.getGlobalTransform() : this.cardPiles.pileTransform(oldZone, oldObject.owner);
             const origin = transform && new PIXI.Point(transform.tx, transform.ty);
             if (origin) this.boardAnimations.remember(oldObject, origin);
             if (view?.parent && source) source.removeCard(view);
@@ -582,7 +586,7 @@ export default class UIRoot extends PIXI.Container {
                 return progress => move(reduced ? 1 : Math.min(1, progress * duration / travelMS));
             }
 
-            const pile = this.cardPiles.pileTransform(newZone);
+            const pile = this.cardPiles.pileTransform(newZone, newObject.owner);
             if (!transform || !pile) {
                 view?.setObject(newObject, appearance);
                 enterPile();
@@ -607,8 +611,8 @@ export default class UIRoot extends PIXI.Container {
         return !!this.targetPicker && !(this.targetPicker.request.targetType & TargetType.Spell);
     }
 
-    zonePosition(zone?: Zone) {
-        const transform = this.cardPiles.pileTransform(zone);
+    zonePosition(zone?: Zone, owner?: Player) {
+        const transform = this.cardPiles.pileTransform(zone, owner);
         if (transform) return new PIXI.Point(transform.tx, transform.ty);
     }
 

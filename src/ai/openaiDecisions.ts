@@ -39,7 +39,7 @@ function visibleObjects(view: Observation) {
     for (const player of view.players)
         for (const card of [...(player.hand ?? []), ...player.battlefield, ...player.graveyard])
             objects.set(card.id, card);
-    for (const card of [...view.lookingAt, ...view.exile, ...view.stack, view.resolving])
+    for (const card of [...view.lookingAt, ...view.exile, ...(view.commandZone ?? []), ...view.stack, view.resolving])
         if (card) objects.set(card.id, card);
     return objects;
 }
@@ -287,7 +287,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         return { value: `${index + 1}. ${label}`, description };
     });
     // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
-    const { players, ...turnState } = observation;
+    const { players, commandZone, ...turnState } = observation;
     const { chat, personality } = options;
     const tablePlay = [
         personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
@@ -296,6 +296,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
     const generalInstructions = [
         strategy,
         players.length > 2 && "This is free-for-all. Consider all remaining opponents and who each creature attacks.",
+        commandZone && "This is Commander. Account for each dragon's upkeep, recast tax, and the 21 combat damage loss threshold from a single commander.",
         options.deckGuidance && `Use this deck plan when it fits the board. ${options.deckGuidance}`,
         options.scratchpad === undefined ? "Skip opposing step starts only if you plan no play there."
             : "Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board.",
@@ -327,7 +328,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         input: [{ role: "developer", content: [
             { type: "input_text", text: generalInstructions },
         ] }, { role: "user", content: [
-            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones) }), prompt_cache_breakpoint: { mode: "explicit" } },
+            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones), commandZone }), prompt_cache_breakpoint: { mode: "explicit" } },
             { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, decision, ...mana, candidates: options.candidates ? entries : undefined,
                 scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
                 tableChat: chat?.deals.length ? chat.deals : undefined } },

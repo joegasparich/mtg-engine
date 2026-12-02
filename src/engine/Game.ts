@@ -4,6 +4,7 @@ import type { Ability } from "@engine/abilities";
 import playerActionManager,{ Targeter } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CeaseToExist,shouldCeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { CombatManager } from "@engine/CombatManager";
+import CommanderRules from "@engine/CommanderRules";
 import { CounterKind,countersOn } from "@engine/Counters";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { GameEvent_BeginTurn,GameEvent_CheckStep,GameEvent_DrawCards,GameEvent_PriorityChanged,GameEvent_StepEnd,GameEvent_StepStart,GameEvent_TurnStart } from "@engine/events";
@@ -32,6 +33,12 @@ import { observeGame,publicAction } from "@engine/PlayerObservation";
 import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
 import { Subgame } from "@engine/subgame";
 import { CardSupertype } from "~/defs";
+import type { CardDef } from "~/defs";
+
+export enum GameVariant {
+    Regular,
+    Commander,
+}
 
 class GameOptions {
     allowAutoSkip = false;
@@ -51,6 +58,12 @@ export type SpecialAction = {
 };
 
 export default class Game {
+    readonly commander?: CommanderRules;
+
+    private constructor(variant: GameVariant) {
+        if (variant === GameVariant.Commander) this.commander = new CommanderRules(this);
+    }
+
     options: GameOptions;
     dealingOpeningHands = false;
     pendingSubgame?: Subgame;
@@ -257,11 +270,12 @@ export default class Game {
             && this.priorityPlayer === this.currentTurnPlayer();
     }
 
-    static init() {
+    static init(variant = GameVariant.Regular) {
         if (game) {
             for (const ability of game.specialActions.keys())
                 game.removeSpecialAction(ability);
-            for (const zone of [...game.players.flatMap(player => player.zones), game.exile]) {
+            for (const zone of [...game.players.flatMap(player => player.zones), game.exile, game.commander?.zone]) {
+                if (!zone) continue;
                 for (const object of zone.objects)
                     object.abilities.forEach(ability => ability.cleanup());
             }
@@ -271,7 +285,7 @@ export default class Game {
             }
         }
         CombatManager.reset();
-        game = new Game();
+        game = new Game(variant);
         gameEventManager.startGame(() => game.isOver || !!game.pendingSubgame, () => game.settleState(),
             () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
@@ -312,7 +326,8 @@ export default class Game {
 
     private removeDepartedPlayers() {
         // CR 800.4a: Owned objects depart together. Re-evaluate control before exiling anything.
-        const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack];
+        const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack,
+            ...(this.commander ? [this.commander.zone] : [])];
         const leaving = zones.flatMap(zone => [...(zone instanceof Battlefield ? zone.includePhasedOut() : zone.objects)] as (CardObject | StackAbility)[])
             .filter((object): object is CardObject => object instanceof CardObject && object.owner.lossReason !== undefined);
         if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card, LeaveGameReason.OwnerLeft)), { afterGameOver: true });
@@ -580,10 +595,11 @@ export default class Game {
         this.openResolutionChoice(choice);
     }
 
-    addPlayer(deck: ConstructorParameters<typeof Player>[1], name?: string): Player {
+    addPlayer(deck: ConstructorParameters<typeof Player>[1], name?: string, commander?: CardDef): Player {
         const id = this.players.length;
         const player = new Player(id, deck, name);
         this.players.push(player);
+        if (commander) this.commander?.designate(player, commander);
 
         return player;
     }
@@ -601,6 +617,7 @@ export default class Game {
         this.pendingTargeter = null;
         if (this.options.mulligans) this.currentStepIndex = StepIndex.OpeningHand;
 
+        this.commander?.start();
         gameEventManager.addEvent(new GameEvent_Log(GameEventType.Log, "Game started"));
 
         // Shuffle libraries
@@ -934,6 +951,8 @@ export default class Game {
             // CR 704.5c: A player with ten or more poison counters loses the game.
             if ((countersOn(player).get(CounterKind.Poison) ?? 0) >= 10)
                 actions.push(new GameEvent_LoseGame(player, GameLossReason.Poison));
+            const commanderLoss = this.commander?.lossFor(player);
+            if (commanderLoss) actions.push(commanderLoss);
             for (const permanent of player.battlefield.objects)
                 permanent.checkState(actions);
         }
@@ -954,20 +973,34 @@ export default class Game {
                     actions.push(new GameEvent_ChangeCardZone(permanent, permanent.owner.graveyard));
         }
         // CR 101.4, 704.3, 704.5j: Make choices in turn order before committing the simultaneous actions.
-        const legends = this.turnOrder().flatMap(player => [...Map.groupBy(player.battlefield.objects
-            .filter(permanent => permanent.hasSupertype(CardSupertype.Legendary)), permanent => permanent.name).values()]
-            .filter(group => group.length > 1).map(group => ({ player, group })));
-        return { actions, legends };
+        const returns = Map.groupBy(this.commander?.takeReturnChoices() ?? [], card => card.owner);
+        const choices = this.turnOrder().flatMap(player => {
+            const legends = [...Map.groupBy(player.battlefield.objects.filter(permanent =>
+                permanent.hasSupertype(CardSupertype.Legendary)), permanent => permanent.name).values()]
+                .filter(group => group.length > 1);
+            return [...legends.map(group => ({ player, group })), ...(returns.get(player) ?? []).map(card => ({ player, card }))];
+        });
+        return { actions, choices };
     }
 
-    private chooseLegends(actions: GameEvent[], legends: readonly { player: Player; group: Permanent[] }[]) {
+    private chooseStateActions(actions: GameEvent[],
+        choices: readonly ({ player: Player; group: Permanent[] } | { player: Player; card: CardObject })[]) {
         const previous: PublicCardSelection[] = [];
         const choose = (index: number) => {
-            if (index === legends.length) {
+            if (index === choices.length) {
                 gameEventManager.performSimultaneous(actions);
                 return;
             }
-            const { player, group } = legends[index];
+            const choice = choices[index];
+            if ("card" in choice) {
+                const { card } = choice;
+                this.commander.chooseReturn(card.card, card.zone, accepted => {
+                    if (accepted) actions.push(new GameEvent_ChangeCardZone(card, this.commander.zone));
+                    choose(index + 1);
+                });
+                return;
+            }
+            const { player, group } = choice;
             this.requestResolutionChoice({
                 player, options: group, count: 1, presentation: CardChoicePresentation.SingleCardOnBoard,
                 sourceName: "Legend rule", prompt: `Choose which ${group[0].name} to keep.`,
@@ -992,11 +1025,11 @@ export default class Game {
         if (this.options && (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.OpeningHand))
             return false;
 
-        const { actions, legends } = gameEventManager.effects.layers.withSnapshot(() => this.stateBasedActions());
+        const { actions, choices } = gameEventManager.effects.layers.withSnapshot(() => this.stateBasedActions());
 
         // 117.5 and 704.3: Repeat the checks before putting waiting triggers on the stack.
-        if (legends.length) this.chooseLegends(actions, legends);
-        const handlingActions = legends.length > 0
+        if (choices.length) this.chooseStateActions(actions, choices);
+        const handlingActions = choices.length > 0
             || (actions.length > 0 && (gameEventManager.performSimultaneous(actions) || this.hasPendingResolutionChoice));
         const triggersAdded = !handlingActions && !this.declarationPlayer && !this.hasPendingPlayerInput
             && this.stack.putWaitingTriggersOnStack();

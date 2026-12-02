@@ -26,6 +26,7 @@ function stubSetupForm() {
         deckSet: select(),
         format: select(),
         draftFormat: select(),
+        commander: select(),
     };
     const form = Object.assign(new EventTarget(), {
         elements: { namedItem: (key: keyof typeof fields) => fields[key] },
@@ -174,6 +175,40 @@ test("Quick Test starts a human and one Decisions bot with the quick-test deck d
         expect(send).toHaveBeenCalledOnce();
         expect(JSON.parse(send.mock.calls[0][1].body as string)).toMatchObject({ api: AIMode.Decisions });
         expect(write).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+});
+
+test.each([false, true])("Commander starts four distinct decks with bots only set to %s", async botsOnly => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const { form, players, mode, botChat, deckSet, commander, startGame } = stubSetupForm();
+    const saved = new Map([["mtg-engine.format", "commander"], ["mtg-engine.commander", "Vaevictis Asmadi"]]);
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("location", new URL("http://playtest.example/?players=2"));
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: vi.fn() });
+    try {
+        await import("~/main");
+        expect(startGame).toHaveProperty("textContent", "Start four-player Commander");
+        expect(players.parentElement.hidden).toBe(true);
+        expect(deckSet.parentElement.hidden).toBe(true);
+        expect(commander.parentElement.hidden).toBe(false);
+        mode.value = botsOnly ? "spectate" : "play";
+        mode.dispatchEvent(new Event("change"));
+        expect(commander.parentElement.hidden).toBe(botsOnly);
+        botChat.checked = false;
+        form.dispatchEvent(new Event("submit", { cancelable: true }));
+        await vi.dynamicImportSettled();
+
+        expect(form.parentElement.remove).toHaveBeenCalledOnce();
+        const { game } = await import("@engine/Game");
+        const { viewingPlayer } = await import("@ui/playerInput");
+        expect(game.players).toHaveLength(4);
+        expect(game.players.map(player => player.life)).toEqual([40, 40, 40, 40]);
+        expect(game.players.map(player => player.hand.objects.length)).toEqual([7, 7, 7, 7]);
+        expect(viewingPlayer()).toBe(botsOnly ? null : game.players[0]);
+        expect(new Set(game.commander.zone.objects.map(card => card.name)).size).toBe(4);
+        if (!botsOnly) expect(game.commander.commanderFor(viewingPlayer()).def.name).toBe("Vaevictis Asmadi");
+        expect(location.search).toBe("?players=2");
     } finally { vi.unstubAllGlobals(); }
 });
 

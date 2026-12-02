@@ -7,8 +7,12 @@ import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
+import type Player from "@engine/Player";
 import { isPubliclyRevealed } from "@engine/PlayerObservation";
-import { Exile,Graveyard,Library,type Zone } from "@engine/Zone";
+import { CommandZone,Exile,Graveyard,Library,type Zone } from "@engine/Zone";
+import { game } from "@engine/Game";
+import { ActionKind } from "@engine/PlayerDecision";
+import { actionMenu } from "./playerInput";
 
 type CardPile = {
     zone: Zone<CardObject>;
@@ -16,6 +20,8 @@ type CardPile = {
     control: HTMLElement;
     surface: HTMLElement;
     caption: HTMLElement;
+    owner?: Player;
+    tax?: HTMLElement;
     cards: readonly CardObject[];
     displayedTop?: CardObject;
 };
@@ -30,7 +36,7 @@ export class UICardPiles {
     private readonly grid = document.createElement("ul");
     private readonly closeButton = document.createElement("button");
     private readonly preview = new CardHoverPreview();
-    private hoveredGraveyard?: CardPile;
+    private previewedPile?: CardPile;
     private pile?: CardPile;
     private targeter?: UITargeter;
     private targetPiles: readonly CardPile[] = [];
@@ -62,7 +68,7 @@ export class UICardPiles {
         document.body.append(this.dialog);
     }
 
-    addPile(zone: Zone<CardObject>, label: string) {
+    addPile(zone: Zone<CardObject>, label: string, owner?: Player) {
         const control = document.createElement(zone instanceof Library ? "div" : "button");
         const surface = document.createElement("span");
         const caption = document.createElement("span");
@@ -70,60 +76,83 @@ export class UICardPiles {
         surface.className = "pile-surface";
         caption.className = "pile-caption";
         control.append(surface, caption);
-        const pile: CardPile = { zone, label, control, surface, caption, cards: [] };
+        const pile: CardPile = { zone, label, control, surface, caption, owner, cards: [] };
         if (zone instanceof Library) {
             const back = document.createElement("img");
             back.src = cardBackUrl;
             back.alt = "";
             surface.append(back);
             control.setAttribute("role", "img");
+        } else if (zone instanceof CommandZone) {
+            pile.tax = document.createElement("span");
+            pile.tax.className = "commander-tax";
+            pile.tax.setAttribute("aria-hidden", "true");
+            control.append(pile.tax);
+            control.addEventListener("click", () => {
+                const card = pile.cards[0];
+                if (card) this.commanderCastAction(card)?.select();
+            });
         } else {
-            // CR 404.2 and 406.3: Any player may examine a graveyard or face-up exiled cards.
+            // CR 400.2: Graveyards and exile are public.
             control.setAttribute("aria-haspopup", "dialog");
             control.addEventListener("click", () => this.open(pile));
         }
-        if (zone instanceof Graveyard) {
-            control.addEventListener("pointerenter", (event: PointerEvent) => {
-                if (event.pointerType === "touch") return;
-                this.hoveredGraveyard = pile;
+        if (zone instanceof Graveyard || zone instanceof CommandZone) {
+            const show = () => {
+                this.previewedPile = pile;
                 const top = pile.cards.at(-1);
                 if (top) this.preview.show(surface, top, document.body);
-            });
-            control.addEventListener("pointerleave", () => {
-                if (this.hoveredGraveyard === pile) this.hoveredGraveyard = undefined;
+            };
+            const hide = () => {
+                if (this.previewedPile === pile) this.previewedPile = undefined;
                 this.preview.hideFor(surface);
+            };
+            control.addEventListener("pointerenter", (event: PointerEvent) => {
+                if (event.pointerType !== "touch") show();
             });
+            control.addEventListener("pointerleave", hide);
+            if (zone instanceof CommandZone) {
+                control.addEventListener("focus", show);
+                control.addEventListener("blur", hide);
+            }
         }
         this.piles.push(pile);
-        this.capturePile(zone)();
+        this.capturePile(zone, owner)();
         return control;
     }
 
-    capturePile(zone?: Zone) {
-        const pile = this.piles.find(pile => pile.zone === zone);
+    private pileFor(zone?: Zone, owner?: Player) {
+        return this.piles.find(pile => pile.zone === zone && (!pile.owner || pile.owner === owner));
+    }
+
+    capturePile(zone?: Zone, owner?: Player) {
+        const pile = this.pileFor(zone, owner);
         if (!pile) return () => {};
-        const count = pile.zone.objects.length;
-        const cards = zone instanceof Library ? [] : pile.zone.objects.slice();
-        const top = zone instanceof Graveyard ? cards.at(-1) : undefined;
+        const cards = zone instanceof Library ? [] : pile.zone.objects.filter(card => !pile.owner || card.owner === pile.owner);
+        const count = zone instanceof Library ? zone.objects.length : cards.length;
+        const showsFace = zone instanceof Graveyard || zone instanceof CommandZone;
+        const top = showsFace ? cards.at(-1) : undefined;
         return () => {
             const { surface, caption, control } = pile;
-            const label = `${pile.label} (${count})${top ? ` · ${top.displayName}` : ""}`;
-            control.setAttribute("aria-label", label);
-            if (!(zone instanceof Graveyard)) control.title = label;
             control.classList.toggle("empty", count === 0);
             control.classList.toggle("stacked", count > 1);
-            if (zone instanceof Exile) {
-                surface.textContent = String(count);
-                caption.textContent = zone.name;
-            } else {
-                caption.textContent = `${zone.name} · ${count}`;
-                if (zone instanceof Graveyard && pile.cards.at(-1) !== top) {
-                    this.preview.hideFor(surface);
-                    surface.replaceChildren(...(top ? [cardImage(top)] : []));
-                    if (top && this.hoveredGraveyard === pile) this.preview.show(surface, top, document.body);
-                }
+            if (showsFace && pile.cards.at(-1) !== top) {
+                this.preview.hideFor(surface);
+                surface.replaceChildren(...(top ? [cardImage(top)] : []));
+                if (top && this.previewedPile === pile) this.preview.show(surface, top, document.body);
             }
             pile.cards = cards;
+            if (zone instanceof CommandZone) {
+                caption.textContent = "Command";
+                this.refreshCommander(pile);
+            } else {
+                const label = `${pile.label} (${count})${top ? ` · ${top.displayName}` : ""}`;
+                control.setAttribute("aria-label", label);
+                if (!(zone instanceof Graveyard)) control.title = label;
+                caption.textContent = zone instanceof Exile ? zone.name : `${zone.name} · ${count}`;
+            }
+            if (zone instanceof Exile)
+                surface.textContent = String(count);
             if (this.pile === pile) this.renderPile();
             if (zone instanceof Library) this.refreshLibrary(pile, zone);
         };
@@ -132,6 +161,24 @@ export class UICardPiles {
     refreshRevealedLibraries() {
         for (const pile of this.piles)
             if (pile.zone instanceof Library) this.refreshLibrary(pile, pile.zone);
+    }
+
+    refreshCommanders() {
+        for (const pile of this.piles)
+            if (pile.tax) this.refreshCommander(pile);
+    }
+
+    private refreshCommander(pile: CardPile) {
+        const commander = game.commander.commanderFor(pile.owner);
+        const tax = game.commander.tax(commander);
+        const card = pile.cards[0];
+        const action = card && this.commanderCastAction(card);
+        const label = `${action ? `Cast ${card.displayName} from the command zone`
+            : `${pile.label}${card ? ` · ${card.displayName}` : " · Empty"}`} · Commander tax ${tax}`;
+        pile.tax.textContent = String(tax);
+        pile.control.title = label;
+        pile.control.setAttribute("aria-label", label);
+        pile.control.setAttribute("aria-disabled", String(!action));
     }
 
     private refreshLibrary(pile: CardPile, library: Library) {
@@ -155,7 +202,8 @@ export class UICardPiles {
         this.close();
         this.targeter = targeter;
         targeter.onSelectionChanged = () => { if (this.pile) this.renderPile(); };
-        this.targetPiles = this.piles.filter(pile => !(pile.zone instanceof Library) && pile.zone.objects.some(card => targeter.canSelect(card)));
+        this.targetPiles = this.piles.filter(pile => !(pile.zone instanceof Library)
+            && pile.zone.objects.some(card => (!pile.owner || card.owner === pile.owner) && targeter.canSelect(card)));
         if (this.targetPiles.length) this.open(this.targetPiles[0]);
         else if (targeter.request.onCancelled) targeter.cancel();
     }
@@ -164,8 +212,8 @@ export class UICardPiles {
         if (this.targeter) this.close();
     }
 
-    pileTransform(zone?: Zone) {
-        const pile = this.piles.find(pile => pile.zone === zone);
+    pileTransform(zone?: Zone, owner?: Player) {
+        const pile = this.pileFor(zone, owner);
         if (!pile) return;
         const bounds = pile.surface.getBoundingClientRect();
         const center = new Point();
@@ -177,6 +225,10 @@ export class UICardPiles {
     }
 
     cardPosition(card: CardObject) {
+        if (card.zone instanceof CommandZone) {
+            const pile = this.pileFor(card.zone, card.owner);
+            if (pile) return elementPosition(pile.surface);
+        }
         const button = this.grid.querySelector<HTMLButtonElement>(`[data-target-id="${card.id}"]`);
         if (!button || !this.dialog.open) return;
         return elementPosition(button);
@@ -184,7 +236,7 @@ export class UICardPiles {
 
     private open(pile: CardPile) {
         if (this.targeter && !this.targetPiles.includes(pile)) return;
-        this.hoveredGraveyard = undefined;
+        this.previewedPile = undefined;
         this.showPile(pile);
         this.closeButton.hidden = !!this.targeter && !this.targeter.request.onCancelled;
         this.closeButton.textContent = this.targeter ? "Cancel" : "Close";
@@ -199,7 +251,7 @@ export class UICardPiles {
     private showPile(pile: CardPile) {
         this.pile = pile;
         this.heading.textContent = pile.label;
-        this.empty.textContent = pile.zone instanceof Exile ? "No cards in exile." : "This graveyard is empty.";
+        this.empty.textContent = pile.zone instanceof Graveyard ? "This graveyard is empty." : `No cards in ${pile.label.toLowerCase()}.`;
         this.prompt.hidden = !this.targeter;
         if (this.targeter)
             this.prompt.textContent = `Choose a target for ${this.targeter.request.source.name}.`;
@@ -251,6 +303,10 @@ export class UICardPiles {
     private dismiss() {
         if (this.targeter) this.targeter.cancel();
         else this.close();
+    }
+
+    private commanderCastAction(card: CardObject) {
+        return actionMenu()?.options.find(option => option.kind === ActionKind.Play && option.source === card.id);
     }
 
     private close() {

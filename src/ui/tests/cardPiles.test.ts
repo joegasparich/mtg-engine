@@ -1,9 +1,13 @@
 import { Container,Point,Texture } from "pixi.js";
-import Game,{ game } from "@engine/Game";
+import Game,{ game,GameVariant } from "@engine/Game";
 import gameEventManager from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import { addTestCard,FOREST,GRIZZLY_BEARS,moveTestCard,passPriorityRound,startMainPhase } from "@engine/tests/testData";
 import { GameEvent_DrawCard } from "@engine/events/GameEvent_DrawCard";
+import { GameEvent_Counter } from "@engine/events/GameEvent_Counter";
+import { OptionalDecision } from "@engine/events/GameEvent_ResolutionChoice";
+import { Spell } from "@engine/GameObject";
+import { StepIndex } from "@engine/Step";
 import { cardData } from "~/index";
 import { AnimationQueue } from "@ui/animationQueue";
 import UIRoot,{ pixi } from "@ui/UIRoot";
@@ -116,6 +120,56 @@ test("draws travel quickly and nonpermanent spells take longer to enter the stac
         expect(game.stack.spellCast(player, card, card === bolt ? [opponent] : [])).toBe(true);
     expect(durations).toEqual([110, 2150, 2150, 250]);
     face.mockRestore();
+});
+
+test("each seat's command card casts from its own slot and its tax badge stays with that slot", () => {
+    vi.stubGlobal("document", { createElement: () => new PileElement(), body: new PileElement() });
+    const face = vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    try {
+        Game.init(GameVariant.Commander);
+        const players = ["Arcades Sabboth", "Chromium", "Nicol Bolas", "Palladia-Mors"].map(name =>
+            game.addPlayer(Array<number>(12).fill(FOREST), undefined, cardData.find(card => card.name === name)));
+        const [active, next] = players;
+        const zone = game.commander.zone;
+        const piles = new UICardPiles();
+        const slots = players.map(player => piles.addPile(zone, `${player.name}’s command zone`, player) as unknown as PileElement);
+        gameEventManager.records.on(GameRecordType.ZoneChanged, ({ oldZone, newZone, oldObject, newObject }) => {
+            piles.capturePile(oldZone, oldObject.owner)();
+            piles.capturePile(newZone, newObject.owner)();
+        });
+        game.startGame({ allowAutoSkip: false });
+        game.goToStep(StepIndex.Main);
+        game.infiniteMana = true;
+        piles.refreshCommanders();
+
+        for (const [i, slot] of slots.entries()) {
+            expect(slot.children[0].children[0].setAttribute).toHaveBeenCalledWith(
+                "aria-label", expect.stringContaining(game.commander.commanderFor(players[i]).def.name));
+            expect(slot.children[2]).toMatchObject({ className: "commander-tax", textContent: "0" });
+            expect(slot.setAttribute).toHaveBeenCalledWith("aria-disabled", String(i !== 0));
+            expect(slot.setAttribute).not.toHaveBeenCalledWith("aria-haspopup", "dialog");
+        }
+        slots[1].dispatchEvent(new Event("click"));
+        expect(zone.objects.some(card => card.owner === next)).toBe(true);
+        expect(game.stack.objects).toHaveLength(0);
+
+        slots[0].dispatchEvent(new Event("click"));
+        const spell = game.stack.objects.at(-1);
+        if (!(spell instanceof Spell)) throw new Error("Expected a commander spell");
+        expect(spell.owner).toBe(active);
+        piles.refreshCommanders();
+        expect(slots[0].children[0].children).toHaveLength(0);
+        expect(slots[0].children[2].textContent).toBe("2");
+
+        gameEventManager.addEvent(new GameEvent_Counter(spell));
+        game.pendingOptionalChoice.submit(active, OptionalDecision.Accept);
+        expect(slots[0].children[0].children).toHaveLength(1);
+        expect(slots[0].children[2].textContent).toBe("2");
+        expect(slots[1].children[2].textContent).toBe("0");
+    } finally {
+        face.mockRestore();
+        vi.unstubAllGlobals();
+    }
 });
 
 test("an immediately resolved opposing Wrath waits for its face, holds on the stack, then flies to the graveyard", async () => {

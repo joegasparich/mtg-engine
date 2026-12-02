@@ -7,7 +7,10 @@ import legends from "../../../../cards_leg.json";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { revisedNonbasicSheets } from "~/draft/revisedSheets";
 import { cardData } from "~/index";
-import { chooseStartingDecks } from "@engine/playtestDecks";
+import { chooseCommanderDecks,chooseStartingDecks } from "@engine/playtestDecks";
+import { elderDragonDecks } from "~/decks/elderDragons";
+import { colourIdentity,resolveCommanderDeck } from "~/decks/commanderDeck";
+import { CardSet,CardType } from "~/defs";
 
 const basicLandNames = new Set(basicLands.map(card => card.name));
 const alphaBetaCards = [...basicLands, ...alpha, ...beta];
@@ -37,6 +40,54 @@ test.each([
         }
         expect(size, name).toBe(40);
     }
+});
+
+test("Legends Commander provides five legal singleton decks with distinct Elder Dragon commanders", () => {
+    expect(elderDragonDecks.map(deck => deck.commander)).toEqual([
+        "Arcades Sabboth", "Chromium", "Nicol Bolas", "Palladia-Mors", "Vaevictis Asmadi",
+    ]);
+    for (const list of elderDragonDecks) {
+        const { commander, deck } = resolveCommanderDeck(list);
+        expect(commander.printing.set).toBe(CardSet.Legends);
+        expect(commander.subtypes).toEqual(["Elder", "Dragon"]);
+        expect(deck).toHaveLength(99);
+        expect(deck).not.toContain(commander);
+        expect(deck.filter(card => card.types.includes(CardType.Land))).toHaveLength(42);
+        expect(deck.filter(card => card.printing.set === CardSet.Legends).length).toBeGreaterThan(31);
+        expect(deck.every(card => [CardSet.Alpha, CardSet.Beta, CardSet.ArabianNights, CardSet.Antiquities, CardSet.Legends]
+            .includes(card.printing.set))).toBe(true);
+    }
+});
+
+test("Commander deals four distinct decks and reserves the chosen dragon for the human", () => {
+    for (const selection of [undefined, ...elderDragonDecks.map(deck => deck.commander)]) {
+        const dealt = chooseCommanderDecks(selection);
+        expect(dealt).toHaveLength(4);
+        expect(new Set(dealt).size).toBe(4);
+        if (selection) expect(dealt[0].commander).toBe(selection);
+    }
+});
+
+test.each([
+    ["missing card", "No Such Card", 1, "Unknown card"],
+    ["banned card", "Karakas", 1, "banned"],
+    ["duplicate spell", "Sol Ring", 2, "singleton"],
+    ["off-color basic land", "Mountain", 1, "color identity"],
+    ["off-color dual land", "Plateau", 1, "color identity"],
+    ["illegal quantity", "Forest", 0, "Invalid count"],
+    ["incorrect size", "Forest", 1, "99 cards"],
+    ["duplicate commander", "Arcades Sabboth", 1, "Invalid count"],
+] as const)("Commander validation rejects a deck with %s", (_, name, count, error) => {
+    const deck = elderDragonDecks[0];
+    expect(() => resolveCommanderDeck({ ...deck, cards: { ...deck.cards, [name]: count } })).toThrow(error);
+});
+
+test("colored rules symbols contribute to identity, and reminder text and color words do not", () => {
+    const card = cardData.find(card => card.name === "Celestial Prism");
+    expect([...colourIdentity({ ...card, abilities: [
+        { rulesText: "Add {U}. (You may spend {B}.) Choose a red creature.", parts: {} },
+        { rulesText: "{G/W}: Draw a card.", parts: {} },
+    ] })].sort()).toEqual(["G", "U", "W"]);
 });
 
 test.each([

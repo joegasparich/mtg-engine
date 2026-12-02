@@ -1,5 +1,6 @@
 import type { CardObject } from "@engine/GameObject";
 import { readCardState } from "@engine/CardState";
+import { game } from "@engine/Game";
 import { ManaColour,type ManaCost,ManaUtility } from "@engine/mana";
 import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
 
@@ -30,6 +31,9 @@ export class GameEvent_CheckManaCost extends GameEvent {
         // 107.4b: A restriction on spending mana for X applies only to that portion.
         const cost = ManaUtility.withX(source.cost ?? [0, 0, 0, 0, 0, 0, 0], source.variableManaSymbols, x, source.xPaymentColour);
         const spell = readCardState(source, ManaUtility.getManaValue(cost));
+        // CR 601.2f, 903.8: Add commander tax before cost reductions, without changing mana value.
+        if (game.commander?.canCast(source.owner, source))
+            cost[ManaColour.Generic] += game.commander.tax(source.card);
         return Object.assign(this.total(ManaCostAction.CastSpell, source, cost, targetCount), { spell });
     }
 }

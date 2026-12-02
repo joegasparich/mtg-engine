@@ -8,6 +8,7 @@ export enum ZoneKind {
     Graveyard = "graveyard",
     Exile = "exile",
     Stack = "stack",
+    Command = "command",
 }
 
 export abstract class Zone<T extends GameObject = GameObject> {
@@ -89,4 +90,9 @@ export class Graveyard extends Zone<CardObject> {
 export class Exile extends Zone<CardObject> {
     readonly kind = ZoneKind.Exile;
     name = "Exile";
+}
+
+export class CommandZone extends Zone<CardObject> {
+    readonly kind = ZoneKind.Command;
+    name = "Command zone";
 }

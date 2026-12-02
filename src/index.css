@@ -460,6 +460,31 @@ button.board-pile:hover .pile-surface { outline: 2px solid #e3c58a; }
     color: #f1eee6;
     font-size: clamp(16px, 2vw, 22px);
 }
+.pile-command { position: relative; }
+.pile-command[aria-disabled="true"] { cursor: default; }
+.pile-command[aria-disabled="false"] .pile-surface { outline: 2px solid #edca76; }
+.commander-tax {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    translate: -50% 0;
+    display: grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 2px;
+    border: 1px solid #c9a762;
+    border-radius: 999px;
+    box-sizing: border-box;
+    color: #ffe6a8;
+    background: #332718;
+    font: 700 10px/1 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.player-status:has(.commander-damage:not(:empty)) { flex-wrap: wrap; row-gap: 2px; padding-block: 4px; }
+.commander-damage { flex-basis: 100%; font-size: 11px; color: #f4cb88; overflow-wrap: anywhere; }
+.commander-damage:empty { display: none; }
 
 .turn-controls {
     position: fixed;
