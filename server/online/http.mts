@@ -68,7 +68,14 @@ async function json(req: IncomingMessage) {
     catch { return undefined; }
 }
 
-export function createOnlineServer(options: { origin: URL; assets: string; worker: URL; model: ModelBroker; now?: () => number }) {
+export function createOnlineListeners(options: {
+    origin: URL;
+    localOrigin?: URL;
+    assets: string;
+    worker: URL;
+    model: ModelBroker;
+    now?: () => number;
+}) {
     const table = new OnlineTable(options.worker, options.model, options.now);
     const timers = setInterval(() => table.expire(), 1000);
     timers.unref();
@@ -89,11 +96,11 @@ export function createOnlineServer(options: { origin: URL; assets: string; worke
         return ++rate.hits <= limit;
     }
 
-    async function handle(req: IncomingMessage, res: ServerResponse) {
+    async function handle(req: IncomingMessage, res: ServerResponse, listenerOrigin: URL) {
         res.setHeader("x-content-type-options", "nosniff");
         res.setHeader("referrer-policy", "same-origin");
         res.setHeader("x-frame-options", "DENY");
-        if (req.headers.host !== options.origin.host) return reply(res, 421, { error: "Use the configured table URL." });
+        if (req.headers.host !== listenerOrigin.host) return reply(res, 421, { error: "Use the configured table URL." });
         let path: string;
         try { path = decodeURIComponent((req.url ?? "/").split("?")[0]); }
         catch { return reply(res, 400, { error: "Invalid path." }); }
@@ -101,7 +108,7 @@ export function createOnlineServer(options: { origin: URL; assets: string; worke
         const session = token(req);
         if (path.startsWith("/api/")) {
             const origin = req.headers.origin;
-            if ((origin && origin !== options.origin.origin)
+            if ((origin && origin !== listenerOrigin.origin)
                 || (req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(req.headers["sec-fetch-site"])))
                 return reply(res, 403, { error: "Open the shared table on this site." });
             if (path === "/api/online/events") {
@@ -141,7 +148,7 @@ export function createOnlineServer(options: { origin: URL; assets: string; worke
             const joining = path === "/api/online/join";
             if (!joining && path !== "/api/online/command") return reply(res, 404, { error: "Unknown route." });
             if (req.method !== "POST") return reply(res, 405, { error: "Use POST." });
-            if (origin !== options.origin.origin) return reply(res, 403, { error: "Invalid request origin." });
+            if (origin !== listenerOrigin.origin) return reply(res, 403, { error: "Invalid request origin." });
             if (req.headers["content-type"]?.split(";")[0] !== "application/json")
                 return reply(res, 415, { error: "Use JSON." });
             if (!allowed(joining ? "join:" + req.socket.remoteAddress : "session:" + session, joining ? 120 : 240))
@@ -154,7 +161,7 @@ export function createOnlineServer(options: { origin: URL; assets: string; worke
                 const id = table.join(session);
                 if (!id) return reply(res, 503, { error: "The table has too many viewers." });
                 res.setHeader("set-cookie", cookieName + "=" + id + "; Path=/; HttpOnly; SameSite=Strict"
-                    + (options.origin.protocol === "https:" ? "; Secure" : ""));
+                    + (listenerOrigin.protocol === "https:" ? "; Secure" : ""));
                 return reply(res, 200, { joined: true });
             }
             if (!session) return reply(res, 401, { error: "Join the table first." });
@@ -177,12 +184,23 @@ export function createOnlineServer(options: { origin: URL; assets: string; worke
         else createReadStream(file).on("error", () => res.destroy()).pipe(res);
     }
 
-    const server = createServer({ requestTimeout: 30_000 }, (req, res) => {
-        void handle(req, res).catch(() => {
-            if (res.headersSent) res.destroy();
-            else reply(res, 500, { error: "The table could not process this request." });
+    // Each address has its own HTTP origin checks. Both listeners use the same table above.
+    let listeners = 0;
+    function createListener(origin: URL) {
+        const server = createServer({ requestTimeout: 30_000 }, (req, res) => {
+            void handle(req, res, origin).catch(() => {
+                if (res.headersSent) res.destroy();
+                else reply(res, 500, { error: "The table could not process this request." });
+            });
         });
-    });
-    server.on("close", () => { clearInterval(timers); table.close(); });
-    return server;
+        listeners++;
+        server.once("close", () => {
+            if (--listeners !== 0) return;
+            clearInterval(timers);
+            table.close();
+        });
+        return server;
+    }
+
+    return { primary: createListener(options.origin), local: options.localOrigin && createListener(options.localOrigin) };
 }

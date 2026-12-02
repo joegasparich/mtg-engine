@@ -3,39 +3,45 @@ import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createOnlineServer,GameDriver,modelBroker } from "../../dist/server/online.mjs";
+import { createOnlineListeners,GameDriver,modelBroker } from "../../dist/server/online.mjs";
 
 const worker = new URL("../../dist/server/online.mjs", import.meta.url);
 
-async function runningTable(t, model = async (route, body) => mockModel(route, body)) {
+async function runningTable(t, model = async (route, body) => mockModel(route, body), withLocal = false) {
     let now = 100;
     const origin = new URL("http://127.0.0.1");
     const assets = fileURLToPath(new URL("../../dist/", import.meta.url));
-    const server = createOnlineServer({ origin, assets, worker, model, now: () => now });
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    origin.port = server.address().port;
+    const localOrigin = withLocal ? new URL("http://localhost") : undefined;
+    const { primary, local } = createOnlineListeners({ origin, localOrigin, assets, worker, model, now: () => now });
+    const listeners = [[primary, origin], ...local ? [[local, localOrigin]] : []];
+    await Promise.all(listeners.map(async ([server, address]) => {
+        server.listen(0, "127.0.0.1");
+        await once(server, "listening");
+        address.port = server.address().port;
+    }));
     const abort = new AbortController();
     t.after(async () => {
         abort.abort();
-        server.closeAllConnections();
-        await new Promise(resolve => server.close(resolve));
+        await Promise.all(listeners.map(([server]) => {
+            server.closeAllConnections();
+            return new Promise(resolve => server.close(resolve));
+        }));
     });
 
-    async function request(path, { cookie, body, headers, signal = abort.signal } = {}) {
-        return fetch(origin.origin + path, {
+    async function request(path, { cookie, body, headers, signal = abort.signal, originURL = origin } = {}) {
+        return fetch(originURL.origin + path, {
             method: body === undefined ? "GET" : "POST", body: body === undefined ? undefined : JSON.stringify(body), signal,
-            headers: { ...body === undefined ? {} : { origin: origin.origin, "content-type": "application/json" },
+            headers: { ...body === undefined ? {} : { origin: originURL.origin, "content-type": "application/json" },
                 ...cookie ? { cookie } : {}, ...headers },
         });
     }
 
-    async function client(previousCookie) {
-        const join = await request("/api/online/join", { body: {}, cookie: previousCookie });
+    async function client(previousCookie, originURL = origin) {
+        const join = await request("/api/online/join", { body: {}, cookie: previousCookie, originURL });
         assert.equal(join.status, 200);
         const cookie = join.headers.get("set-cookie").split(";")[0];
         const stream = new AbortController();
-        const response = await request("/api/online/events", { cookie, signal: AbortSignal.any([abort.signal, stream.signal]) });
+        const response = await request("/api/online/events", { cookie, originURL, signal: AbortSignal.any([abort.signal, stream.signal]) });
         assert.equal(response.status, 200);
         let frame;
         let buffered = "";
@@ -79,7 +85,7 @@ async function runningTable(t, model = async (route, body) => mockModel(route, b
         }
 
         async function send(kind, content = {}, expected = 200) {
-            const result = await request("/api/online/command", { cookie, body: { match: frame.match, kind, ...content } });
+            const result = await request("/api/online/command", { cookie, originURL, body: { match: frame.match, kind, ...content } });
             assert.equal(result.status, expected, JSON.stringify(await result.json()));
         }
 
@@ -87,7 +93,7 @@ async function runningTable(t, model = async (route, body) => mockModel(route, b
         return { get frame() { return frame; }, cookie, wait, send, close: () => stream.abort() };
     }
 
-    return { client, request, advance: ms => { now += ms; } };
+    return { client, localOrigin, request, advance: ms => { now += ms; } };
 }
 
 function mockModel(route, body) {
@@ -105,6 +111,21 @@ function mockModel(route, body) {
 function answer(client, frame, value = 0, expected = 200) {
     return client.send("decide", { context: frame.game.context, id: frame.game.decision.id, answer: value }, expected);
 }
+
+test("localhost and the network address give players distinct seats at the same table", async t => {
+    const table = await runningTable(t, undefined, true);
+    const host = await table.client(undefined, table.localOrigin);
+    const guest = await table.client();
+    assert.equal(host.frame.match, guest.frame.match);
+    assert.equal(host.frame.seat, 0);
+    assert.equal(guest.frame.seat, 1);
+    await host.wait(frame => frame.seats[1].connected);
+    await guest.send("start", {}, 409);
+    await host.send("start");
+    const opening = await guest.wait(frame => frame.game?.decision?.sourceName === "Opening hand");
+    assert.equal(opening.game.view.players[1].hand.length, 7);
+    assert.equal(opening.game.view.players[0].hand, undefined);
+});
 
 test("a public table deals three private hands, fills one seat, and lets late visitors spectate", async t => {
     const table = await runningTable(t);

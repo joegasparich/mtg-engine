@@ -36,6 +36,8 @@ npm run start:online
 
 Open [the local shared table](http://localhost:4174). Each browser session takes an open seat until the host starts. Extra visitors spectate. The host can choose Deck Collection, Commander, Booster Draft, Quick Test, or bots-only play. A disconnected player has 60 seconds to rejoin before a bot takes over.
 
+For LAN play, set `MTG_ONLINE_HOST` to the machine’s LAN IP and `MTG_ONLINE_ORIGIN` to its matching HTTP address, including the port. The same process serves that table at `http://localhost` on the same port for the host machine. Run a single online server so both addresses share seats and match state.
+
 The online server holds one table in memory. For internet hosting, run one instance behind an HTTPS reverse proxy that preserves the `Host` header and delivers server-sent events without buffering. Set `MTG_ONLINE_ORIGIN` to the public origin and use `MTG_ONLINE_PORT` and `MTG_ONLINE_HOST` to configure the listener. The default listener is `127.0.0.1:4174`.
 
 To enable bots online, set `OPENAI_API_KEY` on the server or in its `.env.local`. Requests are unlimited by default. Set `MTG_ONLINE_AI_REQUESTS_PER_HOUR` to apply a shared hourly cap across matches, or set it to zero to disable model requests. If a bot is waiting on model access, the host can retry the pending choice when service is available.
