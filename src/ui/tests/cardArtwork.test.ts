@@ -25,6 +25,7 @@ test.each([
     ["Cuombajj Witches", "7995c3f9-a147-43c9-9f82-470924818a4c"],
     ["Erg Raiders", "35c73a97-531d-4dd5-8236-39b89c183c38"],
     ["Guardian Beast", "9941f83b-2903-4eab-ac6d-5313e3978fa3"],
+    ["Oubliette", "30d1450f-2909-410e-9920-731278fa74de"],
     ["Mountain", "eace2c85-976c-425e-9800-5a6ccbd91b56"],
     ["Plateau", "6eafa00b-c628-40f6-86eb-88e1361fc7a0"],
     ["Volcanic Island", "0324641d-af55-4c53-b4dc-c8262e967da5"],

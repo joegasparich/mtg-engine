@@ -77,7 +77,7 @@ export class GameEvent_ChangeCardZone extends GameEvent {
     protected get canMove() {
         // 400.1: Both players' battlefield lists represent the same zone.
         const origin = this.oldObject.zone;
-        if (this.oldObject.owner.lossReason !== undefined) return false;
+        if (this.oldObject.phasedOut || this.oldObject.owner.lossReason !== undefined) return false;
         if ((this.newZone instanceof Battlefield || this.newZone instanceof Stack)
             && (this.options?.controller ?? this.oldObject.controller ?? this.oldObject.owner).lossReason !== undefined)
             return false;

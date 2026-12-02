@@ -11,6 +11,7 @@ export * from "./GameEvent_DealDamage";
 export * from "./GameEvent_DrawCard";
 export * from "./GameEvent_GainLife";
 export * from "./GameEvent_LoseGame";
+export * from "./GameEvent_PhasePermanent";
 export * from "./GameEvent_PlayLand";
 export * from "./GameEvent_RegeneratePermanent";
 export * from "./GameEvent_ResolutionChoice";

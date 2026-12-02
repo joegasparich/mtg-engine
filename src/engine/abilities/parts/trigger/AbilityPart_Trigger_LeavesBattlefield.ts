@@ -20,10 +20,11 @@ export class AbilityPart_Trigger_LeavesBattlefield extends AbilityPart_EventTrig
         // CR 603.6c: A permanent also leaves the battlefield when its owner leaves the game.
         const stopDeparture = gameEventManager.records.beforeBatch(actions => {
             const subject = resolveAbilityGrammar(this.subject, this.ability);
-            if (!actions.some(event => event instanceof GameEvent_LeaveGame && event.zone instanceof Battlefield && event.object === subject)) return;
+            if (!actions.some(event => event instanceof GameEvent_LeaveGame && event.zone instanceof Battlefield
+                && !event.object.phasedOut && event.object === subject)) return;
             const queue = prepare();
             return records => {
-                if (records.some(record => record.type === GameRecordType.ObjectLeftGame && record.object === subject)) queue();
+                if (records.some(record => record.type === GameRecordType.ObjectLeftGame && !record.wasPhasedOut && record.object === subject)) queue();
             };
         });
         return () => { stopMove(); stopDeparture(); };

@@ -28,10 +28,11 @@ const TILT_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
 // Capture the public face at the outcome, before another instruction can change this object.
-export function cardAppearance(object: CardObject, zone = object.zone?.kind, state = object.characteristics) {
+export function cardAppearance(object: CardObject, zone = object.physicalZone?.kind, state = object.characteristics) {
     const permanent = object instanceof Permanent ? object : undefined;
     return { state, zone, faceDown: object.faceDown, face: permanent?.printedFace ?? state.definition,
-        tapped: permanent?.tapped ?? false, damage: permanent?.damageTaken ?? 0, counters: object.counters };
+        phasedOut: object.phasedOut, tapped: permanent?.tapped ?? false,
+        damage: permanent?.damageTaken ?? 0, counters: object.counters };
 }
 export type CardAppearance = ReturnType<typeof cardAppearance>;
 
@@ -155,6 +156,11 @@ export default class UICard extends PIXI.Container {
     present(appearance: CardAppearance) {
         this.appearance = appearance;
         this.updateFace(this.object, appearance.state);
+    }
+
+    displayPhasing(phasedOut: boolean, tapped: boolean) {
+        this.leaveZone();
+        this.appearance = { ...this.appearance, phasedOut, tapped };
     }
 
     flip(appearance: CardAppearance) {
@@ -304,7 +310,7 @@ export default class UICard extends PIXI.Container {
         const host = uiRoot.getCardView(permanent.attachedTo)?.battlefieldGroup;
         if (host && host !== group) {
             host.addCard(this);
-        } else if (group.permanent === this && permanent.zone !== group.battlefield.zone) {
+        } else if (group.permanent === this && permanent.physicalZone !== group.battlefield.zone) {
             uiRoot.playerToUIPlayer.get(permanent.controller)?.battlefield.takeGroup(group);
         }
     }
@@ -402,8 +408,10 @@ export default class UICard extends PIXI.Container {
     private render() {
         if (!this.object.retired && !uiRoot?.animations?.busy) {
             const states = gameEventManager.effects.layers.settledSnapshot(gameEventManager.revision);
-            this.appearance = cardAppearance(this.object, this.object.zone?.kind, states.get(this.object));
+            this.appearance = cardAppearance(this.object, this.object.physicalZone?.kind, states.get(this.object));
         }
+        this.artwork.alpha = this.appearance.phasedOut ? 0.5 : 1;
+        this.eventMode = this.object.phasedOut ? "none" : "static";
         const characteristics = this.appearance.state;
         this.updateFace(this.object, characteristics);
         const ease = 0.18;

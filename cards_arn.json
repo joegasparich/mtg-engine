@@ -684,6 +684,22 @@
         }]
     },
     {
+        "name": "Oubliette",
+        "printing": { "set": "arn", "rarity": "common" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/3/0/30d1450f-2909-410e-9920-731278fa74de.jpg",
+        "artist": "Douglas Shuler",
+        "types": ["Enchantment"],
+        "cost": "{1}{B}{B}",
+        "abilities": [{
+            "rulesText": "When this enchantment enters, target creature phases out until this enchantment leaves the battlefield. Tap that creature as it phases in this way.",
+            "parts": {
+                "AbilityPart_Trigger_Enters": { "subject": "THIS" },
+                "AbilityPart_Target": { "targets": [{ "zone": "battlefield", "predicate": { "cardType": "Creature" }, "saveAs": "CREATURE" }] },
+                "AbilityPart_Effect_PhaseOutUntilSourceLeaves": { "permanentsFrom": "CREATURE", "returnTapped": true }
+            }
+        }]
+    },
+    {
         "name": "Hasran Ogress",
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/f/9f310cf5-0985-4826-9779-19a713089d6d.jpg",

@@ -190,7 +190,7 @@ export class GameEvent_Cleanup extends GameEvent {
     perform(): boolean {
         // 514.2: Damage clears and temporary effects end as the same turn-based action.
         for (const player of game.players) {
-            for (const permanent of player.battlefield.objects)
+            for (const permanent of player.battlefield.includePhasedOut())
                 permanent.damageTaken = 0;
         }
         return true;

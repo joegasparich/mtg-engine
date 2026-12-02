@@ -29,7 +29,9 @@ export abstract class GameObject {
     protected currentZone?: Zone;
     private hasRetired = false;
 
-    get zone() { return this.currentZone; }
+    get physicalZone() { return this.currentZone; }
+    get zone() { return this.physicalZone; }
+    get phasedOut(): boolean { return false; }
     get retired() { return this.hasRetired; }
 
     enterZone(zone: Zone) {
@@ -225,6 +227,11 @@ export class CardObject extends GameObject {
         }
     }
 
+    protected stopAbilities() {
+        for (const ability of this.activeAbilities) ability.cleanup();
+        this.activeAbilities.clear();
+    }
+
     grantAbility(def: AbilityDef, source: CardObject) {
         const timestamp = gameEventManager.effects.layers.nextTimestamp();
         const grant = abilityGrant(def, source, () => timestamp);
@@ -242,8 +249,7 @@ export class CardObject extends GameObject {
     retire() {
         super.retire();
         this.endFaceDown();
-        for (const ability of this.activeAbilities) ability.cleanup();
-        this.activeAbilities.clear();
+        this.stopAbilities();
         gameEventManager.effects.layers.forget(this);
     }
 
@@ -334,6 +340,9 @@ export class CardObject extends GameObject {
     }
 }
 
+export interface PhasingGroup {
+    readonly root: Permanent;
+}
 
 export class Permanent extends CardObject {
     private copiedFace?: Readonly<CardDef>;
@@ -362,6 +371,35 @@ export class Permanent extends CardObject {
     get tapped() { return this.isTapped; }
     set tapped(value: boolean) { this.isTapped = value; this.changed(); }
     damageTaken = 0;
+
+    private phase?: { group: PhasingGroup; characteristics: Readonly<Characteristics> };
+    get phasingGroup() { return this.phase?.group; }
+    override get phasedOut() { return !!this.phase; }
+    // CR 702.26b–d: Keep the battlefield object and hide it from ordinary zone queries.
+    override get zone() { return this.phasedOut ? undefined : this.physicalZone; }
+    override get characteristics() { return this.phase?.characteristics ?? super.characteristics; }
+
+    phaseOut(group: PhasingGroup, characteristics: Readonly<Characteristics>) {
+        const zone = this.zone;
+        if (!(zone instanceof Battlefield)) return;
+        this.phase = { group, characteristics };
+        zone.setPhasedOut(this, true);
+        CombatManager.removeFromCombat(this);
+        gameEventManager.afterSimultaneousChanges(() => {
+            if (this.phase?.group === group) this.stopAbilities();
+        });
+    }
+
+    phaseIn(tapped: boolean) {
+        const zone = this.physicalZone;
+        if (!this.phase || !(zone instanceof Battlefield)) return;
+        // CR 702.26i: A directly phased-out attachment keeps its host if the object is still in its zone.
+        if (this.attachment && !this.attachment.physicalZone) this.attachment = undefined;
+        // Oubliette sets the tapped status as part of phasing in.
+        if (tapped) this.isTapped = true;
+        this.phase = undefined;
+        zone.setPhasedOut(this, false);
+    }
 
     constructor(card: Card, controller: Player, attachedTo?: CardObject) {
         super(card);

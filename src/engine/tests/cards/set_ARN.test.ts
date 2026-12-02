@@ -2,8 +2,8 @@ import { AbilityPart_Landwalk } from "@engine/abilities/parts/AbilityPart_Landwa
 import { PlayerActions } from "@engine/actions";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import { CombatManager } from "@engine/CombatManager";
-import { CounterKind } from "@engine/Counters";
-import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_SacrificePermanent,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,GameEvent_UntapForTurn,ManaPaymentDecision,OptionalDecision } from "@engine/events";
+import { CounterKind,CounterOperation } from "@engine/Counters";
+import { DamageKind,GameEvent_ActivateAbility,GameEvent_Advance,GameEvent_CastSpell,GameEvent_ChangeCounters,GameEvent_Cleanup,GameEvent_DealDamage,GameEvent_DestroyPermanent,GameEvent_DrawCard,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_SacrificePermanent,GameEvent_StepStart,GameEvent_TapCard,GameEvent_UntapCard,GameEvent_UntapForTurn,ManaPaymentDecision,OptionalDecision } from "@engine/events";
 import { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
 import { GameEvent_CreateToken } from "@engine/events/GameEvent_CreateToken";
 import { GameRecordType } from "@engine/events/GameRecord";
@@ -61,6 +61,76 @@ function block(blocker: Permanent, attacker: Permanent) {
     event(new GameEvent_Advance(opponent));
     expect(CombatManager.isBlocking(blocker)).toBe(true);
 }
+
+function castOubliette(target: Permanent) {
+    cast("Oubliette");
+    expect(game.pendingTargeter?.player).toBe(player);
+    game.pendingTargeter.onTargeted([target]);
+    return player.battlefield.objects.find(permanent => permanent.name === "Oubliette");
+}
+
+test("Oubliette phases its target and Aura out until it leaves, then returns the same creature tapped", () => {
+    startMainPhase();
+    const bears = permanent("Grizzly Bears", opponent);
+    cast("Unholy Strength", bears);
+    const aura = player.battlefield.objects.find(permanent => permanent.name === "Unholy Strength");
+    event(new GameEvent_ChangeCounters(bears, CounterKind.PlusOnePlusOne, CounterOperation.Put, 1));
+    const oubliette = castOubliette(bears);
+    expect(bears.phasedOut).toBe(false);
+    passPriorityRound();
+    expect(bears.phasedOut).toBe(true);
+    expect(aura.phasedOut).toBe(true);
+    expect(opponent.battlefield.objects).not.toContain(bears);
+    expect(aura.attachedTo).toBe(bears);
+
+    event(new GameEvent_UntapForTurn(opponent));
+    expect(bears.phasedOut).toBe(true);
+    const disenchant = addTestCard(definition("Disenchant"), player, player.hand);
+    expect(disenchant.spellTargeter.canTarget(aura)).toBe(false);
+    cast("Disenchant", oubliette);
+
+    expect(bears.phasedOut).toBe(false);
+    expect(aura.phasedOut).toBe(false);
+    expect(opponent.battlefield.objects).toContain(bears);
+    expect(aura.attachedTo).toBe(bears);
+    expect(bears.counters.get(CounterKind.PlusOnePlusOne)).toBe(1);
+    expect(bears.getPowerToughness()).toEqual({ power: 5, toughness: 4 });
+    expect(bears.tapped).toBe(true);
+    expect(aura.tapped).toBe(false);
+    expect(gameEventManager.records.thisTurn(GameRecordType.BecomesTapped).map(record => record.permanent)).not.toContain(bears);
+});
+
+test("Oubliette does nothing if it leaves before its trigger resolves", () => {
+    startMainPhase();
+    const bears = permanent("Grizzly Bears", opponent);
+    const raiders = permanent("Erg Raiders", opponent);
+    const first = castOubliette(bears);
+    destroy(first);
+    moveTestCard(player.graveyard.objects.find(card => card.card === first.card), player.battlefield);
+    game.pendingTargeter.onTargeted([raiders]);
+    passPriorityRound();
+    passPriorityRound();
+    expect(bears.phasedOut).toBe(false);
+    expect(bears.tapped).toBe(false);
+    expect(gameEventManager.records.thisTurn(GameRecordType.PhasedOut).map(record => record.permanent)).toEqual([raiders]);
+});
+
+test("Oubliette ignores other entries and does not return its target from a later phase-out", () => {
+    startMainPhase();
+    const bears = permanent("Grizzly Bears", opponent);
+    const oubliette = castOubliette(bears);
+    passPriorityRound();
+    event(new GameEvent_PhaseIn(bears));
+    expect(bears.tapped).toBe(false);
+    permanent("Erg Raiders");
+    expect(game.pendingTargeter).toBeNull();
+    expect(game.stack.objects).toHaveLength(0);
+
+    event(new GameEvent_PhaseOut(bears));
+    destroy(oubliette);
+    expect(bears.phasedOut).toBe(true);
+    expect(bears.tapped).toBe(false);
+});
 
 test("Cuombajj Witches chooses its opponent in multiplayer before paying the tap cost", () => {
     const third = game.addPlayer([]);

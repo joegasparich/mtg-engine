@@ -39,6 +39,8 @@ export enum GameEventType {
     TapCard,
     UntapCard,
     UntapForTurn,
+    PhaseOut,
+    PhaseIn,
     DrawCard,
     RevealCard,
     DestroyPermanent,

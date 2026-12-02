@@ -151,6 +151,11 @@ export class BoardAnimations {
                     animations.push({ duration: 190, start: () => this.root.getCardView(record.permanent)
                         ?.rotateTo(record.type === GameRecordType.BecomesTapped) });
                     break;
+                case GameRecordType.PhasedOut:
+                case GameRecordType.PhasedIn:
+                    animations.push(atPlayback(() => this.root.getCardView(record.permanent)
+                        ?.displayPhasing(record.type === GameRecordType.PhasedOut, record.tapped)));
+                    break;
                 case GameRecordType.Attacks:
                     attacks.set(record.attacker, [record.defender]);
                     break;

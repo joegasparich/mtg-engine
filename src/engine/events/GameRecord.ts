@@ -26,6 +26,8 @@ export enum GameRecordType {
     TurnedFaceUp = "TurnedFaceUp",
     BecomesUntapped = "BecomesUntapped",
     BecomesTapped = "BecomesTapped",
+    PhasedOut = "PhasedOut",
+    PhasedIn = "PhasedIn",
     ZoneChanged = "ZoneChanged",
     CardDrawn = "CardDrawn",
     CardRevealed = "CardRevealed",
@@ -120,6 +122,10 @@ type PermanentStatusChanged = { readonly permanent: Permanent } & (
     | { readonly type: GameRecordType.BecomesUntapped }
 );
 
+type PhasingChanged = { readonly permanent: Permanent; readonly tapped: boolean } & (
+    { readonly type: GameRecordType.PhasedOut } | { readonly type: GameRecordType.PhasedIn }
+);
+
 interface Attacks {
     readonly combatNumber: number;
     readonly type: GameRecordType.Attacks;
@@ -167,8 +173,8 @@ type CountersChanged = CounterChange & (
 export type GameRecord = CardDiscarded | CardRevealed | LandPlayed | TurnStarted | AbilityActivated | CountersChanged | ZoneChanged
     | { readonly type: GameRecordType.CardDrawn; readonly player: Player; readonly card: CardObject }
     | { readonly type: GameRecordType.TriggerTargetsChosen; readonly trigger: TriggeredStackAbility }
-    | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone }
-    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | Attacks | AttacksUnblocked | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
+    | { readonly type: GameRecordType.ObjectLeftGame; readonly object: CardObject; readonly zone: Zone; readonly wasPhasedOut: boolean }
+    | SpellCast | SpellCopied | TappedForMana | PermanentStatusChanged | PhasingChanged | Attacks | AttacksUnblocked | BecomesBlockedBy | DamageDealt | LifeGained | PlayerLost;
 type RecordOfType<T extends GameRecordType> = Extract<GameRecord, { type: T }>;
 export type PendingGameRecord = GameRecord | (() => GameRecord);
 export type AppendGameRecord = (record: PendingGameRecord) => void;

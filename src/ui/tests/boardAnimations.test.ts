@@ -7,7 +7,7 @@ import { makeAbility } from "@engine/abilities";
 import Game,{ game } from "@engine/Game";
 import { type CardObject } from "@engine/GameObject";
 import { DamagePreventionKind,DamageRedirectionKind } from "@engine/effects/DamagePrevention";
-import { DamageKind,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import { DamageKind,GameEvent_DealDamage,GameEvent_DrawCards,GameEvent_PhaseIn,GameEvent_PhaseOut,GameEvent_TapCard,GameRecordType } from "@engine/events";
 import type { ZoneChanged } from "@engine/events/GameRecord";
 import gameEventManager from "@engine/events/GameEventManager";
 import { addTestCard,FOREST,GRIZZLY_BEARS,startMainPhase } from "@engine/tests/testData";
@@ -59,6 +59,25 @@ function boardFixture() {
     return { source, sourceView, creature, owner, opponent, queue, board, mount, leave, showPlayerImpact };
 }
 afterEach(() => vi.restoreAllMocks());
+
+test("phased-out permanents stay on the board at half opacity", () => {
+    const { creature, mount, queue } = boardFixture();
+    const view = mount(creature, 100);
+    const parent = view.parent;
+
+    gameEventManager.addEvent(new GameEvent_PhaseOut(creature));
+    queue.finish();
+    view.onRender(undefined);
+    expect(view.art.parent.alpha).toBe(0.5);
+    expect(view.eventMode).toBe("none");
+    expect(view.parent).toBe(parent);
+
+    gameEventManager.addEvent(new GameEvent_PhaseIn(creature));
+    queue.finish();
+    view.onRender(undefined);
+    expect(view.art.parent.alpha).toBe(1);
+    expect(view.eventMode).toBe("static");
+});
 
 test("opening hands animate one card per player per round, then later draws play in order", () => {
     Game.init();

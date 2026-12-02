@@ -106,6 +106,8 @@ export class UICombat {
         gameEventManager.onPerformed(GameEventType.PriorityChanged, this.sync);
         gameEventManager.onPerformed(GameEventType.BeginBlockerDeclaration, this.sync);
         gameEventManager.records.on(GameRecordType.ZoneChanged, this.sync, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.PhasedOut, this.sync, { acrossGames: true });
+        gameEventManager.records.on(GameRecordType.PhasedIn, this.sync, { acrossGames: true });
         gameEventManager.records.on(GameRecordType.BecomesBlockedBy, this.sync, { acrossGames: true });
         gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
         CombatManager.onLabelsChanged(() => this.updateCards());

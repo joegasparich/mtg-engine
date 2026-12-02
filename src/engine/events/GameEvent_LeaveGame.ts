@@ -12,18 +12,19 @@ export enum LeaveGameReason {
 
 export class GameEvent_LeaveGame extends GameEvent {
     type = GameEventType.LeaveGame;
-    readonly zone = this.object.zone;
+    readonly zone = this.object.physicalZone;
     constructor(readonly object: CardObject, readonly reason: LeaveGameReason) { super(); }
 
     perform(record: AppendGameRecord) {
-        if (!this.zone || this.object.zone !== this.zone) return false;
+        if (!this.zone || this.object.physicalZone !== this.zone) return false;
         if (this.reason === LeaveGameReason.OwnerLeft && this.object.owner.lossReason === undefined) return false;
         if (this.reason === LeaveGameReason.EnterSubgame && !(this.zone instanceof Library)) return false;
         // CR 708.9: A departing player reveals the face-down permanents and spells they own.
         if (this.object.faceDown) record(cardReveal(this.object));
         if (this.object instanceof Permanent) CombatManager.removeFromCombat(this.object);
-        this.object.zone.onLeave(this.object);
-        record({ type: GameRecordType.ObjectLeftGame, object: this.object, zone: this.zone });
+        const wasPhasedOut = this.object.phasedOut;
+        this.zone.onLeave(this.object);
+        record({ type: GameRecordType.ObjectLeftGame, object: this.object, zone: this.zone, wasPhasedOut });
         return true;
     }
 }

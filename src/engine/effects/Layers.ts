@@ -135,7 +135,7 @@ export class LayerSystem {
             duration.end();
             return () => {};
         }
-        const objects = new Set(effect.select());
+        const objects = new Set(effect.select().filter(object => !object.phasedOut));
         const origin = (object: CardObject) => objects.has(object) ? object : this.resolvingSpells.get(object);
         const changes = effect.changes.map(part => {
             if (!part.canStartOn && part.layer !== Layer.Control) return part;
@@ -316,7 +316,8 @@ export class LayerSystem {
         const states: States = new Map();
         this.context = states;
         try {
-            for (const object of this.objects) this.state(object);
+            for (const object of this.objects)
+                if (!object.phasedOut) this.state(object);
             if (extra) this.state(extra);
             const started = new Map<TimedEffect, readonly CardObject[]>();
             let effects = this.effects(started);
@@ -359,8 +360,10 @@ export class LayerSystem {
     private plan(effect: TimedEffect, layer: Layer, started: Map<TimedEffect, readonly CardObject[]>) {
         const result: Plan = new Map();
         const changes = effect.changes.filter(change => change.layer === layer);
-        for (const object of started.get(effect) ?? effect.select())
+        for (const object of started.get(effect) ?? effect.select()) {
+            if (object.phasedOut) continue;
             result.set(object, changes.map(change => change.prepare(object)).filter(instruction => instruction !== undefined));
+        }
         return result;
     }
 

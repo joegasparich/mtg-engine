@@ -1,5 +1,5 @@
 import type { CardObject,GameObject,Permanent } from "@engine/GameObject";
-import { shuffleArray } from "@utility/arrayUtility";
+import { removeItem,shuffleArray } from "@utility/arrayUtility";
 
 export enum ZoneKind {
     Library = "library",
@@ -16,7 +16,7 @@ export abstract class Zone<T extends GameObject = GameObject> {
     readonly objects: T[] = [];
 
     onEnter(object: T, index = this.objects.length) {
-        if (object.zone || object.retired)
+        if (object.physicalZone || object.retired)
             throw new Error("Only a fresh rules object can enter a zone");
         this.objects.splice(index, 0, object);
         object.enterZone(this);
@@ -52,6 +52,28 @@ export class Library extends Zone<CardObject> {
 export class Battlefield extends Zone<Permanent> {
     readonly kind = ZoneKind.Battlefield;
     name = "Battlefield";
+    private readonly phasedPermanents = new Set<Permanent>();
+
+    get phasedOutPermanents(): ReadonlySet<Permanent> { return this.phasedPermanents; }
+
+    includePhasedOut() {
+        return this.phasedPermanents.size ? [...this.objects, ...this.phasedPermanents] : this.objects;
+    }
+
+    setPhasedOut(permanent: Permanent, phasedOut: boolean) {
+        if (phasedOut) {
+            removeItem(this.objects, permanent);
+            this.phasedPermanents.add(permanent);
+        } else if (this.phasedPermanents.delete(permanent)) {
+            this.objects.push(permanent);
+        }
+    }
+
+    override onLeave(permanent: Permanent) {
+        if (!this.phasedPermanents.delete(permanent)) return super.onLeave(permanent);
+        permanent.captureBeforeLeaving();
+        permanent.retire();
+    }
 }
 
 export class Hand extends Zone<CardObject> {

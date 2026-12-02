@@ -25,7 +25,7 @@ import { CardObject,Spell,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { Stack } from "@engine/Stack";
 import { Step,StepIndex } from "@engine/Step";
-import { Exile,Hand,Library,ZoneKind } from "@engine/Zone";
+import { Battlefield,Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 
 import { observeGame,publicAction } from "@engine/PlayerObservation";
 import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
@@ -306,7 +306,7 @@ export default class Game {
     private removeDepartedPlayers() {
         // CR 800.4a: Owned objects depart together. Re-evaluate control before exiling anything.
         const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack];
-        const leaving = zones.flatMap(zone => [...zone.objects] as (CardObject | StackAbility)[])
+        const leaving = zones.flatMap(zone => [...(zone instanceof Battlefield ? zone.includePhasedOut() : zone.objects)] as (CardObject | StackAbility)[])
             .filter((object): object is CardObject => object instanceof CardObject && object.owner.lossReason !== undefined);
         if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card, LeaveGameReason.OwnerLeft)), { afterGameOver: true });
         const exile: GameEvent_ChangeCardZone[] = [];
