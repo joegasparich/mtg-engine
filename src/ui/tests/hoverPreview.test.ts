@@ -12,6 +12,7 @@ import { WordKind } from "~/rulesWords";
 import { keywordRemindersFor } from "~/keywordReminders";
 import * as artwork from "@ui/cardFace";
 import { uiRoot } from "@ui/UIRoot";
+import { setHumanPlayer } from "@ui/playerInput";
 import UICard,{ CARD_WIDTH,HOVER_SCALE } from "@ui/UICard";
 
 vi.mock("@ui/UIRoot", () => ({
@@ -28,6 +29,35 @@ test("copies of the same printed card share face loads only when their frames ma
     expect(artwork.loadCardFace(air, red)).toBe(recoloured);
     expect(artwork.loadCardFace(air)).toBe(printed);
     await Promise.all([printed, recoloured]);
+});
+
+test("idle card views share one layer evaluation and refresh together after an effect changes", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    setHumanPlayer(null);
+    const forest = cardData[FOREST];
+    const first = addTestCard(forest, player, player.battlefield);
+    const second = addTestCard(forest, player, player.battlefield);
+    const views = [new UICard(first), new UICard(second)];
+    const render = () => views.forEach(view => view.onRender(undefined));
+    const reads = vi.spyOn(first, "startingCharacteristics");
+    const load = vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    try {
+        render();
+        render();
+        expect(reads).toHaveBeenCalledTimes(1);
+        gameEventManager.effects.layers.register({ select: () => [first, second], changes: [
+            change(Layer.Colour, () => [] as const, state => { state.colours = new Set(["R"]); }),
+        ] });
+        reads.mockClear();
+        render();
+        render();
+        expect(reads).toHaveBeenCalledTimes(1);
+        expect(load.mock.calls.map(([, layers]) => layers.frame)).toEqual(["lr", "lr"]);
+    } finally {
+        views.forEach(view => view.destroy({ children: true }));
+        vi.restoreAllMocks();
+    }
 });
 
 test.each([[0, 1], [180, 1], [0, 0.975], [180, 0.975]])("the %i degree seat at scale %f previews at duel size and restores its angle", (angle, scale) => {

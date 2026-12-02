@@ -89,11 +89,11 @@ function samePlan(first: Plan | undefined, second: Plan | undefined) {
 }
 
 // Ignore only edges inside dependency loops, preserving dependencies into and out of them (613.8b).
-function reaches(from: TimedEffect, to: TimedEffect, edges: Map<TimedEffect, TimedEffect[]>, seen = new Set<TimedEffect>()): boolean {
+function reaches(from: TimedEffect, to: TimedEffect, prerequisites: (effect: TimedEffect) => TimedEffect[], seen = new Set<TimedEffect>()): boolean {
     if (from === to) return true;
     if (seen.has(from)) return false;
     seen.add(from);
-    return edges.get(from)?.some(next => reaches(next, to, edges, seen));
+    return prerequisites(from).some(next => reaches(next, to, prerequisites, seen));
 }
 
 export class LayerSystem {
@@ -102,6 +102,8 @@ export class LayerSystem {
     private readonly registered = new Set<TimedEffect>();
     private context?: States;
     private simultaneous?: States;
+    private readScope?: { states?: States };
+    private published?: { revision: number; states: States };
     private readonly resolvingSpells = new WeakMap<CardObject, CardObject>();
     private reconciling = false;
     private dirty = false;
@@ -112,7 +114,11 @@ export class LayerSystem {
 
     track(object: CardObject) { this.objects.add(object); this.changed(); }
     forget(object: CardObject) { this.objects.delete(object); this.changed(); }
-    reset() { this.objects.clear(); this.registered.clear(); }
+    reset() {
+        this.objects.clear();
+        this.registered.clear();
+        this.invalidateSnapshots();
+    }
 
     // 611.2c: Capture the resolving effect's objects, including their zone identity.
     registerResolved(effect: LayerEffect, timestamp = this.nextTimestamp()) {
@@ -149,15 +155,41 @@ export class LayerSystem {
         return () => { if (this.registered.delete(timed)) this.changed(); };
     }
 
+    invalidateSnapshots() {
+        this.published = undefined;
+        if (this.readScope) this.readScope.states = undefined;
+    }
+
     changed() {
+        this.invalidateSnapshots();
         this.dirty = true;
         this.afterBatch(this.reconcile);
+    }
+
+    // The renderer reads after the engine settles. Declaration edits also change the game revision.
+    settledSnapshot(revision: number): ReadonlyMap<CardObject, Readonly<Characteristics>> {
+        if (this.published?.revision !== revision)
+            this.published = { revision, states: this.evaluate() };
+        return this.published.states;
+    }
+
+    // Share one evaluation within a synchronous observation or legality query. Commands run outside this scope.
+    withSnapshot<T>(query: () => T): T {
+        if (this.readScope) return query();
+        this.readScope = {};
+        try { return query(); }
+        finally { this.readScope = undefined; }
     }
 
     // Reads, including speculative dependency checks, never set up listeners or move objects.
     read(object: CardObject): Characteristics {
         if (this.context) return this.state(object);
-        return this.simultaneous?.get(object) ?? this.evaluate(object).get(object);
+        if (this.simultaneous) return this.simultaneous.get(object) ?? this.evaluate(object).get(object);
+        if (this.readScope && this.objects.has(object)) {
+            this.readScope.states ??= this.evaluate();
+            return this.readScope.states.get(object);
+        }
+        return this.evaluate(object).get(object);
     }
 
     // 613.2c: Copy effects read only through the end of layer 1.
@@ -286,18 +318,31 @@ export class LayerSystem {
     private independent(group: TimedEffect[], plans: Map<TimedEffect, Plan>, layer: Layer,
         started: Map<TimedEffect, readonly CardObject[]>) {
         const before = this.context;
-        const edges = new Map(group.map(effect => [effect, [] as TimedEffect[]]));
-        try {
+        const simulations = new Map<TimedEffect, { states: States; available?: Set<TimedEffect> }>();
+        const edges = new Map<TimedEffect, TimedEffect[]>();
+        const prerequisites = (effect: TimedEffect) => {
+            const known = edges.get(effect);
+            if (known) return known;
+            const dependencies: TimedEffect[] = [];
             for (const candidate of group) {
-                this.context = new Map(before);
-                const available = this.apply(plans.get(candidate), layer) ? this.effects(started) : undefined;
-                for (const effect of group) {
-                    if (effect === candidate || !!effect.characteristicDefining !== !!candidate.characteristicDefining) continue;
-                    const after = (!available || available.has(effect)) ? this.plan(effect, layer, started) : undefined;
-                    if (!samePlan(plans.get(effect), after)) edges.get(effect).push(candidate);
+                if (candidate === effect || !!effect.characteristicDefining !== !!candidate.characteristicDefining) continue;
+                let simulated = simulations.get(candidate);
+                if (!simulated) {
+                    this.context = new Map(before);
+                    const available = this.apply(plans.get(candidate), layer) ? this.effects(started) : undefined;
+                    simulated = { states: this.context, available };
+                    simulations.set(candidate, simulated);
                 }
+                this.context = simulated.states;
+                const after = (!simulated.available || simulated.available.has(effect)) ? this.plan(effect, layer, started) : undefined;
+                if (!samePlan(plans.get(effect), after)) dependencies.push(candidate);
             }
+            edges.set(effect, dependencies);
+            return dependencies;
+        };
+        try {
+            // CR 613.8b: Once the earliest effect can apply, later effects' dependencies need no further probes.
+            return group.find(effect => prerequisites(effect).every(other => reaches(other, effect, prerequisites)));
         } finally { this.context = before; }
-        return group.find(effect => edges.get(effect).every(prerequisite => reaches(prerequisite, effect, edges)));
     }
 }

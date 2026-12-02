@@ -1,3 +1,4 @@
+import gameEventManager from "@engine/events/GameEventManager";
 import { CardKind } from "@engine/Card";
 import { ManaUtility } from "@engine/mana";
 import type Game from "@engine/Game";
@@ -352,6 +353,10 @@ type DecisionOptions = {
 // Prepare locally, then let the playtest relay call the selected model.
 // Keep this returned binding with the in-flight request so late answers cannot select a newer move.
 export function prepareOpenAIDecision(game: Game, seat: number, decisionId: number, options: DecisionOptions = {}) {
+    return gameEventManager.effects.layers.withSnapshot(() => prepareDecision(game, seat, decisionId, options));
+}
+
+function prepareDecision(game: Game, seat: number, decisionId: number, options: DecisionOptions) {
     const decision = game.currentDecision(seat);
     if (!decision || decision.id !== decisionId) throw new Error("Decision is no longer current for this seat");
     if (decision.kind === DecisionKind.Cards && decision.presentation === CardChoicePresentation.ChaosOrbThrow)

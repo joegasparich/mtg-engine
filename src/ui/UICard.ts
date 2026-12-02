@@ -8,6 +8,7 @@ import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { CardKind } from "@engine/Card";
 import { game } from "@engine/Game";
+import gameEventManager from "@engine/events/GameEventManager";
 import { Hand,ZoneKind } from "@engine/Zone";
 import { UIKeywordReminders } from "./UIKeywordReminders";
 import { showCustomContextMenu } from "@ui/contextMenu";
@@ -27,8 +28,7 @@ const TILT_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 
 // Capture the public face at the outcome, before another instruction can change this object.
-export function cardAppearance(object: CardObject, zone = object.zone?.kind) {
-    const state = object.characteristics;
+export function cardAppearance(object: CardObject, zone = object.zone?.kind, state = object.characteristics) {
     const permanent = object instanceof Permanent ? object : undefined;
     return { state, zone, faceDown: object.faceDown, face: permanent?.printedFace ?? state.definition,
         tapped: permanent?.tapped ?? false, damage: permanent?.damageTaken ?? 0, counters: object.counters };
@@ -55,6 +55,9 @@ export default class UICard extends PIXI.Container {
     private copyIcon?: PIXI.Graphics;
     private originalFace?: PIXI.Sprite;
     private printedImage?: CardFace;
+    private reminderState?: Readonly<Characteristics>;
+    private displayedState?: Readonly<Characteristics>;
+    private displayedDamage?: number;
     private displayedValues?: ReturnType<typeof faceValues>;
     // Pixi can keep a source in a cached draw batch after a sprite switches textures.
     // Reuse this canvas for the lifetime of the card view.
@@ -232,6 +235,7 @@ export default class UICard extends PIXI.Container {
                 this.leaveZone();
                 this.face = undefined;
                 this.printedImage = undefined;
+                this.displayedState = undefined;
                 this.art.texture = this.halo.texture = PIXI.Texture.EMPTY;
                 this.copyIcon?.destroy();
                 this.originalFace?.destroy();
@@ -246,7 +250,7 @@ export default class UICard extends PIXI.Container {
         }
         this.showingBack = false;
         const inspect = this.appearance.faceDown && !uiRoot?.animations?.busy &&
-            (game.isOver || (this.hovered && canInspect(game, uiRoot?.viewingPlayer, object.controller)));
+            (game.isOver || (this.hovered && canInspect(game, uiRoot?.viewingPlayer, state.controller)));
         const face = inspect ? object.card.def : this.appearance.face;
         const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
         const key = frameKey(layers);
@@ -260,6 +264,7 @@ export default class UICard extends PIXI.Container {
             loadCardFace(face, layers).then(image => {
                 if (image && !this.destroyed && this.face === face && this.frame === key) {
                     this.printedImage = image;
+                    this.displayedState = undefined;
                     this.displayedValues = undefined;
                     this.halo.texture = image.texture;
                     this.updateDisplayedFace(this.appearance.state);
@@ -309,7 +314,7 @@ export default class UICard extends PIXI.Container {
             return;
 
         this.hovered = hovered;
-        if (!hovered) this.reminders.hide();
+        if (!hovered) this.hideReminders();
         if (this.press?.dragging)
             return;
 
@@ -319,9 +324,14 @@ export default class UICard extends PIXI.Container {
             uiRoot.cardOverlay.detach(this.artwork);
     }
 
+    private hideReminders() {
+        this.reminderState = undefined;
+        this.reminders.hide();
+    }
+
     public clearPreview() {
         this.hovered = false;
-        this.reminders.hide();
+        this.hideReminders();
         if (this.artwork.parentRenderLayer)
             uiRoot.cardOverlay.detach(this.artwork);
     }
@@ -350,6 +360,9 @@ export default class UICard extends PIXI.Container {
         }
         // CR 120.6: Marked damage changes the displayed remaining toughness only.
         const damage = this.appearance.damage;
+        if (this.displayedState === state && this.displayedDamage === damage) return;
+        this.displayedState = state;
+        this.displayedDamage = damage;
         const values = faceValues(this.face, state, damage);
         if (sameFace(this.displayedValues, values)) return;
         this.displayedValues = values;
@@ -387,7 +400,10 @@ export default class UICard extends PIXI.Container {
 
     @autobind
     private render() {
-        if (!this.object.retired && !uiRoot?.animations?.busy) this.appearance = cardAppearance(this.object);
+        if (!this.object.retired && !uiRoot?.animations?.busy) {
+            const states = gameEventManager.effects.layers.settledSnapshot(gameEventManager.revision);
+            this.appearance = cardAppearance(this.object, this.object.zone?.kind, states.get(this.object));
+        }
         const characteristics = this.appearance.state;
         this.updateFace(this.object, characteristics);
         const ease = 0.18;
@@ -406,8 +422,10 @@ export default class UICard extends PIXI.Container {
 
         const preview = !this.showingBack && this.hovered && !uiRoot?.animations?.busy && !dragging && this.appearance.zone !== ZoneKind.Stack;
         const lifted = preview && this.object.zone instanceof Hand;
-        if (preview) this.reminders.update(this.object);
-        else this.reminders.hide();
+        if (preview) {
+            if (this.reminderState !== characteristics) this.reminders.update(this.object);
+            this.reminderState = characteristics;
+        } else this.hideReminders();
 
         this.motion += (1 - this.motion) * ease;
         const copyPreview = preview && !this.appearance.faceDown && this.face !== faceDownCreature && !!this.originalFace;

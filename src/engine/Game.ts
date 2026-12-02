@@ -115,7 +115,8 @@ export default class Game {
 
     observe(viewer: Player | number) {
         if (this !== game) throw new Error("Game is no longer active");
-        return observeGame(this, typeof viewer === "number" ? this.players[viewer] : viewer);
+        const player = typeof viewer === "number" ? this.players[viewer] : viewer;
+        return gameEventManager.effects.layers.withSnapshot(() => observeGame(this, player));
     }
 
     private get firstOpeningChoice(): ResolutionChoice | undefined {
@@ -136,7 +137,8 @@ export default class Game {
         const key = choice ?? this.pendingTargeter ?? this.combatDamageChoice ?? gameEventManager.revision;
         let issued = this.issued.get(chooser);
         if (issued?.key !== key) {
-            issued = { key, id: ++nextDecisionId, input: playerDecision(this, chooser, choice) };
+            issued = { key, id: ++nextDecisionId,
+                input: gameEventManager.effects.layers.withSnapshot(() => playerDecision(this, chooser, choice)) };
             this.issued.set(chooser, issued);
         }
         return issued;
@@ -874,14 +876,7 @@ export default class Game {
         gameEventManager.performAllEvents();
     }
 
-    private settleState(): boolean {
-        if (this.stack.finishResolution())
-            return true;
-
-        // 502.4: The untap step has no priority check. Cleanup still checks under 514.3a.
-        if (this.options && (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.OpeningHand))
-            return false;
-
+    private stateBasedActions() {
         const actions: GameEvent[] = [];
         // CR 800.4c: A later control change can uncover a departed default controller.
         for (const player of this.players) {
@@ -905,6 +900,18 @@ export default class Game {
             if (object.retired) this.objectsToCease.delete(object);
             else actions.push(new GameEvent_CeaseToExist(object));
         }
+        return actions;
+    }
+
+    private settleState(): boolean {
+        if (this.stack.finishResolution())
+            return true;
+
+        // 502.4: The untap step has no priority check. Cleanup still checks under 514.3a.
+        if (this.options && (this.currentStepIndex === StepIndex.Untap || this.currentStepIndex === StepIndex.OpeningHand))
+            return false;
+
+        const actions = gameEventManager.effects.layers.withSnapshot(() => this.stateBasedActions());
 
         // 117.5 and 704.3: Repeat the checks before putting waiting triggers on the stack.
         const handlingActions = actions.length > 0 && (gameEventManager.performSimultaneous(actions) || this.hasPendingResolutionChoice);

@@ -57,6 +57,20 @@ function landEffect(from: BasicLandType, to: BasicLandType) {
     } }] };
 }
 
+test("nested queries reuse characteristics and leave temporary casting values inside their preview", () => {
+    const target = addTestCard(bears, player, player.hand);
+    layers.register({ select: () => [target], changes: [change(Layer.SetPT, () => [target.chosenX ?? 2] as const,
+        (state, power) => { state.power = power; })] });
+    layers.withSnapshot(() => {
+        const original = target.characteristics;
+        expect(layers.withSnapshot(() => target.characteristics)).toBe(original);
+        expect(target.withCastingX(5, () => target.power)).toBe(5);
+        expect(target.power).toBe(2);
+        expect(() => target.withCastingX(9, () => { throw Error("cancel"); })).toThrow("cancel");
+        expect(target.power).toBe(2);
+    });
+});
+
 test("all layers and P/T sublayers apply in rules order even with opposite timestamps", () => {
     const target = addTestCard(bears, player, player.battlefield);
     const select = () => [target];

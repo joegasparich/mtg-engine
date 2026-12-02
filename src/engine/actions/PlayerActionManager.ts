@@ -84,21 +84,23 @@ class PlayerActionManager {
     }
 
     getAvailableActions(actor: Player, ignoreManaAbilities = false): Map<CardObject, PlayerAction[]> {
-        const actions = new Map<CardObject, PlayerAction[]>();
+        return gameEventManager.effects.layers.withSnapshot(() => {
+            const actions = new Map<CardObject, PlayerAction[]>();
 
-        const otherBattlefields = game.players.filter(player => player !== actor).map(player => player.battlefield);
-        for (const zone of [actor.hand, actor.battlefield, ...otherBattlefields]) {
-            for (const object of zone.objects) {
-                const cardActions = this.getCardActions(object, actor, ignoreManaAbilities);
+            const otherBattlefields = game.players.filter(player => player !== actor).map(player => player.battlefield);
+            for (const zone of [actor.hand, actor.battlefield, ...otherBattlefields]) {
+                for (const object of zone.objects) {
+                    const cardActions = this.getCardActions(object, actor, ignoreManaAbilities);
 
-                if (!cardActions.length)
-                    continue;
+                    if (!cardActions.length)
+                        continue;
 
-                actions.set(object, cardActions);
+                    actions.set(object, cardActions);
+                }
             }
-        }
 
-        return actions;
+            return actions;
+        });
     }
 
     public playerHasActions(actor: Player, ignoreManaAbilities = false) {

@@ -111,11 +111,14 @@ export class CardObject extends GameObject {
     // 601.2b–c: Check a proposed cast with its own X before the spell enters the stack.
     withCastingX<T>(x: number, check: () => T): T {
         const previous = this.announcedX;
+        if (previous === x) return check();
         this.announcedX = x;
+        gameEventManager.effects.layers.invalidateSnapshots();
         try {
             return check();
         } finally {
             this.announcedX = previous;
+            gameEventManager.effects.layers.invalidateSnapshots();
         }
     }
 
@@ -472,8 +475,10 @@ export class Permanent extends CardObject {
         const base = this.characteristics;
         if (!base.types.includes(CardType.Creature)) {
             // 506.4: Losing an animation effect also removes an attacker or blocker from combat.
-            if (CombatManager.attackingCreatures.has(this) || CombatManager.blockingCreatures.has(this) || CombatManager.isBlocking(this))
+            if (CombatManager.attackingCreatures.has(this) || CombatManager.blockingCreatures.has(this) || CombatManager.isBlocking(this)) {
                 CombatManager.removeFromCombat(this);
+                gameEventManager.effects.layers.invalidateSnapshots();
+            }
             return;
         }
 
