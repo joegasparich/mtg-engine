@@ -13,7 +13,7 @@ import {
     type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
-import { GameEvent_LeaveGame } from "@engine/events/GameEvent_LeaveGame";
+import { GameEvent_LeaveGame,LeaveGameReason } from "@engine/events/GameEvent_LeaveGame";
 import { GameEvent_LoseGame,GameLossReason } from "@engine/events/GameEvent_LoseGame";
 import { GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_DealDamage } from "@engine/events/GameEvent_DealDamage";
@@ -29,12 +29,14 @@ import { Exile,Hand,Library,ZoneKind } from "@engine/Zone";
 
 import { observeGame,publicAction } from "@engine/PlayerObservation";
 import { playerDecision,type PlayerDecision } from "@engine/PlayerDecision";
+import { Subgame } from "@engine/subgame";
 
 class GameOptions {
     allowAutoSkip = false;
     holdPriority?: (player: Player) => boolean;
     mulligans?: boolean;
     startingSeat?: number;
+    onSubgame?: (request: Subgame) => void;
 }
 
 export type SpecialAction = {
@@ -48,6 +50,14 @@ export type SpecialAction = {
 export default class Game {
     options: GameOptions;
     dealingOpeningHands = false;
+    pendingSubgame?: Subgame;
+
+    playSubgame(onReturn: (nonwinners: Player[]) => void) {
+        if (this.pendingSubgame) throw new Error("A subgame is already in progress");
+        const request = new Subgame(this, onReturn);
+        this.pendingSubgame = request;
+        this.options?.onSubgame?.(request);
+    }
 
     players: Player[] = [];
     stack = new Stack();
@@ -104,7 +114,7 @@ export default class Game {
     }
 
     get decisionPlayer(): Player | null {
-        if (this.isOver) return null;
+        if (this.isOver || this.pendingSubgame) return null;
         const owner = this.firstOpeningChoice?.player ?? this.resolutionChoice?.player ?? this.pendingTargeter?.player;
         if (owner) return this.decisionMakerFor(owner);
         if (this.combatDamageChoice) return this.combatDamageChoice.player;
@@ -209,7 +219,7 @@ export default class Game {
     }
     get hasPendingResolutionChoice() { return this.openingChoices.size > 0 || this.resolutionChoice !== null; }
     get pendingCombatDamageChoice() { return this.combatDamageChoice; }
-    get hasPendingPlayerInput() { return !!(this.pendingTargeter || this.hasPendingResolutionChoice || this.combatDamageChoice); }
+    get hasPendingPlayerInput() { return !!(this.pendingSubgame || this.pendingTargeter || this.hasPendingResolutionChoice || this.combatDamageChoice); }
     get remainingPlayers() { return this.players.filter(player => player.lossReason === undefined); }
     get isOver() {
         return this.players.some(player => player.lossReason !== undefined) && this.remainingPlayers.length <= 1;
@@ -255,7 +265,7 @@ export default class Game {
         }
         CombatManager.reset();
         game = new Game();
-        gameEventManager.startGame(() => game.isOver, () => game.settleState(),
+        gameEventManager.startGame(() => game.isOver || !!game.pendingSubgame, () => game.settleState(),
             () => game.hasPendingResolutionChoice || !!game.pendingCombatDamageChoice || !!game.pendingTargeter?.required,
             () => game.advanceWhileIdle(), {
                 turnOrder: () => game.turnOrder(),
@@ -298,7 +308,7 @@ export default class Game {
         const zones = [...this.players.flatMap(player => player.zones), this.exile, this.stack];
         const leaving = zones.flatMap(zone => [...zone.objects] as (CardObject | StackAbility)[])
             .filter((object): object is CardObject => object instanceof CardObject && object.owner.lossReason !== undefined);
-        if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card)), { afterGameOver: true });
+        if (leaving.length) gameEventManager.performSimultaneous(leaving.map(card => new GameEvent_LeaveGame(card, LeaveGameReason.OwnerLeft)), { afterGameOver: true });
         const exile: GameEvent_ChangeCardZone[] = [];
         for (const object of [...this.stack.objects]) {
             if (object.controller.lossReason === undefined) continue;
@@ -551,7 +561,7 @@ export default class Game {
         this.openResolutionChoice(choice);
     }
 
-    addPlayer(deck: number[], name?: string): Player {
+    addPlayer(deck: ConstructorParameters<typeof Player>[1], name?: string): Player {
         const id = this.players.length;
         const player = new Player(id, deck, name);
         this.players.push(player);

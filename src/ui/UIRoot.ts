@@ -1,3 +1,4 @@
+import { enclosingSubgameBoard } from "./subgameBoard";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { setCardText } from "./cardSymbols";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
@@ -156,11 +157,11 @@ export default class UIRoot extends PIXI.Container {
             createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
         );
         const mode = document.createElement("button");
-        const four = game.players.length === 4;
+        const four = game.players.length > 2;
         mode.textContent = "New game";
         mode.onclick = () => location.reload();
         mode.className = "new-match";
-        devControls.append(mode);
+        if (!enclosingSubgameBoard()) devControls.append(mode);
         document.body.classList.toggle("four-player", four);
         document.body.append(devControls);
 
@@ -449,7 +450,7 @@ export default class UIRoot extends PIXI.Container {
 
     onPlayerAdded(player: Player) {
         const bottom = bottomSeat(player.id);
-        const four = game.players.length === 4;
+        const four = game.players.length > 2;
         const uiPlayer = new UIPlayer(player, new PIXI.Point(), bottom ? 0 : 180);
         pixi.stage.addChildAt(uiPlayer, pixi.stage.getChildIndex(this.cardOverlay));
         this.battlefieldLayer.attach(uiPlayer.battlefield);
@@ -486,7 +487,7 @@ export default class UIRoot extends PIXI.Container {
     @autobind
     private layoutBoard() {
         const { width, height } = pixi.screen;
-        const four = game.players.length === 4;
+        const four = game.players.length > 2;
         this.turnTint.setSize(four ? width / 2 : width, height / 2);
         this.turnTint.x = rightSeat(game.currentTurnPlayer()?.id) ? width / 2 : 0;
         this.turnTint.y = height / 2;
@@ -522,6 +523,8 @@ export default class UIRoot extends PIXI.Container {
 
     zoneAnimation(event: ZoneChanged): BoardAnimation {
         const { newObject, newZone, oldObject, oldZone } = event;
+        if (!oldZone && newZone.kind === ZoneKind.Library)
+            return atPlayback(this.cardPiles.capturePile(newZone));
         const appearance = cardAppearance(newObject, newZone.kind);
         const departure = cardAppearance(oldObject, oldZone?.kind);
         const leavePile = this.cardPiles.capturePile(oldZone);

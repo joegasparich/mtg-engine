@@ -8,7 +8,7 @@
 - Compose each card face from a modern Card Conjurer frame and the Scryfall art crop for the selected printing. Use Limited Edition Alpha artwork for the Alpha catalogue and basic lands. Use Limited Edition Beta artwork for Circle of Protection: Black.
 - Use current Oracle rules text, types, mana cost, and power/toughness. Keep mana and tap symbols in brace notation. Credit the illustrator of the selected printing. Keep flavour text separate in the catalogue. Omit flavour text and keyword reminder text from every rendered face and preview.
 - Implement the smallest possible feature set for each card, but do so in a way that prepares for future game rules/systems
-- After implementing cards, update the [Quick Test deck](src/decks/quickTest.ts) to feature the new cards and include the mana sources they need. Both players use this list.
+- After implementing cards, rebuild the [Quick Test deck](src/decks/quickTest.ts) around the latest additions. Include enough copies to draw them reliably, the mana to play them, and only the support cards needed to exercise their mechanics. Both players use this list.
 
 ## Follow existing patterns
 When implementing cards request permission when modifying the engines or doing something that does not follow one of these rules.

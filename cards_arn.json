@@ -179,6 +179,24 @@
         ]
     },
     {
+        "name": "Shahrazad",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/0/0/0014def3-4063-4929-ac51-76aef1bb2a68.jpg",
+        "artist": "Kaja Foglio",
+        "types": ["Sorcery"],
+        "cost": "{W}{W}",
+        "abilities": [
+            {
+                "rulesText": "Players play a Magic subgame, using their libraries as their decks. Each player who doesn't win the subgame loses half their life, rounded up.",
+                "parts": {
+                    "AbilityPart_PlaySubgame": { "inSignal": "SPELL_RESOLVE", "nonwinnerAs": "PLAYER", "outSignal": "HALVE" },
+                    "AbilityPart_Multiply": { "inSignal": "HALVE", "value": "PLAYER.life", "factor": 0.5, "rounding": "Up", "saveAs": "LIFE_LOST", "outSignal": "LOSE_LIFE" },
+                    "AbilityPart_Effect_LoseLife": { "inSignal": "LOSE_LIFE", "target": "PLAYER", "amount": "LIFE_LOST" }
+                }
+            }
+        ]
+    },
+    {
         "name": "War Elephant",
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/4/7416c366-95cc-4799-b6c6-34d8fad8c202.jpg",

@@ -458,3 +458,49 @@ test("Drop of Honey chooses among destructible creatures tied for least power, t
     passPriorityRound();
     expect(player.battlefield.objects).not.toContain(honey);
 });
+
+test.each([
+    { winner: 0, lifeAfter: [15, 9] },
+    { winner: 1, lifeAfter: [7, 18] },
+    { winner: null, lifeAfter: [7, 9] },
+])("Shahrazad finishes resolving after the subgame (winner $winner)", ({ winner, lifeAfter }) => {
+    startMainPhase();
+    player.life = 15;
+    opponent.life = 18;
+    const libraries = [player, opponent].map(owner => stockLibrary(owner, 8).map(object => object.card));
+    const bears = permanent("Grizzly Bears");
+    const turn = game.turnNumber;
+    cast("Shahrazad");
+    const request = game.pendingSubgame;
+    expect(game.stack.resolvingObject).toMatchObject({ name: "Shahrazad" });
+    expect(game.currentDecision()).toBeNull();
+    expect(game.players.map(owner => owner.library.objects.length)).toEqual([0, 0]);
+    expect(game.players.map(owner => owner.life)).toEqual([15, 18]);
+    request.finish(winner);
+    expect(game.players.map(owner => owner.life)).toEqual(lifeAfter);
+    expect(game.pendingSubgame).toBeUndefined();
+    expect(game.stack.isResolving).toBe(false);
+    expect(player.graveyard.objects.map(object => object.name)).toEqual(["Shahrazad"]);
+    expect(player.battlefield.objects).toEqual([bears]);
+    expect([game.turnNumber, game.currentStepIndex, game.priorityPlayer]).toEqual([turn, StepIndex.Main, player]);
+    for (const owner of game.players)
+        expect(new Set(owner.library.objects.map(object => object.card))).toEqual(new Set(libraries[owner.id]));
+    request.finish(null);
+    expect(game.players.map(owner => owner.life)).toEqual(lifeAfter);
+});
+
+test("Shahrazad applies life loss to every multiplayer nonwinner before checking for game losses", () => {
+    const third = game.addPlayer([]);
+    const fourth = game.addPlayer([]);
+    stockLibrary(player, 8);
+    startMainPhase();
+    player.life = 1;
+    opponent.life = 3;
+    third.life = 7;
+    fourth.life = 11;
+    cast("Shahrazad");
+    game.pendingSubgame.finish(third.id);
+    expect(game.players.map(seat => seat.life)).toEqual([0, 1, 7, 5]);
+    expect(game.remainingPlayers).toEqual([opponent, third, fourth]);
+    expect(game.stack.isResolving).toBe(false);
+});

@@ -104,6 +104,8 @@ After each `onResolved`, `continueResolution`, or `onIdle` callback, the loop st
 
 After `Game.init()`, add the players and call `game.startGame()`. A match driver reads `game.currentDecision()` to find the chooser. Give each controller its seat number, `game.observe(seat)`, and `game.currentDecision(seat)`. Both payloads are detached data and can be sent as JSON. The scoped decision is null when another seat is choosing or the game has ended. The observation includes current looking permissions. A controller can remember previously revealed information in its own history.
 
+When Shahrazad resolves, the parent exposes `game.pendingSubgame` and calls the match driver's `onSubgame` hook. In a fresh engine runtime, add the supplied players with their decks, map controllers using `parentSeat`, and call `startSubgame(child, request, options)`. The child reports its winning seat or a draw, which restores the parent libraries and resumes the spell. The browser uses a separate board for each nested game. [Subgames](src/engine/subgame.ts)
+
 Submit with `game.submitDecision(seat, decision.id, answer)`. A successful answer returns true. Rejected answers preserve the pending decision. Use `game.canSubmitDecision(seat, decision.id, answer)` to check a proposed combination without acting. Indices refer to the options in that specific decision. IDs identify game objects across decisions for their lifetime in a zone. Player IDs and object IDs occupy separate namespaces.
 
 | Decision | Answer |

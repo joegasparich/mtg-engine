@@ -1,15 +1,23 @@
 import { CombatManager } from "@engine/CombatManager";
 import { CardObject,Permanent } from "@engine/GameObject";
+import { Library } from "@engine/Zone";
 import { GameEvent,GameEventType } from "./GameEventManager";
 import { type AppendGameRecord,GameRecordType } from "./GameRecord";
+
+export enum LeaveGameReason {
+    OwnerLeft,
+    EnterSubgame,
+}
 
 export class GameEvent_LeaveGame extends GameEvent {
     type = GameEventType.LeaveGame;
     readonly zone = this.object.zone;
-    constructor(readonly object: CardObject) { super(); }
+    constructor(readonly object: CardObject, readonly reason: LeaveGameReason) { super(); }
 
     perform(record: AppendGameRecord) {
-        if (!this.object.zone || this.object.owner.lossReason === undefined) return false;
+        if (!this.zone || this.object.zone !== this.zone) return false;
+        if (this.reason === LeaveGameReason.OwnerLeft && this.object.owner.lossReason === undefined) return false;
+        if (this.reason === LeaveGameReason.EnterSubgame && !(this.zone instanceof Library)) return false;
         if (this.object instanceof Permanent) CombatManager.removeFromCombat(this.object);
         this.object.zone.onLeave(this.object);
         record({ type: GameRecordType.ObjectLeftGame, object: this.object, zone: this.zone });

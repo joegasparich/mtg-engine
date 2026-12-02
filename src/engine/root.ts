@@ -1,3 +1,4 @@
+import { openSubgameBoard,type SubgameBoard } from "@ui/subgameBoard";
 import { DecisionsPlayer,requestDecision } from "~/ai/decisionsPlayer";
 import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
 import type { createAIControls } from "@ui/decisionModelControl";
@@ -9,6 +10,8 @@ import Game,{ game } from "@engine/Game";
 import UIRoot,{ initRenderer, pixi, uiRoot } from "@ui/UIRoot";
 import { CardDef } from "~/defs";
 import { cardData } from "~/index";
+import { startSubgame,type Subgame } from "@engine/subgame";
+import type Player from "@engine/Player";
 import type { DeckList } from "~/decks/deckCollections";
 
 declare global {
@@ -25,12 +28,25 @@ function deckCardIndexes(deck: DeckList) {
     });
 }
 
+interface MatchSetup {
+    decks: readonly DeckList[];
+    botsOnly: boolean;
+    botChatEnabled: boolean;
+}
+
+function matchSeats(setup: MatchSetup | SubgameBoard) {
+    if ("request" in setup) return setup.request.players.map(({ name, deck }, seat) => ({
+        name, deck: structuredClone(deck), ...setup.controllers[seat],
+    }));
+    const firstBot = setup.botsOnly ? 0 : 1;
+    const assigned = assignBotPersonalities(setup.decks.slice(firstBot).map((_, index) => index + firstBot));
+    return setup.decks.map((deck, seat) => ({
+        name: assigned.get(seat)?.name, deck: deckCardIndexes(deck), guidance: deck.guidance, personality: assigned.get(seat),
+    }));
+}
+
 export async function startGame(
-    { decks, botsOnly, botChatEnabled }: {
-        decks: readonly DeckList[];
-        botsOnly: boolean;
-        botChatEnabled: boolean;
-    },
+    setup: MatchSetup | SubgameBoard,
     controls: ReturnType<typeof createAIControls>,
 ) {
     await initRenderer();
@@ -43,17 +59,18 @@ export async function startGame(
             advanceGame();
     });
 
-    const firstBotSeat = botsOnly ? 0 : 1;
-    const personalities = assignBotPersonalities(decks.slice(firstBotSeat).map((_, index) => index + firstBotSeat));
-    const seats = decks.map((deck, seat) => game.addPlayer(deckCardIndexes(deck), personalities.get(seat)?.name));
-    const human = botsOnly ? null : seats[0];
+    const controllers = matchSeats(setup);
+    const seats = controllers.map(({ deck, name }) => game.addPlayer(deck, name));
+    const personalities = new Map(seats.flatMap(({ id }) => controllers[id].personality
+        ? [[id, controllers[id].personality] as const] : []));
+    const human = seats.find(player => !personalities.has(player.id)) ?? null;
     setHumanPlayer(human);
     UIRoot.init(controls);
     game.players.forEach(player => uiRoot.onPlayerAdded(player));
 
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
-    const botSeats = seats.slice(firstBotSeat);
-    const tableChat = botChatEnabled
+    const botSeats = seats.filter(player => personalities.has(player.id));
+    const tableChat = setup.botChatEnabled
         ? new TableChat(game, personalities, { ...uiRoot.addTableChat(personalities), getModel: controls.getResponsesModel, log })
         : undefined;
     const bots = new Map(botSeats.map(seat => {
@@ -61,7 +78,7 @@ export async function startGame(
         const bot = new DecisionsPlayer(game, seat.id, requestDecision, status, {
             previewTargets: (source, targets) => uiRoot.previewTargets(source, targets),
             getMode: controls.getMode, getResponsesModel: controls.getResponsesModel, ...feedback, log,
-            deckGuidance: decks[seat.id].guidance, personality: personalities.get(seat.id), tableChat,
+            deckGuidance: controllers[seat.id].guidance, personality: personalities.get(seat.id), tableChat,
         });
         return [seat, bot] as const;
     }));
@@ -69,6 +86,19 @@ export async function startGame(
         for (const bot of bots.values()) void bot.tick();
         tableChat?.tick();
     });
-    game.startGame({ allowAutoSkip: true, mulligans: true, startingSeat: decks.length === 4 ? Math.floor(Math.random() * decks.length) : 0,
-        holdPriority: player => bots.has(player) && hasCombatShortcutDecision(game, player.id) });
+    const options = {
+        allowAutoSkip: true, mulligans: true,
+        holdPriority: (player: Player) => bots.has(player) && hasCombatShortcutDecision(game, player.id),
+        onSubgame: (request: Subgame) => {
+            pixi.stop();
+            const participants = request.players.map(({ parentSeat }) => {
+                const { guidance, personality } = controllers[parentSeat];
+                return { guidance, personality };
+            });
+            openSubgameBoard({ request, controllers: participants, mode: controls.getMode(),
+                botChatEnabled: setup.botChatEnabled }, () => pixi.start());
+        },
+    };
+    if ("request" in setup) startSubgame(game, setup.request, options, setup.close);
+    else game.startGame({ ...options, startingSeat: seats.length === 4 ? Math.floor(Math.random() * seats.length) : 0 });
 }

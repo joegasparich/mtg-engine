@@ -1,3 +1,4 @@
+import { enclosingSubgameBoard } from "@ui/subgameBoard";
 import { DeckSet,deckSets,DeckStyle } from "~/decks/deckCollections";
 import { chooseStartingDecks } from "@engine/playtestDecks";
 import { AIMode } from "~/ai/decisionModel.mjs";
@@ -64,3 +65,19 @@ form.addEventListener("submit", async event => {
         button.textContent = "Could not start game. Reload to retry.";
     }
 });
+
+const subgame = enclosingSubgameBoard();
+if (subgame) {
+    controls.setMode(subgame.mode);
+    form.hidden = true;
+    import("@engine/root").then(async ({ startGame }) => {
+        await startGame(subgame, controls);
+        form.parentElement.remove();
+    }).catch(error => {
+        console.error("Could not start the subgame", error);
+        const retry = document.createElement("button");
+        retry.textContent = "Retry loading subgame";
+        retry.onclick = () => location.reload();
+        form.parentElement.replaceChildren(retry);
+    });
+}
