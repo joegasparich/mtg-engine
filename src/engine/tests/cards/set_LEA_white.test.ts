@@ -257,11 +257,11 @@ describe("Healing Salve", () => {
     function chooseMode(mode: number) {
         const [action] = playerActionManager.getCardActions(card, caster);
         action.perform(caster);
-        expect(game.pendingSpellModeChoice.options).toEqual([
+        expect(game.pendingModeChoice.options).toEqual([
             { text: "Target player gains 3 life.", enabled: true },
             { text: "Prevent the next 3 damage that would be dealt to any target this turn.", enabled: true },
         ]);
-        game.pendingSpellModeChoice.submit(caster, mode);
+        game.pendingModeChoice.submit(caster, mode);
         expect(caster.manaPool[ManaColour.W]).toBe(1);
         return game.pendingTargeter;
     }

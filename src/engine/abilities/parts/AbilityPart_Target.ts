@@ -10,7 +10,7 @@ import { GameEvent_CheckTarget } from "@engine/events/GameEvent_CardInteractionC
 import { ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
-import { CardObject,Spell } from "@engine/GameObject";
+import { CardObject,Permanent,Spell } from "@engine/GameObject";
 import { ManaUtility } from "@engine/mana";
 import { targetName } from "@engine/PlayerObservation";
 import Player from "@engine/Player";
@@ -42,6 +42,7 @@ export type TargetConfig = {
     readonly excludeSource?: boolean;
     readonly opponentsOf?: GrammarKey;
     readonly predicate?: CardPredicate;
+    readonly attachedTo?: CardPredicate;
 };
 
 type TargetChoiceOptions = {
@@ -268,6 +269,11 @@ export class AbilityPart_Target extends AbilityPart {
             if (target instanceof Player) return true;
         }
 
+        if (config.attachedTo) {
+            const host = target instanceof Permanent ? target.attachedTo : undefined;
+            if (host?.zone?.kind !== ZoneKind.Battlefield || !matchesCardPredicate(host, config.attachedTo))
+                return false;
+        }
         // 115.5: A spell on the stack can't target itself.
         return target instanceof CardObject && (!(target instanceof Spell) || target !== this.ability.source)
             && matchesCardPredicate(target, config.predicate) && gameEventManager.checkEvent(new GameEvent_CheckTarget(this.ability.source, target));

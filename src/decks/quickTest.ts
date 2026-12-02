@@ -1,15 +1,18 @@
 import type { DeckList } from "./deckCollections";
 
 export const quickTestDeck: DeckList = {
-    name: "Arabian Nights Green",
-    guidance: "Use Nafs Asp to force an early payment and take Ghazbán Ogre by pulling ahead on life. Sacrifice a creature to Metamorphosis to cast Erhnam Djinn or Ifh-Bíff Efreet, and leave Forests untapped for Cyclone's upkeep or the Efreet's ability.",
+    name: "Arabian Nights Artifacts",
+    guidance: "Ramp into the artifacts. Activate Aladdin's Lamp in upkeep or before a draw from Jandor's Ring. Use Pyramids against Wild Growth or in response to Desert Twister targeting a land. Use Diamond Valley to sacrifice a Djinn or an Elf that has already tapped for mana.",
     cards: {
-        Cyclone: 5,
-        "Erhnam Djinn": 5,
-        "Ghazbán Ogre": 6,
-        "Ifh-Bíff Efreet": 5,
-        Metamorphosis: 6,
-        "Nafs Asp": 7,
-        Forest: 26,
+        "Aladdin's Lamp": 5,
+        "Bottle of Suleiman": 5,
+        "Jandor's Ring": 5,
+        Pyramids: 5,
+        "Diamond Valley": 5,
+        "Sol Ring": 5,
+        "Llanowar Elves": 5,
+        "Wild Growth": 4,
+        "Desert Twister": 4,
+        Forest: 17,
     },
 };

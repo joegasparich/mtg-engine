@@ -2,7 +2,7 @@ import { EffectDuration } from "@engine/abilities/EffectDuration";
 import { TurnRestriction } from "@engine/abilities/StepTiming";
 import { PlayerActions } from "@engine/actions";
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType } from "@engine/events";
+import { GameEvent_ActivateAbility,GameEvent_GoToStep,GameEvent_TapCard,GameRecordType,ResolutionChoiceKind } from "@engine/events";
 import { GameEvent_CheckManaCost,ManaCostAction } from "@engine/events/GameEvent_CheckManaCost";
 import gameEventManager,{ type EventCheck,type GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import Game,{ game } from "@engine/Game";
@@ -10,7 +10,7 @@ import { ManaColour } from "@engine/mana";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { chooseTriggerOrder, addTestCard,FOREST,GRIZZLY_BEARS,MOUNTAIN,moveTestCard,passPriorityRound,startMainPhase,startTestGame } from "@engine/tests/testData";
-import { AbilityActivator,CardType } from "~/defs";
+import { AbilityActivator,type AbilityDef,CardType } from "~/defs";
 import { cardData } from "~/index";
 
 let player: Player;
@@ -424,4 +424,87 @@ test.each([false, true])("an activated ability pays every X and retains its anno
     }
     expect(player.manaPool[ManaColour.R]).toBe(4);
     expect(ability.slate.X).toBeUndefined();
+});
+
+
+function sourceWith(ability: AbilityDef) {
+    return addTestCard({
+        ...cardData[GRIZZLY_BEARS], name: "Test artifact", types: [CardType.Artifact], cost: "{0}", abilities: [ability],
+    }, player, player.battlefield);
+}
+
+test("modal activation validates the chosen mode and records the original ability", () => {
+    startMainPhase();
+    const source = sourceWith({
+        parts: { AbilityPart_Activate_Mana: { cost: "{1}" } },
+        activationModes: [
+            { rulesText: "Gain 1 life.", parts: { AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 1 } } },
+            { rulesText: "Gain 3 life.", parts: { AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: 3 } } },
+        ],
+    });
+    const [ability] = source.abilities;
+    player.manaPool[ManaColour.Colourless] = 1;
+    for (const mode of [undefined, -1, 0.5, 2]) {
+        expect(gameEventManager.performImmediate(new GameEvent_ActivateAbility(player, source, ability, [], { mode }))).toBe(false);
+        expect(player.manaPool[ManaColour.Colourless]).toBe(1);
+    }
+    expect(game.stack.objects).toEqual([]);
+
+    new PlayerActions.ActivateAbility(source, ability).perform(player);
+    const choice = game.currentDecision(player);
+    expect(choice).toMatchObject({ choiceKind: ResolutionChoiceKind.Mode, options: ["Gain 1 life.", "Gain 3 life."] });
+    expect(game.submitDecision(player, choice.id, 1)).toBe(true);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AbilityActivated)).toMatchObject([{ ability }]);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(0);
+    passPriorityRound();
+    expect(player.life).toBe(23);
+});
+
+test("a minimum X applies both to the choice and to direct activation", () => {
+    startMainPhase();
+    const source = sourceWith({
+        parts: {
+            AbilityPart_Activate_Mana: { cost: "{X}", minX: 1 },
+            AbilityPart_Effect_GainLife: { target: "CONTROLLER", amount: "X" },
+        },
+    });
+    const [ability] = source.abilities;
+    expect(source.canActivate(ability, player)).toBe(false);
+    player.manaPool[ManaColour.Colourless] = 2;
+    expect(gameEventManager.performImmediate(new GameEvent_ActivateAbility(player, source, ability, [], { chosenX: 0 }))).toBe(false);
+    expect(player.manaPool[ManaColour.Colourless]).toBe(2);
+
+    new PlayerActions.ActivateAbility(source, ability).perform(player);
+    const choice = game.pendingXChoice;
+    expect(choice.canChoose(0)).toBe(false);
+    expect(game.currentDecision(player)).toMatchObject({ min: 1, max: 2 });
+    choice.submit(player, 2);
+    passPriorityRound();
+    expect(player.life).toBe(22);
+});
+
+test("cancelled or illegal sacrifice selections leave the activation unpaid", () => {
+    const opponent = game.addPlayer([]);
+    startMainPhase();
+    const source = sourceWith({
+        parts: {
+            AbilityPart_Activate_Tap: {},
+            AbilityPart_Activate_SacrificePermanent: {
+                predicate: { cardType: CardType.Creature }, prompt: "Choose a creature to sacrifice.", saveAs: "SACRIFICED",
+            },
+        },
+    });
+    const [ability] = source.abilities;
+    const enemy = addTestCard(cardData[GRIZZLY_BEARS], opponent, opponent.battlefield);
+    expect(source.canActivate(ability, player)).toBe(false);
+    const creature = addTestCard(cardData[GRIZZLY_BEARS], player, player.battlefield);
+    for (const costCard of [undefined, enemy, source])
+        expect(gameEventManager.performImmediate(new GameEvent_ActivateAbility(player, source, ability, [], { costCard }))).toBe(false);
+
+    new PlayerActions.ActivateAbility(source, ability).perform(player);
+    game.pendingResolutionChoice.cancel(player);
+    expect(source.tapped).toBe(false);
+    expect(creature.zone).toBe(player.battlefield);
+    expect(game.stack.objects).toEqual([]);
+    expect(gameEventManager.records.thisTurn(GameRecordType.AbilityActivated)).toEqual([]);
 });

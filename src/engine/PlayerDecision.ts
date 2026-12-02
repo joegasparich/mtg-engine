@@ -222,7 +222,7 @@ function resolutionDecision(game: Game, choice: ResolutionChoice, chooser: Playe
             return options([choice.declineLabel, choice.acceptLabel], i => choice.submit(chooser, [OptionalDecision.Decline, OptionalDecision.Accept][i]));
         case ResolutionChoiceKind.ManaPayment:
             return options([`Pay ${choice.cost}`, "Decline"], i => choice.submit(chooser, [ManaPaymentDecision.Pay, ManaPaymentDecision.Decline][i]));
-        case ResolutionChoiceKind.SpellMode: {
+        case ResolutionChoiceKind.Mode: {
             const modes = choice.options.map((mode, index) => ({ ...mode, index })).filter(mode => mode.enabled);
             return options(modes.map(mode => mode.text), i => choice.submit(chooser, modes[i].index),
                 choice.required ? undefined : () => choice.submit(chooser, null));
@@ -233,7 +233,8 @@ function resolutionDecision(game: Game, choice: ResolutionChoice, chooser: Playe
         case ResolutionChoiceKind.ManaAmountPayment: {
             const prompt = ResolutionChoiceKind[choice.kind];
             const cancellable = choice.kind !== ResolutionChoiceKind.ManaAmountPayment && !choice.required;
-            return { view: { ...base, kind: DecisionKind.Number as const, prompt, min: 0, max: choice.max, cancellable },
+            const min = choice.kind === ResolutionChoiceKind.ManaAmountPayment ? 0 : choice.min ?? 0;
+            return { view: { ...base, kind: DecisionKind.Number as const, prompt, min, max: choice.max, cancellable },
                 command(answer: unknown) {
                     if (answer === null && cancellable) return () => choice.submit(chooser, null);
                     if (typeof answer === "number" && choice.canChoose(answer)) return () => choice.submit(chooser, answer);

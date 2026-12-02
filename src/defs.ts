@@ -131,6 +131,7 @@ export type AbilityDef = {
     priorityPhases?: PriorityPhases;
     activateString?: string;
     activator?: AbilityActivator;
+    activationModes?: readonly (Pick<AbilityDef, "parts"> & { rulesText: string })[];
     keyword?: Keyword;
     isManaAbility?: boolean;
     parts: Record<ClassName, object> & {

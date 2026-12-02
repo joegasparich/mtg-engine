@@ -915,7 +915,7 @@ test.each([0, 1])("Red Elemental Blast mode %i accepts only blue targets of the 
     const blast = inHand("Red Elemental Blast");
     caster.manaPool[ManaColour.R] = 1;
     playerActionManager.getCardActions(blast, caster)[0].perform(caster);
-    game.pendingSpellModeChoice.submit(caster, mode);
+    game.pendingModeChoice.submit(caster, mode);
     const picker = game.pendingTargeter;
     expect(picker.validateTargets([mode === 0 ? redSpell : red])).toBe(false);
     expect(picker.validateTargets([mode === 0 ? blue : blueSpell])).toBe(false);

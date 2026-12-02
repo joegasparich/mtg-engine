@@ -296,11 +296,11 @@ describe("Blue Elemental Blast", () => {
         const [greenSpell, redSpell] = game.stack.objects;
 
         playerActionManager.getCardActions(card, caster)[0].perform(caster);
-        expect(game.pendingSpellModeChoice.options).toEqual([
+        expect(game.pendingModeChoice.options).toEqual([
             { text: "Counter target red spell.", enabled: true },
             { text: "Destroy target red permanent.", enabled: true },
         ]);
-        game.pendingSpellModeChoice.submit(caster, 0);
+        game.pendingModeChoice.submit(caster, 0);
         expect(game.pendingTargeter.validateTargets([permanent])).toBe(false);
         expect(game.pendingTargeter.validateTargets([greenSpell])).toBe(false);
         game.pendingTargeter.onTargeted([redSpell]);
@@ -318,8 +318,8 @@ describe("Blue Elemental Blast", () => {
         expect(playerActionManager.getCardActions(card, caster)).toHaveLength(0);
         const permanent = addTestCard(goblins, caster, caster.battlefield);
         playerActionManager.getCardActions(card, caster)[0].perform(caster);
-        expect(game.pendingSpellModeChoice.options.map(option => option.enabled)).toEqual([false, true]);
-        game.pendingSpellModeChoice.submit(caster, 1);
+        expect(game.pendingModeChoice.options.map(option => option.enabled)).toEqual([false, true]);
+        game.pendingModeChoice.submit(caster, 1);
         expect(game.pendingTargeter.validateTargets([green])).toBe(false);
         game.pendingTargeter.onTargeted([permanent]);
         passPriorityRound();

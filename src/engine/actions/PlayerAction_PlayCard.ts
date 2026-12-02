@@ -4,7 +4,7 @@ import { ManaPaymentSelection,type SelectedManaPayment } from "@engine/SelectedM
 import { PlayerAction } from "@engine/actions/PlayerAction";
 import playerActionManager,{ ActionTarget } from "@engine/actions/PlayerActionManager";
 import { GameEvent_CastSpell,GameEvent_PlayLand } from "@engine/events";
-import { CardChoiceVisibility,ResolutionChoiceKind,type SpellModeChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { CardChoiceVisibility,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
 import gameEventManager from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckManaCost } from "@engine/events/GameEvent_CheckManaCost";
@@ -53,24 +53,16 @@ export class PlayerAction_PlayCard extends PlayerAction {
             return;
 
         // 601.2b–c: Announce the mode before X and any targets.
-        const currentGame = game;
         const { definition, wordReplacements } = this.object.characteristics;
-        const choice: SpellModeChoice = {
-            kind: ResolutionChoiceKind.SpellMode, required: !!this.instruction,
-            player,
-            sourceName: this.object.name,
+        game.requestModeChoice({
+            player, sourceName: this.object.name, required: !!this.instruction,
             options: definition.spellModes.map((modeDef, mode) => ({
                 text: spellModeText(modeDef, wordReplacements),
                 enabled: this.object.canChooseSpellMode(mode, this.instruction),
             })),
-            submit: (actor, mode) => currentGame.submitResolutionChoice(choice, actor,
-                () => mode === null ? !this.instruction : (choice.options[mode]?.enabled && this.object.canChooseSpellMode(mode, this.instruction) && canPay()),
-                () => {
-                    if (mode !== null && this.canPlay(player, mode))
-                        this.chooseXOrTargets(player, mode);
-                }),
-        };
-        currentGame.openResolutionChoice(choice);
+        }, mode => {
+            if (this.canPlay(player, mode)) this.chooseXOrTargets(player, mode);
+        }, mode => this.object.canChooseSpellMode(mode, this.instruction) && canPay());
     }
 
     private chooseXOrTargets(player: Player, mode?: number) {

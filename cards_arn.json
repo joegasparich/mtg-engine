@@ -1440,6 +1440,26 @@
         ]
     },
     {
+        "name": "Aladdin's Lamp",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8fecc5d2-5298-4d47-b085-f160603f220e.jpg",
+        "artist": "Mark Tedin",
+        "types": ["Artifact"],
+        "cost": "{10}",
+        "abilities": [
+            {
+                "rulesText": "{X}, {T}: The next time you would draw a card this turn, instead look at the top X cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card. X can't be 0.",
+                "activateString": "{X}, {T}: Replace your next draw this turn",
+                "priorityPhases": "All",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{X}", "minX": 1 },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_AladdinsLamp": {}
+                }
+            }
+        ]
+    },
+    {
         "name": "Aladdin's Ring",
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/b/bb2b74a2-cb74-4b54-b9c6-78c63f14cf5b.jpg",
@@ -1463,6 +1483,27 @@
                         }]
                     },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "RECIPIENT", "amount": 4 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Bottle of Suleiman",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c474cd6b-5610-49eb-ac98-918d900efe8b.jpg",
+        "artist": "Jesper Myrfors",
+        "types": ["Artifact"],
+        "cost": "{4}",
+        "abilities": [
+            {
+                "rulesText": "{1}, Sacrifice this artifact: Flip a coin. If you win the flip, create a 5/5 colorless Djinn artifact creature token with flying. If you lose the flip, this artifact deals 5 damage to you.",
+                "activateString": "{1}, Sacrifice this artifact: Flip a coin",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{1}" },
+                    "AbilityPart_Activate_Sacrifice": {},
+                    "AbilityPart_Effect_FlipCoin": { "winSignal": "WIN", "loseSignal": "LOSE" },
+                    "AbilityPart_Effect_CreateToken": { "inSignal": "WIN", "token": "Djinn" },
+                    "AbilityPart_Effect_DealDamage": { "inSignal": "LOSE", "source": "THIS", "assignments": [{ "target": "CONTROLLER", "amount": 5 }] }
                 }
             }
         ]
@@ -1559,6 +1600,26 @@
         ]
     },
     {
+        "name": "Jandor's Ring",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/7/1/71504078-a16f-4dc4-9626-0ecc42b1e93b.jpg",
+        "artist": "Dan Frazier",
+        "types": ["Artifact"],
+        "cost": "{6}",
+        "abilities": [
+            {
+                "rulesText": "{2}, {T}, Discard the last card you drew this turn: Draw a card.",
+                "activateString": "{2}, {T}, Discard the last card you drew this turn: Draw a card",
+                "parts": {
+                    "AbilityPart_Activate_Mana": { "cost": "{2}" },
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Activate_DiscardLastDrawn": {},
+                    "AbilityPart_Effect_DrawCards": { "playersFrom": "CONTROLLER" }
+                }
+            }
+        ]
+    },
+    {
         "name": "Jandor's Saddlebags",
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bc4f4b92-7d4e-4b03-8cb4-e6b356c338b4.jpg",
@@ -1577,6 +1638,38 @@
                     "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Creature" } }] },
                     "AbilityPart_Effect_UntapPermanents": { "permanentsFrom": "TARGET" }
                 }
+            }
+        ]
+    },
+    {
+        "name": "Pyramids",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/d/2/d2e9decf-47b7-44e0-b380-8055b6011021.jpg",
+        "artist": "Amy Weber",
+        "types": ["Artifact"],
+        "cost": "{6}",
+        "abilities": [
+            {
+                "rulesText": "{2}: Choose one —\n• Destroy target Aura attached to a land.\n• The next time target land would be destroyed this turn, remove all damage marked on it instead.",
+                "activateString": "{2}: Destroy a land Aura or protect a land",
+                "priorityPhases": "Removal",
+                "parts": { "AbilityPart_Activate_Mana": { "cost": "{2}" } },
+                "activationModes": [
+                    {
+                        "rulesText": "Destroy target Aura attached to a land.",
+                        "parts": {
+                            "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Enchantment", "cardSubtype": "Aura" }, "attachedTo": { "cardType": "Land" } }] },
+                            "AbilityPart_Effect_DestroyPermanents": { "permanentsFrom": "TARGET" }
+                        }
+                    },
+                    {
+                        "rulesText": "The next time target land would be destroyed this turn, remove all damage marked on it instead.",
+                        "parts": {
+                            "AbilityPart_Target": { "targets": [{ "saveAs": "TARGET", "zone": "battlefield", "predicate": { "cardType": "Land" } }] },
+                            "AbilityPart_Effect_ProtectFromDestruction": { "permanentFrom": "TARGET" }
+                        }
+                    }
+                ]
             }
         ]
     },
@@ -1711,6 +1804,25 @@
                         }]
                     },
                     "AbilityPart_Effect_DealDamage": { "source": "THIS", "assignments": [{ "target": "TARGET", "amount": 1 }] }
+                }
+            }
+        ]
+    },
+    {
+        "name": "Diamond Valley",
+        "printing": { "set": "arn", "rarity": "rare" },
+        "image_url": "https://cards.scryfall.io/art_crop/front/e/8/e85f6f21-15a0-4a36-be95-5a0299cd01a5.jpg",
+        "artist": "Brian Snoddy",
+        "types": ["Land"],
+        "abilities": [
+            {
+                "rulesText": "{T}, Sacrifice a creature: You gain life equal to the sacrificed creature's toughness.",
+                "activateString": "{T}, Sacrifice a creature: Gain life",
+                "priorityPhases": ["Combat"],
+                "parts": {
+                    "AbilityPart_Activate_Tap": {},
+                    "AbilityPart_Activate_SacrificePermanent": { "predicate": { "cardType": "Creature" }, "prompt": "Choose a creature to sacrifice.", "saveAs": "SACRIFICED" },
+                    "AbilityPart_Effect_GainLife": { "target": "CONTROLLER", "amount": "SACRIFICED.toughness" }
                 }
             }
         ]

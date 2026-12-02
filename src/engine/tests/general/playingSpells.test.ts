@@ -108,21 +108,21 @@ test("shows each mode, rejects unavailable choices, and can cancel before choosi
     const action = new PlayerActions.PlayCard(card);
     action.perform(player);
 
-    const first = game.pendingSpellModeChoice;
+    const first = game.pendingModeChoice;
     expect(first.options).toEqual([{ text: "Choose a creature", enabled: false }, { text: "Choose a player", enabled: true }]);
     first.submit(other, 1);
     for (const invalid of [0, -1, 2, NaN, 0.5])
         first.submit(player, invalid);
-    expect(game.pendingSpellModeChoice).toBe(first);
+    expect(game.pendingModeChoice).toBe(first);
     expect(game.pendingTargeter).toBeNull();
     first.submit(player, null);
-    expect(game.pendingSpellModeChoice).toBeNull();
+    expect(game.pendingModeChoice).toBeNull();
     expect(game.priorityPlayer).toBe(player);
 
     action.perform(player);
-    const second = game.pendingSpellModeChoice;
+    const second = game.pendingModeChoice;
     first.submit(player, 1);
-    expect(game.pendingSpellModeChoice).toBe(second);
+    expect(game.pendingModeChoice).toBe(second);
     second.submit(player, 1);
     expect(game.pendingTargeter.validateTargets([other])).toBe(true);
     game.pendingTargeter.onCancelled();
@@ -158,13 +158,13 @@ test("announces the mode before X and preserves each spell's mode until it resol
 
     new PlayerActions.PlayCard(first).perform(player);
     expect(game.pendingXChoice).toBeNull();
-    game.pendingSpellModeChoice.submit(player, 1);
+    game.pendingModeChoice.submit(player, 1);
     expect(game.pendingTargeter).toBeNull();
     game.pendingXChoice.submit(player, 1);
     game.pendingTargeter.onTargeted([other]);
 
     new PlayerActions.PlayCard(second).perform(player);
-    game.pendingSpellModeChoice.submit(player, 0);
+    game.pendingModeChoice.submit(player, 0);
     game.pendingXChoice.submit(player, 0);
     expect(game.pendingTargeter).toBeNull();
     expect(game.stack.objects).toMatchObject([

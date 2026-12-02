@@ -3,7 +3,7 @@ import { type ManaAmount,ManaUtility } from "@engine/mana";
 import type { SelectedManaPayment } from "@engine/SelectedManaPayment";
 import { type Ability,copyAbilityForResolution } from "@engine/abilities";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
-import { Permanent } from "@engine/GameObject";
+import { type CardObject,Permanent } from "@engine/GameObject";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { game } from "@engine/Game";
 import { GameEvent_CheckTappedMana,type ManaProductionPlan } from "./GameEvent_CheckTappedMana";
@@ -18,6 +18,8 @@ export enum AbilityActivationTiming {
 
 interface ActivationOptions {
     chosenX?: number;
+    mode?: number;
+    costCard?: CardObject;
     spentOnX?: ManaAmount;
     timing?: AbilityActivationTiming;
     spend?: ManaAmount;
@@ -49,17 +51,20 @@ export class GameEvent_ActivateAbility extends GameEvent {
 
     perform(record: AppendGameRecord): ActionResult {
         // 605.3a and 608.2c: An effect can instruct a player to activate a mana ability during resolution.
-        const { timing, spend, expectedMana, payment, chosenX = 0 } = this.options;
+        const { timing, spend, expectedMana, payment, chosenX = 0, mode, costCard } = this.options;
         const instructed = timing === AbilityActivationTiming.InstructedDuringResolution
             && !!this.effect && game.stack.isResolving && !game.hasPendingPlayerInput;
         const allowManaWithoutPriority = instructed || playerActionManager.isPayingManaCost(this.player);
         if (!this.permanent.canActivate(this.ability, this.player, allowManaWithoutPriority))
             return false;
 
-        if (spend && (!this.ability.def.isManaAbility || !playerActionManager.isPayingManaCost(this.player)))
+        const activation = this.ability.activationForMode(mode);
+        if (!activation || (activation !== this.ability && !activation.canActivate(undefined, this.player)))
+            return false;
+        if (spend && (!activation.def.isManaAbility || !playerActionManager.isPayingManaCost(this.player)))
             return false;
 
-        const targeter = this.ability.targeter;
+        const targeter = activation.targeter;
         if (targeter ? !targeter.validateTargets(this.targets) : this.targets.length > 0)
             return false;
 
@@ -69,11 +74,11 @@ export class GameEvent_ActivateAbility extends GameEvent {
             if (!this.manaPlan) return false;
         }
         const sourceName = this.permanent.displayName;
-        const paid = this.ability.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX, this.player);
-        return afterSuccess(paid, () => this.finishActivation(chosenX, sourceName, record));
+        const paid = activation.payActivationCost(undefined, spend, payment, chosenX, this.options.spentOnX, this.player, costCard);
+        return afterSuccess(paid, () => this.finishActivation(activation, chosenX, sourceName, record));
     }
 
-    private finishActivation(chosenX: number, sourceName: string, record: AppendGameRecord): boolean {
+    private finishActivation(resolving: Ability, chosenX: number, sourceName: string, record: AppendGameRecord): boolean {
         if (game.priorityPlayer === this.player)
             game.notePriorityAction();
 
@@ -82,20 +87,22 @@ export class GameEvent_ActivateAbility extends GameEvent {
             type: GameRecordType.AbilityActivated as const, ability: this.ability, player: this.player, sourceName, targets: this.targets,
         };
 
-        const inputs: Ability["slate"] = {};
-        if (this.ability.variableManaSymbols) inputs.X = [chosenX];
-        if (this.ability.manaSpentOnXKey) inputs[this.ability.manaSpentOnXKey] = [...this.options.spentOnX];
+        const inputs: Ability["slate"] = { ACTIVATED_ABILITY: [this.ability] };
+        if (resolving.variableManaSymbols) inputs.X = [chosenX];
+        if (resolving.manaSpentOnXKey) inputs[resolving.manaSpentOnXKey] = [...this.options.spentOnX];
+        // 608.2h: Preserve the rules object paid as a cost for last known information.
+        if (this.options.costCard) inputs[resolving.activationCardCost.saveAs] = [this.options.costCard];
 
         // 605.3b
-        if (this.ability.def.isManaAbility) {
+        if (resolving.def.isManaAbility) {
             record(activation);
-            const occurrence = this.ability.variableManaSymbols
-                ? copyAbilityForResolution(this.ability, this.player, inputs) : this.ability;
+            const occurrence = resolving.variableManaSymbols || this.options.costCard
+                ? copyAbilityForResolution(resolving, this.player, inputs) : resolving;
             this.resolveManaAbility(occurrence, record);
             return true;
         }
 
-        const stackAbility = game.stack.abilityActivated(this.player, this.ability, this.targets, inputs);
+        const stackAbility = game.stack.abilityActivated(this.player, resolving, this.targets, inputs);
         record({ ...activation, stackAbility });
 
         return true;

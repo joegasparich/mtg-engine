@@ -17,6 +17,7 @@ import { AbilityActivator,AbilityDef } from "~/defs";
 import { AbilityPart_Activate } from "./parts/activate/AbilityPart_Activate";
 import { AbilityPart_Activate_Sacrifice } from "./parts/activate/AbilityPart_Activate_Sacrifice";
 import { AbilityPart_Activate_Tap } from "./parts/activate/AbilityPart_Activate_Tap";
+import { makeAbility } from ".";
 
 export interface ManaOutput {
     mana: ManaAmount;
@@ -155,6 +156,27 @@ export class Ability {
     }
 
     get activatable() { return this.activationParts.length > 0; }
+    private modes?: readonly Ability[];
+
+    get activationModes(): readonly Ability[] | undefined {
+        const { activationModes, parts } = this.originalDefinition;
+        if (!activationModes) return;
+        return this.modes ??= activationModes.map(mode => {
+            const combined = { ...parts };
+            for (const [name, config] of Object.entries(mode.parts))
+                combined[name] = combined[name] ? [combined[name], config].flat() : config;
+            const ability = makeAbility({ ...this.originalDefinition, activationModes: undefined,
+                rulesText: mode.rulesText, parts: combined }, this.source, this.grantedBy);
+            ability.wordSource = () => this.wordReplacements;
+            return ability;
+        });
+    }
+
+    activationForMode(mode?: number): Ability | undefined {
+        const modes = this.activationModes;
+        if (modes) return Number.isInteger(mode) ? modes[mode] : undefined;
+        return mode === undefined ? this : undefined;
+    }
     get isFreeTap() {
         return this.activationParts.length === 1 && this.activationParts[0] instanceof AbilityPart_Activate_Tap
             && !this.activationManaCost(ManaCostAction.ActivateAbility).some(amount => amount > 0);
@@ -180,6 +202,14 @@ export class Ability {
 
     get variableManaSymbols() {
         return this.activationParts.reduce((sum, part) => sum + part.variableManaSymbols, 0);
+    }
+
+    get minimumX() {
+        return this.activationParts.reduce((minimum, part) => Math.max(minimum, part.minimumX), 0);
+    }
+
+    get activationCardCost() {
+        return this.activationParts.find(part => part.cardCost)?.cardCost;
     }
 
     activationPaymentSelection(player: Player) {
@@ -208,19 +238,24 @@ export class Ability {
     }
 
     canPayNonmanaActivationCosts(): boolean {
-        return this.activatable && this.meetsConditions() && this.activationParts.every(part => part.canActivate());
+        const cardCost = this.activationCardCost;
+        return this.activatable && this.meetsConditions() && (!cardCost || cardCost.options().length > 0)
+            && this.activationParts.every(part => part.canActivate());
     }
 
     canActivate(action = ManaCostAction.ActivateAbility, player = this.controller ?? this.activator): boolean {
+        if (this.activationModes) return this.activationModes.some(mode => mode.canActivate(action, player));
         // 602.5: Check activation restrictions before paying any costs.
-        const cost = this.activationManaCost(action);
+        const cost = this.activationManaCost(action, this.minimumX);
         return this.canPayNonmanaActivationCosts() && playerActionManager.canFundManaCost(cost, player, this.reservedManaSource)
             && (this.targeter?.hasLegalTargets() ?? true);
     }
 
     payActivationCost(action = ManaCostAction.ActivateAbility, spend?: ManaAmount, selected?: SelectedManaPayment, x = 0,
-        spentOnX?: ManaAmount, player = this.controller ?? this.activator): ActionResult {
-        if (!Number.isSafeInteger(x) || x < 0 || (x !== 0 && !this.variableManaSymbols)) return false;
+        spentOnX?: ManaAmount, player = this.controller ?? this.activator, costCard?: CardObject): ActionResult {
+        if (!Number.isSafeInteger(x) || x < this.minimumX || (x !== 0 && !this.variableManaSymbols)) return false;
+        const cardCost = this.activationCardCost;
+        if (cardCost ? !cardCost.options().includes(costCard) : costCard !== undefined) return false;
         if (this.manaSpentOnXKey) {
             const total = this.activationManaCost(action, x);
             const variable = Math.min(total[6], x * this.variableManaSymbols);
@@ -228,7 +263,8 @@ export class Ability {
         } else if (spentOnX) return false;
         const cost = this.activationManaCost(action, x, spentOnX);
         if (!Number.isSafeInteger(ManaUtility.getManaValue(cost))) return false;
-        const payParts = () => performEach(this.activationParts, part => part.payCost());
+        const payParts = () => (!cardCost || cardCost.options().includes(costCard))
+            && performEach(this.activationParts, part => part.payCost(part.cardCost ? costCard : undefined));
         if (selected) {
             if (!this.activationPaymentSelection(player).validate(cost, selected)) return false;
             return playerActionManager.paySelectedMana(player, cost, selected, payParts);

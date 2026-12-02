@@ -10,7 +10,7 @@ import { type CombatDamageAssignment,type CombatDamageChoice,GameEvent_RequestCo
 import {
     type NumberResolutionChoice,type CardChoice,CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,type DamagePreventionAllocationChoice,type ReplacementOrderChoice,
     GameEvent_RequestResolutionChoice,GameEvent_SubmitResolutionChoice,type OptionalChoiceDetails,OptionalDecision,type OptionChoice,ManaPaymentDecision,
-    type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
+    type ModeChoice,type OptionalResolutionChoice,type ResolutionChoice,ResolutionChoiceKind,
 } from "@engine/events/GameEvent_ResolutionChoice";
 import { GameEvent_ChangeCardZone } from "@engine/events/GameEvent_ChangeCardZone";
 import { GameEvent_LeaveGame,LeaveGameReason } from "@engine/events/GameEvent_LeaveGame";
@@ -210,8 +210,8 @@ export default class Game {
     get pendingTargetCountChoice() {
         return this.resolutionChoice?.kind === ResolutionChoiceKind.TargetCount ? this.resolutionChoice : null;
     }
-    get pendingSpellModeChoice() {
-        return this.resolutionChoice?.kind === ResolutionChoiceKind.SpellMode ? this.resolutionChoice : null;
+    get pendingModeChoice() {
+        return this.resolutionChoice?.kind === ResolutionChoiceKind.Mode ? this.resolutionChoice : null;
     }
     get pendingReplacementChoice() {
         const choice = this.resolutionChoice;
@@ -422,10 +422,21 @@ export default class Game {
     requestNumberChoice(details: Omit<NumberResolutionChoice, "submit" | "canChoose">, resume: (value: number) => void,
         legal: (value: number) => boolean = () => true) {
         const choice: NumberResolutionChoice = { ...details,
-            canChoose: value => Number.isSafeInteger(value) && value >= 0 && value <= details.max && legal(value),
+            canChoose: value => Number.isSafeInteger(value) && value >= (details.min ?? 0) && value <= details.max && legal(value),
             submit: (actor, value) => this.submitResolutionChoice(choice, actor,
                 () => value === null ? !choice.required : choice.canChoose(value),
                 () => { if (value !== null) resume(value); }),
+        };
+        this.openResolutionChoice(choice);
+    }
+
+    requestModeChoice(details: Omit<ModeChoice, "kind" | "submit">, resume: (mode: number) => void,
+        legal: (mode: number) => boolean) {
+        const choice: ModeChoice = {
+            ...details, kind: ResolutionChoiceKind.Mode,
+            submit: (actor, mode) => this.submitResolutionChoice(choice, actor,
+                () => mode === null ? !choice.required : Number.isInteger(mode) && choice.options[mode]?.enabled && legal(mode),
+                () => { if (mode !== null) resume(mode); }),
         };
         this.openResolutionChoice(choice);
     }

@@ -137,7 +137,7 @@ function instructions(decision: PlayerDecision, view: Observation, objects: Map<
         case DecisionKind.Options:
             if (decision.prompt) return `${source} — ${decision.prompt}`;
             switch (decision.choiceKind) {
-                case ResolutionChoiceKind.SpellMode: return `Choose a mode for ${source}.`;
+                case ResolutionChoiceKind.Mode: return `Choose a mode for ${source}.`;
                 case ResolutionChoiceKind.ManaPayment: return `Pay the listed cost for ${source}, or decline?`;
                 case ResolutionChoiceKind.ManaAbility: return `Which mana ability will you use for ${source}?`;
                 case ResolutionChoiceKind.ReplacementOrder: return `Which replacement effect should apply first for ${source}?`;

@@ -76,7 +76,7 @@ export class UIResolutionChoice {
             const fallback: Partial<Record<ResolutionChoiceKind, string>> = {
                 [ResolutionChoiceKind.ReplacementOrder]: "Choose the effect to apply next.",
                 [ResolutionChoiceKind.ManaAbility]: "Choose a mana ability to activate next.",
-                [ResolutionChoiceKind.SpellMode]: "Choose one mode.",
+                [ResolutionChoiceKind.Mode]: "Choose one mode.",
             };
             setCardText(prompt, choice.prompt ?? fallback[choice.choiceKind] ?? "");
             const list = this.optionsList = document.createElement("ul");
@@ -206,7 +206,7 @@ export class UIResolutionChoice {
             [ResolutionChoiceKind.TargetCount]: `Number of targets (0–${choice.max})`,
             [ResolutionChoiceKind.ManaAmountPayment]: "Mana to pay",
         };
-        const input = this.addNumberInput(form, labels[choice.choiceKind], choice.max);
+        const input = this.addNumberInput(form, labels[choice.choiceKind], choice.max, choice.min);
         this.confirm.textContent = choice.choiceKind === ResolutionChoiceKind.ManaAmountPayment ? "Confirm payment" : "Continue";
         if (choice.cancellable) {
             const cancel = document.createElement("button");
@@ -258,12 +258,12 @@ export class UIResolutionChoice {
         update();
     }
 
-    private addNumberInput(form: HTMLFormElement, description: string, max: number) {
+    private addNumberInput(form: HTMLFormElement, description: string, max: number, min = 0) {
         const label = document.createElement("label");
         const input = document.createElement("input");
         input.type = "number";
-        input.value = "0";
-        input.min = "0";
+        input.value = String(min);
+        input.min = String(min);
         input.max = String(max);
         input.required = true;
         this.firstInput ??= input;

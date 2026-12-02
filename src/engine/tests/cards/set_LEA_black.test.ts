@@ -1534,10 +1534,10 @@ describe("Word of Command", () => {
         opponent.manaPool[ManaColour.W] = 1;
         command();
         game.pendingResolutionChoice.submit(caster, [salve]);
-        const mode = game.pendingSpellModeChoice;
+        const mode = game.pendingModeChoice;
         mode.submit(opponent, 0);
         mode.submit(caster, null);
-        expect(game.pendingSpellModeChoice).toBe(mode);
+        expect(game.pendingModeChoice).toBe(mode);
         mode.submit(caster, 0);
         game.pendingTargeter.onTargeted([caster], caster);
         passPriorityRound();
