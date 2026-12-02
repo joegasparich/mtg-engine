@@ -24,6 +24,8 @@ function draftCardDescription({ id, definition }: DraftCard): DraftCardDescripti
 
 class DraftModelUnavailable extends Error {}
 
+type SendDraft = typeof requestDraft;
+
 type RecordUsage = (usage: DecisionUsage | undefined, model: DecisionModel) => void;
 
 async function requestDraft(request: DraftRequest, recordUsage: RecordUsage) {
@@ -43,13 +45,15 @@ export class DraftAI {
     #local = false;
     #usedFallback = false;
 
-    constructor(private readonly getModel: () => DecisionModel, private readonly recordUsage: RecordUsage) {}
+    constructor(private readonly getModel: () => DecisionModel, private readonly recordUsage: RecordUsage,
+        private readonly send: SendDraft = requestDraft, private readonly allowFallback = true) {}
 
     get usingLocalBots() { return this.#local; }
     get usedFallback() { return this.#usedFallback; }
     planFor(seat: number) { return this.#plans.get(seat); }
 
     #playLocal<T>(error: unknown, fallback: () => T) {
+        if (!this.allowFallback) throw error;
         this.#usedFallback = true;
         if (error instanceof DraftModelUnavailable) this.#local = true;
         return fallback();
@@ -60,7 +64,7 @@ export class DraftAI {
         if (pack.length === 1) return pack[0].id;
         const plan = this.planFor(seat);
         const fallback = () => localPick(pack, pool, plan);
-        const result = this.#local ? fallback() : await requestDraft({
+        const result = this.#local ? fallback() : await this.send({
             model: this.getModel(), kind: DraftDecisionKind.Pick, plan, set: boosterSets[draft.set].label,
             round: draft.round, rounds: draft.roundCount, pick: draft.pickNumber,
             pool: pool.map(draftCardDescription), manaCurve: draftManaCurveCounts(pool), pack: pack.map(draftCardDescription),
@@ -85,7 +89,7 @@ export class DraftAI {
             return buildDraftDeck(pool, deck, guidance).main;
         };
         if (this.#local) return fallback();
-        return requestDraft({
+        return this.send({
             model: this.getModel(), kind: DraftDecisionKind.Build, plan, pool: pool.map(draftCardDescription),
             manaCurve: draftManaCurveCounts(pool),
         }, this.recordUsage).then(answer => {

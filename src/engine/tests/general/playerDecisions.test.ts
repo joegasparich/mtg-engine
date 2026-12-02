@@ -47,6 +47,10 @@ test("observations detach live state and respect private looks, blind choices an
     expect(snapshot.players[b.id]).toMatchObject({ librarySize: 1, handSize: 1, battlefield: [{ power: 2, toughness: 2, faceDown: true }] });
     expect(JSON.stringify(snapshot)).not.toMatch(/Chaos Orb|Counterspell|Air Elemental/);
     expect(game.observe(b).players[b.id].battlefield[0].inspectedName).toBe("Air Elemental");
+    const publicSnapshot = game.observe(null, true);
+    expect(publicSnapshot.viewer).toBeNull();
+    expect(publicSnapshot.players[b.id].battlefield[0].image).toBeUndefined();
+    expect(JSON.stringify(publicSnapshot)).not.toMatch(/Chaos Orb|Counterspell|Air Elemental/);
     snapshot.players[b.id].manaPool.fill(5);
     expect(b.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
 
@@ -62,6 +66,7 @@ test("observations detach live state and respect private looks, blind choices an
     game.requestResolutionChoice({ ...details, count: 0, presentation: CardChoicePresentation.Look, lookAtOptions: true }, () => {});
     const look = game.currentDecision(a);
     expect(game.observe(a).lookingAt.map(card => card.name)).toEqual(["Counterspell"]);
+    expect(game.observe(null).lookingAt).toEqual([]);
     expect(game.currentDecision(b)).toBeNull();
     expect(game.submitDecision(b, look.id, [])).toBe(false);
     expect(game.submitDecision(a, look.id, [])).toBe(true);

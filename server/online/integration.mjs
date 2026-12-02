@@ -1,0 +1,377 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createOnlineServer,GameDriver,modelBroker } from "../../dist/server/online.mjs";
+
+const worker = new URL("../../dist/server/online.mjs", import.meta.url);
+
+async function runningTable(t, model = async (route, body) => mockModel(route, body)) {
+    let now = 100;
+    const origin = new URL("http://127.0.0.1");
+    const assets = fileURLToPath(new URL("../../dist/", import.meta.url));
+    const server = createOnlineServer({ origin, assets, worker, model, now: () => now });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    origin.port = server.address().port;
+    const abort = new AbortController();
+    t.after(async () => {
+        abort.abort();
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+    });
+
+    async function request(path, { cookie, body, headers, signal = abort.signal } = {}) {
+        return fetch(origin.origin + path, {
+            method: body === undefined ? "GET" : "POST", body: body === undefined ? undefined : JSON.stringify(body), signal,
+            headers: { ...body === undefined ? {} : { origin: origin.origin, "content-type": "application/json" },
+                ...cookie ? { cookie } : {}, ...headers },
+        });
+    }
+
+    async function client(previousCookie) {
+        const join = await request("/api/online/join", { body: {}, cookie: previousCookie });
+        assert.equal(join.status, 200);
+        const cookie = join.headers.get("set-cookie").split(";")[0];
+        const stream = new AbortController();
+        const response = await request("/api/online/events", { cookie, signal: AbortSignal.any([abort.signal, stream.signal]) });
+        assert.equal(response.status, 200);
+        let frame;
+        let buffered = "";
+        const updates = new Set();
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        void (async () => {
+            try {
+                for (;;) {
+                    const { value, done } = await reader.read();
+                    if (done) return;
+                    buffered += value;
+                    const events = buffered.split("\n\n");
+                    buffered = events.pop();
+                    for (const event of events) {
+                        if (!event.startsWith("data: ")) continue;
+                        frame = JSON.parse(event.slice(6));
+                        for (const update of updates) update(frame);
+                    }
+                }
+            } catch (error) {
+                if (!stream.signal.aborted && !abort.signal.aborted) throw error;
+            }
+        })();
+
+        function wait(predicate) {
+            if (frame && predicate(frame)) return Promise.resolve(frame);
+            return new Promise((resolve, reject) => {
+                const update = snapshot => {
+                    if (!predicate(snapshot)) return;
+                    clearTimeout(timeout);
+                    updates.delete(update);
+                    resolve(snapshot);
+                };
+                const timeout = setTimeout(() => {
+                    updates.delete(update);
+                    reject(new Error("Timed out waiting for table update at " + frame?.stage
+                        + " (viewer " + frame?.seat + ", draft " + frame?.draft?.window + ", decision " + frame?.game?.decision?.kind + ")"));
+                }, 7000);
+                updates.add(update);
+            });
+        }
+
+        async function send(kind, content = {}, expected = 200) {
+            const result = await request("/api/online/command", { cookie, body: { match: frame.match, kind, ...content } });
+            assert.equal(result.status, expected, JSON.stringify(await result.json()));
+        }
+
+        await wait(() => true);
+        return { get frame() { return frame; }, cookie, wait, send, close: () => stream.abort() };
+    }
+
+    return { client, request, advance: ms => { now += ms; } };
+}
+
+function mockModel(route, body) {
+    if (route === "/api/draft") {
+        return body.kind === "pick"
+            ? { answer: { id: body.pack[0].id, archetype: "Control", colours: ["B"], strategy: "Play early creatures." } }
+            : { answer: { cards: body.pool.map(card => card.id), basicLands: [0, 0, Math.max(0, 40 - body.pool.length), 0, 0],
+                guidance: "Use mana to play creatures." } };
+    }
+    const question = body.questions[0];
+    const choice = question.choices.find(value => /Keep 7|Pass priority|Next step/.test(value.value)) ?? question.choices[0];
+    return { answers: [{ type: "choice", name: question.name, choice: choice.value, reason: "Test decision." }] };
+}
+
+function answer(client, frame, value = 0, expected = 200) {
+    return client.send("decide", { context: frame.game.context, id: frame.game.decision.id, answer: value }, expected);
+}
+
+test("a public table deals three private hands, fills one seat, and lets late visitors spectate", async t => {
+    const table = await runningTable(t);
+    const players = [await table.client(), await table.client(), await table.client()];
+    const [host] = players;
+    assert.deepEqual(players.map(player => player.frame.seat), [0, 1, 2]);
+    assert.equal(host.frame.host, true);
+    await players[1].send("start", {}, 409);
+    await host.send("start");
+    const opening = await Promise.all(players.map(player => player.wait(frame => frame.game?.decision?.sourceName === "Opening hand")));
+    const publicClient = await table.client();
+    assert.equal(publicClient.frame.seat, null);
+    assert.equal(publicClient.frame.game.decision, undefined);
+    assert.equal(publicClient.frame.game.view.players.every(player => player.hand === undefined), true);
+    for (const [seat, frame] of opening.entries()) {
+        assert.equal(frame.game.view.players[seat].hand.length, 7);
+        assert.equal(frame.game.view.players.filter(player => player.hand).length, 1);
+        assert.equal(frame.seats[3].bot, true);
+    }
+    await answer(publicClient, opening[0], 0, 409);
+    await players[1].send("decide", { context: opening[0].game.context, id: opening[0].game.decision.id, answer: 0 }, 409);
+    await Promise.all(players.map((player, i) => answer(player, opening[i])));
+    await answer(host, opening[0], 0, 409);
+    await publicClient.wait(frame => frame.game?.view.stepName !== opening[0].game.view.stepName);
+    assert.equal((await table.request("/api/decisions", { body: {} })).status, 404);
+    assert.equal((await table.request("/server/online.mjs")).status, 404);
+    const home = await table.request("/");
+    assert.equal(home.status, 200);
+    assert.match(await home.text(), /Shared table/);
+});
+
+test("two seats can play Quick Test, recover a disconnected session, and hand it to a bot after a minute", async t => {
+    const table = await runningTable(t);
+    const host = await table.client();
+    await host.send("configure", { setup: { ...host.frame.setup, format: "quick-test" } });
+    await host.wait(frame => frame.seats.length === 2);
+    const second = await table.client();
+    await host.send("start");
+    const opening = await host.wait(frame => frame.game?.decision?.sourceName === "Opening hand");
+    host.close();
+    await second.wait(frame => !frame.seats[0].connected);
+    table.advance(59_999);
+    const rejoined = await table.client(host.cookie);
+    assert.equal(rejoined.frame.seat, 0);
+    assert.equal(rejoined.frame.game.decision.id, opening.game.decision.id);
+    assert.equal(rejoined.frame.host, true);
+    await second.wait(frame => frame.seats[0].connected);
+    rejoined.close();
+    await second.wait(frame => !frame.seats[0].connected);
+    table.advance(60_000);
+    const older = await table.client(host.cookie);
+    assert.equal(older.frame.seat, null);
+    assert.equal(older.frame.seats[0].bot, true);
+    assert.equal(older.frame.game.decision, undefined);
+    await second.wait(frame => frame.host && frame.seats[0].bot);
+});
+
+test("Commander seats choose unique commanders and keep command-zone state public", async t => {
+    const table = await runningTable(t);
+    const host = await table.client();
+    const second = await table.client();
+    await host.send("configure", { setup: { ...host.frame.setup, format: "commander" } });
+    await second.wait(frame => frame.setup.format === "commander");
+    await host.send("commander", { commander: "Nicol Bolas" });
+    await second.wait(frame => frame.seats[0].commander === "Nicol Bolas");
+    await second.send("commander", { commander: "Nicol Bolas" }, 409);
+    await host.send("start");
+    const frame = await host.wait(frame => frame.game?.decision?.sourceName === "Opening hand");
+    assert.equal(frame.game.view.players[0].life, 40);
+    assert.equal(frame.game.view.players[0].commander.name, "Nicol Bolas");
+    assert.equal(frame.game.view.commandZone.length, 4);
+    assert.equal(frame.seats.filter(seat => seat.bot).length, 2);
+});
+
+test("four human drafters have private packs, review together, and carry their decks into the match", async t => {
+    const table = await runningTable(t);
+    const players = [await table.client(), await table.client(), await table.client(), await table.client()];
+    const [host] = players;
+    await host.send("configure", { setup: { ...host.frame.setup, format: "draft", rounds: ["arn", "arn"] } });
+    await host.send("start");
+    const start = await Promise.all(players.map(player => player.wait(frame => frame.draft?.privateView?.pack.length)));
+    const observer = await table.client();
+    assert.equal(observer.frame.draft.privateView, undefined);
+    await host.send("pick", { window: start[0].draft.window, id: start[1].draft.privateView.pack[0].id }, 409);
+    for (let round = 1; round <= 2; round++) {
+        for (let pick = 1; pick <= 8; pick++) {
+            const frames = await Promise.all(players.map(player => player.wait(frame =>
+                frame.draft?.round === round && frame.draft.pick === pick && frame.draft.privateView.pack.length)));
+            await Promise.all(players.map((player, seat) => player.send("pick", {
+                window: frames[seat].draft.window, id: frames[seat].draft.privateView.pack[0].id,
+            })));
+        }
+        if (round === 1) {
+            const review = await Promise.all(players.map(player => player.wait(frame => frame.draft?.phase === 1)));
+            await Promise.all(players.map((player, seat) => player.send("review", { window: review[seat].draft.window })));
+        }
+    }
+    const build = await Promise.all(players.map(player => player.wait(frame => frame.draft?.phase === 2)));
+    await host.send("deck", { window: build[0].draft.window, deck: { cards: [999], lands: { Swamp: 39 } } }, 409);
+    await Promise.all(players.map((player, seat) => {
+        const draft = build[seat].draft;
+        assert.equal(draft.privateView.pool.length, 16);
+        return player.send("deck", { window: draft.window, deck: { cards: draft.privateView.pool.map(card => card.id), lands: { Swamp: 24 } } });
+    }));
+    const match = await Promise.all(players.map(player => player.wait(frame => frame.game?.decision?.sourceName === "Opening hand")));
+    const publicMatch = await observer.wait(frame => frame.game !== undefined);
+    assert.deepEqual(match.map(frame => frame.seat), [0, 1, 2, 3]);
+    assert.equal(publicMatch.seat, null);
+    assert.equal(publicMatch.game.view.players.every(player => player.librarySize === 33), true);
+});
+
+test("an exhausted bot request budget pauses the action and only the host can retry it", async t => {
+    let available = false;
+    const table = await runningTable(t, async (route, body) => {
+        if (!available) throw new Error("Bot request budget exhausted");
+        return mockModel(route, body);
+    });
+    const host = await table.client();
+    await host.send("configure", { setup: { ...host.frame.setup, botsOnly: true, botChat: false } });
+    await host.send("start");
+    const frame = await host.wait(frame => frame.botError === "Bot request budget exhausted");
+    assert.equal(frame.seat, null);
+    const observer = await table.client();
+    await observer.send("retry", {}, 409);
+    await host.send("pause", { paused: true });
+    await host.wait(frame => frame.paused);
+    available = true;
+    await host.send("retry");
+    await host.send("pause", { paused: false });
+    await host.wait(snapshot => !snapshot.botError && snapshot.game?.view.stepName !== frame.game?.view.stepName);
+});
+
+test("invalid origins and oversized requests do not affect the table", async t => {
+    const table = await runningTable(t);
+    const visitor = await table.client();
+    assert.equal((await table.request("/api/online/command", { cookie: visitor.cookie, body: {},
+        headers: { origin: "https://foreign.example" } })).status, 403);
+    assert.equal((await table.request("/api/online/join", { body: { excessive: "x".repeat(40_000) } })).status, 400);
+    assert.equal(visitor.frame.stage, "seating");
+});
+
+test("the model budget is shared between requests and rolls over", async () => {
+    let now = 0;
+    const model = modelBroker(() => "test-key", 1, async () => new Response(JSON.stringify({ answers: [] })), () => now);
+    const input = { api: "Decisions", model: "gpt-6-luna", input: [], questions: [{ type: "choice" }] };
+    await model("/api/decisions", input);
+    await assert.rejects(() => model("/api/decisions", input), /hourly bot request budget/);
+    now += 60 * 60_000;
+    await model("/api/decisions", input);
+});
+
+test("Shahrazad starts an isolated game and resumes the parent with the original seat identities", async t => {
+    const plains = JSON.parse(readFileSync(new URL("../../cards.json", import.meta.url), "utf8"))
+        .find(card => card.name === "Plains");
+    const shahrazad = JSON.parse(readFileSync(new URL("../../cards_arn.json", import.meta.url), "utf8"))
+        .find(card => card.name === "Shahrazad");
+    const seats = [
+        { name: "Alice", deck: [...Array(6).fill(plains), ...Array(4).fill(shahrazad)], bot: false },
+        { name: "Bob", deck: Array(10).fill(plains), bot: false },
+    ];
+    let failure = false;
+    let change = 0;
+    const driver = new GameDriver(worker, { variant: 0, seats, paused: false,
+        settings: { botsOnly: false, aiMode: "Decisions" } }, async () => {
+        assert.fail("A human-only match should never call a model");
+    }, () => change++, () => { failure = true; });
+    t.after(() => driver.close());
+
+    async function waitUntil(predicate) {
+        for (let attempts = 0; attempts < 350; attempts++) {
+            assert.equal(failure, false);
+            if (predicate()) return;
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        assert.fail("The engine did not publish the next game state");
+    }
+
+    await waitUntil(() => driver.view(null)?.view.stepName === "Opening hand");
+    const original = driver.view(null).context;
+    let child;
+    for (let action = 0; action < 65 && !child; action++) {
+        await waitUntil(() => !!driver.view(0)?.decision || !!driver.view(1)?.decision);
+        for (const seat of [0, 1]) {
+            const frame = driver.view(seat);
+            const decision = frame?.decision;
+            if (!decision) continue;
+            if (frame.depth === 1) {
+                child = frame;
+                assert.equal(driver.view(null).decision, undefined);
+                assert.equal(driver.view(null).view.players.every(player => !player.hand), true);
+                assert.equal(decision.sourceName, "Subgame");
+                const before = change;
+                assert.equal(await driver.answer(seat, { kind: "decide", id: decision.id, context: original, answer: 0 }), false);
+                assert.equal(await driver.answer(seat, { kind: "decide", id: decision.id, context: frame.context, answer: 0 }), true);
+                await waitUntil(() => change > before);
+                break;
+            }
+            const plays = decision.kind === "actions" ? decision.options : [];
+            const cast = plays.findIndex(option => option.kind === "play" && /Shahrazad/.test(option.label));
+            const land = plays.findIndex(option => option.kind === "play" && /Plains/.test(option.label));
+            const before = change;
+            const index = decision.kind === "actions" ? cast >= 0 ? cast : land >= 0 ? land
+                : plays.findIndex(option => ["pass", "advance", "confirm"].includes(option.kind)) : 0;
+            assert.ok(index >= 0, "Expected a legal main-game action");
+            assert.equal(await driver.answer(seat, { context: frame.context, kind: "decide", id: decision.id, answer: index }), true);
+            await waitUntil(() => change > before);
+            break;
+        }
+    }
+    assert.ok(child, "Expected Shahrazad to resolve and request input in a subgame");
+    assert.notEqual(child.context, original);
+    for (let choice = 0; choice < 8; choice++) {
+        await waitUntil(() => driver.view(null)?.context === original || !!driver.view(0)?.decision || !!driver.view(1)?.decision);
+        if (driver.view(null)?.context === original) break;
+        const seat = driver.view(0)?.decision ? 0 : 1;
+        const frame = driver.view(seat);
+        const before = change;
+        assert.equal(frame.context, child.context);
+        assert.equal(frame.decision.sourceName, "Opening hand");
+        assert.equal(await driver.answer(seat, { kind: "decide", id: frame.decision.id, context: frame.context, answer: 0 }), true);
+        await waitUntil(() => change > before);
+    }
+    await waitUntil(() => driver.view(null)?.context === original);
+    const resumed = driver.view(null).view;
+    assert.deepEqual(resumed.players.map(player => player.name), ["Alice", "Bob"]);
+    assert.ok(resumed.players.some(player => player.life === 10));
+});
+
+test("draft bots fill open seats and play through to the drafted game", async t => {
+    const table = await runningTable(t);
+    const host = await table.client();
+    await host.send("configure", { setup: { ...host.frame.setup, format: "draft", rounds: ["arn"] } });
+    await host.send("start");
+    for (let pick = 1; pick <= 8; pick++) {
+        const frame = await host.wait(frame => frame.draft?.pick === pick && frame.draft.privateView.pack.length);
+        await host.send("pick", { window: frame.draft.window, id: frame.draft.privateView.pack[0].id });
+    }
+    const build = await host.wait(frame => frame.draft?.phase === 2);
+    const ids = build.draft.privateView.pool.map(card => card.id);
+    await host.send("deck", { window: build.draft.window, deck: { cards: ids, lands: { Swamp: 40 - ids.length } } });
+    const match = await host.wait(frame => frame.game?.decision?.sourceName === "Opening hand");
+    assert.equal(match.seats.filter(seat => seat.bot).length, 3);
+    assert.equal(match.game.view.players[0].hand.length, 7);
+    assert.equal(match.game.view.players.filter(player => player.hand).length, 1);
+});
+
+test("Dynamic online bots plan their turns through the shared model service", async t => {
+    let turnPlans = 0;
+    const broker = modelBroker(() => "test-key", 80, async (url, options) => {
+        const request = JSON.parse(options.body);
+        if (url.endsWith("/responses")) {
+            assert.equal(request.text.format.name, "turn_plan");
+            turnPlans++;
+            return Response.json({ status: "completed", output: [{
+                type: "message", role: "assistant", content: [{
+                    type: "output_text", text: JSON.stringify({ scratchpad: "Hold priority for a useful play." }),
+                }],
+            }] });
+        }
+        return Response.json(mockModel("/api/decisions", request));
+    });
+    const table = await runningTable(t, broker);
+    const host = await table.client();
+    await host.send("configure", { setup: {
+        ...host.frame.setup, playerCount: 2, aiMode: "Dynamic", botsOnly: true, botChat: false,
+    } });
+    await host.send("start");
+    const frame = await host.wait(snapshot => turnPlans > 0 && snapshot.game && !snapshot.botError);
+    assert.equal(frame.seats.filter(seat => seat.bot).length, 2);
+});

@@ -9,6 +9,7 @@ import { advanceGame,setHumanPlayer } from "@ui/playerInput";
 import Game,{ game,GameVariant } from "@engine/Game";
 import UIRoot,{ initRenderer, pixi, uiRoot } from "@ui/UIRoot";
 import { CardDef } from "~/defs";
+import { deckCardIndexes } from "@engine/playtestDecks";
 import { cardData } from "~/index";
 import { startSubgame,type Subgame } from "@engine/subgame";
 import type Player from "@engine/Player";
@@ -19,14 +20,6 @@ declare global {
     interface Window {
         cards: CardDef[]
     }
-}
-
-function deckCardIndexes(deck: DeckList) {
-    return Object.entries(deck.cards).flatMap(([name, copies]) => {
-        const index = cardData.findIndex(card => card.name === name);
-        if (index < 0) throw new Error(`Unknown card "${name}" in deck "${deck.name}"`);
-        return Array<number>(copies).fill(index);
-    });
 }
 
 type MatchSetup = {
@@ -116,6 +109,9 @@ export async function startGame(
                 botChatEnabled: !!tableChat }, () => pixi.start());
         },
     };
-    if ("request" in setup) startSubgame(game, setup.request, options, setup.close);
+    if ("request" in setup) startSubgame(game, setup.request, options, winner => {
+        setup.request.finish(winner);
+        setup.close();
+    });
     else game.startGame({ ...options, startingSeat: seats.length === 4 ? Math.floor(Math.random() * seats.length) : 0 });
 }

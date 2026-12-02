@@ -3,7 +3,7 @@ import type { DecisionModel } from "~/ai/decisionModel.mjs";
 import type { DraftPlan } from "~/ai/draftProtocol.mjs";
 import type { DeckList } from "~/decks/deckCollections";
 import { boosterSets,type BoosterSet } from "~/draft/formats";
-import { basicLands,buildDraftDeck,draftDeckMinimum,draftDeckSize } from "~/draft/deck";
+import { basicLands,buildDraftDeck,draftDeckMinimum,draftDeckSize,type DraftDeck } from "~/draft/deck";
 import { Draft,type DraftCard,DraftPhase } from "~/draft/draft";
 import { suggestDraftDeck } from "~/draft/localDraft";
 import { draftManaCurveCounts,draftManaCurveLabels } from "~/draft/manaCurve";
@@ -81,82 +81,85 @@ function draftManaCurve() {
     };
 }
 
-function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover: CardHoverPreview) {
-    return new Promise<DeckList>(resolve => {
-        const builder = element("div", "draft-builder");
-        const section = element("section");
-        const heading = element("h2", undefined, "Build your deck");
-        const instruction = element("p", "draft-muted",
-            "Choose at least 40 cards from your picks and any number of basic lands. Eligible cards you leave out go to your sideboard.");
-        const poolGrid = element("div", "draft-grid");
-        const preview = element("aside", "draft-preview");
-        const landsPanel = element("div", "draft-lands");
-        const curve = draftManaCurve();
-        const status = element("p", "draft-deck-count");
-        status.setAttribute("aria-live", "polite");
-        const suggested = suggestDraftDeck(pool).deck;
-        const selected = new Set<number>();
-        const tiles = new Map<number, HTMLButtonElement>();
-        const lands = new Map(basicLands.map(land => {
-            const label = element("label", undefined, land);
-            const input = element("input");
-            input.type = "number";
-            input.min = "0";
-            input.step = "1";
-            input.value = "0";
-            input.addEventListener("input", update);
-            label.append(input);
-            landsPanel.append(label);
-            return [land, input];
-        }));
-        const finish = button("Lock deck", () => {
-            const built = currentDeck();
-            if (built) resolve(built.main);
-        }, "draft-primary");
-        function deck() {
-            return {
-                cards: [...selected],
-                lands: Object.fromEntries([...lands].map(([land, input]) => [land, input.valueAsNumber])),
-            };
-        }
-        function currentDeck() {
-            return buildDraftDeck(pool, deck(), "Play to the board early and hold removal for threats you cannot race or block.");
-        }
-        function update() {
-            const size = draftDeckSize(deck());
-            status.textContent = Number.isFinite(size) ? `${size} cards · ${draftDeckMinimum} minimum · ${selected.size} drafted` : "Enter a basic land count.";
-            finish.disabled = !currentDeck();
-            curve.update(pool.filter(card => selected.has(card.id)));
-        }
-        for (const card of [...pool].sort((a, b) => a.definition.name.localeCompare(b.definition.name))) {
-            const tile = draftCard(card, hover, parent, () => {
-                if (selected.has(card.id)) selected.delete(card.id);
-                else selected.add(card.id);
-                tile.setAttribute("aria-pressed", String(selected.has(card.id)));
-                update();
-            });
-            tile.setAttribute("aria-pressed", "false");
-            tile.title = "Toggle card in main deck";
-            tiles.set(card.id, tile);
-            poolGrid.append(tile);
-        }
-        const suggest = button("Suggest a deck", () => {
-            selected.clear();
-            suggested.cards.forEach(id => selected.add(id));
-            for (const [id, tile] of tiles) tile.setAttribute("aria-pressed", String(selected.has(id)));
-            for (const [land, input] of lands) input.value = String(suggested.lands[land] ?? 0);
+export function renderDraftDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover: CardHoverPreview,
+    onDeck: (deck: DraftDeck, list: DeckList) => void) {
+    const builder = element("div", "draft-builder");
+    const section = element("section");
+    const heading = element("h2", undefined, "Build your deck");
+    const instruction = element("p", "draft-muted",
+        "Choose at least 40 cards from your picks and any number of basic lands. Eligible cards you leave out go to your sideboard.");
+    const poolGrid = element("div", "draft-grid");
+    const preview = element("aside", "draft-preview");
+    const landsPanel = element("div", "draft-lands");
+    const curve = draftManaCurve();
+    const status = element("p", "draft-deck-count");
+    status.setAttribute("aria-live", "polite");
+    const suggested = suggestDraftDeck(pool).deck;
+    const selected = new Set<number>();
+    const tiles = new Map<number, HTMLButtonElement>();
+    const lands = new Map(basicLands.map(land => {
+        const label = element("label", undefined, land);
+        const input = element("input");
+        input.type = "number";
+        input.min = "0";
+        input.step = "1";
+        input.value = "0";
+        input.addEventListener("input", update);
+        label.append(input);
+        landsPanel.append(label);
+        return [land, input];
+    }));
+    const finish = button("Lock deck", () => {
+        const built = currentDeck();
+        if (built) onDeck(deck(), built.main);
+    }, "draft-primary");
+    function deck(): DraftDeck {
+        return {
+            cards: [...selected],
+            lands: Object.fromEntries([...lands].map(([land, input]) => [land, input.valueAsNumber])),
+        };
+    }
+    function currentDeck() {
+        return buildDraftDeck(pool, deck(), "Play to the board early and hold removal for threats you cannot race or block.");
+    }
+    function update() {
+        const size = draftDeckSize(deck());
+        status.textContent = Number.isFinite(size) ? `${size} cards · ${draftDeckMinimum} minimum · ${selected.size} drafted` : "Enter a basic land count.";
+        finish.disabled = !currentDeck();
+        curve.update(pool.filter(card => selected.has(card.id)));
+    }
+    for (const card of [...pool].sort((a, b) => a.definition.name.localeCompare(b.definition.name))) {
+        const tile = draftCard(card, hover, parent, () => {
+            if (selected.has(card.id)) selected.delete(card.id);
+            else selected.add(card.id);
+            tile.setAttribute("aria-pressed", String(selected.has(card.id)));
             update();
         });
-        section.append(heading, instruction, poolGrid);
-        const controls = element("div", "draft-deck-controls");
-        controls.append(element("h3", undefined, "Add basic lands"), landsPanel, status, curve.element, suggest, finish);
-        preview.append(controls);
-        builder.append(section, preview);
-        parent.replaceChildren(builder);
+        tile.setAttribute("aria-pressed", "false");
+        tile.title = "Toggle card in main deck";
+        tiles.set(card.id, tile);
+        poolGrid.append(tile);
+    }
+    const suggest = button("Suggest a deck", () => {
+        selected.clear();
+        suggested.cards.forEach(id => selected.add(id));
+        for (const [id, tile] of tiles) tile.setAttribute("aria-pressed", String(selected.has(id)));
+        for (const [land, input] of lands) input.value = String(suggested.lands[land] ?? 0);
         update();
-        heading.tabIndex = -1;
-        heading.focus();
     });
+    section.append(heading, instruction, poolGrid);
+    const controls = element("div", "draft-deck-controls");
+    controls.append(element("h3", undefined, "Add basic lands"), landsPanel, status, curve.element, suggest, finish);
+    preview.append(controls);
+    builder.append(section, preview);
+    parent.replaceChildren(builder);
+    update();
+    heading.tabIndex = -1;
+    heading.focus();
+}
+
+function openDeckBuilder(parent: HTMLElement, pool: readonly DraftCard[], hover: CardHoverPreview) {
+    return new Promise<DeckList>(resolve => renderDraftDeckBuilder(parent, pool, hover, (_, list) => resolve(list)));
 }
 
 const draftTypes: readonly CardType[] = [

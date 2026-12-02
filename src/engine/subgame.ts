@@ -10,6 +10,8 @@ import type { CardDef } from "~/defs";
 
 // A trusted match driver runs each request in an isolated engine (CR 730.1b).
 // Only seat numbers and printed definitions are needed to start the child game.
+export type SubgameSetup = Pick<Subgame, "players" | "startingSeatChooser">;
+
 export class Subgame {
     readonly players: readonly { parentSeat: number; name: string; deck: readonly CardDef[] }[];
     readonly startingSeatChooser: number;
@@ -48,14 +50,11 @@ export class Subgame {
 }
 
 // CR 103.1, 730.2: The randomly selected participant chooses who takes the first turn.
-export function startSubgame(child: Game, request: Subgame, options: Parameters<Game["startGame"]>[0], close?: () => void) {
+export function startSubgame(child: Game, request: SubgameSetup, options: Parameters<Game["startGame"]>[0], finish: (winner: number | null) => void) {
     gameEventManager.onGamePerformed(GameEventType.LoseGame, () => {
         const winner = child.winner?.id ?? null;
         // Leave the child after all notifications for the simultaneous loss batch have run.
-        queueMicrotask(() => {
-            request.finish(winner);
-            close?.();
-        });
+        queueMicrotask(() => finish(winner));
     }, { once: true, matches: () => child.isOver });
     const choice: OptionChoice = {
         kind: ResolutionChoiceKind.Option, player: child.players[request.startingSeatChooser], sourceName: "Subgame",

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cards.scryfall.io; connect-src 'self' https://cards.scryfall.io https://api.scryfall.com">
+    <title>MTG Engine · Shared table</title>
+    <link rel="stylesheet" href="/src/index.css">
+    <link rel="stylesheet" href="/src/online/online.css">
+</head>
+<body class="online">
+    <main id="online-table" class="online-table">
+        <header class="online-header">
+            <h1>Shared table</h1>
+            <p id="online-connection" role="status">Connecting…</p>
+        </header>
+        <p id="online-notice" class="online-notice" role="status" hidden></p>
+        <div id="online-status"></div>
+        <div id="online-content"></div>
+    </main>
+    <script type="module" src="/src/online/main.ts"></script>
+</body>
+</html>

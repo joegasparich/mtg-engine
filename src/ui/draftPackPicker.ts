@@ -7,16 +7,19 @@ function isBoosterSet(value: unknown): value is BoosterSet {
     return typeof value === "string" && Object.hasOwn(boosterSets, value);
 }
 
-export function createDraftPackPicker(fieldset: HTMLFieldSetElement, onChange: () => void) {
+export function createDraftPackPicker(fieldset: HTMLFieldSetElement, onChange: () => void,
+    options?: { initial: readonly BoosterSet[]; maximum: number }) {
     const select = fieldset.querySelector("select");
     const add = fieldset.querySelector("button");
     const list = fieldset.querySelector("ol");
     const total = fieldset.querySelector("output");
-    let rounds: BoosterSet[] = [];
-    try {
-        const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-        if (Array.isArray(saved)) rounds = saved.filter(isBoosterSet);
-    } catch { /* Use an empty list when storage is unavailable or invalid. */ }
+    let rounds = [...options?.initial ?? []];
+    if (!options) {
+        try {
+            const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+            if (Array.isArray(saved)) rounds = saved.filter(isBoosterSet);
+        } catch { /* Use an empty list when storage is unavailable or invalid. */ }
+    }
 
     for (const set of sets) {
         const option = document.createElement("option");
@@ -48,18 +51,21 @@ export function createDraftPackPicker(fieldset: HTMLFieldSetElement, onChange: (
             return row;
         }));
         list.hidden = rounds.length === 0;
+        if (options) add.disabled = rounds.length >= options.maximum;
         const picks = rounds.reduce((count, set) => boosterSets[set].slots.reduce((total, slots) => total + slots, count), 0);
         total.textContent = `${picks} total picks per player`;
     }
 
     function update() {
         render();
-        try { localStorage.setItem(storageKey, JSON.stringify(rounds)); } catch { /* Apply for this draft. */ }
+        if (!options) {
+            try { localStorage.setItem(storageKey, JSON.stringify(rounds)); } catch { /* Apply for this draft. */ }
+        }
         onChange();
     }
 
     add.addEventListener("click", () => {
-        if (!isBoosterSet(select.value)) return;
+        if (!isBoosterSet(select.value) || (options && rounds.length >= options.maximum)) return;
         rounds.push(select.value);
         update();
     });

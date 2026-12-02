@@ -26,6 +26,6 @@
             "vitest/globals",
         ]
     },
-    "include": ["src"],
+    "include": ["src", "server"],
     "exclude": ["node_modules", "dist"]
 }

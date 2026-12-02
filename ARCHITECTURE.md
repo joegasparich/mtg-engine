@@ -125,3 +125,11 @@ The OpenAI adapter prepares a fixed-choice question and a seat-filtered JSON inp
 When an ability starts a subgame, the parent exposes `game.pendingSubgame` and calls the match driver's `onSubgame` hook. In a fresh engine runtime, add the supplied players with their decks, map controllers using `parentSeat`, and call `startSubgame(child, request, options)`. The child reports its winning seat or a draw. The parent restores its libraries before resuming the ability. The browser uses a separate board for each nested game. [Subgames](src/engine/subgame.ts)
 
 Shahrazad uses `AbilityPart_PlaySubgame` to start the child game and signal the next part for each player who did not win. Its resolving parts then calculate and apply the life loss. [Subgame ability part](src/engine/abilities/parts/AbilityPart_PlaySubgame.ts) · [Shahrazad configuration](cards_arn.json#L223)
+
+## Shared online table
+
+The online server coordinates anonymous browser sessions, seat reservations, and the draft. It runs each Magic game in a worker with its own engine instance. A Shahrazad subgame gets a separate worker and a seat map back to the parent. The parent remains suspended until the worker reports the result.
+
+The browser joins the table by HTTP and consumes a server-sent event stream. Each snapshot contains the observation for that viewer, plus that seat’s pending decision when applicable. Commands carry the match ID and, for gameplay, the context and decision IDs. The server derives the seat from the session cookie and validates commands through the engine. A spectator receives the public observation. Draft pools and unopened packs stay in the draft coordinator, which sends each seat its own view.
+
+The server makes model requests on behalf of bots and enforces a shared hourly budget. The browser-facing online routes accept table commands. A failed bot decision remains pending and can be retried by the host.
