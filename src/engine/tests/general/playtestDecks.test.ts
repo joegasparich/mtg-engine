@@ -4,15 +4,20 @@ import beta from "../../../../cards_leb.json";
 import arabianNights from "../../../../cards_arn.json";
 import antiquities from "../../../../cards_atq.json";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
+import { revisedNonbasicSheets } from "~/draft/revisedSheets";
+import { cardData } from "~/index";
 import { chooseStartingDecks } from "@engine/playtestDecks";
 
 const basicLandNames = new Set(basicLands.map(card => card.name));
 const alphaBetaCards = [...basicLands, ...alpha, ...beta];
+const revisedNames = new Set<string>(Object.values(revisedNonbasicSheets).flat());
+const revised = cardData.filter(card => basicLandNames.has(card.name) || revisedNames.has(card.name));
 
 test.each([
     { set: DeckSet.AlphaBeta, catalogue: alphaBetaCards },
     { set: DeckSet.ArabianNights, catalogue: [...alphaBetaCards, ...arabianNights] },
     { set: DeckSet.Antiquities, catalogue: [...alphaBetaCards, ...arabianNights, ...antiquities] },
+    { set: DeckSet.Revised, catalogue: revised },
 ])("$set contains distinct, complete decks from the era", ({ set, catalogue }) => {
     const cardNames = new Set(catalogue.map(card => card.name));
     const { decks } = deckSets[set];
@@ -45,9 +50,14 @@ test.each([
     }
 });
 
-test.each([2, 4] as const)("Antiquities deals %i distinct themed decks", count => {
-    const decks = chooseStartingDecks(count, DeckSet.Antiquities);
+test.each([
+    [DeckSet.Antiquities, 2],
+    [DeckSet.Antiquities, 4],
+    [DeckSet.Revised, 2],
+    [DeckSet.Revised, 4],
+] as const)("%s deals %i distinct themed decks", (set, count) => {
+    const decks = chooseStartingDecks(count, set);
     expect(decks).toHaveLength(count);
     expect(new Set(decks.map(deck => deck.name)).size).toBe(count);
-    expect(deckSets[DeckSet.Antiquities].decks).toEqual(expect.arrayContaining(decks));
+    expect(deckSets[set].decks).toEqual(expect.arrayContaining(decks));
 });

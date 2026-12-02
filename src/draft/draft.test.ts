@@ -3,8 +3,10 @@ import { cardData } from "~/index";
 import { generateBooster,PrintSheet } from "./boosters";
 import { Draft,DraftPhase,PassDirection } from "./draft";
 import { buildDraftDeck } from "./deck";
+import { DraftFormat,draftFormats } from "./formats";
 import { suggestDraftDeck } from "./localDraft";
 import { draftManaCurveCounts } from "./manaCurve";
+import { revisedNonbasicSheets } from "./revisedSheets";
 
 test.each([CardSet.Alpha, CardSet.Beta, CardSet.Unlimited] as const)("%s boosters have 11/3/1 slots with historical basic lands", set => {
     const main = generateBooster(set, () => 0);
@@ -28,6 +30,31 @@ test("Arabian Nights has six common-sheet slots and two uncommon-sheet slots", (
     const uncommonSheet = new Set(Array.from({ length: 121 }, (_, i) =>
         generateBooster(CardSet.ArabianNights, () => i / 121)[6].definition.printing.rarity));
     expect(uncommonSheet).toEqual(new Set([CardRarity.Rare, CardRarity.Uncommon]));
+});
+
+test("a Revised draft opens three 15-card boosters per seat", () => {
+    expect(draftFormats[DraftFormat.Revised].packs).toEqual(Array<CardSet>(3).fill(CardSet.Revised));
+    const pack = generateBooster(CardSet.Revised, () => 0);
+    expect(pack.map(card => card.sheet)).toEqual([
+        ...Array<PrintSheet>(11).fill(PrintSheet.Common), ...Array<PrintSheet>(3).fill(PrintSheet.Uncommon), PrintSheet.Rare,
+    ]);
+    expect(pack.every(card => card.set === CardSet.Revised)).toBe(true);
+});
+
+test.each([
+    { rarity: CardRarity.Common, slot: 0, size: 121, lands: [8, 10, 9, 10, 9], reprint: "Kird Ape" },
+    { rarity: CardRarity.Uncommon, slot: 11, size: 121, lands: [6, 2, 6, 6, 6], reprint: "Ornithopter" },
+    { rarity: CardRarity.Rare, slot: 14, size: 118, lands: [0, 0, 0, 0, 0], reprint: "Dragon Engine" },
+] as const)("Revised $rarity slots sample their own print sheet", ({ rarity, slot, size, lands, reprint }) => {
+    const basics = Object.values(BasicLandType);
+    const sheet = Array.from({ length: size }, (_, i) =>
+        generateBooster(CardSet.Revised, () => (i + .5) / size)[slot].definition);
+    expect(basics.map(land => sheet.filter(card => card.name === land).length)).toEqual(lands);
+    const nonbasic = sheet.filter(card => !basics.some(land => land === card.name));
+    expect(nonbasic.map(card => card.name).sort()).toEqual([...revisedNonbasicSheets[rarity]].sort());
+    expect(nonbasic).toContain(cardData.find(card => card.name === reprint));
+    for (const name of ["Black Lotus", "Contract from Below", "Darkpact", "Demonic Attorney"])
+        expect(sheet.some(card => card.name === name)).toBe(false);
 });
 
 test("all seats draft privately, pass left then right, and review only between packs", () => {

@@ -57,6 +57,8 @@ test.each([
     [4, true, false, DeckSet.ArabianNights],
     [2, false, true, DeckSet.Antiquities],
     [4, false, true, DeckSet.Antiquities],
+    [2, false, true, DeckSet.Revised],
+    [4, true, true, DeckSet.Revised],
 ] as const)(
     "%i seats, bots only %s, chat %s starts with %s decks and sends the bots' opening hands on the first tick",
     async (count, botsOnly, chatEnabled, set) => {
@@ -194,9 +196,13 @@ test("match setup preferences survive refreshes before a match starts", async ()
             [expect.objectContaining({ value: DeckSet.AlphaBeta, textContent: "Alpha/Beta" })],
             [expect.objectContaining({ value: DeckSet.ArabianNights, textContent: "Arabian Nights" })],
             [expect.objectContaining({ value: DeckSet.Antiquities, textContent: "Antiquities" })],
+            [expect.objectContaining({ value: DeckSet.Revised, textContent: "Revised" })],
         ]);
         expect(first.draftFormat.append.mock.calls).toContainEqual([
             expect.objectContaining({ value: DraftFormat.Antiquities, textContent: "6 Antiquities · 48 picks" }),
+        ]);
+        expect(first.draftFormat.append.mock.calls).toContainEqual([
+            expect.objectContaining({ value: DraftFormat.Revised, textContent: "3 Revised · 45 picks" }),
         ]);
         expect(first.deckSet.value).toBe(DeckSet.AlphaBeta);
         first.players.value = "4";
@@ -227,7 +233,11 @@ test("match setup preferences survive refreshes before a match starts", async ()
     } finally { vi.unstubAllGlobals(); }
 });
 
-test("a four-bot draft loads the game before picking, passes private packs, and starts with the built decks", async () => {
+test.each([
+    { draftId: DraftFormat.BetaArabianNights, packSizes: [15, 15, 8, 8] },
+    { draftId: DraftFormat.Revised, packSizes: [15, 15, 15] },
+])("$draftId loads the game before picking, passes private packs, and starts with the built decks", async ({ draftId, packSizes }) => {
+    const pickCount = packSizes.reduce((total, size) => total + size, 0);
     vi.resetModules();
     vi.clearAllMocks();
     const loadGame = vi.fn(async () => vi.importActual<typeof import("@engine/root")>("@engine/root"));
@@ -266,6 +276,7 @@ test("a four-bot draft loads the game before picking, passes private packs, and 
         expect(players.value).toBe("2");
         expect(draftFormat.value).toBe(DraftFormat.BetaArabianNights);
         expect(draftFormat.parentElement.hidden).toBe(false);
+        draftFormat.value = draftId;
         mode.value = "spectate";
         botChat.checked = false;
         form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -274,9 +285,9 @@ test("a four-bot draft loads the game before picking, passes private packs, and 
         expect(board.append.mock.calls[0]).toHaveLength(4);
         const packs = created.filter(element => element.className === "draft-pack-fan");
         expect(packs).toHaveLength(4);
-        expect(packs.every(pack => pack.replaceChildren.mock.calls[0].length === 15)).toBe(true);
+        expect(packs.every(pack => pack.replaceChildren.mock.calls[0].length === packSizes[0])).toBe(true);
         const stacks = created.filter(element => element.className === "draft-stack-cards");
-        expect(stacks.reduce((total, stack) => total + stack.append.mock.calls.length, 0)).toBe(46 * 4);
+        expect(stacks.reduce((total, stack) => total + stack.append.mock.calls.length, 0)).toBe(pickCount * 4);
         const cards = created.filter(element => element.className === "draft-card");
         expect(cards.every(card => card.append.mock.calls[0][1].tagName === "canvas")).toBe(true);
         const summary = created.find(element => element.tagName === "summary");
@@ -285,19 +296,19 @@ test("a four-bot draft loads the game before picking, passes private packs, and 
         expect(game.players).toHaveLength(4);
         const builds = decisions.filter(decision => decision.kind === DraftDecisionKind.Build);
         expect(builds).toHaveLength(4);
-        expect(new Set(builds.flatMap(build => build.pool.map(card => card.id))).size).toBe(46 * 4);
+        expect(new Set(builds.flatMap(build => build.pool.map(card => card.id))).size).toBe(pickCount * 4);
         for (const [seat, build] of builds.entries()) {
             expect(build.plan).toEqual({
                 colours: ["R"], archetype: "Red tempo",
-                strategy: `Build around ${build.pool[44].name} after pack 4, pick 7.`,
+                strategy: `Build around ${build.pool.at(-2).name} after pack ${packSizes.length}, pick ${packSizes.at(-1) - 1}.`,
             });
-            expect(build.pool).toHaveLength(46);
+            expect(build.pool).toHaveLength(pickCount);
             const { hand, library } = game.players[seat];
             expect([...hand.objects, ...library.objects].map(card => card.name).sort()).toEqual([
                 ...build.pool.slice(0, 23).map(card => card.name), ...Array<string>(17).fill("Mountain"),
             ].sort());
         }
-        expect(decisions.filter(decision => decision.kind === DraftDecisionKind.Pick)).toHaveLength(42 * 4);
+        expect(decisions.filter(decision => decision.kind === DraftDecisionKind.Pick)).toHaveLength((pickCount - packSizes.length) * 4);
         for (const decision of decisions.slice(0, 4)) expect(decision.manaCurve).toEqual(Array<number>(8).fill(0));
         const firstPacks = decisions.slice(0, 4).map(decision => decision.kind === DraftDecisionKind.Pick
             ? decision.pack.map(card => card.id) : []);

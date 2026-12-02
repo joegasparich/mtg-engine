@@ -21,6 +21,7 @@ export enum CardSet {
     Unlimited = "2ed",
     ArabianNights = "arn",
     Antiquities = "atq",
+    Revised = "3ed",
     Legends = "leg",
     MagicPlayerRewards2003 = "p03",
     ThirtiethAnniversaryTokens = "t30a",

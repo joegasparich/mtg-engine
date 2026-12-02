@@ -1,6 +1,7 @@
 import { BasicLandType,CardRarity,CardSet,type CardDef } from "~/defs";
 import { cardData } from "~/index";
 import { boosterSets,type BoosterSet } from "./formats";
+import { revisedNonbasicSheets } from "./revisedSheets";
 
 export enum PrintSheet {
     Common,
@@ -19,18 +20,30 @@ const alpha = cardData.filter(card => card.printing?.set === CardSet.Alpha && !b
 const beta = [...alpha, ...cardData.filter(card => card.printing?.set === CardSet.Beta)];
 const arabian = cardData.filter(card => card.printing?.set === CardSet.ArabianNights);
 const antiquities = cardData.filter(card => card.printing?.set === CardSet.Antiquities);
-const rarities = [CardRarity.Common, CardRarity.Uncommon, CardRarity.Rare];
+const rarities = [CardRarity.Common, CardRarity.Uncommon, CardRarity.Rare] as const;
 
-function coreSheets(cards: readonly CardDef[], landCounts: readonly number[][]) {
+function coreSheets(cards: readonly CardDef[], landCounts: readonly number[][],
+    rarityOf = (card: CardDef) => card.printing?.rarity) {
     return rarities.map((rarity, row) => [
-        ...cards.filter(card => card.printing?.rarity === rarity),
+        ...cards.filter(card => rarityOf(card) === rarity),
         ...basics.flatMap((card, i) => Array<CardDef>(landCounts[row][i]).fill(card)),
     ]);
 }
 
 // Early core boosters could contain basics in every slot, including Island in the rare slot.
 const alphaSheets = coreSheets(alpha, [[9, 10, 9, 9, 10], [6, 2, 6, 6, 6], [0, 5, 0, 0, 0]]);
-const betaSheets = coreSheets(beta, [[8, 10, 9, 10, 9], [6, 2, 6, 6, 6], [0, 4, 0, 0, 0]]);
+const betaCommonLands = [8, 10, 9, 10, 9];
+const betaUncommonLands = [6, 2, 6, 6, 6];
+const betaSheets = coreSheets(beta, [betaCommonLands, betaUncommonLands, [0, 4, 0, 0, 0]]);
+
+// Revised kept Beta's common and uncommon land weights and removed Island from the rare sheet.
+// Reprints use their original card definitions, while their Revised rarity determines their sheet.
+const revisedRarities = new Map<string, CardRarity>(
+    rarities.flatMap(rarity => revisedNonbasicSheets[rarity].map(name => [name, rarity] as const)),
+);
+const revisedSheets = coreSheets(cardData, [betaCommonLands, betaUncommonLands, [0, 0, 0, 0, 0]],
+    card => revisedRarities.get(card.name));
+
 // Arabian Nights had two sheets. Cards now categorized as rare were on its uncommon sheet.
 const arabianSheets = [
     [...arabian.filter(card => card.printing.rarity === CardRarity.Common)
@@ -73,6 +86,7 @@ const sheets: Readonly<Record<BoosterSet, readonly (readonly CardDef[])[]>> = {
     [CardSet.Unlimited]: betaSheets,
     [CardSet.ArabianNights]: arabianSheets,
     [CardSet.Antiquities]: antiquitiesSheets,
+    [CardSet.Revised]: revisedSheets,
 };
 
 export function generateBooster(set: BoosterSet, random: () => number = Math.random): BoosterCard[] {
