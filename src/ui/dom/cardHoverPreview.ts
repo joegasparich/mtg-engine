@@ -1,7 +1,10 @@
 import type { CardObject } from "@engine/GameObject";
-import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "../UICard";
+import type { CardDef } from "~/defs";
+import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "../cardDimensions";
 import { UIKeywordReminders } from "../UIKeywordReminders";
 import { cardImage } from "../cardImage";
+
+type PreviewCard = CardObject | Readonly<CardDef>;
 
 // A top-layer copy can expand beyond a scrollable grid while the original keeps its hit area.
 export class CardHoverPreview {
@@ -9,7 +12,7 @@ export class CardHoverPreview {
     private anchor?: HTMLElement;
     private face?: HTMLCanvasElement;
 
-    bind(item: HTMLElement, image: HTMLElement, card: CardObject, parent: HTMLElement) {
+    bind(item: HTMLElement, image: HTMLElement, card: PreviewCard, parent: HTMLElement) {
         item.addEventListener("pointerenter", event => {
             if (event.pointerType !== "touch") this.show(image, card, parent);
         });
@@ -20,7 +23,11 @@ export class CardHoverPreview {
         if (this.anchor === anchor) this.hide();
     }
 
-    show(anchor: HTMLElement, card: CardObject, parent: HTMLElement) {
+    hideWithin(container: HTMLElement) {
+        if (this.anchor && container.contains(this.anchor)) this.hide();
+    }
+
+    show(anchor: HTMLElement, card: PreviewCard, parent: HTMLElement) {
         this.hide();
         this.anchor = anchor;
         const bounds = anchor.getBoundingClientRect();

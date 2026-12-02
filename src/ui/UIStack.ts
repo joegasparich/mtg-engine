@@ -6,7 +6,8 @@ import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_Sta
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { Spell,type StackAbility } from "@engine/GameObject";
 import type { Stack } from "@engine/Stack";
-import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
+import UICard from "@ui/UICard";
+import { CARD_HEIGHT,CARD_WIDTH } from "@ui/cardDimensions";
 import { pixi,type default as UIRoot } from "@ui/UIRoot";
 import { removeItem } from "@utility/arrayUtility";
 import { UIZone } from "@ui/UIZone";

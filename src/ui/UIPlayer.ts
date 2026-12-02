@@ -2,7 +2,7 @@ import * as PIXI from "pixi.js";
 
 import Player from "@engine/Player";
 import { UIBattlefield } from "@ui/UIBattlefield";
-import { CARD_HEIGHT } from "@ui/UICard";
+import { CARD_HEIGHT } from "@ui/cardDimensions";
 import { UIHand } from "@ui/UIHand";
 
 export class UIPlayer extends PIXI.Container {

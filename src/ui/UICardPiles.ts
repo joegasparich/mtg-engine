@@ -1,7 +1,7 @@
 import { cardBackUrl } from "./cardFace";
 import { cardImage } from "./cardImage";
 import { Matrix,Point } from "pixi.js";
-import { CARD_WIDTH } from "./UICard";
+import { CARD_WIDTH } from "./cardDimensions";
 import type { UITargeter } from "./UITargeter";
 import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";

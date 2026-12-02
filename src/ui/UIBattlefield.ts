@@ -1,7 +1,8 @@
 import { Container,Graphics,Polygon,type PointData } from "pixi.js";
 
 import { Battlefield } from "@engine/Zone";
-import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
+import UICard from "@ui/UICard";
+import { CARD_HEIGHT,CARD_WIDTH } from "@ui/cardDimensions";
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { UIZone } from "@ui/UIZone";
 import { CardType } from "~/defs";

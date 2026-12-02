@@ -1,6 +1,7 @@
 import { Container,Graphics,Sprite,Text,Texture,type Ticker } from "pixi.js";
 import type { CardObject } from "@engine/GameObject";
-import UICard,{ CARD_HEIGHT,CARD_WIDTH } from "@ui/UICard";
+import UICard from "@ui/UICard";
+import { CARD_HEIGHT,CARD_WIDTH } from "@ui/cardDimensions";
 import { BattlefieldCardGroup } from "@ui/UIBattlefield";
 import type UIRoot from "@ui/UIRoot";
 import { pixi } from "@ui/UIRoot";

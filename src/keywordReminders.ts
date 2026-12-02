@@ -1,7 +1,7 @@
 import type { Characteristics } from "@engine/effects/Layers";
-import { BasicLandType,Keyword,cardColours,colourNames } from "~/defs";
+import { BasicLandType,type CardDef,Keyword,cardColours,colourNames } from "~/defs";
 import { keywordData } from "~/index";
-import { renderRulesText } from "~/rulesWords";
+import { abilityRulesText,renderRulesText } from "~/rulesWords";
 
 // CR 702. The hover UI and player observations use these explanations alongside the card's rules text.
 const reminders: Record<Keyword, string> = {
@@ -31,15 +31,17 @@ for (const colour of cardColours) {
     textReminders.set(`Protection from ${name}`, `This permanent can’t be damaged, enchanted, equipped, blocked, or targeted by anything ${name}.`);
 }
 
-export function keywordRemindersFor({ abilities, wordReplacements }: Pick<Characteristics, "abilities" | "wordReplacements">) {
+export function keywordRemindersFor(card: Pick<Characteristics, "abilities" | "wordReplacements"> | Pick<CardDef, "abilities">) {
+    const abilities = "wordReplacements" in card
+        ? card.abilities.map(ability => ({ keyword: ability.def.keyword, text: ability.getRulesText(card.wordReplacements) }))
+        : (card.abilities ?? []).map(ability => ({ keyword: ability.keyword, text: abilityRulesText(ability) }));
     const entries = new Map<string, string>();
-    for (const ability of abilities) {
-        const keyword = ability.def.keyword;
+    for (const { keyword, text } of abilities) {
         if (keyword) {
             entries.set(keywordData[keyword].rulesText, reminders[keyword]);
             continue;
         }
-        for (const line of ability.getRulesText(wordReplacements).split("\n")) {
+        for (const line of text.split("\n")) {
             const title = /^(?:[^":]+: )?Regenerate\b/.test(line) ? "Regenerate" : line;
             const reminder = textReminders.get(title.startsWith("Enchant ") ? "Enchant" : title);
             if (reminder) entries.set(title, reminder);

@@ -18,12 +18,10 @@ import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
 import { type CardDef,CardType } from "~/defs";
+import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "./cardDimensions";
 
-export const CARD_WIDTH = 125;
-export const CARD_HEIGHT = 175;
 const COPY_PREVIEW_GAP = 12;
 const PREVIEW_MARGIN = 8;
-export const HOVER_SCALE = 1.8;
 const TILT_ANGLE = 10;
 const DRAG_THRESHOLD = 6;
 

@@ -13,7 +13,8 @@ import { keywordRemindersFor } from "~/keywordReminders";
 import * as artwork from "@ui/cardFace";
 import { uiRoot } from "@ui/UIRoot";
 import { setHumanPlayer } from "@ui/playerInput";
-import UICard,{ CARD_WIDTH,HOVER_SCALE } from "@ui/UICard";
+import UICard from "@ui/UICard";
+import { CARD_WIDTH,HOVER_SCALE } from "@ui/cardDimensions";
 
 vi.mock("@ui/UIRoot", () => ({
     pixi: { screen: { width: 900, height: 700 } }, uiRoot: { cardOverlay: new RenderLayer(), get viewingPlayer() { return game.decisionPlayer; } },
@@ -137,6 +138,15 @@ test("qualified keyword reminders follow word changes and repeated grants appear
     expect([...keywordRemindersFor(card("Flight").characteristics).keys()]).toEqual(["Enchant creature"]);
     expect([...keywordRemindersFor(card("Drudge Skeletons").characteristics).keys()]).toEqual(["Regenerate"]);
     expect(keywordRemindersFor(card("Grizzly Bears").characteristics).size).toBe(0);
+});
+
+test("a printed card outside the game shows the same keyword reminders as its hand card", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const angel = cardData.find(def => def.name === "Serra Angel");
+    expect(keywordRemindersFor(angel)).toEqual(keywordRemindersFor(addTestCard(angel, player, player.hand).characteristics));
+    const bears = cardData.find(def => def.name === "Grizzly Bears");
+    expect(keywordRemindersFor(bears).size).toBe(0);
 });
 
 test("Chaoslace recolours a spell and its permanent, and an expired frame load cannot overwrite the current colour", async () => {

@@ -18,6 +18,8 @@ Alpha, Beta, and Unlimited packs have 11 common, three uncommon, and one rare sl
 
 During drafting and deckbuilding, each bot sends only its current pack and own picks to the selected **Responses model**. It carries a private colour and archetype plan across picks. Local draft bots fill in when the model is unavailable. Once the game starts, gameplay bots use the selected **AI mode** and the normal playtest server.
 
+In **Bots only** mode, the draft table shows all four packs and each bot’s picks stacked by card type. Hover any visible card for its full face. **Pick speed** sets the time each pick stays on screen. The draft waits longer when a player or model still needs to choose.
+
 ## Development
 
 Use Node 24 (`nvm use`); the minimum supported version is Node 22.17.

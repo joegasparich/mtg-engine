@@ -4,6 +4,7 @@ import { quickTestDeck } from "~/decks/quickTest";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { DraftDecisionKind,type DraftRequest } from "~/ai/draftProtocol.mjs";
 import { DraftFormat } from "~/draft/formats";
+import { DraftSpeed } from "@ui/draftSpeed";
 
 const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
@@ -29,11 +30,22 @@ function stubSetupForm() {
         elements: { namedItem: (key: keyof typeof fields) => fields[key] },
         querySelector: () => ({ append: vi.fn() }), parentElement: { append: vi.fn(), remove: vi.fn() },
     });
+    function makeElement() {
+        return Object.assign(new EventTarget(), {
+            className: "", classList: { add: vi.fn(), remove: vi.fn() },
+            append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn(), remove: vi.fn(),
+        });
+    }
+    const created: ReturnType<typeof makeElement>[] = [];
     vi.stubGlobal("document", {
         querySelector: () => form,
-        createElement: () => Object.assign(new EventTarget(), { append: vi.fn(), replaceChildren: vi.fn(), setAttribute: vi.fn() }),
+        createElement: () => {
+            const element = makeElement();
+            created.push(element);
+            return element;
+        },
     });
-    return { form, ...fields };
+    return { form, created, ...fields };
 }
 
 test.each([
@@ -211,9 +223,11 @@ test("match setup preferences survive refreshes before a match starts", async ()
 test("a four-bot draft passes private packs, builds decks, and starts a normal four-player game", async () => {
     vi.resetModules();
     vi.clearAllMocks();
-    const { form, format, draftFormat, mode, players, botChat } = stubSetupForm();
+    const { form, format, draftFormat, mode, players, botChat, created } = stubSetupForm();
     vi.stubGlobal("window", new EventTarget());
-    vi.stubGlobal("localStorage", { getItem: (): string | null => null, setItem: vi.fn() });
+    vi.stubGlobal("localStorage", {
+        getItem: (key: string) => key === "mtg-engine.draftSpeed" ? DraftSpeed.Fastest : null, setItem: vi.fn(),
+    });
     vi.stubGlobal("location", new URL("http://playtest.example/"));
     const decisions: DraftRequest[] = [];
     const send = vi.fn(async (url: string, init: RequestInit) => {
@@ -238,7 +252,14 @@ test("a four-bot draft passes private packs, builds decks, and starts a normal f
         mode.value = "spectate";
         botChat.checked = false;
         form.dispatchEvent(new Event("submit", { cancelable: true }));
-        await vi.waitFor(() => expect(form.parentElement.remove).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(form.parentElement.remove).toHaveBeenCalledOnce(), { timeout: 5000 });
+        const board = created.find(element => element.className === "draft-board");
+        expect(board.append.mock.calls[0]).toHaveLength(4);
+        const packs = created.filter(element => element.className === "draft-pack-grid");
+        expect(packs).toHaveLength(4);
+        expect(packs.every(pack => pack.replaceChildren.mock.calls[0].length === 15)).toBe(true);
+        const stacks = created.filter(element => element.className === "draft-stack-cards");
+        expect(stacks.reduce((total, stack) => total + stack.append.mock.calls.length, 0)).toBe(46 * 4);
         const { game } = await import("@engine/Game");
         expect(game.players).toHaveLength(4);
         const builds = decisions.filter(decision => decision.kind === DraftDecisionKind.Build);

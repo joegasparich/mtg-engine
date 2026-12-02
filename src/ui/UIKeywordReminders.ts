@@ -1,5 +1,6 @@
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
+import type { CardDef } from "~/defs";
 import { keywordRemindersFor } from "~/keywordReminders";
 
 const GAP = 8;
@@ -9,8 +10,8 @@ export class UIKeywordReminders {
     private panel?: HTMLElement;
     private entries = new Map<string, string>();
 
-    update(card: CardObject, parent?: HTMLElement) {
-        const entries = keywordRemindersFor(card.characteristics);
+    update(card: CardObject | Readonly<CardDef>, parent?: HTMLElement) {
+        const entries = keywordRemindersFor("characteristics" in card ? card.characteristics : card);
         if (card instanceof Permanent) {
             // CR 302.6: Some effects waive the attack restriction only.
             const restrictions = [];
