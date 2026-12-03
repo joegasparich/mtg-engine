@@ -55,6 +55,14 @@ test("playing a spell can use mana produced immediately by autopay", () => {
     expect(player.battlefield.objects.map(object => object.card)).toContain(goblins.card);
 });
 
+test("autopay follows summoning sickness when counting creatures that tap for a choice of colours", () => {
+    const birds = addTestCard(cardData.find(card => card.name === "Birds of Paradise"), player, player.battlefield);
+    const goblins = addTestCard(cardData[MONS_GOBLIN_RAIDERS], player, player.hand);
+
+    expect(playerActionManager.canPayForSpell(goblins, player)).toBe(false);
+    expect(birds.tapped).toBe(false);
+});
+
 test("the playability highlight counts each untapped land once", () => {
     const bears = addTestCard(cardData[GRIZZLY_BEARS], player, player.hand);
     const forest = addTestCard(cardData[FOREST], player, player.battlefield);

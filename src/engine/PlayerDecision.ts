@@ -170,7 +170,8 @@ function targetDecision(game: Game, request: Targeter, chooser: Player) {
         && request.validateTargets(resolve(indices));
     return arrayDecision({
         kind: DecisionKind.Targets as const, chooser: chooser.id, player: request.player.id, source: request.source.id,
-        sourceName: request.source.displayName, count: request.count,
+        sourceName: request.source.displayName, count: request.count, targetType: request.targetType, zone: request.zone,
+        required: request.required,
         effect: canSeeCard(game, chooser, request.source) ? request.effect : undefined,
         options: candidates.map(target => ({ ...subject(target), label: targetName(target) })),
         originalTargets: request.originalTargets?.map(target => candidates.indexOf(target)),
@@ -189,6 +190,7 @@ function cardDecision(game: Game, choice: CardResolutionChoice, chooser: Player)
     return arrayDecision({
         kind: DecisionKind.Cards as const, choiceKind: choice.kind, chooser: chooser.id, player: choice.player.id,
         sourceName: choice.sourceName, prompt: choice.prompt, presentation: choice.presentation, visibility: choice.visibility,
+        lookAtOptions: choice.lookAtOptions,
         source: choice.presentation === CardChoicePresentation.ChaosOrbThrow ? choice.source.id : undefined,
         options, min: choice.minCount ?? choice.count, max: choice.count,
         earlierChoices: choice.visibility === CardChoiceVisibility.Public ? choice.earlierChoices.map(row =>

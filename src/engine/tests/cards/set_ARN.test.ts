@@ -816,6 +816,22 @@ test("City of Brass takes its damage trigger from tapping, including a tap witho
     expect(player.life).toBe(18);
 });
 
+test("City of Brass can autopay for a spell and puts its damage trigger above that spell", () => {
+    game.infiniteMana = false;
+    const city = permanent("City of Brass");
+    startMainPhase();
+    const goblins = addTestCard(definition("Mons's Goblin Raiders"), player, player.hand);
+    new PlayerActions.PlayCard(goblins).perform(player);
+
+    expect(city.tapped).toBe(true);
+    expect(game.pendingColourChoice).toBeNull();
+    expect(game.stack.objects.map(object => object instanceof Spell ? object.card.id : object.source.id))
+        .toEqual([goblins.card.id, city.id]);
+    passPriorityRound();
+    expect(player.life).toBe(19);
+    expect(game.stack.objects).toHaveLength(1);
+});
+
 test("Desert can deal damage only at end of combat and Oasis prevents exactly one point", () => {
     const desert = permanent("Desert");
     const oasis = permanent("Oasis");

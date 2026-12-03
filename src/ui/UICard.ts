@@ -1,13 +1,12 @@
+import { boardCanInspect,boardCanSee,boardGame,onlineBoardSource } from "./boardSource";
 import * as PIXI from "pixi.js";
 
-import { canInspect,canSeeCard } from "@engine/PlayerObservation";
 import { previewSpellPayment } from "@engine/spellPaymentPreview";
 import { ActionKind } from "@engine/PlayerDecision";
 import { actionMenu } from "./playerInput";
 import { faceDownCreature,type Characteristics } from "@engine/effects/Layers";
 import { type CardObject,Permanent } from "@engine/GameObject";
 import { CardKind } from "@engine/Card";
-import { game } from "@engine/Game";
 import gameEventManager from "@engine/events/GameEventManager";
 import { Hand,ZoneKind } from "@engine/Zone";
 import { UIKeywordReminders } from "./UIKeywordReminders";
@@ -17,10 +16,11 @@ import { type CardFace,createFaceCanvas,faceValues,frameKey,frameLayers,loadCard
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { autobind } from "@utility/typeUtility";
 import { GlowFilter } from "pixi-filters";
-import { type CardDef,CardType } from "~/defs";
+import { type CardDef,CardType,isBasicLand } from "~/defs";
 import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "./cardDimensions";
 import { fitCardPreview,PREVIEW_MARGIN } from "./cardPreviewLayout";
 import { BoardCardPreview } from "./dom/boardCardPreview";
+import { CardScoreBadge,cardScoreLabel } from "./CardScoreBadge";
 
 const COPY_PREVIEW_GAP = 12;
 const TILT_ANGLE = 10;
@@ -64,6 +64,7 @@ export default class UICard extends PIXI.Container {
     // Reuse this canvas for the lifetime of the card view.
     private liveTexture?: PIXI.Texture;
     private counterLabel?: PIXI.Text;
+    private scoreBadge?: CardScoreBadge;
     private displayedCounters?: CardObject["counters"];
     private focusOutline?: PIXI.Graphics;
     private glowFilter?: GlowFilter;
@@ -227,7 +228,7 @@ export default class UICard extends PIXI.Container {
     }
 
     private get concealed() {
-        return !canSeeCard(game, uiRoot?.viewingPlayer, this.object, this.appearance.zone);
+        return !boardCanSee(uiRoot?.viewingPlayer, this.object, this.appearance.zone);
     }
 
     private get hideFace() {
@@ -257,7 +258,7 @@ export default class UICard extends PIXI.Container {
         }
         this.showingBack = false;
         const inspect = this.appearance.faceDown &&
-            (game.isOver || (this.hovered && canInspect(game, uiRoot?.viewingPlayer, state.controller)));
+            (this.hovered || boardGame().isOver) && boardCanInspect(uiRoot?.viewingPlayer, object);
         const face = inspect ? object.card.def : this.appearance.face;
         const layers = frameLayers(face, inspect ? undefined : state, object.card.kind);
         const key = frameKey(layers);
@@ -304,7 +305,7 @@ export default class UICard extends PIXI.Container {
         });
     }
 
-    private syncBattlefieldGroup(permanent: Permanent) {
+    syncBattlefieldGroup(permanent: Permanent) {
         const group = this.battlefieldGroup;
         if (!group || this.travelling || permanent.retired)
             return;
@@ -409,11 +410,20 @@ export default class UICard extends PIXI.Container {
         }
     }
 
+    private updateScoreBadge(label: string, preview: boolean) {
+        const visible = !!label && !preview && this.art.texture !== PIXI.Texture.EMPTY;
+        if (visible) {
+            this.scoreBadge ??= this.artwork.addChild(new CardScoreBadge());
+            this.scoreBadge.place(label, this.art, !!this.battlefieldGroup && this.battlefieldGroup.permanent !== this);
+        }
+        if (this.scoreBadge) this.scoreBadge.visible = visible;
+    }
+
     @autobind
     private render() {
         if (!this.object.retired && !uiRoot?.animations?.busy) {
-            const states = gameEventManager.effects.layers.settledSnapshot(gameEventManager.revision);
-            this.appearance = cardAppearance(this.object, this.object.physicalZone?.kind, states.get(this.object));
+            const states = onlineBoardSource ? undefined : gameEventManager.effects.layers.settledSnapshot(gameEventManager.revision);
+            this.appearance = cardAppearance(this.object, this.object.physicalZone?.kind, states?.get(this.object));
         }
         this.artwork.alpha = this.appearance.phasedOut ? 0.5 : 1;
         this.eventMode = this.object.phasedOut ? "none" : "static";
@@ -499,9 +509,19 @@ export default class UICard extends PIXI.Container {
         }
         this.updateCounters();
         this.updateDisplayedFace(characteristics);
+        let scoreLabel = "";
+        if (uiRoot.showThreatScores && !this.showingBack && !this.appearance.phasedOut) {
+            const threat = this.appearance.zone === ZoneKind.Battlefield
+                ? uiRoot.visibleThreatAssessment?.permanents[this.object.id] : undefined;
+            const face = this.appearance.faceDown ? this.face : characteristics.definition;
+            const salt = face && face !== faceDownCreature && !isBasicLand(this.appearance.faceDown ? face : characteristics)
+                ? face.saltScore : undefined;
+            scoreLabel = cardScoreLabel(threat, salt);
+        }
+        this.updateScoreBadge(scoreLabel, preview);
         if (preview) {
             this.hoverPreview.show(this.art, copyPreview ? this.originalFace : undefined,
-                this.counterLabel?.visible ? this.counterLabel.text : undefined, !!this.copyIcon);
+                this.counterLabel?.visible ? this.counterLabel.text : undefined, !!this.copyIcon, scoreLabel);
         } else this.hoverPreview.hide();
 
         const selection = uiRoot.cardSelection;
@@ -569,7 +589,7 @@ export default class UICard extends PIXI.Container {
             if (Math.hypot(dx, dy) < DRAG_THRESHOLD)
                 return;
 
-            if (this.concealed || game.hasPendingPlayerInput) {
+            if (this.concealed || boardGame().hasPendingPlayerInput) {
                 this.cancelPress();
                 return;
             }
@@ -581,9 +601,9 @@ export default class UICard extends PIXI.Container {
             this.press.dragging = true;
             this.cursor = 'grabbing';
             const play = this.handPlayAction();
-            if (play && !game.infiniteMana && !this.object.hasType(CardType.Land)) {
-                const payment = previewSpellPayment(this.object);
-                const sources = this.object.owner.battlefield.objects.filter(source => payment?.preview.tapped.includes(source.id));
+            if (play && !boardGame().infiniteMana && !this.object.hasType(CardType.Land)) {
+                const payment = onlineBoardSource ? onlineBoardSource.paymentSources(this.object) : previewSpellPayment(this.object)?.preview.tapped;
+                const sources = this.object.owner.battlefield.objects.filter(source => payment?.includes(source.id));
                 this.press.manaSources = sources.map(source => uiRoot.getCardView(source)).filter(Boolean);
                 for (const view of this.press.manaSources) view.paymentDrags.add(this);
             }

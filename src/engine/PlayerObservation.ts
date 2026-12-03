@@ -5,8 +5,9 @@ import Player from "@engine/Player";
 import type { ActionTarget } from "@engine/actions/PlayerActionManager";
 import type { ManaAmount } from "@engine/mana";
 import { ZoneKind } from "@engine/Zone";
-import { Step } from "@engine/Step";
+import { Step,StepIndex } from "@engine/Step";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
+import { CombatDeclarationKind,SummoningSicknessAction } from "@engine/events/GameEvent_CardInteractionChecks";
 import { GameEvent_CheckCardRevealed } from "@engine/events/GameEvent_CheckCardRevealed";
 import gameEventManager from "@engine/events/GameEventManager";
 import { keywordRemindersFor } from "~/keywordReminders";
@@ -87,8 +88,19 @@ export function observeCard(game: Game, viewer: Player | null, card: CardObject,
         commander: game.commander?.isCommander(card.card) || undefined,
         faceDownDescription: card.faceDown ? card.faceDownInfo?.description : undefined,
         inspectedName: inspectFace ? card.card.def.name : undefined,
-        ...includeArtwork && !card.faceDown
-            ? { printing: state.definition.printing?.set, image: state.definition.image_url } : {},
+        saltScore: card.faceDown ? (inspectFace ? card.card.def.saltScore ?? null : undefined) : state.definition.saltScore ?? null,
+        ...includeArtwork ? {
+            printing: card.faceDown ? undefined : state.definition.printing?.set,
+            image: card.faceDown ? undefined : state.definition.image_url,
+            printedName: card.faceDown ? (inspectFace ? card.card.def.name : undefined) : card.card.def.name,
+            faceName: card.faceDown ? undefined : permanent?.printedFace.name,
+            renderAbilities: state.abilities.map(ability => ({
+                keyword: ability.def.keyword, text: ability.getRulesText(state.wordReplacements),
+            })),
+            basePower: state.basePower, baseToughness: state.baseToughness,
+            phasedOut: card.phasedOut || undefined,
+            sickness: permanent && Object.values(SummoningSicknessAction).filter(action => permanent.hasSummoningSickness(action)),
+        } : {},
         types: [...state.types], supertypes: [...state.supertypes], subtypes: [...state.subtypes], colours: [...state.colours],
         printedManaCost: state.definition.cost, manaCost: state.cost && [...state.cost], power: state.power, toughness: state.toughness,
         rules: state.abilities.map(ability => ability.getRulesText(state.wordReplacements)).filter(Boolean),
@@ -107,7 +119,8 @@ export function observeGame(game: Game, viewer: Player | null, includeArtwork = 
     const card = (object: CardObject) => observeCard(game, viewer, object, includeArtwork);
     const stackEntry = (object: Spell | StackAbility) => object instanceof StackAbility
         ? { id: object.id, source: object.source.id, name: object.source.displayName, controller: object.controller.id,
-            rules: object.ability.getRulesText(), targets: object.targets.map(subject), zone: ZoneKind.Stack }
+            rules: object.ability.getRulesText(), targets: object.targets.map(subject), zone: ZoneKind.Stack,
+            sourceCard: includeArtwork && object.source.physicalZone ? card(object.source) : undefined }
         : card(object);
     const look = game.pendingResolutionChoice;
     const looking = look?.lookAtOptions && canInspect(game, viewer, look.player) ? look.options : [];
@@ -116,6 +129,9 @@ export function observeGame(game: Game, viewer: Player | null, includeArtwork = 
         lookingAt: looking.map(card),
         recentPublicActions: structuredClone(game.recentPublicActions),
         viewer: viewer?.id ?? null, winner: game.winner?.id, turn: game.turnNumber, step: game.currentStepIndex, stepName: Step.toString(game.currentStepIndex), turnPlayer: game.currentTurnPlayer()?.id,
+        declaredAttackers: CombatManager.declaredAnyAttackers,
+        declarationLimit: includeArtwork && game.declarationPlayer ? CombatManager.declarationLimit(
+            game.currentStepIndex === StepIndex.DeclareAttackers ? CombatDeclarationKind.Attack : CombatDeclarationKind.Block) : undefined,
         priorityPlayer: game.priorityPlayer?.id, declarationPlayer: game.declarationPlayer?.id,
         chooser: game.hasDecisionFor(viewer) ? viewer.id : game.decisionPlayer?.id, isOver: game.isOver,
         players: game.players.map(player => {
@@ -128,7 +144,7 @@ export function observeGame(game: Game, viewer: Player | null, includeArtwork = 
                 manaPool: [...player.manaPool] as ManaAmount, handSize: player.hand.objects.length, librarySize: player.library.objects.length,
                 hand: inspect || hand.length ? hand.map(card) : undefined,
                 libraryTop: top && isPubliclyRevealed(top) ? card(top) : undefined,
-                battlefield: player.battlefield.objects.map(card), graveyard: player.graveyard.objects.map(card),
+                battlefield: (includeArtwork ? player.battlefield.includePhasedOut() : player.battlefield.objects).map(card), graveyard: player.graveyard.objects.map(card),
                 commander: commander && { name: commander.def.name, tax: commanderRules.tax(commander) },
                 commanderDamageTaken: commanderRules?.damageTo(player),
             };
@@ -139,6 +155,8 @@ export function observeGame(game: Game, viewer: Player | null, includeArtwork = 
         attackers: Array.from(CombatManager.attackingCreatures, ([attacker, defender]) =>
             ({ attacker: attacker.id, defender: defender.id, blocked: CombatManager.isBlocked(attacker) })),
         blocks: Array.from(CombatManager.blockRelationships(), ([blocker, attacker]) => ({ blocker: blocker.id, attacker: attacker.id })),
+        blockAssignments: includeArtwork ? [...CombatManager.blockingCreatures].flatMap(([blocker, attackers]) =>
+            [...attackers].map(attacker => ({ blocker: blocker.id, attacker: attacker.id }))) : undefined,
         bands: CombatManager.attackingBands.map(band => Array.from(band, member => member.id)),
         combatLabels: Array.from(CombatManager.labels, group => Array.from(group, ([object, label]) => ({ id: object.id, label }))).flat(),
     };

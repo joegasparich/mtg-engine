@@ -62,8 +62,8 @@ test("the AI receives current keyword reminders and configured tips only for vis
     const knight = addTestCard(def("Black Knight"), human, human.battlefield);
     addTestCard(def("Forest"), human, human.battlefield);
     const payload = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id).request;
-    const zones = JSON.parse(payload.input[1].content[0].text).cardZones;
-    const visible = zones[human.id].battlefield.find((card: { id: number }) => card.id === knight.id);
+    const { you } = payload.input[1].content[0].data.observation;
+    const visible = you.battlefieldState.find(card => card.id === knight.id);
     expect(visible.keywordReminders).toMatchObject({
         "First strike": expect.stringContaining("combat damage"), "Protection from white": expect.stringContaining("targeted"),
     });
@@ -71,7 +71,7 @@ test("the AI receives current keyword reminders and configured tips only for vis
 
     game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     const ownView = prepareOpenAIDecision(game, ai.id, game.currentDecision(ai).id).request;
-    expect(JSON.parse(ownView.input[1].content[0].text).cardZones[ai.id].hand[0]).toMatchObject({ aiTips: [tip], keywordReminders: { Flying: expect.stringContaining("block") } });
+    expect(ownView.input[1].content[0].data.observation.you.hand[0]).toMatchObject({ aiTips: [tip], keywordReminders: { Flying: expect.stringContaining("block") } });
 });
 
 test("Mana Vault's upkeep hint is visible before choosing whether to tap it", () => {
@@ -82,38 +82,57 @@ test("Mana Vault's upkeep hint is visible before choosing whether to tap it", ()
     const decision = game.currentDecision(ai);
     expect(decision?.kind).toBe(DecisionKind.Actions);
     const { request } = prepareOpenAIDecision(game, ai.id, decision.id);
-    const [cardZones, live] = request.input[1].content;
-    expect(JSON.parse(cardZones.text).cardZones[ai.id].battlefield).toContainEqual(expect.objectContaining({
-        id: vault.id, aiTips: [expect.stringContaining("leave it untapped and decline the {4} payment")],
+    const [live] = request.input[1].content;
+    expect(live.data.observation.you.battlefieldState).toContainEqual(expect.objectContaining({
+        id: vault.id, name: "Mana Vault", tapped: false, aiTips: [expect.stringContaining("leave it untapped and decline the {4} payment")],
     }));
-    expect(live.data.observation.players[ai.id].battlefieldState).toContainEqual(expect.objectContaining({ id: vault.id, tapped: false }));
     expect(request.questions[0].choices.some(choice => choice.value.includes("Mana Vault: {T}: Add"))).toBe(true);
 });
 
-test("phase changes, taps and new decisions preserve the cache prefix and update the live state", () => {
-    const { human } = table();
+test("phase changes and taps update the visible cards in one compact game snapshot", () => {
+    const { human, ai } = table();
     const forest = addTestCard(def("Forest"), human, human.battlefield);
-    const menu = () => prepareOpenAIDecision(game, human.id, game.currentDecision(human).id).request;
+    const bears = addTestCard(def("Grizzly Bears"), ai, ai.battlefield);
+    const graveyard = addTestCard(def("Giant Growth"), ai, ai.graveyard);
+    addTestCard(def("Field of Dreams"), ai, ai.battlefield);
+    const revealed = addTestCard(def("Lightning Bolt"), ai, ai.library);
+    const threatAssessment = { turn: game.turnNumber, players: { [human.id]: 0, [ai.id]: 50 }, permanents: { [bears.id]: 33 } };
+    const menu = () => prepareOpenAIDecision(game, human.id, game.currentDecision(human).id, { threatAssessment }).request;
     const initial = menu();
     expect(initial.input.map(m => m.role)).toEqual(["developer", "user"]);
     expect(initial.input[0].content[0].text).toContain("prefer passing with lands untapped");
     expect(JSON.stringify(initial.input[1])).not.toContain("prefer passing with lands untapped");
-    expect(initial.prompt_cache_options).toEqual({ mode: "explicit", ttl: "30m" });
-    expect(initial.input[1].content[0].prompt_cache_breakpoint.mode).toBe("explicit");
+    expect(initial.input[1].content).toHaveLength(1);
+    const before = initial.input[1].content[0].data;
+    expect(before).not.toHaveProperty("decision");
+    expect(before).not.toHaveProperty("threatAssessment");
+    expect(before.observation).not.toHaveProperty("exile");
+    expect(before.observation).not.toHaveProperty("stack");
+    expect(before.observation).not.toHaveProperty("players");
+    expect(before.observation.you).toMatchObject({ id: human.id, threatScore: 0, handSize: 0, battlefieldState: [
+        { id: forest.id, name: "Forest", tapped: false, rules: ["{T}: Add {G}."] },
+    ] });
+    expect(before.observation.you).not.toHaveProperty("hand");
+    expect(before.observation.you).not.toHaveProperty("counters");
+    expect(before.observation.opponents[0]).toMatchObject({ id: ai.id, threatScore: 50,
+        battlefieldState: expect.arrayContaining([expect.objectContaining({ id: bears.id, name: "Grizzly Bears", threatScore: 33 })]),
+        graveyard: [{ id: graveyard.id, name: "Giant Growth" }], libraryTop: { id: revealed.id, name: "Lightning Bolt" },
+    });
+    expect(initial.questions[0].choices).toContainEqual({ value: `2. Forest: {T}: Add {G} (#${forest.id})`, description: undefined });
+    expect(JSON.stringify(initial)).not.toContain("saltScore");
 
     forest.tapped = true;
     game.goToStep(StepIndex.SecondMain);
     game.requestOptionalChoice({ player: human, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     const next = menu();
     expect(next.input[0]).toEqual(initial.input[0]);
-    expect(next.input[1].content[0]).toEqual(initial.input[1].content[0]);
-    const live = next.input[1].content[1].data;
+    const live = next.input[1].content[0].data;
     expect(live.observation.step).toBe(StepIndex.SecondMain);
-    expect(live.observation.players[human.id].battlefieldState).toContainEqual(expect.objectContaining({ id: forest.id, tapped: true }));
-    expect(live.decision.id).not.toBe(initial.input[1].content[1].data.decision.id);
+    expect(live.observation.you.battlefieldState).toContainEqual(expect.objectContaining({ id: forest.id, tapped: true }));
+    expect(next.questions[0].name).not.toBe(initial.questions[0].name);
 
     addTestCard(def("Giant Growth"), human, human.hand);
-    expect(menu().input[1].content[0].text).toContain("Giant Growth");
+    expect(menu().input[1].content[0].data.observation.you.hand[0].name).toBe("Giant Growth");
 });
 
 test("Player 1 sees the effect of Bolt and can distinguish either side's identically named creature", () => {
@@ -192,7 +211,7 @@ test.each([false, true])("three Forests and two Wild Growths offer and pay for G
     const choice = q.choices.find(option => option.value.includes("Play Giant Spider"));
     expect(choice).toBeDefined();
     expect(choice.description).toContain("leave an estimated 1 mana available");
-    const data = prepared.request.input[1].content[1].data;
+    const data = prepared.request.input[1].content[0].data;
     expect(data.availableMana).toMatchObject({ total: 5, floating: "{0}" });
     expect(data.availableMana.sources.map(s => s.tapOutputs)).toEqual(stacked
         ? [["{G}{G}{G}"], ["{G}"], ["{G}"]] : [["{G}{G}"], ["{G}{G}"], ["{G}"]]);
@@ -215,11 +234,13 @@ test("a spell preview respects colored sources, surplus mana and the end of the 
     addTestCard(def("Ancestral Recall"), ai, ai.hand);
     const snapshot = game.observe(human);
     const req = prepareOpenAIDecision(game, human.id, game.currentDecision(human).id).request;
-    const previews = req.input[1].content[1].data.spellPaymentPreviews;
-    expect(previews.find(p => p.spell.id === spell.id)).toMatchObject({ totalManaLeft: 0, affordableInstants: [] });
+    const previews = req.input[1].content[0].data.spellPaymentPreviews;
+    expect(previews.find(p => p.spell.id === spell.id)).toMatchObject({ totalManaLeft: 0 });
+    expect(previews.find(p => p.spell.id === spell.id)).not.toHaveProperty("affordableInstants");
     expect(previews.find(p => p.spell.id === short.id)).toMatchObject({
-        totalManaLeft: 1, floatingMana: "{C}", affordableInstants: ["One generic response"], affordableAfterManaEmpties: [],
+        totalManaLeft: 1, floatingMana: "{C}", affordableInstants: ["One generic response"],
     });
+    expect(previews.find(p => p.spell.id === short.id)).not.toHaveProperty("affordableAfterManaEmpties");
     expect(JSON.stringify(req)).not.toContain("Ancestral Recall");
     expect(game.observe(human)).toEqual(snapshot);
     expect(ring.tapped).toBe(false);
@@ -360,7 +381,7 @@ async function relayDecision(request: unknown, send: typeof fetch, key = "test-k
 }
 
 test("the local relay supplies the server credential and returns the answers and token usage", async () => {
-    const request = { model: "gpt-6-luna", prompt_cache_options: { mode: "explicit", ttl: "30m" }, input: ["Game board"], questions: [{ type: "choice" }] };
+    const request = { model: "gpt-6-luna", input: ["Game board"], questions: [{ type: "choice" }] };
     const send = vi.fn<typeof fetch>(async () => Response.json({ model: "gpt-6-luna", answers: [], usage }));
     const invoke = async (key: string, origin = "http://localhost:5173", host = "localhost:5173") => {
         return relayDecision({ ...request, api: AIMode.Decisions }, send, key, origin, host);
@@ -376,6 +397,22 @@ test("the local relay supplies the server credential and returns the answers and
     }));
 });
 
+test("the Decisions relay preserves one readable snapshot when it exceeds the structured value limit", async () => {
+    const send = vi.fn<typeof fetch>(async () => Response.json({ answers: [] }));
+    const you = { id: 0, threatScore: 0, battlefieldState: Array.from({ length: 3400 }, (_, id) => ({
+        id, name: "Soldier", tapped: false, saltScore: 0.25, rules: [] as string[], attachedTo: null as number | null,
+    })) };
+    const request = { api: AIMode.Decisions, model: DecisionModel.Luna, questions: [{ type: "choice" }],
+        input: [{ role: "user", content: [{ type: "input_json", data: { observation: { you } } }] }] };
+    expect((await relayDecision(request, send)).writeHead).toHaveBeenCalledWith(200, expect.anything());
+    const [snapshot] = JSON.parse(send.mock.lastCall[1].body as string).input[0].content;
+    expect(snapshot.type).toBe("input_text");
+    const player = JSON.parse(snapshot.text).observation.you;
+    expect(player.threatScore).toBe(0);
+    expect(player.battlefieldState).toHaveLength(3400);
+    expect(player.battlefieldState[3399]).toEqual({ id: 3399, name: "Soldier", tapped: false });
+});
+
 test.each([DraftDecisionKind.Pick, DraftDecisionKind.Build])("the draft relay sends a private %s request to Responses", async kind => {
     const plan = { archetype: "Midrange", colours: ["G"], strategy: "Start with Grizzly Bears and pick up removal." };
     const answer = kind === DraftDecisionKind.Pick ? { id: 2, ...plan, strategy: "Protect Grizzly Bears with Giant Growth." }
@@ -386,7 +423,8 @@ test.each([DraftDecisionKind.Pick, DraftDecisionKind.Build])("the draft relay se
     const pool = [{ id: 1, name: "Grizzly Bears" }];
     const pack = [{ id: 2, name: "Giant Growth" }, { id: 3, name: "Fireball" }];
     const manaCurve = [0, 0, 1, 0, 0, 0, 0, 0];
-    const request = { model: DecisionModel.Luna, kind, pool, pack, plan, manaCurve, opponentPool: [{ name: "Black Lotus" }] };
+    const request = { model: DecisionModel.Luna, kind, pool: [{ ...pool[0], saltScore: 0.9 }], pack, plan, manaCurve,
+        opponentPool: [{ name: "Black Lotus" }] };
     const result = await relayDecision(request, send, undefined, undefined, undefined, "/api/draft");
     expect(result.end).toHaveBeenCalledWith(JSON.stringify({ answer, usage }));
     expect(send.mock.lastCall[0]).toBe("https://api.openai.com/v1/responses");
@@ -419,7 +457,7 @@ test("the local table chat relay keeps replies structured and sends the current 
     const data = {
         decisionSeat: 0,
         speaker: { seat: 0, name: "Jules", role: "Opportunist", guidance: "Pitch tactical deals." },
-        recipients: [1], board: {}, privateView: {
+        recipients: [1], board: { players: [{ id: 0, name: "Jules", threatScore: 70 }] }, privateView: {
             notes: { scratchpad: "Save removal for Iris.", recentExplanations: [
                 { turn: 3, step: "End", choice: "Pass priority", reason: "Wait for Iris to tap out." },
             ] },
@@ -437,12 +475,12 @@ test("the local table chat relay keeps replies structured and sends the current 
     expect(body).toMatchObject({ store: false, text: { format: { strict: true, name: "table_chat",
         schema: { properties: { recipient: { enum: [1, null] } }, required: ["text", "recipient", "wantsReply", "remember"] },
     } } });
-    expect(body.input[0].content).toContain("answer it directly");
-    expect(body.input[0].content).toContain("Keep the notes and their wording private.");
-    expect(body.input[0].content).toContain("Keep hints and bluffs about your hand broad");
+    expect(body.input[0].content).toContain("Answer replyTo directly");
+    expect(body.input[0].content).toContain("Keep your hand, legal menu, scratchpad, and decision notes private");
+    expect(body.input[0].content).toContain("Keep hand hints and bluffs generic");
     expect(body.input[0].content).toContain("Avoid card names, exact quantities, costs, and identifying rules text");
-    expect(body.input[0].content).toContain("You can name public cards");
-    expect(JSON.parse(body.input[1].content)).toEqual(data);
+    expect(body.input[0].content).toContain("Name public cards when discussing the board");
+    expect(JSON.parse(body.input[1].content)).toEqual({ ...data, context: { recent: [offer], exchange: [offer] } });
 
     expect((await invoke(upstream({ ...draft, recipient: 3 }))).writeHead).toHaveBeenCalledWith(502, expect.anything());
     const silence: TableChatDraft = { text: null, recipient: null, wantsReply: false, remember: false };
@@ -471,7 +509,8 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries deck guid
         expect(body.input[0].content[0].text).toContain("prefer passing with lands untapped");
         expect(body.input[2].content).toContain("Act?");
         expect(body.input[2].content).toContain("2. Yes");
-        expect(body.input[1].content[0].prompt_cache_breakpoint.mode).toBe("explicit");
+        expect(body.input[1].content).toHaveLength(1);
+        expect(body.text.format.schema.required).toContain("scratchpad");
         expect(body.input[1].content.every((p: { type: string }) => p.type === "input_text")).toBe(true);
         return Response.json({ status: "completed", usage, output: [
             { type: "reasoning" }, { type: "message", role: "assistant", phase: "commentary", content: [{ type: "output_text", text: "Considering the board." }] },
@@ -484,7 +523,7 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries deck guid
         const reply = await relayDecision(request, upstream);
         expect(reply.writeHead).toHaveBeenCalledWith(200, expect.anything());
         const body = JSON.parse(upstream.mock.lastCall[1].body as string);
-        const data = JSON.parse(body.input[1].content[1].text);
+        const data = JSON.parse(body.input[1].content[0].text);
         histories.push(data.previousChoices ?? []);
         plans.push(data.scratchpad);
         return JSON.parse(reply.end.mock.lastCall[0]);
@@ -519,7 +558,7 @@ test.each(Object.values(DecisionModel))("%s uses Responses and carries deck guid
     await new DecisionsPlayer(game, ai.id, send, status, { getMode: () => AIMode.Responses, getResponsesModel: () => model }).tick();
     expect(JSON.parse(upstream.mock.lastCall[1].body as string).input[0].content[0].text).not.toContain(deckGuidance);
     expect(histories.at(-1)).toEqual([]);
-    expect(plans).toEqual(["", ...Array(3).fill("Hold removal for their end step."), ""]);
+    expect(plans).toEqual([undefined, ...Array(3).fill("Hold removal for their end step."), undefined]);
 });
 
 test.each([2, 4])("Dynamic plans at the first post-draw action window with %i players and uses Decisions for choices", async count => {
@@ -543,12 +582,14 @@ test.each([2, 4])("Dynamic plans at the first post-draw action window with %i pl
     await controller.tick();
     const [plan] = sendTurnPlan.mock.lastCall;
     expect(plan.api).toBe(AIMode.Responses);
-    expect(plan.model).toBe(DecisionModel.Sol);
-    const zones = JSON.parse(plan.input[1].content[0].text).cardZones;
-    expect(zones[0].hand).toHaveLength(count === 4 ? 8 : 7);
+    expect(plan.model).toBe(DecisionModel.Luna);
+    const { you, opponents } = plan.input[1].content[0].data.observation;
+    expect(you.id).toBe(ai.id);
+    expect(you.hand).toHaveLength(count === 4 ? 8 : 7);
+    expect(opponents).toHaveLength(count - 1);
     expect(JSON.stringify(plan)).not.toContain("Mountain");
     expect(onScratchpadChange).toHaveBeenCalledExactlyOnceWith(note);
-    expect(recordUsage).toHaveBeenCalledWith(usage, DecisionModel.Sol);
+    expect(recordUsage).toHaveBeenCalledWith(usage, DecisionModel.Luna);
 
     const picked = vi.fn();
     game.requestOptionalChoice({ player: ai, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, picked);
@@ -557,7 +598,7 @@ test.each([2, 4])("Dynamic plans at the first post-draw action window with %i pl
     expect(picked).toHaveBeenCalledOnce();
     for (const [request] of send.mock.calls) {
         expect(request.api).toBe(AIMode.Decisions);
-        expect(request.input[1].content[1].data.scratchpad).toBe(note);
+        expect(request.input[1].content[0].data.scratchpad).toBe(note);
         expect(request.questions[0].choices.some(choice => choice.value.includes("Think harder"))).toBe(false);
     }
 });
@@ -690,7 +731,7 @@ test("Responses uses Decisions for combat windows and damage, and can take back 
     await controller.tick();
     const cheap = send.mock.lastCall[0];
     expect(cheap.model).toBe(DecisionModel.Luna);
-    expect(cheap.input[1].content[1].data.scratchpad).toBe(note);
+    expect(cheap.input[1].content[0].data.scratchpad).toBe(note);
     expect(cheap.questions[0].instructions).toContain("Check the scratchpad first and follow any plan that still applies");
     expect(cheap.questions[0].instructions).toContain("pass when the plan calls for waiting");
     expect(cheap.questions[0].instructions).toContain("the scratchpad leaves a difficult decision unresolved");
@@ -746,7 +787,7 @@ test("the AI evaluates its own redraw and bottom choice alongside the human", as
     const requests = send.mock.calls.map(([request]) => request);
     for (const request of requests) {
         expect(request.questions[0].instructions).toMatch(/mana sources.*colors.*early spells/);
-        expect(request.input[1].content[0].text).toContain("Forest");
+        expect(request.input[1].content[0].data.observation.you.hand).toContainEqual(expect.objectContaining({ name: "Forest" }));
         expect(JSON.stringify(request)).not.toContain("Mountain");
     }
     expect(requests[1].questions[0].choices[0].value).toContain("Keep 6");
@@ -774,9 +815,11 @@ test.each([false, true])("all bot opening requests overlap and stay private (bot
     expect(send).toHaveBeenCalledTimes(bots.length);
     expect(viewingPlayer()).toBe(botsOnly ? null : seats[0]);
     for (const [i, player] of bots.entries()) {
-        const zones: { id: number; hand?: { name: string }[] }[] = JSON.parse(send.mock.calls[i][0].input[1].content[0].text).cardZones;
-        expect(zones.filter(zone => zone.hand).map(zone => zone.id)).toEqual([player.id]);
-        expect(zones[player.id].hand.map(card => card.name)).toEqual(player.hand.objects.map(card => card.name));
+        const { you, opponents } = send.mock.calls[i][0].input[1].content[0].data.observation;
+        expect(you.id).toBe(player.id);
+        expect(you.hand.map(card => card.name)).toEqual(player.hand.objects.map(card => card.name));
+        expect(opponents.map(opponent => opponent.id)).toEqual(seats.filter(seat => seat !== player).map(seat => seat.id));
+        expect(opponents.every(opponent => opponent.hand === undefined)).toBe(true);
     }
     const first = game.currentDecision(seats[0]).id;
     for (let i = bots.length - 1; i >= 0; i--) {

@@ -20,11 +20,13 @@ npm ci
 npm start
 ```
 
-Open the local URL that Vite prints. To enable OpenAI-powered play and drafting, set `OPENAI_API_KEY` in `.env.local` or export it before starting Vite.
+Open the URL that Vite prints and choose **Single player** for a private game against bots or **Online** to join the shared table. Both options use the same server and port. To enable OpenAI-powered play and drafting, set `OPENAI_API_KEY` in `.env.local` or export it before starting Vite.
 
 ### Play from another device on your LAN
 
 On the machine running Vite, set `MTG_PLAYTEST_CLIENT_IP` in `.env.local` to the other device's IP address. Restart Vite with `npm start -- --host 192.168.1.10`, replacing `192.168.1.10` with the server's LAN IP. On the other device, open the network URL Vite prints. Update `MTG_PLAYTEST_CLIENT_IP` and restart Vite if the device's address changes.
+
+For the shared table, run `npm start -- --host 0.0.0.0` and choose **Online** on both machines. The host can use the local URL and other players can use the network URL printed by Vite. The client IP setting applies to single-player bot requests.
 
 ## Run the shared online table
 
@@ -34,7 +36,7 @@ npm run build:online
 npm run start:online
 ```
 
-Open [the local shared table](http://localhost:4174). Each browser session takes an open seat until the host starts. Extra visitors spectate. The host can choose Deck Collection, Commander, Booster Draft, Quick Test, or bots-only play. A disconnected player has 60 seconds to rejoin before a bot takes over.
+Open [the local shared table](http://localhost:4174). Each connected browser session takes an open seat until the host starts. Extra visitors spectate. Seats open up as soon as someone disconnects during setup. The host can choose Deck Collection, Commander, Booster Draft, Quick Test, or bots-only play. During play or draft, a disconnected player has 60 seconds to rejoin before a bot takes over.
 
 For LAN play, set `MTG_ONLINE_HOST` to the machine’s LAN IP and `MTG_ONLINE_ORIGIN` to its matching HTTP address, including the port. The same process serves that table at `http://localhost` on the same port for the host machine. Run a single online server so both addresses share seats and match state.
 

@@ -1,5 +1,6 @@
+import { boardEvents } from "./boardSource";
 import { CanvasSource,Sprite,Texture } from "pixi.js";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { GameEventType } from "@engine/events/GameEventManager";
 import { viewingPlayer } from "./playerInput";
 import { ManaUtility } from "@engine/mana";
 import type Player from "@engine/Player";
@@ -56,7 +57,7 @@ export function createManaPoolDisplay(player: Player, seatAngle: number) {
         source.update();
     };
     refresh();
-    const unsubscribe = gameEventManager.onGamePerformed(GameEventType.All, refresh);
+    const unsubscribe = boardEvents().onGamePerformed(GameEventType.All, refresh);
     display.once("destroyed", () => {
         unsubscribe();
         status.remove();

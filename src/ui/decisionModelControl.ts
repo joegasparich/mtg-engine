@@ -1,4 +1,4 @@
-import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
+import { AIMode,DecisionModel,defaultResponsesModel } from "~/ai/decisionModel.mjs";
 import { selectPreference } from "@ui/selectPreference";
 
 function preference<T extends string>(title: string, key: string, options: [string, T][], initial: T) {
@@ -23,7 +23,7 @@ export function createAIControls() {
         }
     } catch { /* Storage is optional. */ }
     const mode = preference("AI mode", modeKey, Object.values(AIMode).map(m => [m, m]), AIMode.Decisions);
-    const model = preference("Responses model", "mtg-engine.responsesModel", Object.entries(DecisionModel), DecisionModel.Sol);
+    const model = preference("Responses model", "mtg-engine.responsesModel", Object.entries(DecisionModel), defaultResponsesModel);
     return { labels: [mode.label, model.label], getMode: mode.value, getResponsesModel: model.value,
         setMode: (value: AIMode) => { mode.select.value = value; } };
 }

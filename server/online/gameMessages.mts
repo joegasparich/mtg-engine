@@ -24,7 +24,7 @@ export type EngineSetup = {
     paused: boolean;
 };
 
-export type BoardCommand = Extract<OnlineCommand, { kind: CommandKind.Decide | CommandKind.Throw }>;
+export type BoardCommand = Extract<OnlineCommand, { kind: CommandKind.Decide | CommandKind.Throw | CommandKind.Priority }>;
 export type EngineFrame = { public: GameSnapshot; players: readonly (GameSnapshot | null)[] };
 
 export enum WorkerMessage {

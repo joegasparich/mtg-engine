@@ -7,7 +7,7 @@ export class BoardCardPreview {
     private canvas?: HTMLCanvasElement;
     private context?: CanvasRenderingContext2D;
 
-    show(face: Sprite, original?: Sprite, counters?: string, copied = false) {
+    show(face: Sprite, original?: Sprite, counters?: string, copied = false, scoreLabel?: string) {
         const image = face.texture.source.resource;
         if (typeof HTMLCanvasElement === "undefined" || !(image instanceof HTMLCanvasElement)) {
             this.hide();
@@ -78,6 +78,18 @@ export class BoardCardPreview {
                 context.strokeText(counter, bounds.width * 0.08, y);
                 context.fillText(counter, bounds.width * 0.08, y);
             });
+        }
+        if (scoreLabel) {
+            const labelHeight = 15 * scale;
+            const y = 33 * scale - labelHeight / 2;
+            context.font = `bold ${10 * scale}px system-ui, sans-serif`;
+            context.textBaseline = "middle";
+            const width = context.measureText(scoreLabel).width + 10 * scale;
+            const x = (bounds.width - width) / 2;
+            context.fillStyle = "#081b24";
+            context.fillRect(x, y, width, labelHeight);
+            context.fillStyle = "#f6e3b7";
+            context.fillText(scoreLabel, x + 5 * scale, y + labelHeight / 2);
         }
     }
 

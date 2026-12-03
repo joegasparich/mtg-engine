@@ -13,6 +13,7 @@ import type { prepareOpenAIDecision } from "./openaiDecisions";
 import type { PlaytestLog } from "./playtestLog";
 import { TableChat,type TableChatAgendaRequest,type TableChatRequest } from "./tableChat";
 import { TableChatWindow,type TableChatDraft,type TableChatMessage } from "./tableChatProtocol.mjs";
+import { TurnThreatAssessment } from "./turnThreatAssessment";
 
 const roster = [
     { name: "Jules", role: "Opportunist", guidance: "Make tactical trades." },
@@ -90,7 +91,7 @@ test.each(Object.values(AIMode))("%s lets Lina negotiate before Jules attacks an
     const log = { record };
     const chat = testChat({ onMessage: message => feed.push(message), log }, sendChat);
     const send = vi.fn(async (request: DecisionRequest) => {
-        const { data } = request.input[1].content[1];
+        const { data } = request.input[1].content[0];
         if (data.observation.step === StepIndex.Main) return choose(request, label => label.endsWith(". End my turn"));
         expect(data.tableChat.exchange.map(message => message.text)).toEqual([offer, counter, agreement]);
         return choose(request, label => label.endsWith(" and confirm") && !label.includes(`#${taskmaster.id}`)
@@ -121,6 +122,7 @@ test.each(Object.values(AIMode))("%s lets Lina negotiate before Jules attacks an
     expect(feed).toHaveLength(3);
     for (const [index, [request]] of sendChat.mock.calls.entries()) {
         expect(request.window).toBe(TableChatWindow.Combat);
+        expect(request.model).toBe(DecisionModel.Luna);
         expect(request.privateView.hand.map(card => card.name)).toContain(index === 1 ? "Black Lotus" : "Swords to Plowshares");
         expect(JSON.stringify(request)).not.toMatch(/Counterspell|Jade Statue/);
         if (index === 1) expect(request.decision?.id).toBe(id);
@@ -129,7 +131,9 @@ test.each(Object.values(AIMode))("%s lets Lina negotiate before Jules attacks an
             expect(JSON.stringify(request)).not.toContain("Black Lotus");
         }
     }
-    expect(send.mock.calls[1][0].api).toBe(mode === AIMode.Responses ? AIMode.Responses : AIMode.Decisions);
+    expect(send.mock.calls[1][0]).toMatchObject({
+        api: mode === AIMode.Responses ? AIMode.Responses : AIMode.Decisions, model: DecisionModel.Luna,
+    });
     expect(attackers.every(attacker => CombatManager.attackingCreatures.get(attacker) === iris)).toBe(true);
     expect(chat.contextFor(lina.id).publicPlays).toContainEqual(expect.objectContaining({
         attacker: jules.id, defender: iris.id, creatures: attackers.map(attacker => attacker.displayName),
@@ -160,13 +164,16 @@ test("the Decisions model can keep combat quiet using only the public board and 
 
 test("each speaker gets its latest scratchpad and recent explanations in a public exchange", async () => {
     const [jules, lina] = setup();
-    addTestCard(def("Hill Giant"), jules, jules.battlefield);
+    const giant = addTestCard(def("Hill Giant"), jules, jules.battlefield);
+    const threats = new TurnThreatAssessment(game, async request => ({
+        answers: request.questions.map(({ name }) => ({ type: "score", name, score: 2 })),
+    }));
     startMainPhase({ openingHandSize: 0 });
     const send = vi.fn<ChatSend>()
         .mockResolvedValueOnce(line("Jules, give me one more turn and I can help with Iris.", jules.id, true))
         .mockResolvedValueOnce(line("Lina, agreed.", lina.id));
     const agenda = vi.fn(async (request: TableChatAgendaRequest) => agendaAnswer(request, "combat · Lina"));
-    const chat = testChat({}, send, agenda);
+    const chat = testChat({ threats }, send, agenda);
     const notes = (name: string, index: number) => `${name} private plan ${index}`;
     const reason = (name: string, index: number) => `${name} private reason ${index}`;
     for (const [player, count] of [[jules, 7], [lina, 1]] as const) {
@@ -188,6 +195,14 @@ test("each speaker gets its latest scratchpad and recent explanations in a publi
     await chat.beforeDecision(game.currentDecision(jules));
     expect(send.mock.calls.map(([request]) => request.speaker.seat)).toEqual([lina.id, jules.id]);
     const [offer, reply] = send.mock.calls.map(([request]) => request);
+    const expected = { threatScore: 50, battlefield: [expect.objectContaining({ id: giant.id, threatScore: 50 })] };
+    expect(offer.board.players[jules.id]).toMatchObject(expected);
+    expect(reply.board.players[jules.id]).toMatchObject(expected);
+    const agendaData = agenda.mock.lastCall[0].input[1].content[0].data;
+    expect(agendaData.board.players[jules.id]).toMatchObject(expected);
+    const chatData = JSON.parse(tableChatBody(offer).input[1].content);
+    expect(chatData.board.players[jules.id]).toMatchObject(expected);
+    expect(JSON.stringify([offer, reply, agendaData, chatData])).not.toMatch(/saltScore|"threatAssessment"/);
     expect(offer.privateView.notes.scratchpad).toBe(notes(lina.name, 1));
     expect(offer.privateView.notes.recentExplanations.map(entry => entry.reason)).toEqual([reason(lina.name, 1)]);
     expect(reply.privateView.notes.scratchpad).toBe(notes(jules.name, 7));
@@ -222,7 +237,7 @@ test("a model-selected reaction to a resolved wipe addresses the caster and perm
         await vi.advanceTimersByTimeAsync(0);
         expect(agenda).toHaveBeenCalledOnce();
         const { board, newPlays } = agenda.mock.lastCall[0].input[1].content[0].data;
-        expect(board.stack).toEqual([]);
+        expect(board).not.toHaveProperty("stack");
         expect(newPlays).toContainEqual(expect.objectContaining({ outcomes: expect.arrayContaining([
             expect.objectContaining({ seat: lina.id, card: "Grizzly Bears", from: "battlefield", to: "graveyard" }),
             expect.objectContaining({ seat: iris.id, card: "Grizzly Bears", from: "battlefield", to: "graveyard" }),
@@ -300,7 +315,7 @@ test("a targeted-play window opens once per turn and keeps older promises after 
     game.requestOptionalChoice({ player: jules, sourceName: "Test", prompt: "Act?", acceptLabel: "Yes", declineLabel: "No" }, () => {});
     const decide = vi.fn(async (request: DecisionRequest) => choose(request, label => label.endsWith(". No")));
     await new DecisionsPlayer(game, jules.id, decide, vi.fn(), { tableChat: chat }).tick();
-    expect(decide.mock.lastCall[0].input[1].content[1].data.tableChat.remembered).toEqual(context.remembered);
+    expect(decide.mock.lastCall[0].input[1].content[0].data.tableChat.remembered).toEqual(context.remembered);
 });
 
 test("a legal nonmana activation opens a window and routine mana actions stay quiet", async () => {
@@ -347,7 +362,7 @@ test("a stack object opens one exchange at the first legal response, with room t
     ]);
     expect(send.mock.lastCall[0].decision).toBeUndefined();
     expect(JSON.stringify(send.mock.lastCall[0])).not.toContain("Counterspell");
-    const dispute = decide.mock.lastCall[0].input[1].content[1].data.tableChat;
+    const dispute = decide.mock.lastCall[0].input[1].content[0].data.tableChat;
     expect(dispute.exchange.map(message => message.text)).toEqual([expect.stringContaining("you promised"), expect.stringContaining("nothing about")]);
     expect(dispute.remembered[0][0].text).toBe(promise);
     expect(dispute.publicPlays).toContainEqual(expect.objectContaining({ action: expect.objectContaining({ source: { id: expect.any(Number),
@@ -390,8 +405,8 @@ test("a Disenchant negotiation identifies who can act and what passing will cost
     expect(request.decision.options).toContainEqual(expect.objectContaining({ kind: ActionKind.Pass }));
     expect(request.decision.options.some(option => option.label.includes("regenerated"))).toBe(true);
     const body = tableChatBody(request);
-    expect(body.input[0].content).toContain("If everyone passes, the top object resolves anyway.");
-    expect(body.input[0].content).toContain("ask another player whether they can save it, or stay silent");
+    expect(body.input[0].content).toContain("A round of passes resolves the top object");
+    expect(body.input[0].content).toContain("ask another player for help or stay silent");
     expect(body.input[1].content).not.toContain("Counterspell");
 });
 
@@ -582,7 +597,7 @@ test("negotiation charges usage to the selected chat model", async () => {
     const usage = { input_tokens: 100, output_tokens: 50, total_tokens: 150 };
     const meter = vi.fn();
     const send = vi.fn(async () => ({ ...silence, usage }));
-    const chat = testChat({ getModel: () => DecisionModel.Luna, recordUsage: meter }, send);
+    const chat = testChat({ getModel: () => DecisionModel.Sol, recordUsage: meter }, send);
     await chat.beforeDecision(game.currentDecision(jules));
-    expect(meter).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Luna);
+    expect(meter).toHaveBeenCalledExactlyOnceWith(usage, DecisionModel.Sol);
 });

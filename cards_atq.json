@@ -1,6 +1,7 @@
 [
     {
         "name": "Argivian Archaeologist",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/e/ce83a3cb-467d-44f6-a051-4855c8cf52a6.jpg",
         "artist": "Amy Weber",
@@ -34,6 +35,7 @@
     },
     {
         "name": "Argivian Blacksmith",
+        "saltScore": 0.18,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/f/5f604338-5ee4-4c47-ad5a-5c805c96c8de.jpg",
         "artist": "Kerstin Kaman",
@@ -71,6 +73,7 @@
     },
     {
         "name": "Artifact Ward",
+        "saltScore": 0.11,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/3/b3a5101a-ec66-4658-950c-9ad49c29b836.jpg",
         "artist": "Douglas Shuler",
@@ -126,6 +129,7 @@
     },
     {
         "name": "Circle of Protection: Artifacts",
+        "saltScore": 0.05,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/2/22ebd5a3-fef8-4097-b038-89a6cb38227d.jpg",
         "artist": "Pete Venters",
@@ -154,6 +158,7 @@
     },
     {
         "name": "Damping Field",
+        "saltScore": 1.22,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/2/12ab9836-bc90-4d92-a86d-b8e1b7671aa7.jpg",
         "artist": "Justin Hampton",
@@ -173,6 +178,7 @@
     },
     {
         "name": "Martyrs of Korlis",
+        "saltScore": 0.24,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/d/bde037b9-4947-4ff7-8ea4-e9f1a7e4ab88.jpg",
         "artist": "Margaret Organ-Kean",
@@ -198,6 +204,7 @@
     },
     {
         "name": "Reverse Polarity",
+        "saltScore": 0.39,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/a/da7ed8ba-3886-4779-a9b3-6892a7ed3527.jpg",
         "artist": "Justin Hampton",
@@ -223,6 +230,7 @@
     },
     {
         "name": "Drafna's Restoration",
+        "saltScore": 0.05,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/b/4be2aa3b-207b-4d21-abfb-6788520c7676.jpg",
         "artist": "Amy Weber",
@@ -252,6 +260,7 @@
     },
     {
         "name": "Energy Flux",
+        "saltScore": 1.53,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/d/bd1f624b-e8f2-462f-838a-7cb9e8fda988.jpg",
         "artist": "Kaja Foglio",
@@ -285,6 +294,7 @@
     },
     {
         "name": "Hurkyl's Recall",
+        "saltScore": 1,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/3/f32373dd-06d8-45d1-8777-3b1411bcb30a.jpg",
         "artist": "NéNé Thomas",
@@ -316,6 +326,7 @@
     },
     {
         "name": "Power Artifact",
+        "saltScore": 0.73,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e48bc89e-6da5-43da-b4e0-60d5f850199c.jpg",
         "artist": "Douglas Shuler",
@@ -341,6 +352,7 @@
     },
     {
         "name": "Reconstruction",
+        "saltScore": 0.12,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/a/1aa2d27b-cc25-4baa-86f4-4db45b30e2a4.jpg",
         "artist": "Anson Maddocks",
@@ -368,6 +380,7 @@
     },
     {
         "name": "Sage of Lat-Nam",
+        "saltScore": 0.05,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/4/b4ff60ce-073c-46b8-807c-8b40467b960c.jpg",
         "artist": "Pete Venters",
@@ -394,6 +407,7 @@
     },
     {
         "name": "Transmute Artifact",
+        "saltScore": 0.99,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/e/6eab6765-eba3-4844-81ca-ae37a6e903df.jpg",
         "artist": "Anson Maddocks",
@@ -443,6 +457,7 @@
     },
     {
         "name": "Artifact Possession",
+        "saltScore": 0.5,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/8/587d6ac8-fad8-49e0-862e-636e06628ff9.jpg",
         "artist": "Christopher Rush",
@@ -487,6 +502,7 @@
     },
     {
         "name": "Gate to Phyrexia",
+        "saltScore": 0.25,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/f/1f372950-6693-4838-80ef-8fd9aa3e0349.jpg",
         "artist": "Sandra Everingham",
@@ -522,6 +538,7 @@
     },
     {
         "name": "Haunting Wind",
+        "saltScore": 0.5,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/2/a2f6ef2f-a3a2-4e1f-b7eb-59abc8414114.jpg",
         "artist": "Jeff A. Menges",
@@ -555,6 +572,7 @@
     },
     {
         "name": "Phyrexian Gremlins",
+        "saltScore": 0.14,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/1/21a985a9-5612-4844-982e-fd1aa6249770.jpg",
         "artist": "Amy Weber",
@@ -592,6 +610,7 @@
     },
     {
         "name": "Priest of Yawgmoth",
+        "saltScore": 0.21,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/9/c9fd4054-42fc-4f95-a6f7-369a5da43dd5.jpg",
         "artist": "Mark Tedin",
@@ -619,6 +638,7 @@
     },
     {
         "name": "Xenic Poltergeist",
+        "saltScore": 0.22,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/1/5149ffff-d38f-458e-bcfa-a4b6b332a0b4.jpg",
         "artist": "Dan Frazier",
@@ -654,6 +674,7 @@
     },
     {
         "name": "Yawgmoth Demon",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/4/04bbd231-0d5f-4cbf-92a7-10d2c5c4b82c.jpg",
         "artist": "Sandra Everingham",
@@ -698,6 +719,7 @@
     },
     {
         "name": "Artifact Blast",
+        "saltScore": 0.59,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/5/1506d99d-7b2e-4101-84a5-c950dadb263a.jpg",
         "artist": "Mark Poole",
@@ -725,6 +747,7 @@
     },
     {
         "name": "Atog",
+        "saltScore": 0.29,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/2/2249fc40-4412-48fd-800a-7ea3678aee3f.jpg",
         "artist": "Jesper Myrfors",
@@ -751,6 +774,7 @@
     },
     {
         "name": "Detonate",
+        "saltScore": 0.22,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/f/ffd7eb90-ae95-49df-898a-9510187bce1c.jpg",
         "artist": "Randy Asplund-Faith",
@@ -790,6 +814,7 @@
     },
     {
         "name": "Dwarven Weaponsmith",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/8/0848d94a-2704-460f-986b-b192dd6d26b7.jpg",
         "artist": "Mark Poole",
@@ -826,6 +851,7 @@
     },
     {
         "name": "Goblin Artisans",
+        "saltScore": 0.18,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/6/6669d96e-9a7b-4427-a477-f4e76831f593.jpg",
         "artist": "Julie Baroh",
@@ -861,6 +887,7 @@
     },
     {
         "name": "Orcish Mechanics",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/e/5e34fc6b-5f00-4a22-9ee2-afc1caf99961.jpg",
         "artist": "Pete Venters",
@@ -902,6 +929,7 @@
     },
     {
         "name": "Shatterstorm",
+        "saltScore": 0.64,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/9/0987461a-45c0-4956-8627-cd27a7e038d0.jpg",
         "artist": "Dan Frazier",
@@ -927,6 +955,7 @@
     },
     {
         "name": "Argothian Pixies",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/7/5712e87a-2381-4f5b-a853-6973841f9bf1.jpg",
         "artist": "Amy Weber",
@@ -970,6 +999,7 @@
     },
     {
         "name": "Argothian Treefolk",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/d/8db8882e-4db6-4e3c-9e9e-8c71d557a071.jpg",
         "artist": "Amy Weber",
@@ -994,6 +1024,7 @@
     },
     {
         "name": "Citanul Druid",
+        "saltScore": 0.21,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/8/f8a130dc-3b1f-4fae-8459-b26bb5647fec.jpg",
         "artist": "Jeff A. Menges",
@@ -1018,6 +1049,7 @@
     },
     {
         "name": "Crumble",
+        "saltScore": 0.13,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/2/d2101f86-8d3c-4ba8-ac42-bd3df0644280.jpg",
         "artist": "Jesper Myrfors",
@@ -1053,6 +1085,7 @@
     },
     {
         "name": "Gaea's Avenger",
+        "saltScore": 0.29,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/9/39d763bd-b0a9-46ba-bcd2-9304063446f2.jpg",
         "artist": "Pete Venters",
@@ -1081,6 +1114,7 @@
     },
     {
         "name": "Powerleech",
+        "saltScore": 0.33,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/e/ae1d7b09-3a1f-410f-b330-04ae768b0455.jpg",
         "artist": "Christopher Rush",
@@ -1109,6 +1143,7 @@
     },
     {
         "name": "Titania's Song",
+        "saltScore": 0.35,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/8/583a53af-2e2a-4f3f-8eab-bd874c6ed80a.jpg",
         "artist": "Kerstin Kaman",
@@ -1125,6 +1160,7 @@
     },
     {
         "name": "Amulet of Kroog",
+        "saltScore": 0.07,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/0/b094f8dd-0184-41a2-9767-e848a6e4eac1.jpg",
         "artist": "Margaret Organ-Kean",
@@ -1155,6 +1191,7 @@
     },
     {
         "name": "Armageddon Clock",
+        "saltScore": 0.35,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/4/44a31889-6a8d-450c-a73d-381a7ff28bf9.jpg",
         "artist": "Amy Weber",
@@ -1197,6 +1234,7 @@
     },
     {
         "name": "Ashnod's Altar",
+        "saltScore": 1.13,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/d/cdcccb0f-ce96-453b-9e82-41d87f52e58b.jpg",
         "artist": "Anson Maddocks",
@@ -1220,6 +1258,7 @@
     },
     {
         "name": "Ashnod's Battle Gear",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/e/aeeec853-dd3f-4ac3-8b20-c07fada8888f.jpg",
         "artist": "Mark Poole",
@@ -1257,6 +1296,7 @@
     },
     {
         "name": "Ashnod's Transmogrant",
+        "saltScore": 0.12,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/a/2aa5b289-36ba-49b1-a5ac-f23bf71f8241.jpg",
         "artist": "Mark Tedin",
@@ -1293,6 +1333,7 @@
     },
     {
         "name": "Battering Ram",
+        "saltScore": 0.12,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/7/f7a69e35-d209-41c0-aa3c-c78414617075.jpg",
         "artist": "Jeff A. Menges",
@@ -1337,6 +1378,7 @@
     },
     {
         "name": "Candelabra of Tawnos",
+        "saltScore": 1.14,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/5/35a335bf-7358-460f-b7c9-1e8bc4300f64.jpg",
         "artist": "Douglas Shuler",
@@ -1367,6 +1409,7 @@
     },
     {
         "name": "Clay Statue",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/4/64975352-8d35-4d02-94ac-fa0c6ee12409.jpg",
         "artist": "Jesper Myrfors",
@@ -1390,6 +1433,7 @@
     },
     {
         "name": "Clockwork Avian",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/d/1dea8c2f-4aea-478d-aee7-cba1f74edd6c.jpg",
         "artist": "Randy Asplund-Faith",
@@ -1436,6 +1480,7 @@
     },
     {
         "name": "Colossus of Sardia",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/6/067c44e9-1b23-42fd-9acb-daafb62c32a2.jpg",
         "artist": "Jesper Myrfors",
@@ -1466,6 +1511,7 @@
     },
     {
         "name": "Coral Helm",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/c/6c6df9db-0a46-40a5-ae9d-59f47dae9056.jpg",
         "artist": "Amy Weber",
@@ -1495,6 +1541,7 @@
     },
     {
         "name": "Cursed Rack",
+        "saltScore": 1,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/2/720d871d-1e7b-482e-bd1e-8ec79519fb86.jpg",
         "artist": "Richard Thomas",
@@ -1514,6 +1561,7 @@
     },
     {
         "name": "Dragon Engine",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/7/07793a71-1106-4303-b620-e403bd378020.jpg",
         "artist": "Anson Maddocks",
@@ -1537,6 +1585,7 @@
     },
     {
         "name": "Feldon's Cane",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/b/bb6af436-bcfd-4d47-a1aa-e84b587a725a.jpg",
         "artist": "Mark Tedin",
@@ -1559,6 +1608,7 @@
     },
     {
         "name": "Golgothian Sylex",
+        "saltScore": 0.39,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/856be1dd-a20b-49c2-be9d-7db76c7efd8b.jpg",
         "artist": "Kerstin Kaman",
@@ -1585,6 +1635,7 @@
     },
     {
         "name": "Grapeshot Catapult",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/c/4c7a7348-c82e-453c-975c-e5365e152a3a.jpg",
         "artist": "Dan Frazier",
@@ -1622,6 +1673,7 @@
     },
     {
         "name": "Ivory Tower",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/5/a5f23039-45ca-4c15-af50-bfd40ea26453.jpg",
         "artist": "Margaret Organ-Kean",
@@ -1654,6 +1706,7 @@
     },
     {
         "name": "Jalum Tome",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/a/5a5b7c5a-ee63-4a1b-9a0f-fb0a309168df.jpg",
         "artist": "Tom Wänerstrand",
@@ -1683,6 +1736,7 @@
     },
     {
         "name": "Mightstone",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b28ba599-5299-4831-a118-1712ada10ef6.jpg",
         "artist": "Pete Venters",
@@ -1706,6 +1760,7 @@
     },
     {
         "name": "Millstone",
+        "saltScore": 0.07,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/0/107646bc-2181-49f4-8821-1eaa46291855.jpg",
         "artist": "Kaja Foglio",
@@ -1731,6 +1786,7 @@
     },
     {
         "name": "Mishra's War Machine",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8f6b4652-a1d4-418f-a89b-6a977a920a9e.jpg",
         "artist": "Amy Weber",
@@ -1770,6 +1826,7 @@
     },
     {
         "name": "Obelisk of Undoing",
+        "saltScore": 0.24,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/b/1ba61ccd-4429-4f7c-b9f3-30867878d88e.jpg",
         "artist": "Tom Wänerstrand",
@@ -1800,6 +1857,7 @@
     },
     {
         "name": "Onulet",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/7/d77fe8e2-8438-473e-ace5-01baddd2c4ed.jpg",
         "artist": "Anson Maddocks",
@@ -1821,6 +1879,7 @@
     },
     {
         "name": "Ornithopter",
+        "saltScore": 0.15,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/9/59cc9bdb-7cf2-4795-bac7-ffff605c9eb0.jpg",
         "artist": "Amy Weber",
@@ -1836,6 +1895,7 @@
     },
     {
         "name": "Primal Clay",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/b/ab9d0e3f-cf7c-41f8-bcd7-bb08ea8cc2f8.jpg",
         "artist": "Kaja Foglio",
@@ -1856,6 +1916,7 @@
     },
     {
         "name": "Rakalite",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/f/0fd7c711-3ff4-4691-914f-242e6737066c.jpg",
         "artist": "Christopher Rush",
@@ -1893,6 +1954,7 @@
     },
     {
         "name": "Rocket Launcher",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/5/d5bb2093-78a8-4a6c-abe7-9a5afc181ec5.jpg",
         "artist": "Pete Venters",
@@ -1936,6 +1998,7 @@
     },
     {
         "name": "Shapeshifter",
+        "saltScore": 0.15,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/c/cc278af4-b60d-41b7-b9d7-36c8aefca1a7.jpg",
         "artist": "Dan Frazier",
@@ -1958,6 +2021,7 @@
     },
     {
         "name": "Staff of Zegon",
+        "saltScore": 0.05,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a6bf858d-bba9-4a16-9045-55384b1de633.jpg",
         "artist": "Mark Poole",
@@ -1988,6 +2052,7 @@
     },
     {
         "name": "Su-Chi",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a64d4f93-0c04-4078-aec0-7e9de92f260f.jpg",
         "artist": "Christopher Rush",
@@ -2009,6 +2074,7 @@
     },
     {
         "name": "Tablet of Epityr",
+        "saltScore": 0.17,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/d/6d7a2718-301f-4191-b348-0c44c7c07d43.jpg",
         "artist": "Christopher Rush",
@@ -2031,6 +2097,7 @@
     },
     {
         "name": "Tawnos's Coffin",
+        "saltScore": 0.41,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/2/c27bc1de-8246-4dc8-af51-ec21def9e226.jpg",
         "artist": "Christopher Rush",
@@ -2065,6 +2132,7 @@
     },
     {
         "name": "Tawnos's Wand",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/7/978f09dd-121a-4da5-ba16-5c03fbdce084.jpg",
         "artist": "Douglas Shuler",
@@ -2097,6 +2165,7 @@
     },
     {
         "name": "Tawnos's Weaponry",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/0/3035cead-a501-4204-9154-5fd648577d32.jpg",
         "artist": "Dan Frazier",
@@ -2133,6 +2202,7 @@
     },
     {
         "name": "Tetravus",
+        "saltScore": 0.07,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/3/23eb19f9-2e8f-4bf0-9bf8-868e6da70e2d.jpg",
         "artist": "Mark Tedin",
@@ -2167,6 +2237,7 @@
     },
     {
         "name": "The Rack",
+        "saltScore": 0.79,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/c/ec0686ba-1277-4412-a397-7a6227808311.jpg",
         "artist": "Richard Thomas",
@@ -2207,6 +2278,7 @@
     },
     {
         "name": "Triskelion",
+        "saltScore": 0.35,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/7/a79c99e1-722a-44b6-8fa3-2be3f0c193d8.jpg",
         "artist": "Douglas Shuler",
@@ -2250,6 +2322,7 @@
     },
     {
         "name": "Urza's Avenger",
+        "saltScore": 0.31,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/4/448e1811-fb16-4390-ac22-b7066a4a019c.jpg",
         "artist": "Amy Weber",
@@ -2318,6 +2391,7 @@
     },
     {
         "name": "Urza's Chalice",
+        "saltScore": 0.06,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/3/f3728537-86d3-42be-9046-90bba1bfafc1.jpg",
         "artist": "Jeff A. Menges",
@@ -2339,6 +2413,7 @@
     },
     {
         "name": "Urza's Miter",
+        "saltScore": 0.07,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/3/438f0c61-a61d-4a9e-b21f-4e86420c7913.jpg",
         "artist": "Randy Asplund-Faith",
@@ -2361,6 +2436,7 @@
     },
     {
         "name": "Wall of Spears",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/1/b1dda179-c49a-4995-ba5a-db93ac43dbe7.jpg",
         "artist": "Sandra Everingham",
@@ -2377,6 +2453,7 @@
     },
     {
         "name": "Weakstone",
+        "saltScore": 0.05,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/6/46adf48f-99d2-440e-9129-794584c1ea21.jpg",
         "artist": "Justin Hampton",
@@ -2400,6 +2477,7 @@
     },
     {
         "name": "Yotian Soldier",
+        "saltScore": 0,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/7/27cf53e3-76f6-4831-800e-1259394d779d.jpg",
         "artist": "Christopher Rush",
@@ -2415,6 +2493,7 @@
     },
     {
         "name": "Mishra's Factory",
+        "saltScore": 0.12,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/6/a696c5b6-f216-454d-8029-74e84bbd1428.jpg",
         "artist": "Kaja Foglio & Phil Foglio",
@@ -2465,6 +2544,7 @@
     },
     {
         "name": "Mishra's Workshop",
+        "saltScore": 1.6,
         "printing": { "set": "atq", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/3/135de5c7-6ac9-4b68-8f1a-97f120a4b125.jpg",
         "artist": "Kaja Foglio",
@@ -2489,6 +2569,7 @@
     },
     {
         "name": "Strip Mine",
+        "saltScore": 1.53,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/7/e7880157-7f27-4f1b-9cdc-ab36a6252376.jpg",
         "artist": "Daniel Gelon",
@@ -2528,6 +2609,7 @@
     },
     {
         "name": "Urza's Mine",
+        "saltScore": 0.32,
         "printing": { "set": "atq", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/d/ddf85792-470b-4b42-99ac-9cb43a575523.jpg",
         "artist": "Anson Maddocks",
@@ -2568,6 +2650,7 @@
     },
     {
         "name": "Urza's Power Plant",
+        "saltScore": 0.28,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/94896e0b-859c-47e4-bf27-35ed37b841e0.jpg",
         "artist": "Mark Tedin",
@@ -2608,6 +2691,7 @@
     },
     {
         "name": "Urza's Tower",
+        "saltScore": 0.38,
         "printing": { "set": "atq", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/e/8ed85655-fc59-4a57-bcf9-75e1899dff78.jpg",
         "artist": "Mark Poole",

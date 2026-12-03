@@ -235,6 +235,26 @@ test.each(cardColours)("Birds of Paradise taps for one %s mana without using the
     expect(game.stack.objects).toHaveLength(0);
 });
 
+test("autopay chooses the missing colour from Birds of Paradise during casting", () => {
+    const birds = permanent("Birds of Paradise");
+    const islands = Array.from({ length: 3 }, () => permanent("Island"));
+    const plains = permanent("Plains");
+    startMainPhase();
+    const angel = inHand("Serra Angel");
+    islands[2].tapped = true;
+
+    expect(playerActionManager.canPayForSpell(angel, caster)).toBe(false);
+    islands[2].tapped = false;
+    const [cast] = playerActionManager.getCardActions(angel, caster);
+    expect(cast).toBeTruthy();
+    cast.perform(caster);
+
+    expect(game.pendingResolutionChoice).toBeNull();
+    expect([birds, ...islands, plains].every(source => source.tapped)).toBe(true);
+    expect(caster.manaPool).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(game.stack.objects).toMatchObject([{ card: angel.card }]);
+});
+
 test.each([ManaPaymentDecision.Pay, ManaPaymentDecision.Decline])("Force of Nature offers its controller the upkeep payment (%s)", decision => {
     startTestGame();
     permanent("Force of Nature");

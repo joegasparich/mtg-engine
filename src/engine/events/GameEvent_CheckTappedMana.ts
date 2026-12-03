@@ -7,6 +7,7 @@ import gameEventManager,{ GameEvent,GameEventType } from "./GameEventManager";
 
 export interface ManaProductionPlan {
     mana: ManaAmount;
+    activationChoices: readonly ManaAmount[];
     choices: ReadonlyMap<Ability, readonly ManaAmount[]>;
     restricted?: readonly RestrictedMana[];
     activationValues?: ManaOutput["activationValues"];
@@ -50,12 +51,12 @@ export class GameEvent_CheckTappedMana extends GameEvent {
     }
 
     private static withBonuses(permanent: Permanent, ability: Ability, base: ManaOutput): ManaProductionPlan[] {
-        const { mana,activationValues } = base;
-        let plans: ManaProductionPlan[] = [{ mana, choices: new Map(), restricted: base.restricted, activationValues }];
+        const { mana,choices: activationChoices,activationValues } = base;
+        let plans: ManaProductionPlan[] = [{ mana, activationChoices, choices: new Map(), restricted: base.restricted, activationValues }];
         if (!ability.tapsSource || !mana.some(n => n > 0)) return plans;
         const check = new GameEvent_CheckTappedMana(permanent, ability.activator, mana);
         gameEventManager.checkEvent(check);
-        if (check.transformations.length) plans = [{ mana: check.produced, choices: new Map(), activationValues,
+        if (check.transformations.length) plans = [{ ...plans[0], mana: check.produced,
             restricted: base.restricted?.map(restriction => ({ ...restriction, mana: check.transform(restriction.mana) })) }];
         for (const [trigger, options] of check.bonuses) {
             const totals = new Map<string, ManaProductionPlan>();
@@ -67,7 +68,7 @@ export class GameEvent_CheckTappedMana extends GameEvent {
                     if (option.choices.length) choices.set(trigger, option.choices);
                     const restricted = plan.restricted || option.restricted
                         ? [...(plan.restricted ?? []), ...(option.restricted ?? [])] : undefined;
-                    totals.set(JSON.stringify([total, restricted]), { mana: total, choices, restricted, activationValues });
+                    totals.set(JSON.stringify([total, restricted]), { ...plan, mana: total, choices, restricted });
                 }
             }
             plans = [...totals.values()];

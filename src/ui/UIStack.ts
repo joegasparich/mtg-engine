@@ -1,18 +1,17 @@
+import { boardCanSee,boardEvents,onlineBoardSource } from "./boardSource";
 import * as PIXI from "pixi.js";
 import { DropShadowFilter } from "pixi-filters";
 
 import { CardKind } from "@engine/Card";
 import { faceDownCreature } from "@engine/effects/Layers";
 import type { GameEvent_StackAbilityChanged } from "@engine/events/GameEvent_StackAbilityChanged";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { game } from "@engine/Game";
+import { GameEventType } from "@engine/events/GameEventManager";
 import { Spell,type StackAbility } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { canSeeCard } from "@engine/PlayerObservation";
 import type { Stack } from "@engine/Stack";
 import UICard from "@ui/UICard";
 import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "@ui/cardDimensions";
-import { fitCardPreview } from "@ui/cardPreviewLayout";
+import { fitCardPreview,PREVIEW_MARGIN } from "@ui/cardPreviewLayout";
 import { createFaceCanvas,faceValues,frameLayers,loadCardFace } from "@ui/cardFace";
 import { displayRulesText } from "@ui/cardRulesText";
 import { pixi,type default as UIRoot } from "@ui/UIRoot";
@@ -22,7 +21,7 @@ import { BoardCardPreview } from "@ui/dom/boardCardPreview";
 
 const CARD_OFFSET_X = 28;
 const CARD_OFFSET_Y = 24;
-const STACK_SCALE = 1.4;
+const STACK_GAP = 12;
 
 class UIStackAbility extends PIXI.Container {
     readonly sourceName: string;
@@ -31,12 +30,12 @@ class UIStackAbility extends PIXI.Container {
     private readonly hoverPreview = new BoardCardPreview();
     private sprite?: PIXI.Sprite;
 
-    constructor(ability: StackAbility, viewer: Player | null, private readonly overlay: PIXI.RenderLayer) {
+    constructor(readonly object: StackAbility, viewer: Player | null, private readonly overlay: PIXI.RenderLayer) {
         super();
-        const { source } = ability;
-        const visible = canSeeCard(game, viewer, source, source.physicalZone?.kind);
+        const { source } = object;
+        const visible = boardCanSee(viewer, source, source.physicalZone?.kind);
         this.sourceName = visible ? source.displayName : "Hidden source";
-        this.rulesText = displayRulesText(ability.ability.getRulesText());
+        this.rulesText = displayRulesText(object.ability.getRulesText());
         const left = -CARD_WIDTH / 2 + 9;
         const top = -CARD_HEIGHT / 2;
         const frame = new PIXI.Graphics()
@@ -123,7 +122,7 @@ export class UIStack extends UIZone<PIXI.Container> {
     private choiceSpell?: Spell | null;
 
     constructor(private readonly stack: Stack, private readonly root: UIRoot, schedule = (apply: () => void) => apply(),
-        private readonly onCenteredStack = (_size?: { width: number; height: number }) => {}) {
+        private readonly lifeTotalsBounds?: () => Pick<DOMRect, "top" | "right">) {
         super(stack);
         this.sortableChildren = true;
         this.visible = false;
@@ -136,18 +135,18 @@ export class UIStack extends UIZone<PIXI.Container> {
         this.status.className = "visually-hidden";
         this.status.setAttribute("role", "status");
         document.body.append(this.status);
-        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, () => {
+        boardEvents().onPerformed(GameEventType.RequestResolutionChoice, () => {
             const resolving = stack.resolvingObject;
             schedule(() => {
                 this.choiceSpell = resolving instanceof Spell ? resolving : null;
                 this.layout();
             });
         });
-        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, () => schedule(() => {
+        boardEvents().onPerformed(GameEventType.SubmitResolutionChoice, () => schedule(() => {
             this.choiceSpell = undefined;
             this.layout();
         }));
-        gameEventManager.onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => {
+        boardEvents().onPerformed(GameEventType.StackAbilityChanged, (event: GameEvent_StackAbilityChanged) => {
             const entering = event.onStack ? new UIStackAbility(event.ability, this.root.viewingPlayer, this.root.cardOverlay) : undefined;
             schedule(() => {
                 if (entering) {
@@ -169,11 +168,12 @@ export class UIStack extends UIZone<PIXI.Container> {
     }
 
     override addCard(card: UICard, origin?: PIXI.PointData) {
-        super.addCard(card, origin);
         this.order.push(card);
+        this.update();
+        // Convert the origin after layout places and scales the stack.
+        super.addCard(card, origin);
         if (!origin)
             card.position.set(0);
-        this.update();
     }
 
     override removeCard(card: UICard) {
@@ -189,12 +189,6 @@ export class UIStack extends UIZone<PIXI.Container> {
     layout() {
         const { width, height } = pixi.screen;
         const choosing = this.choiceSpell !== undefined;
-        const spaceX = width * 0.68;
-        const spaceY = height * 0.62;
-        this.position.set(choosing ? width * 0.22 : width / 2, height / 2);
-        const scale = Math.max(0.01, Math.min(STACK_SCALE, width / 300, height / 320, spaceX / CARD_WIDTH, spaceY / CARD_HEIGHT));
-        this.scale.set(scale);
-
         const views = this.order.filter(view => {
             view.visible = !choosing || (view instanceof UICard && view.object === this.choiceSpell);
             if (!view.visible) view.clearPreview();
@@ -204,13 +198,30 @@ export class UIStack extends UIZone<PIXI.Container> {
         this.eventMode = choosing ? "none" : "auto";
         if (!this.visible)
             for (const view of views) view.clearPreview();
+
+        const life = this.visible && !choosing ? this.lifeTotalsBounds?.() : undefined;
+        const centerWidth = Math.min(Math.max(1, width - 2 * PREVIEW_MARGIN), Math.max(width * 0.68, CARD_WIDTH * HOVER_SCALE));
+        const centerHeight = Math.min(Math.max(1, height - 2 * PREVIEW_MARGIN), Math.max(height * 0.62, CARD_HEIGHT * HOVER_SCALE));
+        const aboveHeight = life ? Math.max(1, life.top - 2 * STACK_GAP) : centerHeight;
+        const sideLeft = life ? life.right + STACK_GAP : width;
+        const sideWidth = width - sideLeft - PREVIEW_MARGIN;
+        const fitScale = (availableWidth: number, availableHeight: number) =>
+            Math.min(HOVER_SCALE, availableWidth / CARD_WIDTH, availableHeight / CARD_HEIGHT);
+        // Use the side of the life totals if it can display a larger card.
+        const beside = fitScale(sideWidth, centerHeight) > fitScale(centerWidth, aboveHeight);
+        const spaceX = beside ? sideWidth : centerWidth;
+        const spaceY = beside ? centerHeight : aboveHeight;
+        const scale = fitScale(spaceX, spaceY);
         const gaps = Math.max(1, views.length - 1);
         const dx = Math.max(0, Math.min(CARD_OFFSET_X, (spaceX / scale - CARD_WIDTH) / gaps));
         const dy = Math.max(0, Math.min(CARD_OFFSET_Y, (spaceY / scale - CARD_HEIGHT) / gaps));
-        const middle = (views.length - 1) / 2;
-        this.onCenteredStack(this.visible && !choosing ? {
-            width: (CARD_WIDTH + 2 * middle * dx) * scale, height: (CARD_HEIGHT + 2 * middle * dy) * scale,
-        } : undefined);
+        const middle = Math.max(0, (views.length - 1) / 2);
+        const halfWidth = (CARD_WIDTH / 2 + middle * dx) * scale;
+        const halfHeight = (CARD_HEIGHT / 2 + middle * dy) * scale;
+        const centerX = beside ? sideLeft + sideWidth / 2 : width / 2;
+        this.position.set(choosing ? Math.min(centerX, Math.max(width * 0.22, PREVIEW_MARGIN + halfWidth)) : centerX,
+            life && !beside ? life.top - STACK_GAP - halfHeight : height / 2);
+        this.scale.set(scale);
 
         // 405.2: The most recently added object is on top of the stack.
         views.forEach((view, index) => {
@@ -225,6 +236,11 @@ export class UIStack extends UIZone<PIXI.Container> {
     }
 
     private update() {
+        if (onlineBoardSource) {
+            const positions = new Map(this.stack.objects.map((object, index) => [object.id, index]));
+            this.order.sort((first, second) => (positions.get(first.object.id) ?? this.stack.objects.length)
+                - (positions.get(second.object.id) ?? this.stack.objects.length));
+        }
         this.layout();
         const names = this.order.map(view => view instanceof UIStackAbility ? `${view.sourceName}'s ability. ${view.rulesText}`.trim()
             : view.card.kind === CardKind.SpellCopy ? `Copy of ${view.object.displayName}` : view.object.displayName);

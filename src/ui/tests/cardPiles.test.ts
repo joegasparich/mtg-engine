@@ -169,7 +169,7 @@ test("a library card travels back-up to the graveyard, reveals on arrival, then 
         const preview = body.children.find(child => child.className === "card-hover-preview");
         expect(preview.showPopover).toHaveBeenCalledOnce();
         expect(preview.setAttribute).toHaveBeenCalledWith("aria-label", expect.stringContaining(top.name));
-        expect(preview.style.width).toBe("225px");
+        expect(preview.style.width).toBe("281.25px");
         graveyard.dispatchEvent(new Event("pointerleave"));
         expect(preview.remove).toHaveBeenCalledOnce();
     } finally {

@@ -1,3 +1,4 @@
+import { boardCanSee,boardEvents,boardGame,boardSeat,onlineBoardSource } from "./boardSource";
 import { enclosingSubgameBoard } from "./subgameBoard";
 import { frameLayers,loadCardFace } from "./cardFace";
 import { setCardText } from "./cardSymbols";
@@ -6,17 +7,16 @@ import * as PIXI from "pixi.js";
 
 import { TargetType,type ActionTarget } from "@engine/actions";
 import { CardObject,Permanent,Spell,type StackAbility } from "@engine/GameObject";
-import { canSeeCard } from "@engine/PlayerObservation";
 import { ActionKind } from "@engine/PlayerDecision";
 import { actionMenu,advanceGame,canRequestEndTurn,continueEndTurn,humanHasDecision,requestEndTurn,viewingPlayer } from "./playerInput";
 import type { GameEvent_CeaseToExist } from "@engine/events/GameEvent_CeaseToExist";
 import { GameEvent_StartTargeting } from "@engine/events/GameEvent_StartTargeting";
 import { ResolutionChoiceKind,type GameEvent_SubmitResolutionChoice,type GameEvent_RequestResolutionChoice } from "@engine/events/GameEvent_ResolutionChoice";
+import { game as engineGame } from "@engine/Game";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { game } from "@engine/Game";
 import type Player from "@engine/Player";
 import { Zone, ZoneKind } from "@engine/Zone";
-import { Step,StepIndex } from "@engine/Step";
+import { PhaseIndex,Step,StepIndex } from "@engine/Step";
 import { removeCustomContextMenu } from "@ui/contextMenu";
 import { createManaPoolDisplay } from "@ui/manaPool";
 import { createDecisionUsageCounter,createPlayerStatus } from "@ui/playerStatus";
@@ -25,6 +25,7 @@ import type { DecisionExplanation } from "~/ai/decisionModel.mjs";
 import type { createAIControls } from "@ui/decisionModelControl";
 import { createAutoPassControls } from "@ui/autoPassControl";
 import { createTestingCheckbox } from "@ui/testingCheckbox";
+import type { ThreatAssessment } from "~/ai/threatProtocol.mjs";
 import { UITargeter } from "@ui/UITargeter";
 import UICard,{ type CardAppearance,cardAppearance } from "@ui/UICard";
 import uiEventManager,{ UIEvent_CardClicked } from "@ui/UIEventManager";
@@ -56,11 +57,12 @@ export async function initRenderer() {
     pixi.stage.hitArea = pixi.screen;
 }
 
-function bottomSeat(seat: number) { return seat === 0 || seat === 3; }
-function rightSeat(seat: number) { return seat >= 2; }
+function bottomSeat(seat: number) { const position = boardSeat(seat); return position === 0 || position === 3; }
+function rightSeat(seat: number) { return boardSeat(seat) >= 2; }
 
 export default class UIRoot extends PIXI.Container {
     showOpponentHand = false;
+    showThreatScores = false;
     players: UIPlayer[] = [];
     playerToUIPlayer = new Map<Player, UIPlayer>();
     uiPlayerToPlayer = new Map<UIPlayer, Player>();
@@ -84,11 +86,14 @@ export default class UIRoot extends PIXI.Container {
     private targetPicker?: UITargeter;
     private readonly selectionStatus = document.createElement('p');
     private readonly usageCounter = createDecisionUsageCounter();
+    readonly recordAIUsage = this.usageCounter.recordUsage;
     private readonly lifeTotalsPanel = document.createElement('aside');
     private readonly turnCount = document.createElement('span');
     private readonly matchStatus = document.createElement('aside');
     private readonly topRight = document.createElement('div');
+    private readonly menuButton = document.createElement('button');
     private readonly devControls = document.createElement('div');
+    private threatAssessment?: ThreatAssessment;
     private readonly cardPiles = new UICardPiles();
     private readonly turnControls = document.createElement('footer');
     private readonly boardSideControls = document.createElement('div');
@@ -101,41 +106,32 @@ export default class UIRoot extends PIXI.Container {
 
     mousePos = new PIXI.Point();
 
-    static init(controls: ReturnType<typeof createAIControls>) {
+    static init(controls?: ReturnType<typeof createAIControls>) {
         uiRoot = new UIRoot(controls);
     }
 
-    constructor(aiControls: ReturnType<typeof createAIControls>) {
+    constructor(aiControls?: ReturnType<typeof createAIControls>) {
         super();
-        const four = game.players.length > 2;
+        const four = boardGame().players.length > 2;
 
         this.turnTint.tint = 0x8dd1c6;
         this.turnTint.alpha = 0.06;
         this.turnTint.visible = false;
         this.turnTint.eventMode = 'none';
-        this.phaseLabel.anchor.set(0.5);
+        this.phaseLabel.anchor.set(0.5, four ? 0.5 : 1);
         this.phaseLabel.alpha = 0.16;
         this.phaseLabel.eventMode = 'none';
         this.cardOverlay.eventMode = 'none';
         pixi.stage.addChild(this.turnTint, this.phaseLabel, this.battlefieldLayer);
-        gameEventManager.records.onBatch(records => this.boardAnimations.batch(records));
-        gameEventManager.onPerformed(GameEventType.All, () => this.cardPiles.refreshRevealedLibraries());
-        gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
+        boardEvents().records.onBatch(records => this.boardAnimations.batch(records));
+        boardEvents().onPerformed(GameEventType.All, () => this.cardPiles.refreshRevealedLibraries());
+        if (!onlineBoardSource) gameEventManager.effects.onApplied(source => this.boardAnimations.source(source));
         pixi.ticker.add(ticker => this.animations.advance(ticker.deltaMS));
         pixi.renderer.on('resize', this.layoutBoard);
         this.combat = new UICombat(this);
-        this.stack = new UIStack(game.stack, this, apply => this.animations.enqueue(atPlayback(apply)), size => {
-            if (!four) return;
-            if (!size) {
-                this.lifeTotalsPanel.style.translate = '';
-                return;
-            }
-            const gap = 12;
-            const x = size.width / 2 + gap;
-            this.lifeTotalsPanel.style.translate = x + this.lifeTotalsPanel.offsetWidth + gap <= pixi.screen.width / 2
-                ? `${x}px -50%` : `-50% ${size.height / 2 + gap}px`;
-        });
-        this.zones.set(game.stack, this.stack);
+        this.stack = new UIStack(boardGame().stack, this, apply => this.animations.enqueue(atPlayback(apply)),
+            four ? () => this.lifeTotalsPanel.getBoundingClientRect() : undefined);
+        this.zones.set(boardGame().stack, this.stack);
         const removeCard = ({ object, zone }: Pick<GameEvent_CeaseToExist, "object" | "zone">) => {
             const updatePile = this.cardPiles.capturePile(zone, object.owner);
             this.animations.enqueue(atPlayback(() => {
@@ -148,48 +144,67 @@ export default class UIRoot extends PIXI.Container {
                 updatePile();
             }));
         };
-        gameEventManager.onGamePerformed<GameEvent_CeaseToExist>(GameEventType.CeaseToExist, removeCard);
-        gameEventManager.records.on(GameRecordType.ObjectLeftGame, removeCard);
+        boardEvents().onGamePerformed<GameEvent_CeaseToExist>(GameEventType.CeaseToExist, removeCard);
+        boardEvents().records.on(GameRecordType.ObjectLeftGame, removeCard);
         pixi.stage.addChild(this.stack, this.boardAnimations.layer, this.cardOverlay);
         this.setupCardSelectionKeyboard();
 
         this.lifeTotalsPanel.className = 'life-totals';
         this.lifeTotalsPanel.setAttribute('aria-label', 'Player status');
         this.turnCount.className = 'turn-count';
-        this.lifeTotalsPanel.append(this.turnCount);
+        if (four) this.lifeTotalsPanel.append(this.turnCount);
+        else document.body.append(this.turnCount);
         this.boardSideControls.className = 'board-side-controls';
-        this.boardSideControls.append(this.lifeTotalsPanel, this.cardPiles.addPile(game.exile, 'Exile'));
+        this.boardSideControls.append(this.lifeTotalsPanel, this.cardPiles.addPile(boardGame().exile, 'Exile'));
         document.body.append(this.boardSideControls);
+        if (four) {
+            const lifeTotalsObserver = new ResizeObserver(() => { if (this.stack.visible) this.stack.layout(); });
+            lifeTotalsObserver.observe(this.lifeTotalsPanel);
+            this.once('destroyed', () => lifeTotalsObserver.disconnect());
+        }
         this.matchStatus.className = 'match-status';
         this.matchStatus.append(this.usageCounter.element);
+        this.menuButton.type = 'button';
+        this.menuButton.className = 'table-menu-button';
+        this.menuButton.hidden = true;
         this.topRight.className = 'table-top-right';
-        this.topRight.append(this.matchStatus);
+        this.topRight.append(this.matchStatus, this.menuButton);
         document.body.append(this.topRight);
 
-        const autoPass = this.viewingPlayer && createAutoPassControls(this.viewingPlayer, () => game.checkState());
+        const viewer = this.viewingPlayer;
+        const setPriority = () => {
+            if (onlineBoardSource) void onlineBoardSource.priorityMode?.(viewer.autoPassMode);
+            else engineGame.checkState();
+        };
+        const autoPass = viewer && createAutoPassControls(viewer, setPriority);
+        if (viewer && onlineBoardSource) queueMicrotask(setPriority);
         const devControls = this.devControls;
         devControls.className = 'testing-controls';
-        devControls.append(
-            createTestingCheckbox('Infinite mana (testing)', game, 'infiniteMana', () => {
-                this.syncSpecialActions();
-                this.cardPiles.refreshCommanders();
-            }),
-            ...aiControls.labels,
-            ...(autoPass ? [autoPass.smartLabel] : []),
-            createTestingCheckbox(this.viewingPlayer ? "Show opponents’ hands (testing)" : "Show bot hands (testing)", this, "showOpponentHand"),
-            createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
-        );
-        const mode = document.createElement("button");
-        mode.textContent = "New game";
-        mode.onclick = () => location.reload();
-        mode.className = "new-match";
-        if (!enclosingSubgameBoard()) devControls.append(mode);
+        if (autoPass) devControls.append(autoPass.smartLabel);
+        if (!onlineBoardSource) {
+            devControls.prepend(
+                createTestingCheckbox('Infinite mana (testing)', engineGame, 'infiniteMana', () => {
+                    this.syncSpecialActions();
+                    this.cardPiles.refreshCommanders();
+                }),
+                ...aiControls.labels,
+            );
+            devControls.append(
+                createTestingCheckbox(this.viewingPlayer ? "Show opponents’ hands (testing)" : "Show bot hands (testing)", this, "showOpponentHand"),
+                createTestingCheckbox('Manual graveyard ordering', gameEventManager, 'manualGraveyardOrdering'),
+            );
+            this.setMenuAction({ label: "End game", run: () => {
+                const matchWindow = enclosingSubgameBoard() ? window.top : window;
+                matchWindow.location.reload();
+            } });
+        }
+        devControls.append(createTestingCheckbox("Threat and salt scores (testing)", this, "showThreatScores", () => this.refreshPlayerThreats()));
         document.body.classList.toggle("four-player", four);
         document.body.append(devControls);
 
-        gameEventManager.onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => this.animations.enqueue(atPlayback(() => {
+        boardEvents().onPerformed(GameEventType.StartTargeting, (event: GameEvent_StartTargeting) => this.animations.enqueue(atPlayback(() => {
             const request = event.targeter;
-            if (!humanHasDecision() || game.pendingTargeter !== request)
+            if (!humanHasDecision() || boardGame().pendingTargeter !== request)
                 return;
 
             removeCustomContextMenu();
@@ -208,13 +223,13 @@ export default class UIRoot extends PIXI.Container {
             this.focusCardSelection();
         })));
 
-        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, (event: GameEvent_RequestResolutionChoice) => {
+        boardEvents().onPerformed(GameEventType.RequestResolutionChoice, (event: GameEvent_RequestResolutionChoice) => {
             if (event.chooser !== this.viewingPlayer) return;
-            const decision = game.currentDecision(event.chooser);
+            const decision = boardGame().currentDecision(event.chooser);
             if (!decision || !("choiceKind" in decision)) return;
             // Board selections use the positions reached by the preceding animations.
             this.animations.enqueue(atPlayback(() => {
-                if (game.currentDecision(event.chooser)?.id !== decision.id) return;
+                if (boardGame().currentDecision(event.chooser)?.id !== decision.id) return;
                 removeCustomContextMenu();
                 this.resolutionChoice?.close();
                 document.body.classList.add('resolving-choice');
@@ -224,7 +239,7 @@ export default class UIRoot extends PIXI.Container {
                 this.resolutionChoice.open();
             }));
         });
-        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, (event: GameEvent_SubmitResolutionChoice) => {
+        boardEvents().onPerformed(GameEventType.SubmitResolutionChoice, (event: GameEvent_SubmitResolutionChoice) => {
             if (event.chooser !== this.viewingPlayer) return;
             this.resolutionChoice?.close();
             this.resolutionChoice = undefined;
@@ -234,8 +249,7 @@ export default class UIRoot extends PIXI.Container {
 
         this.turnControls.className = 'turn-controls';
         this.turnControls.setAttribute('aria-label', 'Turn controls');
-        const turnLabel = document.createElement('strong');
-        const currentStepLabel = document.createElement('span');
+        const turnNotice = document.createElement('strong');
         const targetPrompt = document.createElement('span');
         const advanceButton = document.createElement('button');
         advanceButton.textContent = 'Pass';
@@ -245,14 +259,11 @@ export default class UIRoot extends PIXI.Container {
         endTurnButton.textContent = 'End';
         endTurnButton.setAttribute('aria-label', 'End turn');
         endTurnButton.addEventListener('click', requestEndTurn);
-        const turnInfo = document.createElement('div');
-        turnInfo.className = 'turn-info';
-        turnInfo.append(turnLabel, currentStepLabel);
         const turnActions = document.createElement('div');
         turnActions.className = 'turn-actions';
         if (autoPass) {
             turnActions.append(advanceButton, endTurnButton, autoPass.skipLabel, targetPrompt);
-            this.turnControls.append(turnInfo, turnActions);
+            this.turnControls.append(turnNotice, turnActions);
             document.body.append(this.turnControls);
             pixi.ticker.add(continueEndTurn);
         }
@@ -260,7 +271,7 @@ export default class UIRoot extends PIXI.Container {
         this.specialActionControls.setAttribute('aria-label', 'Special actions');
         this.boardSideControls.append(this.specialActionControls);
         let previousViewer: Player | null;
-        gameEventManager.onPerformed(GameEventType.All, () => {
+        boardEvents().onPerformed(GameEventType.All, () => {
             const viewer = this.viewingPlayer;
             if (viewer !== previousViewer) {
                 previousViewer = viewer;
@@ -271,36 +282,36 @@ export default class UIRoot extends PIXI.Container {
             this.cardPiles.refreshCommanders();
         });
 
-        let gameWithVisibleResult: typeof game;
+        let gameWithVisibleResult: ReturnType<typeof boardGame>;
         const syncTurnControls = () => {
-            const turn = game.currentTurnPlayer();
-            this.turnTint.visible = !!turn && !!game.options && !game.isOver && game.currentStepIndex >= StepIndex.Untap;
+            const turn = boardGame().currentTurnPlayer();
+            const step = boardGame().currentStepIndex;
+            const phase = Step.phaseIndex(step);
+            if (!onlineBoardSource) this.menuButton.textContent = boardGame().isOver ? "Back to menu" : "End game";
+            this.turnTint.visible = !!turn && !!boardGame().options && !boardGame().isOver && step >= StepIndex.Untap;
             this.turnTint.anchor.y = bottomSeat(turn?.id) ? 0 : 1;
             this.turnTint.x = rightSeat(turn?.id) ? pixi.screen.width / 2 : 0;
-            this.phaseLabel.text = this.turnTint.visible ? Step.toStringPhase(Step.phaseIndex(game.currentStepIndex)) : "";
-            this.turnCount.textContent = game.currentStepIndex >= StepIndex.Untap ? `Turn ${game.turnNumber + 1}` : "";
-            if (game.isOver) {
-                if (game.players.length <= 2 || gameWithVisibleResult === game) {
-                    const winner = game.winner;
-                    turnLabel.textContent = winner ? (winner === this.viewingPlayer ? "You win" : `${winner.name} wins`) : "Draw";
-                    if (!autoPass && !turnLabel.isConnected) this.matchStatus.prepend(turnLabel);
+            this.phaseLabel.text = this.turnTint.visible
+                ? (phase === PhaseIndex.Combat ? Step.toString(step) : Step.toStringPhase(phase)) : "";
+            this.turnCount.textContent = step >= StepIndex.Untap ? `Turn ${boardGame().roundNumber}` : "";
+            if (boardGame().isOver) {
+                if (onlineBoardSource || boardGame().players.length <= 2 || gameWithVisibleResult === boardGame()) {
+                    const winner = boardGame().winner;
+                    turnNotice.textContent = winner ? (winner === this.viewingPlayer ? "You win" : `${winner.name} wins`) : "Draw";
+                    if (!autoPass && !turnNotice.isConnected) this.matchStatus.prepend(turnNotice);
                 }
-            } else if (game.currentStepIndex === StepIndex.OpeningHand) {
-                turnLabel.textContent = "Opening hand";
-            } else if (turn) {
-                turnLabel.textContent = turn === this.viewingPlayer ? "Your turn" : `${turn.name}’s turn`;
             } else {
-                turnLabel.textContent = "Finishing turn";
+                turnNotice.textContent = step === StepIndex.OpeningHand ? "Opening hand" : "";
             }
-            currentStepLabel.textContent = game.isOver || game.currentStepIndex === StepIndex.OpeningHand ? "" : Step.toString(game.currentStepIndex);
             const human = humanHasDecision();
-            const targeting = human && game.pendingTargeter;
+            const targeting = human && boardGame().pendingTargeter;
             targetPrompt.textContent = targeting?.required
                 ? `Choose ${targeting.count === 1 ? "a target" : `${targeting.count} targets`}` : "";
-            advanceButton.hidden = !human || game.hasPendingPlayerInput || !!game.declarationPlayer;
-            endTurnButton.hidden = !canRequestEndTurn() || !!game.declarationPlayer;
+            advanceButton.hidden = !human || boardGame().hasPendingPlayerInput || !!boardGame().declarationPlayer;
+            endTurnButton.hidden = !canRequestEndTurn() || !!boardGame().declarationPlayer;
         };
-        gameEventManager.records.on(GameRecordType.PlayerLost, () => {
+        boardEvents().records.on(GameRecordType.PlayerLost, () => {
+            this.refreshPlayerThreats();
             removeCustomContextMenu();
             if (!humanHasDecision()) {
                 this.targetPicker?.remove();
@@ -309,37 +320,54 @@ export default class UIRoot extends PIXI.Container {
                 document.body.classList.remove("resolving-choice");
             }
             syncTurnControls();
-            if (game.isOver && game.players.length > 2) {
-                const finishedGame = game;
+            if (boardGame().isOver && boardGame().players.length > 2) {
+                const finishedGame = boardGame();
                 this.animations.enqueue(atPlayback(() => {
-                    if (game !== finishedGame) return;
+                    if (boardGame() !== finishedGame) return;
                     gameWithVisibleResult = finishedGame;
                     syncTurnControls();
                 }));
             }
         }, { acrossGames: true });
-        gameEventManager.records.on(GameRecordType.TurnStarted, syncTurnControls, { acrossGames: true });
-        gameEventManager.onPerformed(GameEventType.PriorityChanged, () => {
+        boardEvents().records.on(GameRecordType.TurnStarted, () => {
+            this.refreshPlayerThreats();
+            syncTurnControls();
+        }, { acrossGames: true });
+        boardEvents().onPerformed(GameEventType.PriorityChanged, () => {
             removeCustomContextMenu();
             syncTurnControls();
         });
-        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, syncTurnControls);
-        gameEventManager.onPerformed(GameEventType.SubmitResolutionChoice, syncTurnControls);
-        gameEventManager.onPerformed(GameEventType.RequestCombatDamageChoice, () => {
+        boardEvents().onPerformed(GameEventType.RequestResolutionChoice, syncTurnControls);
+        boardEvents().onPerformed(GameEventType.SubmitResolutionChoice, syncTurnControls);
+        boardEvents().onPerformed(GameEventType.RequestCombatDamageChoice, () => {
             removeCustomContextMenu();
             syncTurnControls();
         });
-        gameEventManager.onPerformed(GameEventType.SubmitCombatDamageChoice, syncTurnControls);
-        gameEventManager.records.on(GameRecordType.ZoneChanged, syncTurnControls, { acrossGames: true });
-        gameEventManager.onPerformed(GameEventType.StackAbilityChanged, syncTurnControls);
-        gameEventManager.onPerformed(GameEventType.StartTargeting, syncTurnControls);
-        gameEventManager.onPerformed(GameEventType.StepStart, () => {
+        boardEvents().onPerformed(GameEventType.SubmitCombatDamageChoice, syncTurnControls);
+        boardEvents().records.on(GameRecordType.ZoneChanged, syncTurnControls, { acrossGames: true });
+        boardEvents().onPerformed(GameEventType.StackAbilityChanged, syncTurnControls);
+        boardEvents().onPerformed(GameEventType.StartTargeting, syncTurnControls);
+        boardEvents().onPerformed(GameEventType.StepStart, () => {
             this.announceCardSelection();
             syncTurnControls();
         });
-        gameEventManager.onPerformed(GameEventType.StepEnd, removeCustomContextMenu);
+        boardEvents().onPerformed(GameEventType.StepEnd, removeCustomContextMenu);
 
         pixi.stage.addEventListener('pointermove', (e) => this.mousePos.copyFrom(e.global));
+    }
+
+    get visibleThreatAssessment() {
+        return this.showThreatScores && this.threatAssessment?.turn === boardGame().turnNumber ? this.threatAssessment : undefined;
+    }
+
+    private refreshPlayerThreats() {
+        const assessment = this.visibleThreatAssessment;
+        for (const [player, status] of this.playerStatuses) status.setThreat(assessment?.players[player.id]);
+    }
+
+    setThreatAssessment(assessment?: ThreatAssessment) {
+        this.threatAssessment = assessment;
+        this.refreshPlayerThreats();
     }
 
     handleCardClick(object: CardObject) {
@@ -404,7 +432,7 @@ export default class UIRoot extends PIXI.Container {
             this.selectionStatus.textContent = '';
             return;
         }
-        const label = this.resolutionChoice?.labelFor(card) ?? (canSeeCard(game, this.viewingPlayer, card) ? card.displayName : "Hidden card");
+        const label = this.resolutionChoice?.labelFor(card) ?? (boardCanSee(this.viewingPlayer, card) ? card.displayName : "Hidden card");
         const tapped = card instanceof Permanent && card.tapped ? ', tapped' : '';
         this.selectionStatus.textContent = label + tapped + (selection.stateFor(card) === 'selected' ? ', selected' : '');
     }
@@ -426,7 +454,7 @@ export default class UIRoot extends PIXI.Container {
     addTableChat(personalities: Parameters<typeof createTableChatPanel>[0]) {
         const { panel, onMessage } = createTableChatPanel(personalities);
         this.topRight.append(panel);
-        return { onMessage, recordUsage: this.usageCounter.recordUsage };
+        return { onMessage, recordUsage: this.recordAIUsage };
     }
 
     addBotPause() {
@@ -484,7 +512,7 @@ export default class UIRoot extends PIXI.Container {
             status.hidden = !failed;
             button.hidden = !failed;
         };
-        return { status: setStatus, recordUsage: this.usageCounter.recordUsage, onExplanation, onScratchpadChange };
+        return { status: setStatus, recordUsage: this.recordAIUsage, onExplanation, onScratchpadChange };
     }
 
     onPlayerAdded(player: Player) {
@@ -499,7 +527,7 @@ export default class UIRoot extends PIXI.Container {
         this.playerToUIPlayer.set(player, uiPlayer);
         this.uiPlayerToPlayer.set(uiPlayer, player);
         const status = createPlayerStatus(player, apply => {
-            if (game.dealingOpeningHands) apply();
+            if (boardGame().dealingOpeningHands) apply();
             else this.animations.enqueue(atPlayback(apply));
         });
         const seat = document.createElement('div');
@@ -513,13 +541,14 @@ export default class UIRoot extends PIXI.Container {
         piles.setAttribute('role', 'group');
         piles.setAttribute('aria-label', `${player.name}’s piles`);
         piles.append(this.cardPiles.addPile(player.library, `${player.name}’s library`));
-        if (game.commander)
-            piles.append(this.cardPiles.addPile(game.commander.zone, `${player.name}’s command zone`, player));
+        if (boardGame().commander)
+            piles.append(this.cardPiles.addPile(boardGame().commander.zone, `${player.name}’s command zone`, player));
         piles.append(this.cardPiles.addPile(player.graveyard, `${player.name}’s graveyard`));
         if (bottom) seat.append(aiControls, piles);
         else seat.append(piles, aiControls);
         document.body.append(seat);
         this.lifeTotalsPanel.append(status.element);
+        status.setThreat(this.visibleThreatAssessment?.players[player.id]);
         this.layoutBoard();
     }
 
@@ -530,13 +559,12 @@ export default class UIRoot extends PIXI.Container {
     @autobind
     private layoutBoard() {
         const { width, height } = pixi.screen;
-        const four = game.players.length > 2;
+        const four = boardGame().players.length > 2;
         this.turnTint.setSize(four ? width / 2 : width, height / 2);
-        this.turnTint.x = rightSeat(game.currentTurnPlayer()?.id) ? width / 2 : 0;
+        this.turnTint.x = rightSeat(boardGame().currentTurnPlayer()?.id) ? width / 2 : 0;
         this.turnTint.y = height / 2;
-        this.phaseLabel.position.set(width / 2, height / 2 - 76);
-        this.phaseLabel.style.fontSize = four ? Math.max(22, Math.min(72, width * 0.065, height * 0.09))
-            : Math.max(16, Math.min(36, width * 0.05, height * 0.06));
+        this.phaseLabel.position.set(width / 2, height / 2 - (four ? 76 : 3));
+        this.phaseLabel.style.fontSize = Number.parseFloat(getComputedStyle(this.turnCount).fontSize);
         for (const player of this.players) player.layoutSeat(width, height, four, this.turnControls.offsetHeight);
         this.stack.layout();
         this.targetPicker?.layoutPreview();
@@ -565,7 +593,7 @@ export default class UIRoot extends PIXI.Container {
         this.stack.addCard(this.createCardView(copy, appearance));
     }
 
-    zoneAnimation(event: ZoneChanged, reveal?: CardRevealAnimation): BoardAnimation {
+    zoneAnimation(event: Pick<ZoneChanged, "newObject" | "newZone" | "oldObject" | "oldZone">, reveal?: CardRevealAnimation): BoardAnimation {
         const { newObject, newZone, oldObject, oldZone } = event;
         if (!oldZone && newZone.kind === ZoneKind.Library)
             return atPlayback(this.cardPiles.capturePile(newZone));
@@ -599,13 +627,13 @@ export default class UIRoot extends PIXI.Container {
             leavePile();
 
             if (destination) {
-                if (view) view.setObject(newObject, appearance);
+                if (view) this.replacePresentedCard(view, newObject, appearance);
                 else view = this.createCardView(newObject, appearance);
                 if (host) {
                     host.addCard(view);
                     if (origin) host.toLocal(origin, undefined, view.position);
                 } else destination.addCard(view, origin);
-                if (newZone !== game.stack) view.battlefieldDrop = undefined;
+                if (newZone !== boardGame().stack) view.battlefieldDrop = undefined;
                 const place = view.moveIntoPlace(transform);
                 const move = reveal?.follow(view, place) ?? place;
                 if (!readableSpell) return move;
@@ -615,7 +643,7 @@ export default class UIRoot extends PIXI.Container {
             const pile = this.pileTransform(newZone, newObject.owner);
             if (!transform || !pile) {
                 reveal?.finish();
-                view?.setObject(newObject, appearance);
+                if (view) this.replacePresentedCard(view, newObject, appearance);
                 enterPile();
                 return;
             }
@@ -623,11 +651,40 @@ export default class UIRoot extends PIXI.Container {
             view ??= this.createCardView(oldObject, departure);
             this.boardAnimations.layer.addChild(view);
             const move = view.moveToPile(transform, pile, () => {
-                view.setObject(newObject, appearance);
+                this.replacePresentedCard(view, newObject, appearance);
                 enterPile();
             });
             return reveal?.follow(view, move) ?? move;
         } };
+    }
+
+    addOnlineControls(controls: HTMLElement, notice: HTMLElement) {
+        this.devControls.append(controls);
+        this.matchStatus.append(notice);
+    }
+
+    setMenuAction(action?: { label: string; run: () => void; disabled?: boolean }) {
+        this.menuButton.hidden = !action;
+        this.menuButton.textContent = action?.label ?? "";
+        this.menuButton.onclick = action?.run ?? null;
+        this.menuButton.disabled = !!action?.disabled;
+    }
+
+    closeBoardTargeting() { this.targetPicker?.remove(); }
+
+    refreshBoardPiles() { this.cardPiles.refreshPiles(); }
+
+    syncProjectedCard(card: CardObject) {
+        if (card instanceof Permanent) this.animations.enqueue(atPlayback(() =>
+            this.getCardView(card)?.syncBattlefieldGroup(card)));
+    }
+
+    private replacePresentedCard(view: UICard, object: CardObject, appearance: CardAppearance) {
+        if (view.card.id !== object.card.id) {
+            this.cardToUICard.delete(view.card.id);
+            this.cardToUICard.set(object.card.id, view);
+        }
+        view.setObject(object, appearance);
     }
 
     getCardView(object?: CardObject): UICard | undefined {

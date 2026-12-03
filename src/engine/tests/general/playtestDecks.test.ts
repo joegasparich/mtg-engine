@@ -7,10 +7,10 @@ import legends from "../../../../cards_leg.json";
 import { DeckSet,deckSets } from "~/decks/deckCollections";
 import { revisedNonbasicSheets } from "~/draft/revisedSheets";
 import { cardData } from "~/index";
-import { chooseCommanderDecks,chooseStartingDecks } from "@engine/playtestDecks";
+import { chooseCommanderDecks,chooseStartingDecks,deckCardIndexes } from "@engine/playtestDecks";
 import { elderDragonDecks } from "~/decks/elderDragons";
 import { colourIdentity,resolveCommanderDeck } from "~/decks/commanderDeck";
-import { CardSet,CardType } from "~/defs";
+import { CardSet,CardSupertype,CardType } from "~/defs";
 
 const basicLandNames = new Set(basicLands.map(card => card.name));
 const alphaBetaCards = [...basicLands, ...alpha, ...beta];
@@ -40,6 +40,22 @@ test.each([
         }
         expect(size, name).toBe(40);
     }
+});
+
+test.each([
+    ["Rubinia's Guard", "Rubinia Soulsinger"],
+    ["Adun's Second Muster", "Adun Oakenshield"],
+    ["Tetsuo's Ambush", "Tetsuo Umezawa"],
+    ["Marked for Ramses", "Ramses Overdark"],
+])("%s features %s and other legendary creatures from Legends", (name, flagship) => {
+    const list = deckSets[DeckSet.Legends].decks.find(deck => deck.name === name);
+    expect(list).toBeDefined();
+    const creatures = deckCardIndexes(list).map(index => cardData[index]).filter(card =>
+        card.printing?.set === CardSet.Legends && card.types.includes(CardType.Creature)
+        && card.supertypes?.includes(CardSupertype.Legendary));
+    expect(creatures.filter(card => card.name === flagship).length).toBeGreaterThanOrEqual(3);
+    expect(creatures.length).toBeGreaterThanOrEqual(7);
+    expect(new Set(creatures.map(card => card.name)).size).toBeGreaterThanOrEqual(3);
 });
 
 test("Legends Commander provides five legal singleton decks with distinct Elder Dragon commanders", () => {

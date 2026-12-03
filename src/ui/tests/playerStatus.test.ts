@@ -7,6 +7,8 @@ import { GameEvent_Advance } from "@engine/events";
 import gameEventManager from "@engine/events/GameEventManager";
 import { cardData } from "~/index";
 import { createDecisionUsageCounter,createPlayerStatus } from "@ui/playerStatus";
+import { useOnlineBoardSource } from "@ui/boardSource";
+import { RemoteBoardSource } from "~/online/remoteBoardSource";
 
 test.each([[272_000, 0.02385], [272_001, 0.0477002]])("prices %i input tokens at the applicable per-request rate", (input, expected) => {
     // 40k cache reads, 10k writes and the remaining ordinary input. Decisions output is free.
@@ -72,4 +74,32 @@ test("Channel immediately updates the displayed life total for each payment whil
 test("includes billed output and cache rates for Responses", () => {
     expect(estimatedDecisionCostUSD({ input_tokens: 100, output_tokens: 20, total_tokens: 120,
         input_tokens_details: { cached_tokens: 5, cache_write_tokens: 15 } }, DecisionModel.Sol)).toBeCloseTo(0.000398, 10);
+});
+
+test("the life tiles mirror the two right positions and retain the correct scores for a rotated online seat", () => {
+    Game.init();
+    for (const name of ["A", "B", "C", "D"]) game.addPlayer([], name);
+    const online = new RemoteBoardSource({ context: "test", depth: 0, roundNumber: game.roundNumber, view: game.observe(2, true), chat: [] }, vi.fn());
+    useOnlineBoardSource(online);
+    vi.stubGlobal("document", { createElement: () => ({ textContent: "", dataset: {}, setAttribute: vi.fn(), append: vi.fn() }) });
+    try {
+        for (const [id, position] of [[2, 0], [3, 1], [0, 2], [1, 3]]) {
+            const { element, life, setThreat } = createPlayerStatus(online.players[id]);
+            expect(element.dataset).toEqual({ seat: String(id), position: String(position) });
+            const children = vi.mocked(element.append).mock.lastCall as HTMLElement[];
+            expect(children.map(child => child.className)).toEqual(position >= 2
+                ? ["player-life", "player-name", "player-threat"] : ["player-name", "player-life", "player-threat"]);
+            const threat = children[2];
+            expect(threat.hidden).toBe(true);
+            setThreat(id * 25);
+            expect(threat.textContent).toBe(`Threat ${id * 25}`);
+            expect(threat.hidden).toBe(false);
+            expect(life.textContent).toBe("20");
+            setThreat(undefined);
+            expect(threat.hidden).toBe(true);
+        }
+    } finally {
+        useOnlineBoardSource(undefined);
+        vi.unstubAllGlobals();
+    }
 });

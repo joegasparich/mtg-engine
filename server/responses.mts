@@ -1,4 +1,5 @@
 import type { prepareOpenAIDecision,prepareTurnPlan } from "../src/ai/openaiDecisions";
+import { compactModelInput } from "../src/ai/modelInput.mjs";
 
 type Request = NonNullable<ReturnType<typeof prepareOpenAIDecision>["request"]>;
 type Question = Request["questions"][number];
@@ -6,12 +7,8 @@ type Question = Request["questions"][number];
 function responsesInput(request: Request | ReturnType<typeof prepareTurnPlan>) {
     return request.input.map(message => ({
         role: message.role,
-        content: message.content.map(part => {
-            if (part.type === "input_json") return { type: "input_text", text: JSON.stringify(part.data) };
-            if (part.type !== "input_text" || typeof part.text !== "string") throw new Error("Expected game text.");
-            return { type: "input_text", text: part.text,
-                prompt_cache_breakpoint: "prompt_cache_breakpoint" in part ? { mode: "explicit" } : undefined };
-        }),
+        content: message.content.map(part => part.type === "input_json"
+            ? { type: "input_text", text: JSON.stringify(compactModelInput(part.data)) } : part),
     }));
 }
 
@@ -19,7 +16,6 @@ export function responsesBody(request: Request, planning: boolean) {
     const question = request.questions[0];
     return {
         model: request.model, store: false, reasoning: { effort: "medium" },
-        prompt_cache_options: request.prompt_cache_options,
         input: [
             ...responsesInput(request),
             { role: "developer", content: [
@@ -39,7 +35,7 @@ export function responsesBody(request: Request, planning: boolean) {
 export function turnPlanBody(request: ReturnType<typeof prepareTurnPlan>) {
     return {
         model: request.model, store: false, reasoning: { effort: "medium" },
-        prompt_cache_options: request.prompt_cache_options, input: responsesInput(request),
+        input: responsesInput(request),
         text: { format: { type: "json_schema", name: "turn_plan", strict: true, schema: {
             type: "object", properties: { scratchpad: { type: "string" } },
             required: ["scratchpad"], additionalProperties: false,

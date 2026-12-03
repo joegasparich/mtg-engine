@@ -84,6 +84,8 @@ export default class Game {
     currentTurnPlayerID = 0;
     private regularTurnPlayerID = 0;
     private readonly extraTurns: Player[] = [];
+    private regularRound = 1;
+    get roundNumber() { return this.regularRound; }
     turnNumber = 0;
     readonly recentPublicActions: (ReturnType<typeof publicAction> & { step: string })[] = [];
     currentStepIndex = 0;
@@ -636,6 +638,7 @@ export default class Game {
 
         this.currentTurnPlayerID = this.options.startingSeat ?? 0;
         this.regularTurnPlayerID = this.currentTurnPlayerID;
+        this.regularRound = 1;
         this.extraTurns.length = 0;
         this.turnNumber = 0;
         const begin = () => {
@@ -821,8 +824,14 @@ export default class Game {
         // 500.7: The newest extra turn comes first and doesn't advance regular turn order.
         let extra = this.extraTurns.pop();
         while (extra && extra.lossReason !== undefined) extra = this.extraTurns.pop();
-        if (!extra)
-            this.regularTurnPlayerID = this.turnOrder(this.regularTurnPlayerID + 1)[0].id;
+        if (!extra) {
+            const next = this.turnOrder(this.regularTurnPlayerID + 1)[0].id;
+            const start = this.options.startingSeat ?? 0;
+            const position = (seat: number) => (seat - start + this.players.length) % this.players.length;
+            // Wrap at the original starting seat even when that player has left or skips a turn.
+            if (position(next) <= position(this.regularTurnPlayerID)) this.regularRound++;
+            this.regularTurnPlayerID = next;
+        }
         this.requestTurn(extra ?? this.players[this.regularTurnPlayerID], number, firstActions);
     }
 

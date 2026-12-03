@@ -68,19 +68,34 @@ async function json(req: IncomingMessage) {
     catch { return undefined; }
 }
 
-export function createOnlineListeners(options: {
-    origin: URL;
-    localOrigin?: URL;
-    assets: string;
-    worker: URL;
-    model: ModelBroker;
-    now?: () => number;
-}) {
+type OnlineOptions = { worker: URL; model: ModelBroker; now?: () => number };
+
+function onlineHeaders(res: ServerResponse) {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("referrer-policy", "same-origin");
+    res.setHeader("x-frame-options", "DENY");
+}
+
+function requestPath(req: IncomingMessage) {
+    try { return decodeURIComponent((req.url ?? "/").split("?")[0]); }
+    catch { return undefined; }
+}
+
+export function onlineRequestLimit(value?: string) {
+    const budget = value?.trim();
+    if (!budget) return undefined;
+    const limit = Number(budget);
+    if (!Number.isSafeInteger(limit) || limit < 0)
+        throw new Error("Use a nonnegative integer for MTG_ONLINE_AI_REQUESTS_PER_HOUR.");
+    return limit;
+}
+
+export function createOnlineApi(options: OnlineOptions) {
     const table = new OnlineTable(options.worker, options.model, options.now);
     const timers = setInterval(() => table.expire(), 1000);
     timers.unref();
     const rates = new Map<string, { since: number; hits: number }>();
-    let streamCount = 0;
+    const streams = new Set<ServerResponse>();
 
     function allowed(key: string, limit: number) {
         const now = Date.now();
@@ -96,84 +111,101 @@ export function createOnlineListeners(options: {
         return ++rate.hits <= limit;
     }
 
-    async function handle(req: IncomingMessage, res: ServerResponse, listenerOrigin: URL) {
-        res.setHeader("x-content-type-options", "nosniff");
-        res.setHeader("referrer-policy", "same-origin");
-        res.setHeader("x-frame-options", "DENY");
-        if (req.headers.host !== listenerOrigin.host) return reply(res, 421, { error: "Use the configured table URL." });
-        let path: string;
-        try { path = decodeURIComponent((req.url ?? "/").split("?")[0]); }
-        catch { return reply(res, 400, { error: "Invalid path." }); }
+    async function handle(req: IncomingMessage, res: ServerResponse, listenerOrigin?: URL) {
+        onlineHeaders(res);
+        if (!listenerOrigin || req.headers.host !== listenerOrigin.host)
+            return reply(res, 421, { error: "Use the configured table URL." });
+        const path = requestPath(req);
+        if (!path) return reply(res, 400, { error: "Invalid path." });
 
         const session = token(req);
-        if (path.startsWith("/api/")) {
-            const origin = req.headers.origin;
-            if ((origin && origin !== listenerOrigin.origin)
-                || (req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(req.headers["sec-fetch-site"])))
-                return reply(res, 403, { error: "Open the shared table on this site." });
-            if (path === "/api/online/events") {
-                if (req.method !== "GET") return reply(res, 405, { error: "Use GET." });
-                if (!session) return reply(res, 401, { error: "Join the table first." });
-                if (streamCount >= 128) return reply(res, 503, { error: "The table has too many viewers." });
-                let latest: string | undefined;
-                let blockedSince = 0;
-                const write = (data: string) => {
-                    if (!res.destroyed && !res.write(data)) blockedSince = Date.now();
-                };
-                res.on("drain", () => {
-                    blockedSince = 0;
-                    if (latest === undefined) return;
-                    const queued = latest;
-                    latest = undefined;
-                    write(queued);
-                });
-                const disconnect = table.connect(session, snapshot => {
-                    const data = "data: " + JSON.stringify(snapshot) + "\n\n";
-                    if (blockedSince) latest = data;
-                    else write(data);
-                });
-                if (!disconnect) return reply(res, 401, { error: "Join the table in a new session or close another tab." });
-                streamCount++;
-                res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8",
-                    "cache-control": "no-store, no-transform", "x-accel-buffering": "no" });
-                res.flushHeaders();
-                const ping = setInterval(() => {
-                    if (!blockedSince) write(": keepalive\n\n");
-                    else if (Date.now() - blockedSince > 30_000) res.destroy();
-                }, 15_000);
-                res.on("close", () => { clearInterval(ping); streamCount--; disconnect(); });
-                return;
-            }
-
-            const joining = path === "/api/online/join";
-            if (!joining && path !== "/api/online/command") return reply(res, 404, { error: "Unknown route." });
-            if (req.method !== "POST") return reply(res, 405, { error: "Use POST." });
-            if (origin !== listenerOrigin.origin) return reply(res, 403, { error: "Invalid request origin." });
-            if (req.headers["content-type"]?.split(";")[0] !== "application/json")
-                return reply(res, 415, { error: "Use JSON." });
-            if (!allowed(joining ? "join:" + req.socket.remoteAddress : "session:" + session, joining ? 120 : 240))
-                return reply(res, 429, { error: "Too many requests. Try again shortly." });
-
-            const body = await json(req);
-            if (!body || typeof body !== "object" || Array.isArray(body))
-                return reply(res, 400, { error: "Invalid request." });
-            if (joining) {
-                const id = table.join(session);
-                if (!id) return reply(res, 503, { error: "The table has too many viewers." });
-                res.setHeader("set-cookie", cookieName + "=" + id + "; Path=/; HttpOnly; SameSite=Strict"
-                    + (listenerOrigin.protocol === "https:" ? "; Secure" : ""));
-                return reply(res, 200, { joined: true });
-            }
+        const origin = req.headers.origin;
+        if ((origin && origin !== listenerOrigin.origin)
+            || (req.headers["sec-fetch-site"] && !["same-origin", "none"].includes(req.headers["sec-fetch-site"])))
+            return reply(res, 403, { error: "Open the shared table on this site." });
+        if (path === "/api/online/events") {
+            if (req.method !== "GET") return reply(res, 405, { error: "Use GET." });
             if (!session) return reply(res, 401, { error: "Join the table first." });
-            const error = await table.command(session, body as OnlineCommand);
-            return error ? reply(res, 409, { error }) : reply(res, 200, { accepted: true });
+            if (streams.size >= 128) return reply(res, 503, { error: "The table has too many viewers." });
+            let latest: string | undefined;
+            let blockedSince = 0;
+            const write = (data: string) => {
+                if (!res.destroyed && !res.write(data)) blockedSince = Date.now();
+            };
+            res.on("drain", () => {
+                blockedSince = 0;
+                if (latest === undefined) return;
+                const queued = latest;
+                latest = undefined;
+                write(queued);
+            });
+            const disconnect = table.connect(session, snapshot => {
+                const data = "data: " + JSON.stringify(snapshot) + "\n\n";
+                if (blockedSince) latest = data;
+                else write(data);
+            });
+            if (!disconnect) return reply(res, 401, { error: "Join the table in a new session or close another tab." });
+            streams.add(res);
+            res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8",
+                "cache-control": "no-store, no-transform", "x-accel-buffering": "no" });
+            res.flushHeaders();
+            const ping = setInterval(() => {
+                if (!blockedSince) write(": keepalive\n\n");
+                else if (Date.now() - blockedSince > 30_000) res.destroy();
+            }, 15_000);
+            res.on("close", () => { clearInterval(ping); streams.delete(res); disconnect(); });
+            return;
         }
+
+        const joining = path === "/api/online/join";
+        if (!joining && path !== "/api/online/command") return reply(res, 404, { error: "Unknown route." });
+        if (req.method !== "POST") return reply(res, 405, { error: "Use POST." });
+        if (origin !== listenerOrigin.origin) return reply(res, 403, { error: "Invalid request origin." });
+        if (req.headers["content-type"]?.split(";")[0] !== "application/json")
+            return reply(res, 415, { error: "Use JSON." });
+        if (!allowed(joining ? "join:" + req.socket.remoteAddress : "session:" + session, joining ? 120 : 240))
+            return reply(res, 429, { error: "Too many requests. Try again shortly." });
+
+        const body = await json(req);
+        if (!body || typeof body !== "object" || Array.isArray(body))
+            return reply(res, 400, { error: "Invalid request." });
+        if (joining) {
+            const id = table.join(session);
+            if (!id) return reply(res, 503, { error: "The table has too many viewers." });
+            res.setHeader("set-cookie", cookieName + "=" + id + "; Path=/; HttpOnly; SameSite=Strict"
+                + (listenerOrigin.protocol === "https:" ? "; Secure" : ""));
+            return reply(res, 200, { joined: true });
+        }
+        if (!session) return reply(res, 401, { error: "Join the table first." });
+        const error = await table.command(session, body as OnlineCommand);
+        return error ? reply(res, 409, { error }) : reply(res, 200, { accepted: true });
+    }
+
+    function close() {
+        clearInterval(timers);
+        for (const stream of streams) stream.destroy();
+        table.close();
+    }
+
+    return { handle, close };
+}
+
+export function createOnlineListeners(options: OnlineOptions & { origin: URL; localOrigin?: URL; assets: string }) {
+    const api = createOnlineApi(options);
+    async function handle(req: IncomingMessage, res: ServerResponse, listenerOrigin: URL) {
+        const path = requestPath(req);
+        if (path?.startsWith("/api/")) return api.handle(req, res, listenerOrigin);
+        onlineHeaders(res);
+        if (req.headers.host !== listenerOrigin.host) return reply(res, 421, { error: "Use the configured table URL." });
+        if (!path) return reply(res, 400, { error: "Invalid path." });
 
         if (req.method !== "GET" && req.method !== "HEAD") return reply(res, 405, { error: "Use GET." });
         const asset = path === "/" ? "/online.html" : path;
+        if (asset === "/online-board.html") res.setHeader("x-frame-options", "SAMEORIGIN");
         const file = resolve(options.assets, "." + asset);
         const type = mime[extname(asset)];
-        if (!file.startsWith(resolve(options.assets) + sep) || !type || file === resolve(options.assets, "index.html")
+        if (!file.startsWith(resolve(options.assets) + sep) || !type
+            || ["/index.html", "/single-player.html"].some(page => file === resolve(options.assets, "." + page))
             || file.startsWith(resolve(options.assets, "server") + sep) || asset.includes("\0"))
             return reply(res, 404, { error: "Page unavailable." });
         const contents = await stat(file).catch((): undefined => undefined);
@@ -196,8 +228,7 @@ export function createOnlineListeners(options: {
         listeners++;
         server.once("close", () => {
             if (--listeners !== 0) return;
-            clearInterval(timers);
-            table.close();
+            api.close();
         });
         return server;
     }

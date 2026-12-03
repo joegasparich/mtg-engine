@@ -2,14 +2,19 @@ import { parentPort,workerData } from "node:worker_threads";
 import Game,{ game,GameVariant } from "@engine/Game";
 import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
 import { CardChoicePresentation } from "@engine/events/GameEvent_ResolutionChoice";
-import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
+import { ActionKind,DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
+import { observeCard } from "@engine/PlayerObservation";
+import { previewSpellPayment } from "@engine/spellPaymentPreview";
 import { startSubgame,type Subgame } from "@engine/subgame";
-import type Player from "@engine/Player";
+import { AutoPassMode,type default as Player } from "@engine/Player";
 import { TableChat } from "~/ai/tableChat";
 import type { TableChatMessage } from "~/ai/tableChatProtocol.mjs";
 import { DecisionsPlayer } from "~/ai/decisionsPlayer";
+import { TurnThreatAssessment } from "~/ai/turnThreatAssessment";
 import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
 import { AIMode } from "~/ai/decisionModel.mjs";
+import type { BoardCueBatch } from "~/online/boardCues";
+import { boardCue } from "./boardCues.mjs";
 import { CommandKind,OnlineFormat,type GameSnapshot } from "~/online/protocol";
 import { throwBoard,throwHits,validAim,type ThrowInput } from "~/online/throw";
 import { ModelRoute } from "../modelService.mjs";
@@ -48,12 +53,23 @@ export function runGameWorker(port = parentPort, setup: EngineSetup = workerData
     let pause = setup.paused ? Promise.withResolvers<void>() : undefined;
     const failures = new Map<number, string>();
     const chat: TableChatMessage[] = [];
+    const cues: BoardCueBatch[] = [];
+    let cueId = 0;
+    gameEventManager.records.onBatch(records => {
+        const outcomes = records.map(boardCue).filter(Boolean);
+        if (!outcomes.length) return;
+        cues.push({ id: ++cueId, cues: outcomes });
+        if (cues.length > 32) cues.shift();
+    });
     const bots = new Map<number, DecisionsPlayer>();
 
     for (const seat of seats) match.addPlayer(seat.deck, seat.name, seat.commander);
     const personalities = new Map(seats.map((seat, i) => [i, seat.personality]));
+    const threats = new TurnThreatAssessment(match, (request, signal) => model(ModelRoute.Decisions, request, signal), {
+        enabled: () => match.players.some(player => bots.has(player.id) && player.lossReason === undefined), onUpdate: schedule,
+    });
     const tableChat = settings.botsOnly && settings.botChat
-        ? new TableChat(match, personalities, { getModel: () => settings.model, onMessage: line => {
+        ? new TableChat(match, personalities, { threats, getModel: () => settings.model, onMessage: line => {
             chat.push(line);
             if (chat.length > 40) chat.shift();
             schedule();
@@ -77,7 +93,7 @@ export function runGameWorker(port = parentPort, setup: EngineSetup = workerData
                 getResponsesModel: () => settings.model,
                 waitForResume: () => pause?.promise,
                 sendTurnPlan: request => model(ModelRoute.Decisions, request),
-                personality, deckGuidance: guidance, tableChat,
+                personality, deckGuidance: guidance, tableChat, threats,
             }));
     }
     seats.forEach((seat, i) => { if (seat.bot) addBot(i); });
@@ -97,7 +113,22 @@ export function runGameWorker(port = parentPort, setup: EngineSetup = workerData
         const view = match.observe(seat, true);
         const decision = seat === null ? undefined : match.currentDecision(seat) ?? undefined;
         const throwDecision = throwing(decision);
-        return { context, depth, view, decision, chat: chat.slice(), botError: failures.values().next().value,
+        const targetingSource = decision?.kind === DecisionKind.Targets && match.pendingTargeter
+            ? observeCard(match, match.players[seat], match.pendingTargeter.source, true) : undefined;
+        const paymentSources: Record<number, readonly number[]> = {};
+        if (decision?.kind === DecisionKind.Actions) {
+            const actor = match.activePlayer();
+            const playable = new Set(decision.options.filter(option => option.kind === ActionKind.Play).map(option => option.source));
+            actor?.hand.objects.forEach(card => {
+                if (playable.has(card.id)) {
+                    const payment = previewSpellPayment(card)?.preview.tapped;
+                    if (payment?.length) paymentSources[card.id] = payment;
+                }
+            });
+        }
+        return { context, depth, roundNumber: match.roundNumber, view, decision, targetingSource, paymentSources,
+            cues: cues.slice(), chat: chat.slice(), threatAssessment: threats.latest,
+            botError: failures.values().next().value,
             throwBoard: throwDecision && throwBoard(match.observe(null), throwDecision.source) };
     }
 
@@ -128,13 +159,20 @@ export function runGameWorker(port = parentPort, setup: EngineSetup = workerData
         switch (message.type) {
             case WorkerMessage.Answer: {
                 const { command, seat } = message;
-                const decision = command.context === context && !bots.has(seat) && match.currentDecision(seat);
+                const authorised = command.context === context && !bots.has(seat) && match.players[seat];
                 let accepted = false;
-                if (decision && decision.id === command.id) {
-                    const throwDecision = throwing(decision);
-                    accepted = throwDecision
-                        ? command.kind === CommandKind.Throw && validAim(command.aim) && submitThrow(seat, throwDecision, command.aim)
-                        : command.kind === CommandKind.Decide && match.submitDecision(seat, command.id, command.answer);
+                if (authorised && command.kind === CommandKind.Priority && Object.values(AutoPassMode).includes(command.mode)) {
+                    match.players[seat].autoPassMode = command.mode;
+                    match.checkState();
+                    accepted = true;
+                } else if (authorised && command.kind !== CommandKind.Priority) {
+                    const decision = match.currentDecision(seat);
+                    if (decision?.id === command.id) {
+                        const throwDecision = throwing(decision);
+                        accepted = throwDecision
+                            ? command.kind === CommandKind.Throw && validAim(command.aim) && submitThrow(seat, throwDecision, command.aim)
+                            : command.kind === CommandKind.Decide && match.submitDecision(seat, command.id, command.answer);
+                    }
                 }
                 if (accepted) schedule();
                 send({ type: WorkerMessage.Answered, request: message.request, accepted });

@@ -1,6 +1,6 @@
+import { boardEvents,boardGame,boardSeat } from "./boardSource";
 import { viewingPlayer } from "./playerInput";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { game } from "@engine/Game";
+import { GameEventType } from "@engine/events/GameEventManager";
 import type Player from "@engine/Player";
 import type { DecisionModel } from "~/ai/decisionModel.mjs";
 import { estimatedDecisionCostUSD,type DecisionUsage } from "~/ai/decisionUsage";
@@ -45,13 +45,19 @@ export function createPlayerStatus(player: Player, schedule = (apply: () => void
     const element = document.createElement("div");
     element.className = "player-status";
     element.dataset.seat = String(player.id);
+    const position = boardSeat(player.id);
+    element.dataset.position = String(position);
     const name = document.createElement("span");
     name.className = "player-name";
     const life = document.createElement("span");
     life.className = "player-life";
     life.setAttribute("aria-live", "polite");
-    element.append(name, life);
-    const commanderDamage = game.commander && document.createElement("span");
+    const threat = document.createElement("span");
+    threat.className = "player-threat";
+    threat.hidden = true;
+    const right = boardGame().players.length > 2 && position >= 2;
+    element.append(...(right ? [life, name, threat] : [name, life, threat]));
+    const commanderDamage = boardGame().commander && document.createElement("span");
     if (commanderDamage) {
         commanderDamage.className = "commander-damage";
         commanderDamage.setAttribute("aria-live", "polite");
@@ -63,14 +69,14 @@ export function createPlayerStatus(player: Player, schedule = (apply: () => void
     const refresh = () => {
         const displayName = player === viewingPlayer() ? "You" : player.name;
         if (name.textContent !== displayName) name.textContent = displayName;
-        const hasPriority = game.priorityPlayer === player;
+        const hasPriority = boardGame().priorityPlayer === player;
         if (hasPriority !== hadPriority) {
             name.setAttribute("aria-current", hasPriority ? "true" : "false");
             hadPriority = hasPriority;
         }
         const text = playerLifeText(player);
         if (commanderDamage) {
-            const damage = game.commander.damageTo(player).map(({ name, amount }) => `${name} ${amount}/21`).join(" · ");
+            const damage = boardGame().commander.damageTo(player).map(({ name, amount }) => `${name} ${amount}/21`).join(" · ");
             if (damage !== previousDamage) {
                 previousDamage = damage;
                 schedule(() => { commanderDamage.textContent = damage; });
@@ -85,6 +91,11 @@ export function createPlayerStatus(player: Player, schedule = (apply: () => void
     };
 
     refresh();
-    gameEventManager.onGamePerformed(GameEventType.All, refresh);
-    return { element, life };
+    boardEvents().onGamePerformed(GameEventType.All, refresh);
+    const setThreat = (score?: number | null) => {
+        const text = score === undefined || player.lossReason !== undefined ? "" : `Threat ${score ?? "—"}`;
+        if (threat.textContent !== text) threat.textContent = text;
+        threat.hidden = !text;
+    };
+    return { element, life, setThreat };
 }

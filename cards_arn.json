@@ -1,6 +1,7 @@
 [
     {
         "name": "Abu Ja'far",
+        "saltScore": 0.2,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/e/0e9ad288-d164-44a6-96ec-4185a1587f1a.jpg",
         "artist": "Ken Meyer, Jr.",
@@ -28,6 +29,7 @@
     },
     {
         "name": "Army of Allah",
+        "saltScore": 0.2,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/d/3d170015-b125-49a6-a15e-8fd116bbcb14.jpg",
         "artist": "Brian Snõddy",
@@ -59,6 +61,7 @@
     },
     {
         "name": "Camel",
+        "saltScore": 0.27,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/0/e0078aa8-bfb8-43b0-a6b7-1991596c21e1.jpg",
         "artist": "Sandra Everingham",
@@ -90,6 +93,7 @@
     },
     {
         "name": "Eye for an Eye",
+        "saltScore": 0.18,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/9/2933ca2a-097b-44f4-ae56-ad524d26fd06.jpg",
         "artist": "Mark Poole",
@@ -106,6 +110,7 @@
     },
     {
         "name": "Jihad",
+        "saltScore": null,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/6/b6c7705a-2987-4ef1-92b1-2c55d989ec6f.jpg",
         "artist": "Brian Snõddy",
@@ -129,6 +134,7 @@
     },
     {
         "name": "King Suleiman",
+        "saltScore": 0.38,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/d/4d3dce0f-2168-4f63-b2f9-156a11beeea7.jpg",
         "artist": "Mark Poole",
@@ -159,6 +165,7 @@
     },
     {
         "name": "Moorish Cavalry",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/8/f86f0781-7614-4779-a58d-f13ce96bdf33.jpg",
         "artist": "Dameon Willich",
@@ -172,6 +179,7 @@
     },
     {
         "name": "Piety",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/6/f649c571-d7ec-4ebc-9e18-b0657cab495b.jpg",
         "artist": "Mark Poole",
@@ -203,6 +211,7 @@
     },
     {
         "name": "Repentant Blacksmith",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/1/61fc30b6-1355-425b-a86f-18f59f83141c.jpg",
         "artist": "Drew Tucker",
@@ -221,6 +230,7 @@
     },
     {
         "name": "Shahrazad",
+        "saltScore": null,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/0/0014def3-4063-4929-ac51-76aef1bb2a68.jpg",
         "artist": "Kaja Foglio",
@@ -239,6 +249,7 @@
     },
     {
         "name": "War Elephant",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/4/7416c366-95cc-4799-b6c6-34d8fad8c202.jpg",
         "artist": "Kristen Bishop",
@@ -252,6 +263,7 @@
     },
     {
         "name": "Dandân",
+        "saltScore": 0.33,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/1/414d3cae-b8cf-4d53-bd6b-1aa83a828ba9.jpg",
         "artist": "Drew Tucker",
@@ -285,6 +297,7 @@
     },
     {
         "name": "Fishliver Oil",
+        "saltScore": 0.53,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/e/deb6ed87-aa07-4b5e-ac40-1e16dc2a817a.jpg",
         "artist": "Anson Maddocks",
@@ -314,6 +327,7 @@
     },
     {
         "name": "Flying Men",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/5/25ab9a2b-e248-4ae2-aac3-b49fdb3e260a.jpg",
         "artist": "Christopher Rush",
@@ -327,6 +341,7 @@
     },
     {
         "name": "Giant Tortoise",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/9/096f7ac8-c639-4347-9767-7305eaf490ba.jpg",
         "artist": "Kaja Foglio",
@@ -347,6 +362,7 @@
     },
     {
         "name": "Island Fish Jasconius",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/5/8537cb0f-4821-417b-80cc-ea57d51ee9b8.jpg",
         "artist": "Jesper Myrfors",
@@ -392,6 +408,7 @@
     },
     {
         "name": "Merchant Ship",
+        "saltScore": 0.12,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/b/2b827094-fb2c-46db-b898-02e0c308601f.jpg",
         "artist": "Tom Wänerstrand",
@@ -432,6 +449,7 @@
     },
     {
         "name": "Old Man of the Sea",
+        "saltScore": 0.38,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/1/d10f8a05-78b0-42a7-adcd-83f6bafe5417.jpg",
         "artist": "Susan Van Camp",
@@ -463,6 +481,7 @@
     },
     {
         "name": "Serendib Djinn",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/4/0458b733-d689-4cb5-8970-3b675c67fc4d.jpg",
         "artist": "Anson Maddocks",
@@ -526,6 +545,7 @@
     },
     {
         "name": "Serendib Efreet",
+        "saltScore": 0.21,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/f/cf56e862-3169-4f63-acd0-731080fa32f2.jpg",
         "artist": "Anson Maddocks",
@@ -547,6 +567,7 @@
     },
     {
         "name": "Sindbad",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/b/7b112a10-ac40-4353-bbdd-e5efd4546330.jpg",
         "artist": "Julie Baroh",
@@ -574,6 +595,7 @@
     },
     {
         "name": "Unstable Mutation",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/a/7/a79e9236-a39e-471a-b18a-2c2ba16e7774.jpg",
         "artist": "Douglas Shuler",
@@ -599,6 +621,7 @@
     },
     {
         "name": "Cuombajj Witches",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/9/7995c3f9-a147-43c9-9f82-470924818a4c.jpg",
         "artist": "Kaja Foglio",
@@ -627,6 +650,7 @@
     },
     {
         "name": "El-Hajjâj",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c4b610d3-2005-4347-bcda-c30b5b7972e5.jpg",
         "artist": "Dameon Willich",
@@ -647,6 +671,7 @@
     },
     {
         "name": "Erg Raiders",
+        "saltScore": 0.07,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/5/35c73a97-531d-4dd5-8236-39b89c183c38.jpg",
         "artist": "Dameon Willich",
@@ -662,6 +687,7 @@
     },
     {
         "name": "Guardian Beast",
+        "saltScore": 0.47,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/9/9941f83b-2903-4eab-ac6d-5313e3978fa3.jpg",
         "artist": "Ken Meyer, Jr.",
@@ -685,6 +711,7 @@
     },
     {
         "name": "Oubliette",
+        "saltScore": 0.71,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/0/30d1450f-2909-410e-9920-731278fa74de.jpg",
         "artist": "Douglas Shuler",
@@ -701,6 +728,7 @@
     },
     {
         "name": "Hasran Ogress",
+        "saltScore": 0.44,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/f/9f310cf5-0985-4826-9779-19a713089d6d.jpg",
         "artist": "Dan Frazier",
@@ -726,6 +754,7 @@
     },
     {
         "name": "Junún Efreet",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/f/5f46783a-b91e-4829-a173-5515b09ca615.jpg",
         "artist": "Christopher Rush",
@@ -748,6 +777,7 @@
     },
     {
         "name": "Juzám Djinn",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/1/31bf3f14-b5df-498b-a1bb-965885c82401.jpg",
         "artist": "Mark Tedin",
@@ -769,6 +799,7 @@
     },
     {
         "name": "Khabál Ghoul",
+        "saltScore": 0.24,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18607bf6-ce11-41cb-b001-0c9538406ba0.jpg",
         "artist": "Douglas Shuler",
@@ -798,6 +829,7 @@
     },
     {
         "name": "Sorceress Queen",
+        "saltScore": 0.88,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/4/94742003-f0f1-4483-b1a0-e7163995db1b.jpg",
         "artist": "Kaja Foglio",
@@ -828,6 +860,7 @@
     },
     {
         "name": "Stone-Throwing Devils",
+        "saltScore": null,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/1/d1c387dd-1347-4443-91ce-b71f7ccdceba.jpg",
         "artist": "Ken Meyer, Jr.",
@@ -841,6 +874,7 @@
     },
     {
         "name": "Aladdin",
+        "saltScore": 0.25,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/b/db52bad2-a3ec-4f6f-9418-12e8c40703f6.jpg",
         "artist": "Julie Baroh",
@@ -865,6 +899,7 @@
     },
     {
         "name": "Ali Baba",
+        "saltScore": 0.12,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/9/29cd7064-3703-43e0-8702-d1ba13703fd8.jpg",
         "artist": "Julie Baroh",
@@ -889,6 +924,7 @@
     },
     {
         "name": "Ali from Cairo",
+        "saltScore": 0.65,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/2/42027613-d261-4ce2-8ba1-7a2480c660f8.jpg",
         "artist": "Mark Poole",
@@ -906,6 +942,7 @@
     },
     {
         "name": "Bird Maiden",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/5/c/5c1ba0b9-db01-447f-90cc-a2fc2c24146e.jpg",
         "artist": "Kaja Foglio",
@@ -919,6 +956,7 @@
     },
     {
         "name": "Desert Nomads",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/4/e46d0c10-ec09-48ba-9e93-1392dca8111a.jpg",
         "artist": "Christopher Rush",
@@ -942,6 +980,7 @@
     },
     {
         "name": "Hurr Jackal",
+        "saltScore": 0.41,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4aadda8-8577-480d-8186-532d2b173c15.jpg",
         "artist": "Drew Tucker",
@@ -965,6 +1004,7 @@
     },
     {
         "name": "Kird Ape",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/b/ebe8845e-df1c-481c-949c-aab84af99a05.jpg",
         "artist": "Ken Meyer, Jr.",
@@ -994,6 +1034,7 @@
     },
     {
         "name": "Magnetic Mountain",
+        "saltScore": 1.08,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/5/95fde48b-e40a-4183-b324-1ec276dde015.jpg",
         "artist": "Susan Van Camp",
@@ -1042,6 +1083,7 @@
     },
     {
         "name": "Mijae Djinn",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/3/d3ddbe51-cd1a-4b2c-849a-7c82d622122a.jpg",
         "artist": "Susan Van Camp",
@@ -1062,6 +1104,7 @@
     },
     {
         "name": "Rukh Egg",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/2/b28f9e63-e5e4-44b5-a17e-8301ff17c623.jpg",
         "artist": "Christopher Rush",
@@ -1089,6 +1132,7 @@
     },
     {
         "name": "Ydwen Efreet",
+        "saltScore": 0.5,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/f/efdba2a9-d171-45ed-8dd4-9d0046128f68.jpg",
         "artist": "Drew Tucker",
@@ -1109,6 +1153,7 @@
     },
     {
         "name": "Cyclone",
+        "saltScore": 0.5,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/1/f11684d6-5b74-47a7-a2d0-256c9e437aa6.jpg",
         "artist": "Mark Tedin",
@@ -1153,6 +1198,7 @@
     },
     {
         "name": "Desert Twister",
+        "saltScore": 0.31,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/d/0d77c149-cca2-45c7-bc83-5ba1872ad5e0.jpg",
         "artist": "Susan Van Camp",
@@ -1170,6 +1216,7 @@
     },
     {
         "name": "Drop of Honey",
+        "saltScore": 0.39,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/6/26e090d4-e7fe-403c-9aca-05c1b45ed238.jpg",
         "artist": "Anson Maddocks",
@@ -1217,6 +1264,7 @@
     },
     {
         "name": "Erhnam Djinn",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/2/42bc0c3f-0a52-4bdc-83da-6484bf3102f3.jpg",
         "artist": "Ken Meyer, Jr.",
@@ -1247,6 +1295,7 @@
     },
     {
         "name": "Ghazbán Ogre",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/9/f9d613d5-36a2-4633-b5af-64511bb29cc2.jpg",
         "artist": "Jesper Myrfors",
@@ -1274,6 +1323,7 @@
     },
     {
         "name": "Ifh-Bíff Efreet",
+        "saltScore": 0.24,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/0/c0b10fb7-8667-42bf-aeb6-35767a82917b.jpg",
         "artist": "Jesper Myrfors",
@@ -1309,6 +1359,7 @@
     },
     {
         "name": "Metamorphosis",
+        "saltScore": 0.53,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/b/fbc6cfc3-b232-40bf-bc0c-4618f6f5c9a5.jpg",
         "artist": "Christopher Rush",
@@ -1340,6 +1391,7 @@
     },
     {
         "name": "Nafs Asp",
+        "saltScore": 0.07,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/6/965f722c-2b18-4c22-8c30-12552def5940.jpg",
         "artist": "Christopher Rush",
@@ -1359,6 +1411,7 @@
     },
     {
         "name": "Sandstorm",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/3/73cba9cd-73d9-442e-bd99-9cba9f398b64.jpg",
         "artist": "Brian Snõddy",
@@ -1388,6 +1441,7 @@
     },
     {
         "name": "Singing Tree",
+        "saltScore": 0.19,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/3/0/3003bf1e-8085-45d8-882b-c449109e7631.jpg",
         "artist": "Rob Alexander",
@@ -1417,6 +1471,7 @@
     },
     {
         "name": "Wyluli Wolf",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/5/15ccebe1-ef08-4805-a65f-a1c57abed9f2.jpg",
         "artist": "Susan Van Camp",
@@ -1441,6 +1496,7 @@
     },
     {
         "name": "Aladdin's Lamp",
+        "saltScore": 0.35,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8fecc5d2-5298-4d47-b085-f160603f220e.jpg",
         "artist": "Mark Tedin",
@@ -1461,6 +1517,7 @@
     },
     {
         "name": "Aladdin's Ring",
+        "saltScore": 0.19,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/b/bb2b74a2-cb74-4b54-b9c6-78c63f14cf5b.jpg",
         "artist": "Dan Frazier",
@@ -1489,6 +1546,7 @@
     },
     {
         "name": "Bottle of Suleiman",
+        "saltScore": 0.32,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/c/4/c474cd6b-5610-49eb-ac98-918d900efe8b.jpg",
         "artist": "Jesper Myrfors",
@@ -1510,6 +1568,7 @@
     },
     {
         "name": "Brass Man",
+        "saltScore": 0.19,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/a/1a364362-e42b-415c-9d95-b6ec7139f5e7.jpg",
         "artist": "Christopher Rush",
@@ -1535,6 +1594,7 @@
     },
     {
         "name": "Dancing Scimitar",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/e/1eb2e494-1414-4d1f-91d2-7cb20acdb128.jpg",
         "artist": "Anson Maddocks",
@@ -1548,6 +1608,7 @@
     },
     {
         "name": "Ebony Horse",
+        "saltScore": 0.15,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/9/a/9ae81ec7-2b7d-4301-8114-032be5e6b663.jpg",
         "artist": "Dameon Willich",
@@ -1580,6 +1641,7 @@
     },
     {
         "name": "Flying Carpet",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/4/b/4b71ff49-ee0a-4065-9131-380468d62a30.jpg",
         "artist": "Mark Tedin",
@@ -1601,6 +1663,7 @@
     },
     {
         "name": "Jandor's Ring",
+        "saltScore": 0.13,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/7/1/71504078-a16f-4dc4-9626-0ecc42b1e93b.jpg",
         "artist": "Dan Frazier",
@@ -1621,6 +1684,7 @@
     },
     {
         "name": "Jandor's Saddlebags",
+        "saltScore": 0.22,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/b/c/bc4f4b92-7d4e-4b03-8cb4-e6b356c338b4.jpg",
         "artist": "Dameon Willich",
@@ -1643,6 +1707,7 @@
     },
     {
         "name": "Pyramids",
+        "saltScore": 0,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/d/2/d2e9decf-47b7-44e0-b380-8055b6011021.jpg",
         "artist": "Amy Weber",
@@ -1675,6 +1740,7 @@
     },
     {
         "name": "Sandals of Abdallah",
+        "saltScore": 0.07,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/8/f/8f99a520-b8a9-40b0-9854-48aac297c5ee.jpg",
         "artist": "Dan Frazier",
@@ -1713,6 +1779,7 @@
     },
     {
         "name": "Bazaar of Baghdad",
+        "saltScore": 1.01,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/f/ff37b863-f8c4-4584-8cc2-ac0e096e583f.jpg",
         "artist": "Jeff A. Menges",
@@ -1748,6 +1815,7 @@
     },
     {
         "name": "City of Brass",
+        "saltScore": 0.2,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/4/f4e32327-380d-471e-813b-4c27477787ce.jpg",
         "artist": "Mark Tedin",
@@ -1774,6 +1842,7 @@
     },
     {
         "name": "Desert",
+        "saltScore": 0.07,
         "printing": { "set": "arn", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/2/0/201155ea-f474-4e13-acda-cb071a6ca977.jpg",
         "artist": "Jesper Myrfors",
@@ -1810,6 +1879,7 @@
     },
     {
         "name": "Diamond Valley",
+        "saltScore": 0.36,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/8/e85f6f21-15a0-4a36-be95-5a0299cd01a5.jpg",
         "artist": "Brian Snoddy",
@@ -1829,6 +1899,7 @@
     },
     {
         "name": "Elephant Graveyard",
+        "saltScore": 0.13,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/1/8/18348df2-9037-4db4-bddb-76dc933229bf.jpg",
         "artist": "Rob Alexander",
@@ -1857,6 +1928,7 @@
     },
     {
         "name": "Island of Wak-Wak",
+        "saltScore": 0.42,
         "printing": { "set": "arn", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/0/f09cbd18-79f1-49a0-a3bd-b380ff5ecf03.jpg",
         "artist": "Douglas Shuler",
@@ -1883,6 +1955,7 @@
     },
     {
         "name": "Library of Alexandria",
+        "saltScore": null,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/e/e/ee266113-34ce-4189-84e7-ee2c86a2722c.jpg",
         "artist": "Mark Poole",
@@ -1910,6 +1983,7 @@
     },
     {
         "name": "Oasis",
+        "saltScore": 0.07,
         "printing": { "set": "arn", "rarity": "uncommon" },
         "image_url": "https://cards.scryfall.io/art_crop/front/6/f/6f38565e-88b9-433d-b0e9-a3b9734f183f.jpg",
         "artist": "Brian Snõddy",

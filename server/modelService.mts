@@ -5,8 +5,23 @@ import { draftBody } from "./draft.mjs";
 import type { prepareOpenAIDecision,prepareTurnPlan } from "../src/ai/openaiDecisions";
 import type { DraftRequest } from "../src/ai/draftProtocol.mjs";
 import type { TableChatRequest } from "../src/ai/tableChat";
+import { threatAssessmentBody,type ThreatAssessmentRequest } from "../src/ai/threatProtocol.mjs";
+import { compactModelInput } from "../src/ai/modelInput.mjs";
 
 type DecisionRequest = NonNullable<ReturnType<typeof prepareOpenAIDecision>["request"]>;
+
+function decisionsInput(input: DecisionRequest["input"]) {
+    return input.map(message => !Array.isArray(message?.content) ? message : {
+        ...message, content: message.content.map(part => {
+            if (part?.type !== "input_json" || !part.data || typeof part.data !== "object") return part;
+            const data = compactModelInput(part.data);
+            // Keep the complete JSON together when a large board exceeds a structured input part's limits.
+            let values = 0;
+            const json = JSON.stringify(data, (_key, value) => { values++; return value; });
+            return values > 10_000 || Buffer.byteLength(json) > 256 * 1024 ? { type: "input_text", text: json } : { ...part, data };
+        }),
+    });
+}
 
 export enum ModelRoute {
     Decisions = "/api/decisions",
@@ -25,6 +40,8 @@ export async function callModel(route: ModelRoute, payload: unknown, getKey: () 
     const decisions = !draft && !tableChat && request?.api === AIMode.Decisions;
     const planRequest = payload as ReturnType<typeof prepareTurnPlan>;
     const turnPlan = !draft && !tableChat && planRequest?.kind === DecisionRequestKind.TurnPlan;
+    const assessmentRequest = payload as ThreatAssessmentRequest;
+    const threatAssessment = !draft && !tableChat && assessmentRequest?.kind === DecisionRequestKind.ThreatAssessment;
     let planning = false;
     let body;
     if (draft) {
@@ -33,6 +50,9 @@ export async function callModel(route: ModelRoute, payload: unknown, getKey: () 
     } else if (tableChat) {
         body = tableChatBody(payload as TableChatRequest);
         if (!body) return reply(400, { error: "Expected a table chat request." });
+    } else if (threatAssessment) {
+        body = threatAssessmentBody(assessmentRequest);
+        if (!body) return reply(400, { error: "Expected a batch of threat score questions." });
     } else if (turnPlan) {
         if (request.api !== AIMode.Responses || !Object.values(DecisionModel).includes(request.model))
             return reply(400, { error: "Expected a Responses model for turn planning." });
@@ -44,11 +64,11 @@ export async function callModel(route: ModelRoute, payload: unknown, getKey: () 
         if (!validModel || !Array.isArray(request.input) || request.questions?.length !== 1 || request.questions[0]?.type !== "choice")
             return reply(400, { error: "Expected one fixed-choice game decision." });
         if (decisions) {
-            body = { model: request.model, input: request.input, questions: request.questions, prompt_cache_options: request.prompt_cache_options };
+            body = { model: request.model, input: decisionsInput(request.input), questions: request.questions };
         } else {
             if (!Array.isArray(request.questions[0].choices) || !request.questions[0].choices.length)
                 return reply(400, { error: "Expected numbered game choices." });
-            planning = typeof request.input[1]?.content?.[1]?.data?.scratchpad === "string";
+            planning = request.planning === true;
             try { body = responsesBody(request, planning); }
             catch { return reply(400, { error: "Invalid game input for the Responses API." }); }
         }

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy"
+          content="
+              script-src 'self' 'unsafe-eval';
+              worker-src blob:;
+              style-src 'self' 'unsafe-inline';
+              img-src 'self' data: blob: https://cards.scryfall.io;
+              connect-src 'self' https://cards.scryfall.io https://api.scryfall.com;
+              default-src 'self'
+          ">
+
+    <title>MTG Engine · Single player</title>
+    <link rel="stylesheet" href="/src/index.css">
+  </head>
+  <body>
+    <main class="match-setup">
+      <form id="match-setup">
+        <h1>Set up a game</h1>
+        <label>Format
+          <select name="format"></select>
+        </label>
+        <label>Players
+          <select name="players"><option value="2">2 players</option><option value="4">4 players</option></select>
+        </label>
+        <label>Game mode
+          <select name="mode"><option value="play">Play against bots</option><option value="spectate">Bots only</option></select>
+        </label>
+        <label>Deck set
+          <select name="deckSet"></select>
+        </label>
+        <fieldset id="draft-packs" hidden>
+          <legend>Draft packs</legend>
+          <div class="draft-pack-picker">
+            <label>Booster set
+              <select name="boosterSet"></select>
+            </label>
+            <button type="button">Add booster</button>
+          </div>
+          <ol aria-label="Pack order" hidden></ol>
+          <output></output>
+        </fieldset>
+        <label hidden>Commander
+          <select name="commander"></select>
+        </label>
+        <div id="ai-settings"></div>
+        <label class="match-setup-toggle"><input type="checkbox" name="botChat" checked> Bot chat</label>
+        <button type="submit" name="startGame">Start game</button>
+        <button type="submit" name="quickTest">Quick Test</button>
+        <a class="setup-menu-link" href="./">Main menu</a>
+      </form>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

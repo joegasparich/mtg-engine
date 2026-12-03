@@ -1,5 +1,6 @@
 import { openSubgameBoard,type SubgameBoard } from "@ui/subgameBoard";
-import { DecisionsPlayer,requestDecision } from "~/ai/decisionsPlayer";
+import { DecisionsPlayer,requestDecision,requestThreatAssessment } from "~/ai/decisionsPlayer";
+import { TurnThreatAssessment } from "~/ai/turnThreatAssessment";
 import { hasCombatShortcutDecision } from "~/ai/turnShortcut";
 import type { createAIControls } from "@ui/decisionModelControl";
 import { PlaytestLog } from "~/ai/playtestLog";
@@ -76,16 +77,21 @@ export async function startGame(
 
     const log = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ? new PlaytestLog(game) : undefined;
     const botSeats = seats.filter(player => personalities.has(player.id));
+    const board = uiRoot;
+    const threats = new TurnThreatAssessment(game, requestThreatAssessment, {
+        enabled: () => botSeats.some(player => player.lossReason === undefined), log,
+        onUpdate: assessment => board.setThreatAssessment(assessment), recordUsage: board.recordAIUsage,
+    });
     const pause = human ? undefined : uiRoot.addBotPause();
     const tableChat = setup.botChatEnabled && !human
-        ? new TableChat(game, personalities, { ...uiRoot.addTableChat(personalities), getModel: controls.getResponsesModel, log })
+        ? new TableChat(game, personalities, { ...uiRoot.addTableChat(personalities), getModel: controls.getResponsesModel, log, threats })
         : undefined;
     const bots = new Map(botSeats.map(seat => {
         const { status, ...feedback } = uiRoot.addAIStatus(seat, () => bot.retry());
         const bot = new DecisionsPlayer(game, seat.id, requestDecision, status, {
             previewTargets: (source, targets) => uiRoot.previewTargets(source, targets),
             getMode: controls.getMode, getResponsesModel: controls.getResponsesModel, ...feedback, log,
-            deckGuidance: controllers[seat.id].guidance, personality: personalities.get(seat.id), tableChat,
+            deckGuidance: controllers[seat.id].guidance, personality: personalities.get(seat.id), tableChat, threats,
             waitForResume: pause?.waitForResume,
         });
         return [seat, bot] as const;

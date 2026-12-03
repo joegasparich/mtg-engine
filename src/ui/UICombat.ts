@@ -1,15 +1,14 @@
+import { boardCombat,boardEvents,boardGame } from "./boardSource";
 import { GameRecordType } from "@engine/events/GameRecord";
 import * as PIXI from "pixi.js";
 
 import { ActionKind,DecisionKind } from "@engine/PlayerDecision";
 import { actionMenu,advanceGame,canRequestEndTurn,humanHasDecision,requestEndTurn } from "./playerInput";
 import { CardObject,Permanent } from "@engine/GameObject";
-import { CombatManager } from "@engine/CombatManager";
 import { CombatDeclarationKind } from "@engine/events/GameEvent_CardInteractionChecks";
 import type { CombatDamageChoice } from "@engine/events/GameEvent_CombatDamageChoice";
 import type { GameEvent_StepEnd } from "@engine/events/GameEvent_Step";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
-import { game } from "@engine/Game";
+import { GameEventType } from "@engine/events/GameEventManager";
 import Player from "@engine/Player";
 import { Step,StepIndex } from "@engine/Step";
 import { drawArrow,targetingArrowStyle } from "@ui/drawUtility";
@@ -65,7 +64,7 @@ export class UICombat {
     });
 
     get cardSelection() {
-        if (humanHasDecision() && game.declarationPlayer && game.currentStepIndex === StepIndex.DeclareAttackers && !game.hasPendingPlayerInput)
+        if (humanHasDecision() && boardGame().declarationPlayer && boardGame().currentStepIndex === StepIndex.DeclareAttackers && !boardGame().hasPendingPlayerInput)
             return this.formingBand ? this.bandSelection : this.attackerSelection;
     }
 
@@ -100,25 +99,25 @@ export class UICombat {
             this.bandList, this.formBand, this.cancelBand, this.confirm, this.endTurn, this.damageForm);
         document.body.append(this.panel);
 
-        gameEventManager.onPerformed(GameEventType.StepStart, () => {
+        boardEvents().onPerformed(GameEventType.StepStart, () => {
             this.sync();
             if (this.cardSelection)
                 this.root.focusCardSelection();
         });
-        gameEventManager.onPerformed(GameEventType.StepEnd, this.onStepEnd);
-        gameEventManager.onPerformed(GameEventType.PriorityChanged, this.sync);
-        gameEventManager.onPerformed(GameEventType.BeginBlockerDeclaration, this.sync);
-        gameEventManager.records.on(GameRecordType.ZoneChanged, this.sync, { acrossGames: true });
-        gameEventManager.records.on(GameRecordType.PhasedOut, this.sync, { acrossGames: true });
-        gameEventManager.records.on(GameRecordType.PhasedIn, this.sync, { acrossGames: true });
-        gameEventManager.records.on(GameRecordType.BecomesBlockedBy, this.sync, { acrossGames: true });
-        gameEventManager.onPerformed(GameEventType.RequestResolutionChoice, this.sync);
-        CombatManager.onLabelsChanged(() => this.updateCards());
-        gameEventManager.onPerformed(GameEventType.RegeneratePermanent, this.sync);
-        gameEventManager.records.on(GameRecordType.BecomesTapped, this.sync, { acrossGames: true });
-        gameEventManager.records.on(GameRecordType.BecomesUntapped, this.sync, { acrossGames: true });
-        gameEventManager.onPerformed(GameEventType.RequestCombatDamageChoice, this.sync);
-        gameEventManager.onPerformed(GameEventType.SubmitCombatDamageChoice, this.sync);
+        boardEvents().onPerformed(GameEventType.StepEnd, this.onStepEnd);
+        boardEvents().onPerformed(GameEventType.PriorityChanged, this.sync);
+        boardEvents().onPerformed(GameEventType.BeginBlockerDeclaration, this.sync);
+        boardEvents().records.on(GameRecordType.ZoneChanged, this.sync, { acrossGames: true });
+        boardEvents().records.on(GameRecordType.PhasedOut, this.sync, { acrossGames: true });
+        boardEvents().records.on(GameRecordType.PhasedIn, this.sync, { acrossGames: true });
+        boardEvents().records.on(GameRecordType.BecomesBlockedBy, this.sync, { acrossGames: true });
+        boardEvents().onPerformed(GameEventType.RequestResolutionChoice, this.sync);
+        boardCombat().onLabelsChanged(() => this.updateCards());
+        boardEvents().onPerformed(GameEventType.RegeneratePermanent, this.sync);
+        boardEvents().records.on(GameRecordType.BecomesTapped, this.sync, { acrossGames: true });
+        boardEvents().records.on(GameRecordType.BecomesUntapped, this.sync, { acrossGames: true });
+        boardEvents().onPerformed(GameEventType.RequestCombatDamageChoice, this.sync);
+        boardEvents().onPerformed(GameEventType.SubmitCombatDamageChoice, this.sync);
         window.addEventListener('keydown', event => {
             if (event.key !== 'Escape')
                 return;
@@ -136,13 +135,13 @@ export class UICombat {
     }
 
     handleBlockerClick(object: CardObject): boolean {
-        if (!(object instanceof Permanent) || !game.declarationPlayer || game.hasPendingPlayerInput
-            || game.currentStepIndex !== StepIndex.DeclareBlockers)
+        if (!(object instanceof Permanent) || !boardGame().declarationPlayer || boardGame().hasPendingPlayerInput
+            || boardGame().currentStepIndex !== StepIndex.DeclareBlockers)
             return false;
 
         if (this.eligible.has(object)) {
             this.selectedBlocker = this.selectedBlocker === object ? null : object;
-        } else if (this.selectedBlocker && CombatManager.attackingCreatures.has(object)) {
+        } else if (this.selectedBlocker && boardCombat().attackingCreatures.has(object)) {
             if (!this.legalTargets.has(object)) {
                 this.instruction.textContent = `${this.selectedBlocker.displayName} can’t block ${object.displayName}. Choose a highlighted attacker.`;
                 return true;
@@ -171,7 +170,7 @@ export class UICombat {
     @autobind
     private editBand() {
         if (this.formingBand) {
-            const groups = CombatManager.attackingBands.map(band => [...band]);
+            const groups = boardCombat().attackingBands.map(band => [...band]);
             const bandDecision = actionMenu()?.bands;
             const ids = [...groups, this.bandSelection.selection].map(group => group.map(card => card.id));
             if (!bandDecision?.canSubmit(ids)) return;
@@ -212,13 +211,13 @@ export class UICombat {
 
     @autobind
     private sync() {
-        const step = game.currentStepIndex;
-        const declaring = humanHasDecision() && !!game.declarationPlayer;
+        const step = boardGame().currentStepIndex;
+        const declaring = humanHasDecision() && !!boardGame().declarationPlayer;
         const attacking = declaring && step === StepIndex.DeclareAttackers;
-        const actor = game.activePlayer();
-        const damageChoice = humanHasDecision() ? game.pendingCombatDamageChoice : null;
-        const attackers = CombatManager.attackingCreatures;
-        const blockers = CombatManager.blockingCreatures;
+        const actor = boardGame().activePlayer();
+        const damageChoice = humanHasDecision() ? boardGame().pendingCombatDamageChoice : null;
+        const attackers = boardCombat().attackingCreatures;
+        const blockers = boardCombat().blockingCreatures;
 
         this.eligible.clear();
         this.legalTargets.clear();
@@ -253,7 +252,7 @@ export class UICombat {
         this.defenders.hidden = !targets.length;
         this.defenders.replaceChildren(...targets.map(action => {
             const button = document.createElement("button");
-            const defender = game.players[action.target];
+            const defender = boardGame().players[action.target];
             button.textContent = `Attack ${defender.name}`;
             const select = () => {
                 this.choosingDefender = undefined;
@@ -279,7 +278,7 @@ export class UICombat {
         if (!declaring)
             return;
 
-        const limit = CombatManager.declarationLimit(attacking ? CombatDeclarationKind.Attack : CombatDeclarationKind.Block);
+        const limit = boardCombat().declarationLimit(attacking ? CombatDeclarationKind.Attack : CombatDeclarationKind.Block);
         const capped = Number.isFinite(limit);
         const count = attacking ? attackers.size : [...blockers].reduce((total, [blocker, targets]) =>
             total + (blocker.controller === actor ? (capped ? Number(targets.size > 0) : targets.size) : 0), 0);
@@ -307,10 +306,10 @@ export class UICombat {
     }
 
     private syncBandControls(decision: ReturnType<typeof actionMenu>["bands"]) {
-        const bands = CombatManager.attackingBands;
+        const bands = boardCombat().attackingBands;
         const groups = bands.map(band => [...band]);
         const members = new Set(groups.flat());
-        const available = [...CombatManager.attackingCreatures.keys()].filter(attacker => !members.has(attacker));
+        const available = [...boardCombat().attackingCreatures.keys()].filter(attacker => !members.has(attacker));
         const canFormBand = (members: readonly Permanent[]) => decision?.canSubmit([...groups, members].map(group => group.map(card => card.id)));
 
         this.formBand.textContent = this.formingBand ? 'Create band' : 'Form band';
@@ -354,7 +353,7 @@ export class UICombat {
         if (!choice)
             return;
 
-        const decision = game.currentDecision(choice.player);
+        const decision = boardGame().currentDecision(choice.player);
         if (decision?.kind !== DecisionKind.CombatDamage) return;
         this.heading.textContent = 'Assign combat damage';
         this.status.textContent = `${choice.player.name} · ${this.combatantName(choice.source)}`;
@@ -389,7 +388,7 @@ export class UICombat {
             const amounts = inputs.map(input => input.valueAsNumber);
             const assigned = amounts.reduce((total, amount) => total + (amount || 0), 0);
             progress.textContent = `${assigned} of ${choice.total} assigned`;
-            submit.disabled = !game.canSubmitDecision(decision.chooser, decision.id, amounts);
+            submit.disabled = !boardGame().canSubmitDecision(decision.chooser, decision.id, amounts);
         };
         for (const input of inputs)
             input.addEventListener('input', update);
@@ -397,7 +396,7 @@ export class UICombat {
         this.damageForm.onsubmit = event => {
             event.preventDefault();
             if (!submit.disabled)
-                game.submitDecision(decision.chooser, decision.id, inputs.map(input => input.valueAsNumber));
+                boardGame().submitDecision(decision.chooser, decision.id, inputs.map(input => input.valueAsNumber));
         };
         update();
         inputs[0].focus();
@@ -410,10 +409,10 @@ export class UICombat {
     }
 
     private updateCards() {
-        const attackers = CombatManager.attackingCreatures;
-        const choice = game.pendingCombatDamageChoice;
+        const attackers = boardCombat().attackingCreatures;
+        const choice = boardGame().pendingCombatDamageChoice;
         const bandNumbers = new Map<Permanent, number>();
-        const bands = CombatManager.attackingBands;
+        const bands = boardCombat().attackingBands;
         bands.forEach((band, index) => {
             for (const member of band)
                 bandNumbers.set(member, index + 1);
@@ -423,7 +422,7 @@ export class UICombat {
                 bandNumbers.set(member, bands.length + 1);
         }
 
-        this.blockLinks = [...CombatManager.blockRelationships()];
+        this.blockLinks = [...boardCombat().blockRelationships()];
         const blockedAttackers = new Map<Permanent, Permanent[]>();
         for (const [blocker, attacker] of this.blockLinks) {
             const targets = blockedAttackers.get(blocker) ?? [];
@@ -439,7 +438,7 @@ export class UICombat {
             if (!view?.parent)
                 continue;
 
-            const target = CombatManager.blockingCreatures.get(permanent)?.values().next().value
+            const target = boardCombat().blockingCreatures.get(permanent)?.values().next().value
                 ?? blockedAttackers.get(permanent)?.[0];
             const role = attackers.has(permanent) ? 'attack' : target ? 'block' : null;
             let colour = role === 'block' ? BLOCK_COLOUR : null;
@@ -447,7 +446,7 @@ export class UICombat {
                 colour = TARGET_COLOUR;
             else if (this.selectedBlocker === permanent)
                 colour = BLOCK_COLOUR;
-            else if (this.eligible.has(permanent) && !role && !this.selectedBlocker && game.currentStepIndex === StepIndex.DeclareBlockers)
+            else if (this.eligible.has(permanent) && !role && !this.selectedBlocker && boardGame().currentStepIndex === StepIndex.DeclareBlockers)
                 colour = ELIGIBLE_BLOCK_COLOUR;
 
             const destination = role === "attack" ? this.root.playerToUIPlayer.get(attackers.get(permanent)).targetAnchor
@@ -476,7 +475,7 @@ export class UICombat {
             const band = bandNumbers.get(attacker);
             const legal = this.legalTargets.has(attacker);
             const label = `${legal ? 'Block attack' : 'Attack'} ${number}${band ? ` - Band ${band}` : ''}`;
-            captions.set(attacker, { lines: [game.players.length > 2 ? `${label} → ${attackers.get(attacker).name}` : label], colour: legal ? TARGET_COLOUR : ATTACK_COLOUR });
+            captions.set(attacker, { lines: [boardGame().players.length > 2 ? `${label} → ${attackers.get(attacker).name}` : label], colour: legal ? TARGET_COLOUR : ATTACK_COLOUR });
         }
         for (const [blocker, targets] of blockedAttackers) {
             const number = this.blockNumbers.get(blocker);
@@ -488,7 +487,7 @@ export class UICombat {
         if (this.selectedBlocker && !blockedAttackers.has(this.selectedBlocker))
             captions.set(this.selectedBlocker, { lines: ['Choose target'], colour: BLOCK_COLOUR });
 
-        for (const group of CombatManager.labels) {
+        for (const group of boardCombat().labels) {
             for (const [permanent, label] of group) {
                 if (permanent.retired) continue;
                 const caption = captions.get(permanent);
@@ -525,8 +524,8 @@ export class UICombat {
         if (this.cursorArrow.visible)
             drawArrow(this.cursorArrow, view.getGlobalPosition(), this.root.mousePos, targetingArrowStyle);
 
-        const attacks = CombatManager.attackingCreatures;
-        const multiplayer = game.players.length > 2;
+        const attacks = boardCombat().attackingCreatures;
+        const multiplayer = boardGame().players.length > 2;
         for (const [attacker, arrow] of this.attackArrows) {
             if (multiplayer && attacks.has(attacker)) continue;
             arrow.destroy();

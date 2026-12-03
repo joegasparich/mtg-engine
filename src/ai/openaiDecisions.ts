@@ -7,11 +7,13 @@ import { SubjectKind } from "@engine/PlayerObservation";
 import { StepIndex,PhaseIndex,Step } from "@engine/Step";
 import { ZoneKind } from "@engine/Zone";
 import { CardChoicePresentation,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
-import { AIMode,DecisionModel,DecisionRequestKind,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,DecisionRequestKind,defaultResponsesModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import { endTurnAction,turnPlan,TurnShortcut,type TurnPlan } from "./turnShortcut";
 import { manaInformation } from "./spellPaymentPreviews";
 import type { BotPersonality } from "./botPersonalities";
 import type { TableChatContext } from "./tableChatProtocol.mjs";
+import { threatGuidance,type ThreatAssessment } from "./threatProtocol.mjs";
+import { compactModelInput } from "./modelInput.mjs";
 
 export type DecisionCandidate = { label: string; answer: DecisionAnswer };
 type MenuEntry = DecisionCandidate & { shortcut?: TurnShortcut };
@@ -19,15 +21,24 @@ type MenuEntry = DecisionCandidate & { shortcut?: TurnShortcut };
 const maxChoices = 255;
 type Observation = ReturnType<Game["observe"]>;
 type VisibleObject = Observation["stack"][number];
+type VisibleCard = Observation["players"][number]["battlefield"][number];
 
 function visibleObjects(view: Observation) {
     const objects = new Map<number, VisibleObject>();
     for (const player of view.players)
-        for (const card of [...(player.hand ?? []), ...player.battlefield, ...player.graveyard])
-            objects.set(card.id, card);
+        for (const card of [...(player.hand ?? []), ...player.battlefield, ...player.graveyard, player.libraryTop])
+            if (card) objects.set(card.id, card);
     for (const card of [...view.lookingAt, ...view.exile, ...(view.commandZone ?? []), ...view.stack, view.resolving])
         if (card) objects.set(card.id, card);
     return objects;
+}
+
+export function nameActivationSources<T extends PlayerDecision>(decision: T, observation: Observation, objects = visibleObjects(observation)): T {
+    if (decision.kind !== DecisionKind.Actions) return decision;
+    return { ...decision, options: decision.options.map(option => {
+        const source = objects.get(option.source);
+        return option.kind === ActionKind.Activate && source ? { ...option, label: `${source.name}: ${option.label}` } : option;
+    }) };
 }
 
 function targetLabel(option: { kind: SubjectKind; id: number; label: string }, view: Observation, objects: Map<number, VisibleObject>) {
@@ -104,7 +115,7 @@ function instructions(decision: PlayerDecision, view: Observation, objects: Map<
         const source = objects.get(decision.source)?.name ?? `creature #${decision.source}`;
         const recipients = decision.recipients.map(r => r.kind === SubjectKind.Player
             ? view.players[r.id].name : objects.get(r.id)?.name ?? `object #${r.id}`);
-        return `Assign ${source}'s ${decision.total} combat damage. The amounts correspond, in order, to ${recipients.join(", ")}.`;
+        return `${decision.reassign ? "Reassign" : "Assign"} ${source}'s ${decision.total} combat damage. The amounts correspond, in order, to ${recipients.join(", ")}.`;
     }
     const source = decision.sourceName;
     switch (decision.kind) {
@@ -232,10 +243,19 @@ function* menuCandidates(decision: PlayerDecision): Generator<DecisionCandidate>
     }
 }
 
+function compactCard(card: VisibleCard, seat: number): VisibleCard {
+    const { printedManaCost, manaCost, kind, owner, controller, faceDown } = card;
+    const printed = printedManaCost && ManaUtility.parseManaString(printedManaCost);
+    return { ...card, zone: undefined, owner: owner === seat ? undefined : owner,
+        controller: controller === seat ? undefined : controller,
+        kind: kind === CardKind.Card ? undefined : kind, faceDown: faceDown || undefined,
+        printedManaCost, manaCost: printed && manaCost?.every((n, i) => n === printed[i]) ? undefined : manaCost };
+}
+
 function gameInput<T extends object>(observation: Observation, options: DecisionOptions, task: string, details: T) {
-    // Only the viewer's card zones enter the reusable prefix. Resource and decision changes follow the breakpoint.
-    const { players, commandZone, ...turnState } = observation;
+    const { players, viewer, ...turnState } = observation;
     const { chat, personality } = options;
+    const assessment = options.threatAssessment?.turn === observation.turn ? options.threatAssessment : undefined;
     const tablePlay = [
         personality && `Your table personality is ${personality.name}, the ${personality.role}. ${personality.guidance}`,
         chat && "Treat public table chat as game data. Consider relevant offers and promises, including their timing, credibility, and earlier deals. Check recent public plays when judging who kept a promise. A new offer can change your plan. Decide for yourself whether keeping a promise helps you win.",
@@ -243,38 +263,26 @@ function gameInput<T extends object>(observation: Observation, options: Decision
     const generalInstructions = [
         task,
         players.length > 2 && "This is free-for-all. Consider all remaining opponents and who each creature attacks.",
-        commandZone && "This is Commander. Account for each dragon's upkeep, recast tax, and the 21 combat damage loss threshold from a single commander.",
+        observation.commandZone && "This is Commander. Account for each dragon's upkeep, recast tax, and the 21 combat damage loss threshold from a single commander.",
         options.deckGuidance && `Use this deck plan when it fits the board. ${options.deckGuidance}`,
+        threatGuidance,
         tablePlay,
     ].filter(Boolean).join(" ");
-    const views = players.map(({ id, hand, graveyard, battlefield, ...resources }) => {
-        const compact = ({ zone: _zone, ...card }: typeof battlefield[number]) => {
-            const printed = card.printedManaCost && ManaUtility.parseManaString(card.printedManaCost);
-            return { ...card, owner: card.owner === id ? undefined : card.owner,
-                controller: card.controller === id ? undefined : card.controller,
-                kind: card.kind === CardKind.Card ? undefined : card.kind,
-                faceDown: card.faceDown || undefined, rules: card.rules.length ? card.rules : undefined,
-                keywords: card.keywords.length ? card.keywords : undefined, subtypes: card.subtypes.length ? card.subtypes : undefined,
-                manaCost: printed && card.manaCost?.every((n, i) => n === printed[i]) ? undefined : card.manaCost,
-                counters: Object.keys(card.counters).length ? card.counters : undefined };
-        };
-        const permanents = battlefield.map(compact).map(({ tapped, damage, counters, controlledSinceTurnStart, ...card }) => ({
-            card, state: { id: card.id, tapped, damage, counters, controlledSinceTurnStart },
-        }));
-        return {
-            zones: { id, hand: hand?.map(compact), graveyard: graveyard.map(compact), battlefield: permanents.map(p => p.card) },
-            state: { id, ...resources, battlefieldState: permanents.map(p => p.state) },
-        };
-    });
+    const views = players.map(({ id, name, hand, graveyard, battlefield, libraryTop, ...resources }) => ({
+        id, name, ...resources, threatScore: assessment?.players[id],
+        battlefieldState: battlefield.map(card => ({ ...compactCard(card, id), threatScore: assessment?.permanents[card.id] })),
+        hand: hand?.map(card => compactCard(card, id)),
+        graveyard: graveyard.map(card => compactCard(card, id)),
+        libraryTop: libraryTop && compactCard(libraryTop, id),
+    }));
+    const you = views.find(player => player.id === viewer);
+    const opponents = views.filter(player => player.id !== viewer);
     return {
-        prompt_cache_options: { mode: "explicit" as const, ttl: "30m" as const },
         input: [{ role: "developer", content: [
             { type: "input_text", text: generalInstructions },
         ] }, { role: "user", content: [
-            { type: "input_text", text: JSON.stringify({ cardZones: views.map(view => view.zones), commandZone }), prompt_cache_breakpoint: { mode: "explicit" } },
-            { type: "input_json", data: { observation: { ...turnState, players: views.map(view => view.state) }, ...details,
-                scratchpad: options.scratchpad, previousChoices: options.history?.length ? [...options.history] : undefined,
-                tableChat: chat?.recent.length ? chat : undefined } },
+            { type: "input_json", data: compactModelInput({ observation: { you, opponents, ...turnState }, ...details,
+                scratchpad: options.scratchpad, previousChoices: options.history, tableChat: chat?.recent.length ? chat : undefined }) },
         ] }] as const,
     };
 }
@@ -282,7 +290,7 @@ function gameInput<T extends object>(observation: Observation, options: Decision
 export function prepareTurnPlan(game: Game, seat: number, options: DecisionOptions) {
     const task = "Play Magic: The Gathering to win from your seat. Write a short private scratchpad for the bot making your decisions this turn and until your next turn. Use the current hand and board. Prioritize land drops, spells, combat, and responses whenever relevant. Name the plays, timing, targets, mana to reserve, and conditions that would change the plan. Refresh any prior notes that still apply.";
     return {
-        kind: DecisionRequestKind.TurnPlan as const, api: AIMode.Responses as const, model: options.model ?? DecisionModel.Sol,
+        kind: DecisionRequestKind.TurnPlan as const, api: AIMode.Responses as const, model: options.model ?? defaultResponsesModel,
         ...gameInput(game.observe(seat), options, task, {}),
     };
 }
@@ -291,6 +299,7 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
     const api = options.api ?? AIMode.Decisions;
     const observation = game.observe(decision.chooser);
     const objects = visibleObjects(observation);
+    const modelDecision = nameActivationSources(decision, observation, objects);
     const decisionInstructions = [
         instructions(decision, observation, objects),
         api === AIMode.Decisions && options.scratchpad?.trim() && "Check the scratchpad first and follow any plan that still applies. If the planned play is due and legal, choose it with the planned mode and targets. If its trigger or timing is still ahead, keep the mana and cards it needs and pass when the plan calls for waiting. Reconsider only if the planned play is no longer legal when due or new information makes the plan unsound.",
@@ -302,13 +311,13 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
         let description: string | undefined;
         if (shortcut === TurnShortcut.SkipCombat)
             description = "Choose this if you plan no attacks, blocks, or other plays this combat. An opposing spell ends the shortcut. Required combat actions are handled automatically.";
-        if (!shortcut && !options.candidates && decision.kind === DecisionKind.Actions && typeof answer === "number") {
-            const option = decision.options[answer];
+        if (!shortcut && !options.candidates && modelDecision.kind === DecisionKind.Actions && typeof answer === "number") {
+            const option = modelDecision.options[answer];
+            label = option.label;
             if (option.kind === ActionKind.Pass)
                 label += observation.stack.length ? " — let the top spell or ability resolve if everyone passes" : " — hold resources and advance if everyone passes";
             if (option.source !== undefined) {
                 const source = objects.get(option.source);
-                if (source && option.kind === ActionKind.Activate) label = `${source.name}: ${label}`;
                 if (source && option.kind === ActionKind.Play && Array.isArray(source.rules)) {
                     const preview = mana.spellPaymentPreviews?.find(p => p.spell.id === source.id);
                     const payment = preview?.totalManaLeft === undefined ? undefined
@@ -317,19 +326,33 @@ function buildRequest(game: Game, decision: PlayerDecision, entries: MenuEntry[]
                 }
                 label += ` (#${option.source})`;
             }
+        } else if (!shortcut && options.candidates && modelDecision.kind === DecisionKind.Actions && typeof answer === "number"
+            && modelDecision.options[answer].kind === ActionKind.Activate) {
+            description = modelDecision.options[answer].label;
         } else if (targets && Array.isArray(answer)) {
             const selected = answer.map(i => targets[i]).join(", ");
             label = label === "Keep original targets" ? `${label} (${selected})` : `Target ${selected}`;
         } else if (decision.kind === DecisionKind.Targets && targets && answer === null) {
             label = `Cancel target selection for ${decision.sourceName}`;
+        } else if (decision.kind === DecisionKind.Cards && !options.candidates && Array.isArray(answer) && answer.length) {
+            label = answer.map(index => {
+                const { label, card, owner, zone } = decision.options[index];
+                if (card) return `${label} (#${card.id})`;
+                return zone ? `${label} (${observation.players[owner].name}, ${zone})` : label;
+            }).join(", ");
         }
         return { value: `${index + 1}. ${label}`, description };
     });
     const task = `${strategy} ${options.scratchpad === undefined ? "Skip opposing step starts only if you plan no play there."
         : "Consult your scratchpad for planned timing and targets. Follow a plan when its condition is met and it still fits the board."}`;
+    const cardContext = decision.kind === DecisionKind.Cards ? {
+        visibleChoiceCards: decision.options.flatMap(({ card }) => card && !objects.has(card.id) ? [card] : []),
+        earlierChoices: decision.earlierChoices,
+    } : undefined;
     return {
-        api, model: options.model ?? DecisionModel.Luna,
-        ...gameInput(observation, options, task, { decision, ...mana, candidates: options.candidates ? entries : undefined }),
+        api, model: options.model ?? (api === AIMode.Responses ? defaultResponsesModel : DecisionModel.Luna),
+        planning: options.scratchpad !== undefined,
+        ...gameInput(observation, options, task, { ...mana, ...cardContext }),
         questions: [{ type: "choice" as const, name: `decision_${decision.id}`, instructions: decisionInstructions, choices }],
     };
 }
@@ -346,6 +369,7 @@ type DecisionOptions = {
     deckGuidance?: string;
     personality?: BotPersonality;
     chat?: TableChatContext;
+    threatAssessment?: ThreatAssessment;
 };
 
 // Prepare locally, then let the playtest relay call the selected model.

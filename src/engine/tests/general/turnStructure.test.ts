@@ -1,5 +1,5 @@
 import playerActionManager,{ TargetTypeKeys } from "@engine/actions/PlayerActionManager";
-import { GameEvent_AddExtraTurn,GameEvent_Advance,GameEvent_BeginTurn,GameEvent_ChangeCardZone,GameEvent_DrawCard,GameEvent_GainLife,GameEvent_GoToNextPhase,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_StepEnd,GameEvent_StepStart } from "@engine/events";
+import { GameEvent_AddExtraTurn,GameEvent_Advance,GameEvent_BeginTurn,GameEvent_ChangeCardZone,GameEvent_DrawCard,GameEvent_GainLife,GameEvent_GoToNextPhase,GameEvent_GoToNextStep,GameEvent_GoToNextTurn,GameEvent_GoToStep,GameEvent_LoseGame,GameEvent_StepEnd,GameEvent_StepStart,GameLossReason } from "@engine/events";
 import gameEventManager,{ GameEvent,GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType } from "@engine/events/GameRecord";
 import Game,{ game } from "@engine/Game";
@@ -108,6 +108,45 @@ test("should change turns", () => {
     expect(game.turnNumber).toBe(1);
 });
 
+test.each([2, 4])("a %i-player round advances only after a full regular rotation", count => {
+    for (let i = 1; i < count; i++) game.addPlayer(BASIC_DECK);
+    const starter = game.players.at(-1);
+    startTestGame({ openingHandSize: 0, startingSeat: starter.id });
+    expect(game.roundNumber).toBe(1);
+
+    game.addExtraTurn(player);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentTurnPlayer()?.id).toBe(player.id);
+    expect(game.roundNumber).toBe(1);
+    for (const expected of game.players.slice(0, -1)) {
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.currentTurnPlayer()?.id).toBe(expected.id);
+        expect(game.roundNumber).toBe(1);
+    }
+
+    game.addExtraTurn(starter);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentTurnPlayer()?.id).toBe(starter.id);
+    expect(game.roundNumber).toBe(1);
+    gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+    expect(game.currentTurnPlayer()?.id).toBe(starter.id);
+    expect(game.roundNumber).toBe(2);
+});
+
+test("the round wraps at the starting seat even after that player leaves", () => {
+    const second = game.addPlayer(BASIC_DECK);
+    const starter = game.addPlayer(BASIC_DECK);
+    const fourth = game.addPlayer(BASIC_DECK);
+    startTestGame({ openingHandSize: 0, startingSeat: starter.id });
+    gameEventManager.addEvent(new GameEvent_LoseGame(starter, GameLossReason.Effect));
+
+    for (const [next, round] of [[fourth, 1], [player, 1], [second, 1], [fourth, 2]] as const) {
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.currentTurnPlayer()?.id).toBe(next.id);
+        expect(game.roundNumber).toBe(round);
+    }
+});
+
 test("newest extra turns happen first, including turns added during an extra turn", () => {
     const second = game.addPlayer(BASIC_DECK);
     const third = game.addPlayer(BASIC_DECK);
@@ -148,14 +187,20 @@ test("actions from consecutive skipped turns occur in the first turn actually ta
 
     try {
         startTestGame({ openingHandSize: 0 });
+        expect(game.roundNumber).toBe(1);
+        expect(activeDuringGain).toEqual([third, third]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.LifeGained).map(record => record.player)).toEqual([player, second]);
+        expect(gameEventManager.records.thisTurn(GameRecordType.TurnStarted).map(record => record.player)).toEqual([third]);
+        expect(steps).toEqual([third]);
+        expect(game.players.map(p => p.lastTurnStartedAt)).toEqual([-1, -1, 0]);
+
+        gameEventManager.addEvent(new GameEvent_GoToNextTurn());
+        expect(game.currentTurnPlayer()).toBe(third);
+        expect(game.turnNumber).toBe(1);
+        expect(game.roundNumber).toBe(2);
     } finally {
         stop();
     }
-    expect(activeDuringGain).toEqual([third, third]);
-    expect(gameEventManager.records.thisTurn(GameRecordType.LifeGained).map(record => record.player)).toEqual([player, second]);
-    expect(gameEventManager.records.thisTurn(GameRecordType.TurnStarted).map(record => record.player)).toEqual([third]);
-    expect(steps).toEqual([third]);
-    expect(game.players.map(p => p.lastTurnStartedAt)).toEqual([-1, -1, 0]);
 });
 
 test("a step-start trigger can pass the turn player to its effect", () => {

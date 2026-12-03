@@ -19,7 +19,7 @@ body.online {
 .online-table h1, .online-table h2, .online-table h3, .online-table p { margin: 0; }
 .online-table button:disabled { opacity: .5; cursor: default; transform: none; }
 .online-table [hidden] { display: none !important; }
-.online-header, .online-board-heading, .online-player-heading, .online-controls {
+.online-header, .online-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -29,7 +29,7 @@ body.online {
 
 .online-header { padding-block: 4px 16px; border-bottom: 1px solid #3c585b; }
 .online-header h1 { font-size: clamp(1.4rem, 3vw, 2rem); }
-.online-header p, .online-player-summary { color: #b5cecc; }
+.online-header p { color: #b5cecc; }
 .online-notice, .online-controls > p { color: #ffd899; padding: 8px 0; }
 
 .online-seats {
@@ -51,7 +51,7 @@ body.online {
 .online-seats .online-own-roster { border-color: #d6bd86; }
 .online-controls { justify-content: flex-start; padding: 8px 0; }
 
-.online-setup, .online-decision, .online-draft-progress, .online-player, .online-shared-zones {
+.online-setup, .online-draft-progress {
     border: 1px solid #456167;
     border-radius: 8px;
     background: #102830;
@@ -64,14 +64,14 @@ body.online {
     gap: 16px;
 }
 
-.online-setup-fields, .online-number-form {
+.online-setup-fields {
     display: grid;
     gap: 12px;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
 }
 
 .online-table label { display: grid; gap: 5px; }
-.online-table input[type=number], .online-table select {
+.online-table select {
     background: #11242b;
     color: #ecf0e7;
     border: 1px solid #617b7d;
@@ -84,68 +84,19 @@ body.online {
 .online-table .online-primary { background: #e3c58a; color: #1a2626; font-weight: 650; }
 .online-table .online-primary:hover { background: #efcf91; }
 
-.online-board-heading { margin: 12px 0; }
-.online-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.online-turn { border-color: #c8b987; }
-.online-your-seat { box-shadow: inset 0 -2px #71b5a7; }
-.online-player-heading { font-size: 1.05rem; }
-.online-player-heading button { padding: 4px 9px; font-weight: 650; }
-.online-player-summary { margin: 9px 0 !important; }
-.online-card-row { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
-.online-field { min-height: 120px; }
-.online-field > p { color: #b5cecc; }
-.online-hand { border-top: 1px solid #3d5962; margin-top: 8px; padding-top: 8px; }
-.online-hidden-hand { color: #b5cecc; }
-.online-card {
-    display: grid;
-    gap: 3px;
-    width: 88px;
-    justify-items: center;
-    padding: 3px;
-    font-size: .72rem;
-    overflow-wrap: anywhere;
-}
-
-.online-card canvas, .online-card-back, .online-draft-card canvas { display: block; width: 100%; height: auto; }
-.online-card-back { aspect-ratio: 5 / 7; border-radius: 4px; background: #1c3238; border: 1px dashed #658482; }
-.online-card small { color: #ead5a6; }
-.online-zones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 9px; font-size: .85rem; }
-.online-pile summary { cursor: pointer; }
-.online-shared-zones { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 16px; margin: 10px 0; }
-.online-shared-zones section { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
-.online-shared-zones h3 { font-size: .95rem; }
-
-.online-decision {
-    position: sticky;
-    bottom: 6px;
-    box-shadow: 0 6px 24px #000a;
-    z-index: 2;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    max-height: 45vh;
-    overflow: auto;
-}
-.online-decision h2, .online-decision p, .online-choice-list, .online-number-form, .online-decision details { flex-basis: 100%; }
-.online-decision h2 { font-size: 1.05rem; }
-.online-choice-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.online-choice-list button { padding: 6px 10px; }
-.online-choice-list canvas:not(.card-symbol) { display: block; max-width: 60px; height: auto; margin: 3px auto; }
-.online-choice-list [aria-pressed=true], .online-draft-card[aria-pressed=true] {
-    border-color: #e3c58a;
-    background: #315a58;
-}
-.online-choice-rank:not(:empty) { margin-right: 5px; color: #fae1ad; }
-.online-throw { width: min(100%, 620px); height: auto; display: block; }
 .online-draft-content { padding-top: 12px; }
 .online-draft-content h3 { margin: 10px 0; }
 .online-draft-content details { margin: 12px 0; }
 .online-draft-cards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.online-draft-card canvas { display: block; width: 100%; height: auto; }
 .online-draft-card { width: 112px; padding: 4px; font-size: .8rem; }
 .online-pool { columns: 3 130px; }
 
 @media (max-width: 680px) {
-    .online-players { grid-template-columns: 1fr; }
-    .online-card { width: 67px; }
     .online-draft-card { width: 88px; }
 }
+
+
+body.online-playing #online-table > :not(#online-content) { display: none; }
+.shared-game-board { width: 100%; height: 100%; border: 0; }
+#online-content > .shared-game-board { position: fixed; inset: 0; }

@@ -1,6 +1,14 @@
 import type { BotPersonality } from "~/ai/botPersonalities";
 import type { TableChatMessage } from "~/ai/tableChatProtocol.mjs";
 
+function playerName(seat: number, name: string) {
+    const label = document.createElement("span");
+    label.className = "table-chat-name";
+    label.dataset.seat = String(seat);
+    label.textContent = name;
+    return label;
+}
+
 export function createTableChatPanel(personalities: ReadonlyMap<number, BotPersonality>) {
     const panel = document.createElement("details");
     panel.className = "table-chat";
@@ -37,15 +45,16 @@ export function createTableChatPanel(personalities: ReadonlyMap<number, BotPerso
             const speaker = document.createElement("strong");
             const personality = personalities.get(message.seat);
             const recipient = personalities.get(message.recipient);
-            const name = personality ? `${message.name} (${personality.role})` : message.name;
-            speaker.textContent = recipient ? `${name} → ${recipient.name}` : name;
-            if (personality) speaker.title = personality.guidance;
+            speaker.append(playerName(message.seat, message.name));
+            if (personality?.role) speaker.append(` (${personality.role})`);
+            if (recipient) speaker.append(" → ", playerName(message.recipient, recipient.name));
+            if (personality?.guidance) speaker.title = personality.guidance;
             entry.append(speaker);
             const parent = messages.get(message.replyTo);
             if (parent) {
                 const reply = document.createElement("small");
                 reply.className = "table-chat-reply";
-                reply.textContent = `↳ ${parent.name}: ${parent.text}`;
+                reply.append("↳ ", playerName(parent.seat, parent.name), `: ${parent.text}`);
                 reply.title = parent.text;
                 entry.append(reply);
             }

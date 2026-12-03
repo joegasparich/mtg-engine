@@ -7,7 +7,7 @@ import Game, { game } from "@engine/Game";
 import { StepIndex } from "@engine/Step";
 import { chooseTriggerOrder,addTestCard, FOREST, GRIZZLY_BEARS, passPriorityRound, startMainPhase } from "@engine/tests/testData";
 import UICard from "@ui/UICard";
-import { CARD_WIDTH } from "@ui/cardDimensions";
+import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "@ui/cardDimensions";
 import * as artwork from "@ui/cardFace";
 import type UIRoot from "@ui/UIRoot";
 import { cardData } from "~/index";
@@ -73,8 +73,46 @@ test("a spell entering the stack casts its shadow only where the card is drawn",
             expect(bounds.minX).toBeCloseTo(card.x - CARD_WIDTH * card.scale.x / 2);
             expect(bounds.maxX).toBeCloseTo(card.x + CARD_WIDTH * card.scale.x / 2);
         }
+        expect(card.art.getBounds().width).toBeCloseTo(CARD_WIDTH * HOVER_SCALE);
+        expect(card.art.getBounds().height).toBeCloseTo(CARD_HEIGHT * HOVER_SCALE);
         stack.removeCard(card);
         expect(stack.visible).toBe(false);
+    } finally {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("the stack fits above or beside the life totals while keeping the hover size", () => {
+    vi.stubGlobal("document", {
+        createElement: () => ({ setAttribute: vi.fn(), getContext: (): null => null }), body: { append: vi.fn() },
+    });
+    vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    try {
+        Game.init();
+        const player = game.addPlayer([]);
+        const cards = Array.from({ length: 3 }, () => new UICard(addTestCard(cardData[GRIZZLY_BEARS], player, player.hand)));
+        const lifeTotals = { top: 470, right: 546 };
+        const stack = new UIStack(game.stack, { targetingBoardOnly: false } as UIRoot, undefined, () => lifeTotals);
+        const origin = new Point(130, 46);
+        for (const [index, card] of cards.entries()) {
+            stack.addCard(card, origin);
+            const start = card.getGlobalPosition();
+            expect(start.x).toBeCloseTo(origin.x);
+            expect(start.y).toBeCloseTo(origin.y);
+            for (const view of cards.slice(0, index + 1)) view.moveIntoPlace()(1);
+            expect(stack.getBounds().bottom).toBeLessThan(lifeTotals.top);
+            expect(card.art.getBounds().height).toBeCloseTo(CARD_HEIGHT * HOVER_SCALE);
+        }
+
+        lifeTotals.top = 318;
+        stack.layout();
+        for (const card of cards) card.moveIntoPlace()(1);
+        const bounds = stack.getBounds();
+        expect(bounds.top).toBeGreaterThan(0);
+        expect(bounds.left).toBeGreaterThan(lifeTotals.right);
+        expect(bounds.right).toBeLessThan(900);
+        expect(cards[0].art.getBounds().height).toBeCloseTo(CARD_HEIGHT * HOVER_SCALE);
     } finally {
         vi.restoreAllMocks();
         vi.unstubAllGlobals();

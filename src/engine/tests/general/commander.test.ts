@@ -295,8 +295,11 @@ test.each(decks)("$commander.name can cast and pay upkeep using its deck's lands
         const cast = decision.options.findIndex(option => option.kind === ActionKind.Play && option.source === commanderCard.id);
         if (cast >= 0) expect(game.submitDecision(player, decision.id, cast)).toBe(true);
     }
-    expect(game.stack.objects.at(-1)).toMatchObject({ card: commanderCard.card });
-    passPriorityRound();
+    const [cast, ...triggers] = game.stack.objects;
+    expect(cast instanceof Spell ? cast.card.id : undefined).toBe(commanderCard.card.id);
+    // CR 603.3: A trigger from tapping City of Brass for mana resolves above the spell.
+    for (let count = 0; count <= triggers.length; count++)
+        passPriorityRound();
     const dragon = player.battlefield.objects.find(card => game.commander.isCommander(card.card));
     expect(dragon?.name).toBe(commander.name);
     game.addExtraTurn(player);

@@ -1,3 +1,4 @@
+import { boardSeat } from "./boardSource";
 import * as PIXI from "pixi.js";
 
 import Player from "@engine/Player";
@@ -14,7 +15,7 @@ export class UIPlayer extends PIXI.Container {
     battlefield: UIBattlefield;
 
     layoutSeat(width: number, height: number, four: boolean, controlsHeight: number) {
-        const { id } = this.player;
+        const id = boardSeat(this.player.id);
         const scale = four ? 0.975 : 1;
         const seatWidth = four ? width / 2 : width;
         this.scale.set(scale);

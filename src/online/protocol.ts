@@ -1,7 +1,11 @@
+import type { BoardCueBatch } from "./boardCues";
+import type { AutoPassMode } from "@engine/Player";
+import type { observeCard } from "@engine/PlayerObservation";
 import type Game from "@engine/Game";
 import type { DecisionAnswer,PlayerDecision } from "@engine/PlayerDecision";
 import type { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
 import type { TableChatMessage } from "~/ai/tableChatProtocol.mjs";
+import type { ThreatAssessment } from "~/ai/threatProtocol.mjs";
 import type { DeckSet } from "~/decks/deckCollections";
 import type { DraftCard,DraftPhase,PassDirection } from "~/draft/draft";
 import type { DraftDeck } from "~/draft/deck";
@@ -31,9 +35,11 @@ export enum CommandKind {
     Review = "review",
     Deck = "deck",
     Decide = "decide",
+    Priority = "priority",
     Throw = "throw",
     Retry = "retry",
     Pause = "pause",
+    End = "end",
     Next = "next",
 }
 
@@ -61,12 +67,13 @@ export function seatCount({ format, playerCount }: OnlineSetup) {
 
 export type OnlineCommand = { match: string } & (
     { kind: CommandKind.Configure; setup: OnlineSetup }
-    | { kind: CommandKind.Start | CommandKind.Retry | CommandKind.Next }
+    | { kind: CommandKind.Start | CommandKind.Retry | CommandKind.End | CommandKind.Next }
     | { kind: CommandKind.Pause; paused: boolean }
     | { kind: CommandKind.Commander; commander: string }
     | { kind: CommandKind.Pick; window: string; id: number }
     | { kind: CommandKind.Review; window: string }
     | { kind: CommandKind.Deck; window: string; deck: DraftDeck }
+    | { kind: CommandKind.Priority; context: string; mode: AutoPassMode }
     | { kind: CommandKind.Decide; context: string; id: number; answer: DecisionAnswer }
     | { kind: CommandKind.Throw; context: string; id: number; aim: ThrowInput }
 );
@@ -93,10 +100,15 @@ export type DraftSnapshot = {
 export type GameSnapshot = {
     context: string;
     depth: number;
+    roundNumber: number;
     view: ReturnType<Game["observe"]>;
     decision?: PlayerDecision;
     throwBoard?: ThrowBoard;
+    cues?: readonly BoardCueBatch[];
+    targetingSource?: ReturnType<typeof observeCard>;
+    paymentSources?: Readonly<Record<number, readonly number[]>>;
     chat: readonly TableChatMessage[];
+    threatAssessment?: ThreatAssessment;
     botError?: string;
 };
 

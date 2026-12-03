@@ -10,6 +10,7 @@ const renderer = vi.hoisted(() => ({
     initRenderer: vi.fn(), default: { init: vi.fn() },
     uiRoot: { onPlayerAdded: vi.fn(), addAIStatus: vi.fn(() => ({ status: vi.fn() })),
         addBotPause: vi.fn(() => ({ paused: false })),
+        setThreatAssessment: vi.fn(),
         addTableChat: vi.fn<(personalities: ReadonlyMap<number, BotPersonality>) => void>() },
     pixi: { ticker: { add: vi.fn<(callback: () => void) => void>() } },
 }));
@@ -87,6 +88,9 @@ test.each([
         const send = vi.fn(async (_url: string, init: RequestInit) => {
             const payload = JSON.parse(init.body as string);
             const q = payload.questions[0];
+            if (q.type === "score") return Response.json({
+                answers: payload.questions.map(({ name }: { name: string }) => ({ type: "score", name, score: 1 })),
+            });
             return Response.json({ answers: [{ type: "choice", name: q.name, choice: q.choices[0].value }] });
         });
         vi.stubGlobal("fetch", send);
@@ -133,7 +137,7 @@ test.each([
                 const request = JSON.parse(init.body as string);
                 expect(request).toMatchObject({ api: AIMode.Decisions, model: DecisionModel.Luna });
                 expect(JSON.stringify(request.questions)).not.toMatch(/send a message|table chat/i);
-                expect(request.input[1].content[1].data.tableChat).toBeUndefined();
+                expect(request.input[1].content[0].data.tableChat).toBeUndefined();
                 const profile = personalities?.get(bot.id);
                 const prompt = request.input[0].content[0].text;
                 expect(prompt).toContain(`Your table personality is ${bot.name}, the ${profile ? `${profile.role}.` : ""}`);
@@ -147,6 +151,9 @@ test.each([
                 const decision = game.currentDecision(bot);
                 return decision && "sourceName" in decision && decision.sourceName === "Opening hand";
             })).toBe(false));
+            if (botsOnly) await vi.waitFor(() => expect(renderer.uiRoot.setThreatAssessment).toHaveBeenCalledWith({
+                turn: 0, players: Object.fromEntries(bots.map(bot => [bot.id, 25])), permanents: {},
+            }));
         } finally { vi.unstubAllGlobals(); }
     });
 
@@ -342,7 +349,10 @@ test.each<{ sets: BoosterSet[]; packSizes: number[] }>([
     vi.doMock("@engine/root", loadGame);
     const { form, format, addPack, pickTotal, mode, players, botChat, created } = stubSetupForm();
     vi.stubGlobal("window", new EventTarget());
-    vi.stubGlobal("localStorage", { getItem: (): null => null, setItem: vi.fn() });
+    vi.stubGlobal("localStorage", {
+        getItem: (key: string) => key === "mtg-engine.responsesModel" ? DecisionModel.Sol : null,
+        setItem: vi.fn(),
+    });
     vi.stubGlobal("location", new URL("http://playtest.example/"));
     vi.stubGlobal("ResizeObserver", class {
         observe() {}
@@ -355,6 +365,7 @@ test.each<{ sets: BoosterSet[]; packSizes: number[] }>([
         expect(renderer.initRenderer).not.toHaveBeenCalled();
         expect(url).toBe("/api/draft");
         const request: DraftRequest = JSON.parse(init.body as string);
+        expect(request.model).toBe(DecisionModel.Sol);
         decisions.push(request);
         if (request.kind === DraftDecisionKind.Pick) {
             const strategy = `Build around ${request.pack[0].name} after pack ${request.round}, pick ${request.pick}.`;

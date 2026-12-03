@@ -1,5 +1,6 @@
 import { DecisionModel } from "../src/ai/decisionModel.mjs";
 import { DraftDecisionKind,type DraftRequest } from "../src/ai/draftProtocol.mjs";
+import { compactModelInput } from "../src/ai/modelInput.mjs";
 
 const basicLandGuidance = "After the draft you may add any number of Plains, Islands, Swamps, Mountains, and Forests for free, even if you drafted none.";
 const curveGuidance = "The manaCurve array counts nonland cards in your drafted pool at mana values 0, 1, 2, 3, 4, 5, 6, and 7 or more, in that order. Check which of those cards fit your planned colours before deciding where your deck needs help.";
@@ -49,7 +50,7 @@ export function draftBody(request: DraftRequest) {
         model, store: false, reasoning: { effort: "low" },
         input: [
             { role: "developer", content: pick ? pickGuidance : buildGuidance },
-            { role: "user", content: JSON.stringify(state) },
+            { role: "user", content: JSON.stringify(compactModelInput(state)) },
         ],
         text: { format: { type: "json_schema", name: `draft_${kind}`, strict: true, schema: {
             type: "object", properties, required: Object.keys(properties), additionalProperties: false,

@@ -160,13 +160,21 @@ test.each([0, 180])("the %i-degree battlefield keeps lands behind spaced permane
             expect(view.battlefieldGroup.scale).toMatchObject({ x: 1, y: 1 });
             expect(view.battlefieldGroup.x + CARD_HEIGHT / 2).toBeLessThanOrEqual(pixi.screen.width / 2);
         }
-        pixi.screen.width = 120;
+        pixi.screen.width = 320;
         board.updatePositions();
         settle();
         const a = artifact.battlefieldGroup, b = otherArtifact.battlefieldGroup;
-        expect(a.x - CARD_HEIGHT * a.scale.x / 2).toBeGreaterThan(-60);
-        expect(b.x + CARD_HEIGHT * b.scale.x / 2).toBeLessThan(60);
-        expect(b.x - a.x).toBeGreaterThan(CARD_HEIGHT * a.scale.x);
+        expect(a.x - CARD_HEIGHT / 2).toBeGreaterThan(-160);
+        expect(b.x + CARD_HEIGHT / 2).toBeLessThan(160);
+        expect(b.x - a.x).toBeGreaterThan(0);
+        expect(b.x - a.x).toBeLessThan(CARD_WIDTH);
+        expect(Math.abs(bear.battlefieldGroup.y - a.y)).toBeLessThan(CARD_HEIGHT);
+        for (const view of [artifact, otherArtifact, bear, land]) {
+            for (let i = 0; i < 100; i++) view.onRender(undefined);
+            const bounds = view.art.getBounds();
+            expect(bounds.width).toBeCloseTo(CARD_WIDTH);
+            expect(bounds.height).toBeCloseTo(CARD_HEIGHT);
+        }
     } finally { pixi.screen.width = width; }
 });
 

@@ -1,4 +1,4 @@
-import { Container,RenderLayer,Sprite,Texture,TextureSource } from "pixi.js";
+import { CanvasTextMetrics,Container,RenderLayer,Sprite,Text,Texture,TextureSource } from "pixi.js";
 import { change,faceDownCreature,Layer } from "@engine/effects/Layers";
 import gameEventManager from "@engine/events/GameEventManager";
 import type { Spell } from "@engine/GameObject";
@@ -14,6 +14,7 @@ import * as artwork from "@ui/cardFace";
 import { pixi,uiRoot } from "@ui/UIRoot";
 import { setHumanPlayer } from "@ui/playerInput";
 import UICard from "@ui/UICard";
+import { cardScoreLabel } from "@ui/CardScoreBadge";
 import { CARD_WIDTH,HOVER_SCALE } from "@ui/cardDimensions";
 import { BoardCardPreview } from "@ui/dom/boardCardPreview";
 
@@ -31,6 +32,60 @@ test("copies of the same printed card share face loads only when their frames ma
     expect(artwork.loadCardFace(air, red)).toBe(recoloured);
     expect(artwork.loadCardFace(air)).toBe(printed);
     await Promise.all([printed, recoloured]);
+});
+
+test.each([0, 0.001, null, undefined])("omits salt %s without hiding a zero threat score", salt => {
+    expect(cardScoreLabel(undefined, salt)).toBe("");
+    expect(cardScoreLabel(0, salt)).toBe("Threat 0");
+});
+
+test("the testing scores stay on the visible card and follow its tapped rotation", () => {
+    Game.init();
+    const player = game.addPlayer([]);
+    const definition = { ...cardData.find(card => card.name === "Grizzly Bears"), saltScore: 0.52 };
+    const creature = addTestCard(definition, player, player.battlefield);
+    const hidden = addTestCard(definition, player, player.battlefield);
+    hidden.faceDown = true;
+    const forest = addTestCard(cardData[FOREST], player, player.battlefield);
+    const dualLand = addTestCard({ ...cardData.find(card => card.name === "Bayou"), saltScore: 0.96 }, player, player.battlefield);
+    vi.spyOn(artwork, "loadCardFace").mockResolvedValue(undefined);
+    vi.spyOn(CanvasTextMetrics, "measureText").mockReturnValue({ width: 102, height: 10 } as CanvasTextMetrics);
+    const preview = vi.spyOn(BoardCardPreview.prototype, "show").mockImplementation(() => {});
+    Object.assign(uiRoot, { showThreatScores: true, visibleThreatAssessment: { permanents: { [creature.id]: 80, [hidden.id]: 0 } } });
+    const side = new Container({ angle: 180 });
+    try {
+        const [view, faceDown, basic, nonbasic] = [creature, hidden, forest, dualLand].map(object => {
+            const card = side.addChild(new UICard(object));
+            card.art.texture = Texture.WHITE;
+            card.onRender(undefined);
+            return card;
+        });
+        const badgeFor = (card: UICard) => card.animationOffset.getChildByLabel("card-scores", true);
+        const text = (card: UICard) => (badgeFor(card).children[1] as Text).text;
+        expect(text(view)).toBe("Threat 80 · Salt 0.52");
+        expect(text(faceDown)).toBe("Threat 0");
+        expect(badgeFor(basic)).toBeNull();
+        expect(text(nonbasic)).toBe("Salt 0.96");
+        basic.emit("pointerover", undefined);
+        basic.onRender(undefined);
+        expect(preview.mock.lastCall.at(-1)).toBe("");
+        creature.tapped = true;
+        view.rotateTo(true)(1);
+        view.onRender(undefined);
+        const badge = badgeFor(view);
+        const transform = badge.getGlobalTransform();
+        expect(Math.atan2(transform.b, transform.a)).toBeCloseTo(0);
+        const { x, y } = badge.getGlobalPosition();
+        const bounds = view.art.getBounds();
+        expect(x > bounds.left && x < bounds.right && y > bounds.top && y < bounds.bottom).toBe(true);
+        uiRoot.showThreatScores = false;
+        view.onRender(undefined);
+        expect(badge.visible).toBe(false);
+    } finally {
+        side.destroy({ children: true });
+        Object.assign(uiRoot, { showThreatScores: false, visibleThreatAssessment: undefined });
+        vi.restoreAllMocks();
+    }
 });
 
 test("idle card views share one layer evaluation and refresh together after an effect changes", () => {

@@ -1,10 +1,10 @@
+import { boardGame } from "./boardSource";
 import { ManaUtility } from "@engine/mana";
 import { UIChaosOrbThrow } from "./chaosOrb/UIChaosOrbThrow";
 import { setCardText } from "./cardSymbols";
 import { CardHoverPreview } from "./dom/cardHoverPreview";
 import { cardImage } from "./cardImage";
 import { dragDecisionPanel } from "./dom/dragDecisionPanel";
-import { game } from "@engine/Game";
 import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
 import { DamageAllocationAction } from "@engine/effects/DamagePrevention";
 import { CardChoicePresentation,CardChoiceVisibility,type CardResolutionChoice,ResolutionChoiceKind } from "@engine/events/GameEvent_ResolutionChoice";
@@ -32,7 +32,7 @@ export class UIResolutionChoice {
     constructor(private readonly root: UIRoot, private readonly choice: Choice, private readonly board?: CardResolutionChoice) {
         const heading = document.createElement("h2");
         heading.id = "resolution-choice-heading";
-        heading.textContent = `${choice.sourceName} · ${game.players[choice.chooser].name}`;
+        heading.textContent = `${choice.sourceName} · ${boardGame().players[choice.chooser].name}`;
         this.panel.className = "card-selection-panel resolution-choice-panel";
         this.panel.setAttribute("aria-labelledby", heading.id);
         this.panel.append(heading);
@@ -53,7 +53,7 @@ export class UIResolutionChoice {
             const payment = () => inputs.map(input => input.valueAsNumber);
             const update = () => {
                 const spend = payment();
-                this.confirm.disabled = !ManaUtility.isAmount(spend) || !game.canSubmitDecision(choice.chooser, choice.id, spend);
+                this.confirm.disabled = !ManaUtility.isAmount(spend) || !boardGame().canSubmitDecision(choice.chooser, choice.id, spend);
             };
             form.addEventListener("input", update);
             form.addEventListener("submit", event => {
@@ -190,7 +190,7 @@ export class UIResolutionChoice {
             } else if (select) {
                 const player = entry.card?.controller ?? entry.owner;
                 const tapped = entry.card?.tapped ? ", tapped" : "";
-                content.textContent = `${entry.label} · ${game.players[player].name}, ${entry.zone ?? "left its zone"}${tapped}`;
+                content.textContent = `${entry.label} · ${boardGame().players[player].name}, ${entry.zone ?? "left its zone"}${tapped}`;
             } else content.textContent = entry.label;
             if (select) {
                 content.addEventListener("click", () => select(index));
@@ -228,7 +228,7 @@ export class UIResolutionChoice {
             event.preventDefault();
             this.submit(input.valueAsNumber);
         });
-        const update = () => { this.confirm.disabled = !game.canSubmitDecision(choice.chooser, choice.id, input.valueAsNumber); };
+        const update = () => { this.confirm.disabled = !boardGame().canSubmitDecision(choice.chooser, choice.id, input.valueAsNumber); };
         input.addEventListener("input", update);
         update();
         form.append(this.confirm);
@@ -278,7 +278,7 @@ export class UIResolutionChoice {
     }
 
     private submit(answer: number | number[] | null) {
-        game.submitDecision(this.choice.chooser, this.choice.id, answer);
+        boardGame().submitDecision(this.choice.chooser, this.choice.id, answer);
     }
 
     private selectCards(cards: readonly CardObject[]) {

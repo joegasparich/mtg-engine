@@ -1,4 +1,4 @@
-import { OnlineBoard } from "./boardView";
+import { OnlineBoardFrame } from "./boardFrame";
 import { OnlineDraftView } from "./draftView";
 import { setupView,type SendCommand } from "./setupView";
 import { button,element } from "./dom";
@@ -8,8 +8,9 @@ const content = document.querySelector<HTMLElement>("#online-content");
 const status = document.querySelector<HTMLElement>("#online-status");
 const connection = document.querySelector<HTMLElement>("#online-connection");
 const notice = document.querySelector<HTMLElement>("#online-notice");
+document.querySelector<HTMLElement>("#online-main-menu").hidden = !new URLSearchParams(location.search).has("menu");
 let current: TableSnapshot | undefined;
-let board: OnlineBoard | undefined;
+let board: OnlineBoardFrame | undefined;
 let draft: OnlineDraftView | undefined;
 let contentKey: string | undefined;
 let statusKey: string | undefined;
@@ -22,12 +23,14 @@ let retry: number | undefined;
 function message(text = "") {
     notice.textContent = text;
     notice.hidden = !text;
+    board?.connection(online, text);
 }
 
 function connected(value: boolean) {
     online = value;
     connection.textContent = value ? "Connected" : "Connecting…";
     content.inert = status.inert = !value || submitting;
+    board?.connection(value, notice.textContent);
 }
 
 async function post(path: string, body: unknown) {
@@ -111,10 +114,11 @@ function render(frame: TableSnapshot) {
         draft?.close();
         draft = undefined;
         if (frame.game) {
-            board ??= new OnlineBoard(content);
-            board.update(frame.game, send);
+            board ??= new OnlineBoardFrame(content, send);
+            board.update(frame);
             contentKey = undefined;
         } else {
+            if (board && frame.stage === TableStage.Playing) return;
             board?.close();
             board = undefined;
             const key = frame.match + "/" + frame.stage;
@@ -123,7 +127,7 @@ function render(frame: TableSnapshot) {
             contentKey = key;
         }
     }
-    if (!frame.game && board) {
+    if (!frame.game && frame.stage !== TableStage.Playing && board) {
         board.close();
         board = undefined;
     }

@@ -235,7 +235,7 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
             const first = side === LandSide.Left ? -innerCenter - gaps * spacing : innerCenter;
             flank.forEach((group, i) => {
                 group.slotX = first + i * spacing;
-                group.scale.set(1);
+                group.zIndex = 0;
                 group.permanent.layout(group.slotX, y);
             });
         });
@@ -259,20 +259,23 @@ export class UIBattlefield extends UIZone<BattlefieldCardGroup> {
             ? CARD_HEIGHT + (Math.max(...row.map(group => group.children.length)) - 1) * AURA_TITLE_OFFSET + 12 : 0);
         const naturalDepth = heights[0] + heights[1];
         if (!naturalDepth) return;
-        const verticalScale = Math.min(1, depth / naturalDepth);
-        const spare = depth - naturalDepth * verticalScale;
+        // Pack the slots closer together when space is tight. The cards keep their full size.
+        const depthRatio = Math.min(1, depth / naturalDepth);
+        const spare = depth - naturalDepth * depthRatio;
         let edge = near;
         upperRows.forEach((row, index) => {
             if (!row.length) return;
-            const spacing = CARD_HEIGHT + 10;
-            const scale = Math.min(verticalScale, width / (CARD_HEIGHT + spacing * (row.length - 1)));
-            const y = -(edge + spare * index + (CARD_HEIGHT / 2 + 6) * verticalScale);
+            // Use the tapped width when possible and leave a selectable strip even in narrow seats.
+            const span = Math.max(1, width - CARD_HEIGHT);
+            const spacing = Math.min(CARD_HEIGHT + 10, span / Math.max(1, row.length - 1));
+            const y = -(edge + spare * index + (CARD_HEIGHT / 2 + 6) * depthRatio);
             row.forEach((group, i) => {
-                group.slotX = (i - (row.length - 1) / 2) * spacing * scale;
-                group.scale.set(scale);
+                group.slotX = (i - (row.length - 1) / 2) * spacing;
+                // Draw the nearer row over the creature row so both rows expose their titles.
+                group.zIndex = group.row === Row.Other ? 2 : 1;
                 group.permanent.layout(group.slotX, y);
             });
-            edge += heights[index] * verticalScale;
+            edge += heights[index] * depthRatio;
         });
     }
 

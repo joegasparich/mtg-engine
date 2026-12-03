@@ -1,13 +1,13 @@
+import { boardEvents,boardGame,onlineBoardSource } from "./boardSource";
 import { Container,Graphics,Point,type PointData } from "pixi.js";
 import playerActionManager,{ type ActionTarget } from "@engine/actions/PlayerActionManager";
 import { CardObject,Permanent,Spell,StackAbility } from "@engine/GameObject";
-import { game } from "@engine/Game";
 import Player from "@engine/Player";
 import { StepIndex } from "@engine/Step";
 import { type DamageRecipient,DamageKind } from "@engine/events/GameEvent_DealDamage";
 import { type GameRecord,GameRecordType } from "@engine/events/GameRecord";
 import type { GameEvent_AttachPermanent } from "@engine/events/GameEvent_AttachPermanent";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { GameEventType } from "@engine/events/GameEventManager";
 import { pixi,type default as UIRoot } from "./UIRoot";
 import UICard, { cardAppearance } from "./UICard";
 import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
@@ -30,7 +30,7 @@ export class BoardAnimations {
     constructor(private readonly root: UIRoot) {
         this.layer.eventMode = "none";
         // A reanimated host may still be in its graveyard in the visual timeline.
-        gameEventManager.onGamePerformed<GameEvent_AttachPermanent>(GameEventType.AttachPermanent, ({ permanent, target }) => {
+        boardEvents().onGamePerformed<GameEvent_AttachPermanent>(GameEventType.AttachPermanent, ({ permanent, target }) => {
             root.animations.enqueue(atPlayback(() => {
                 const attachment = root.getCardView(permanent);
                 const host = root.getCardView(target)?.battlefieldGroup;
@@ -86,9 +86,9 @@ export class BoardAnimations {
     }
 
     source(source: CardObject) {
-        const resolving = game.stack.resolvingObject;
+        const resolving = boardGame().stack.resolvingObject;
         const ability = resolving instanceof StackAbility && resolving.source === source ? resolving : undefined;
-        this.root.animations.enqueueTogether(playerActionManager.manaPaymentFor(source), { duration: 240, reducedDuration: 140, start: reduced => {
+        this.root.animations.enqueueTogether(onlineBoardSource ? undefined : playerActionManager.manaPaymentFor(source), { duration: 240, reducedDuration: 140, start: reduced => {
             const view = this.root.getCardView(source);
             const position = this.position(source, ability);
             if (!position) return;
@@ -111,11 +111,11 @@ export class BoardAnimations {
         const only = records.length === 1 ? records[0] : undefined;
         if (only?.type === GameRecordType.ZoneChanged) {
             const player = only.newObject.owner;
-            if (game.dealingOpeningHands && only.oldZone === player.library && only.newZone === player.hand) {
+            if (boardGame().dealingOpeningHands && only.oldZone === player.library && only.newZone === player.hand) {
                 this.root.animations.enqueueOpeningDraw(player.id, this.root.zoneAnimation(only));
                 return;
             }
-            if (game.currentStepIndex === StepIndex.OpeningHand && only.oldZone === player.hand && only.newZone === player.library) {
+            if (boardGame().currentStepIndex === StepIndex.OpeningHand && only.oldZone === player.hand && only.newZone === player.library) {
                 this.root.animations.enqueueTogether(mulliganReturn, this.root.zoneAnimation(only));
                 return;
             }
@@ -190,7 +190,7 @@ export class BoardAnimations {
                 return t => { offset.position.set(from.x * (1 - t), from.y * (1 - t)); };
             } });
         }
-        const payment = only?.type === GameRecordType.BecomesTapped ? playerActionManager.manaPaymentFor(only.permanent) : undefined;
+        const payment = !onlineBoardSource && only?.type === GameRecordType.BecomesTapped ? playerActionManager.manaPaymentFor(only.permanent) : undefined;
         this.root.animations.enqueueTogether(payment, ...animations);
         this.root.animations.enqueue(...impacts);
     }
@@ -252,7 +252,7 @@ export class BoardAnimations {
     }
 
     private projectile(source: CardObject, recipient: Subject): BoardAnimation {
-        const resolving = game.stack.resolvingObject;
+        const resolving = boardGame().stack.resolvingObject;
         const ability = resolving instanceof StackAbility && resolving.source === source ? resolving : undefined;
         return { duration: 280, start: () => {
             const from = this.position(source, ability), to = this.position(recipient);

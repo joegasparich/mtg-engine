@@ -2,11 +2,12 @@ import { Container,Matrix,Sprite,Texture } from "pixi.js";
 import type { CardRevealed } from "@engine/events/GameRecord";
 import type { BoardAnimation } from "./animationQueue";
 import { createFaceCanvas,faceValues,frameLayers,loadCardBack,loadCardFace,sameFace } from "./cardFace";
-import { CARD_HEIGHT,CARD_WIDTH,HOVER_SCALE } from "./cardDimensions";
+import { CARD_HEIGHT,CARD_WIDTH } from "./cardDimensions";
 import { BoardCardPreview } from "./dom/boardCardPreview";
 import type UICard from "./UICard";
 
 export const REVEAL_TRAVEL_MS = 280;
+const REVEAL_SCALE = 1.8;
 const holdMS = 1000;
 
 type RevealOrigin = { transform: Matrix; view?: UICard };
@@ -16,7 +17,7 @@ function displayTransform(screen: { width: number; height: number }, index: numb
     const columns = Math.min(count, 4);
     const rows = Math.ceil(count / columns);
     const gap = Math.min(10, screen.width / (2 * (columns + 1)), screen.height / (2 * (rows + 1)));
-    const scale = Math.min(HOVER_SCALE, (screen.width - gap * (columns + 1)) / (columns * CARD_WIDTH),
+    const scale = Math.min(REVEAL_SCALE, (screen.width - gap * (columns + 1)) / (columns * CARD_WIDTH),
         (screen.height - gap * (rows + 1)) / (rows * CARD_HEIGHT));
     const row = Math.floor(index / columns);
     const cardsInRow = Math.min(columns, count - row * columns);

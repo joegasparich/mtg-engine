@@ -4,12 +4,14 @@ import type Game from "@engine/Game";
 import { ActionKind,DecisionKind,type DecisionAnswer,type PlayerDecision } from "@engine/PlayerDecision";
 import { StepIndex } from "@engine/Step";
 import { prepareOpenAIDecision,prepareTurnPlan } from "./openaiDecisions";
-import { AIMode,DecisionModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
+import { AIMode,DecisionModel,defaultResponsesModel,type DecisionAPI,type DecisionExplanation } from "./decisionModel.mjs";
 import type { DecisionUsage } from "./decisionUsage";
 import { automaticTurnAction,combatShortcutAction,isSkippingCombat,type TurnPlan,TurnShortcut } from "./turnShortcut";
 import type { PlaytestLog } from "./playtestLog";
 import type { BotPersonality } from "./botPersonalities";
 import type { TableChat } from "./tableChat";
+import type { ThreatAssessment,ThreatAssessmentRequest,ThreatAssessmentResponse } from "./threatProtocol.mjs";
+import type { TurnThreatAssessment } from "./turnThreatAssessment";
 
 type Prepared = ReturnType<typeof prepareOpenAIDecision>;
 type Send = (request: Prepared["request"]) => Promise<Parameters<Prepared["submitResponse"]>[0] & { usage?: DecisionUsage }>;
@@ -28,10 +30,11 @@ function apiForDecision(game: Game, decision: PlayerDecision, selection: AIMode,
     return selection;
 }
 
-async function requestAI(request: Prepared["request"] | ReturnType<typeof prepareTurnPlan>) {
+async function requestAI(request: Prepared["request"] | ReturnType<typeof prepareTurnPlan> | ThreatAssessmentRequest, signal?: AbortSignal) {
+    const timeout = AbortSignal.timeout(request.api === AIMode.Decisions ? 55_000 : 190_000);
     const response = await fetch(`${import.meta.env.BASE_URL}api/decisions`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
-        signal: AbortSignal.timeout(request.api === AIMode.Decisions ? 55_000 : 190_000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (!response.headers.get("content-type")?.includes("application/json"))
         throw new Error("Start the local playtest with npm start to connect to the AI opponent.");
@@ -41,6 +44,7 @@ async function requestAI(request: Prepared["request"] | ReturnType<typeof prepar
 }
 
 export const requestDecision: Send = requestAI;
+export const requestThreatAssessment: (request: ThreatAssessmentRequest, signal: AbortSignal) => Promise<ThreatAssessmentResponse> = requestAI;
 
 export class DecisionsPlayer {
     private pending = false;
@@ -67,6 +71,7 @@ export class DecisionsPlayer {
             deckGuidance?: string;
             personality?: BotPersonality;
             tableChat?: TableChat;
+            threats?: TurnThreatAssessment;
         } = {}) {
         options.tableChat?.registerSpeakerNotes(seat, () => ({
             scratchpad: this.scratchpad || undefined,
@@ -93,12 +98,12 @@ export class DecisionsPlayer {
         this.options.onScratchpadChange?.(this.scratchpad);
     }
 
-    private async planTurn(decision: PlayerDecision) {
+    private async planTurn(decision: PlayerDecision, threatAssessment: ThreatAssessment | undefined) {
         const { deckGuidance, personality, tableChat, sendTurnPlan = requestAI } = this.options;
         const turn = this.game.turnNumber;
         const request = prepareTurnPlan(this.game, this.seat, {
             model: this.options.getResponsesModel?.(), deckGuidance, personality, history: this.history,
-            scratchpad: this.scratchpad, chat: tableChat?.contextFor(this.seat, decision.id),
+            scratchpad: this.scratchpad, chat: tableChat?.contextFor(this.seat, decision.id), threatAssessment,
         });
         this.status("Planning turn…", false);
         this.options.log?.record({ type: "turnPlan", id: decision.id, seat: this.seat, request });
@@ -134,10 +139,17 @@ export class DecisionsPlayer {
         if (!decision) return;
         this.pending = true;
         try {
-            const { tableChat, personality, deckGuidance, waitForResume } = this.options;
+            const { tableChat, personality, deckGuidance, waitForResume, threats } = this.options;
+            const pendingAssessment = threats?.current();
+            let threatAssessment: ThreatAssessment | undefined;
+            if (pendingAssessment) {
+                threatAssessment = await pendingAssessment;
+                await waitForResume?.();
+                if (this.game.currentDecision(this.seat)?.id !== decision.id) return;
+            }
             // 504.1–2: Plan at the first action window after the turn-based draw, or in main if draw was skipped.
             if (decision.kind === DecisionKind.Actions && this.game.currentStepIndex >= StepIndex.Draw && this.needsTurnPlan()) {
-                await this.planTurn(decision);
+                await this.planTurn(decision, threatAssessment);
                 await waitForResume?.();
                 if (this.game.currentDecision(this.seat)?.id !== decision.id) {
                     this.status("", false);
@@ -168,7 +180,7 @@ export class DecisionsPlayer {
             const usesScratchpad = selection !== AIMode.Decisions;
             const escalated = this.escalation?.id === decision.id && this.escalation.selection === selection;
             const api = apiForDecision(this.game, decision, selection, escalated);
-            const model = api === AIMode.Decisions ? DecisionModel.Luna : this.options.getResponsesModel?.() ?? DecisionModel.Sol;
+            const model = api === AIMode.Decisions ? DecisionModel.Luna : this.options.getResponsesModel?.() ?? defaultResponsesModel;
             // A shortcut chosen before switching modes cannot skip the opponent's windows in Responses.
             if (selection === AIMode.Responses && this.turnPlan?.shortcut === TurnShortcut.EndTurnAndSkip)
                 this.turnPlan = { ...this.turnPlan, shortcut: TurnShortcut.EndTurn };
@@ -185,7 +197,7 @@ export class DecisionsPlayer {
                 candidates: automatic === undefined ? undefined : [{ label: plan.shortcut, answer: automatic }],
                 skipCombat, onShortcut: next => { this.turnPlan = next; },
                 deckGuidance, personality,
-                chat: tableChat?.contextFor(this.seat, decision.id),
+                chat: tableChat?.contextFor(this.seat, decision.id), threatAssessment,
             });
             this.options.log?.record({ type: "decision", id: decision.id, seat: this.seat, exchangeId, request: prepared.request,
                 forced: prepared.request ? undefined : { decision, observation: this.game.observe(this.seat), answer: prepared.onlyAnswer } });
@@ -216,7 +228,7 @@ export class DecisionsPlayer {
                 submit = selected?.submit;
                 shortcut = selected?.shortcut;
                 if (selected?.reason) {
-                    const { turn, stepName } = prepared.request.input[1].content[1].data.observation;
+                    const { turn, stepName } = prepared.request.input[1].content[0].data.observation;
                     explanation = { turn, step: stepName, source: "sourceName" in decision ? decision.sourceName : undefined,
                         prompt: "prompt" in decision ? decision.prompt : undefined, choice: selected.choice, reason: selected.reason };
                 }

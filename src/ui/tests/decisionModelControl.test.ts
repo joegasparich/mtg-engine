@@ -13,13 +13,13 @@ test("AI mode and Responses model persist independently", () => {
     try {
         const controls = createAIControls();
         expect(controls.getMode()).toBe(AIMode.Decisions);
-        expect(controls.getResponsesModel()).toBe(DecisionModel.Sol);
+        expect(controls.getResponsesModel()).toBe(DecisionModel.Luna);
         selects[0].value = AIMode.Dynamic;
-        selects[1].value = DecisionModel.Luna;
+        selects[1].value = DecisionModel.Sol;
         selects.forEach(select => select.dispatchEvent(new Event("change")));
         const restored = createAIControls();
         expect(restored.getMode()).toBe(AIMode.Dynamic);
-        expect(restored.getResponsesModel()).toBe(DecisionModel.Luna);
+        expect(restored.getResponsesModel()).toBe(DecisionModel.Sol);
         saved.delete("mtg-engine.aiMode");
         saved.set("mtg-engine.decisionModel", "gpt-6.1-terra");
         expect(createAIControls().getMode()).toBe(AIMode.Responses);

@@ -43,6 +43,7 @@ export interface CardDef {
     artCrop?: { regular: ArtBounds; token?: ArtBounds },
     artist: string,
     flavorText?: string,
+    saltScore?: number | null,
     aiTips?: readonly string[],
     powerToughnessText?: string,
     types: readonly CardType[],
@@ -81,6 +82,11 @@ export enum CardSupertype {
     Basic = "Basic",
     Legendary = "Legendary",
     World = "World",
+}
+
+export function isBasicLand({ types, supertypes }: Pick<CardDef, "types" | "supertypes">) {
+    // CR 205.4c: A land with a basic land type can still be nonbasic.
+    return types.includes(CardType.Land) && !!supertypes?.includes(CardSupertype.Basic);
 }
 
 export enum AttachmentSubtype {

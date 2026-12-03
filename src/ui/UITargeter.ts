@@ -1,10 +1,10 @@
+import { boardEvents,boardGame,onlineBoardSource } from "./boardSource";
 import * as PIXI from "pixi.js";
 import { type ActionTarget,getTargetTypeKey,targetCandidates,type Targeter,TargetType,TargetTypesMap } from "@engine/actions";
-import gameEventManager,{ GameEventType } from "@engine/events/GameEventManager";
+import { GameEventType } from "@engine/events/GameEventManager";
 import { GameRecordType,type ZoneChanged } from "@engine/events/GameRecord";
 import { DecisionKind,type PlayerDecision } from "@engine/PlayerDecision";
 import { subject,targetName } from "@engine/PlayerObservation";
-import { game } from "@engine/Game";
 import { CardObject,StackAbility } from "@engine/GameObject";
 import Player from "@engine/Player";
 import { autobind } from "@utility/typeUtility";
@@ -29,8 +29,8 @@ export class UITargeter {
     private readonly decision: Extract<PlayerDecision, { kind: DecisionKind.Targets }>;
 
     constructor(private readonly root: UIRoot, readonly request: Targeter, private readonly onClose: () => void) {
-        const decision = game.currentDecision();
-        if (decision?.kind !== DecisionKind.Targets || request !== game.pendingTargeter) throw new Error("Expected the current target request");
+        const decision = boardGame().currentDecision();
+        if (decision?.kind !== DecisionKind.Targets || request !== boardGame().pendingTargeter) throw new Error("Expected the current target request");
         this.decision = decision;
         const source = root.getCardView(request.source);
         if (source?.parent) this.source = source;
@@ -48,12 +48,12 @@ export class UITargeter {
             this.updateCardSelection();
         }
         if (request.targetType & TargetType.Player) {
-            for (const player of game.remainingPlayers) {
+            for (const player of boardGame().remainingPlayers) {
                 this.playerAreas.push(this.root.playerToUIPlayer.get(player).addTargetArea(() => this.select(player)));
             }
         }
         if (request.originalTargets || request.targetType === TargetType.Player || request.targetType & TargetType.ActivatedAbility
-            || (game.players.length > 2 && request.targetType & TargetType.Player)) {
+            || (boardGame().players.length > 2 && request.targetType & TargetType.Player)) {
             this.controls = document.createElement("section");
             this.controls.className = "card-selection-panel";
             this.controls.setAttribute("aria-label", `Targets for ${request.source.displayName}`);
@@ -61,8 +61,8 @@ export class UITargeter {
             document.body.append(this.controls);
         }
         pixi.stage.on("pointerup", this.onStagePointerUp);
-        gameEventManager.onPerformed(GameEventType.StepEnd, this.remove);
-        this.stopWatchingSource = gameEventManager.records.on(GameRecordType.ZoneChanged, this.onSourceMoved);
+        boardEvents().onPerformed(GameEventType.StepEnd, this.remove);
+        this.stopWatchingSource = boardEvents().records.on(GameRecordType.ZoneChanged, this.onSourceMoved);
     }
 
     layoutPreview() {
@@ -100,7 +100,7 @@ export class UITargeter {
 
     @autobind
     private onCardTargetClicked(event: UIEvent_CardClicked) {
-        if (this.request.targetType & TargetTypesMap[getTargetTypeKey(event.object)])
+        if (onlineBoardSource ? this.canSelect(event.object) : this.request.targetType & TargetTypesMap[getTargetTypeKey(event.object)])
             this.select(event.object);
     }
 
@@ -165,7 +165,7 @@ export class UITargeter {
             this.controls.append(control);
         };
         if (targetType & TargetType.Player) {
-            for (const player of game.remainingPlayers)
+            for (const player of boardGame().remainingPlayers)
                 if (this.canSelect(player)) button(player.name, () => this.select(player));
         }
         if (targetType & TargetType.ActivatedAbility) {
@@ -192,15 +192,15 @@ export class UITargeter {
             const ref = subject(target);
             return this.decision.options.findIndex(option => option.kind === ref.kind && option.id === ref.id);
         });
-        if (!game.canSubmitDecision(this.decision.chooser, this.decision.id, indices)) return;
-        this.remove();
-        game.submitDecision(this.decision.chooser, this.decision.id, indices);
+        if (!boardGame().canSubmitDecision(this.decision.chooser, this.decision.id, indices)) return;
+        if (!onlineBoardSource) this.remove();
+        boardGame().submitDecision(this.decision.chooser, this.decision.id, indices);
     }
 
     cancel() {
         if (!this.request.onCancelled) return;
-        this.remove();
-        game.submitDecision(this.decision.chooser, this.decision.id, null);
+        if (!onlineBoardSource) this.remove();
+        boardGame().submitDecision(this.decision.chooser, this.decision.id, null);
     }
 
     private clearSelectedArrows() {
@@ -210,7 +210,7 @@ export class UITargeter {
 
     @autobind
     remove() {
-        gameEventManager.offPerformed(GameEventType.StepEnd, this.remove);
+        boardEvents().offPerformed(GameEventType.StepEnd, this.remove);
         this.stopWatchingSource();
         pixi.stage.off("pointerup", this.onStagePointerUp);
         uiEventManager.off(UIEventType.CardClicked, this.onCardTargetClicked);

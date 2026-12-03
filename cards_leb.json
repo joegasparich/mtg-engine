@@ -1,6 +1,7 @@
 [
     {
         "name": "Circle of Protection: Black",
+        "saltScore": 0.06,
         "printing": { "set": "leb", "rarity": "common" },
         "image_url": "https://cards.scryfall.io/art_crop/front/f/a/fa47b4cd-8da4-4544-b011-ba92b7009203.jpg",
         "artist": "Jesper Myrfors",
@@ -21,6 +22,7 @@
     },
     {
         "name": "Volcanic Island",
+        "saltScore": 0.78,
         "printing": { "set": "leb", "rarity": "rare" },
         "image_url": "https://cards.scryfall.io/art_crop/front/0/3/0324641d-af55-4c53-b4dc-c8262e967da5.jpg",
         "artist": "Brian Snõddy",

@@ -22,7 +22,7 @@ export function stockLibrary(player: Player, count = 1) {
     return Array.from({ length: count }, () => addTestCard(cardData[FOREST], player, player.library));
 }
 
-export function startTestGame({ openingHandSize = 7, allowAutoSkip = false }: Partial<Parameters<typeof game.startGame>[0]> & { openingHandSize?: number } = {}) {
+export function startTestGame({ openingHandSize = 7, allowAutoSkip = false, startingSeat }: Partial<Parameters<typeof game.startGame>[0]> & { openingHandSize?: number } = {}) {
     // Supply an opponent for single-player board fixtures so the first turn follows duel rules.
     if (game.players.length === 1 && !game.players[0].library.objects.length) game.addPlayer([]);
     // Board fixtures supply their own hands. Deal only the opening cards supplied in each library.
@@ -36,7 +36,7 @@ export function startTestGame({ openingHandSize = 7, allowAutoSkip = false }: Pa
     };
     gameEventManager.onCheck(dealOpeningHands);
     try {
-        game.startGame({ allowAutoSkip });
+        game.startGame({ allowAutoSkip, startingSeat });
     } finally {
         gameEventManager.offCheck(dealOpeningHands);
     }

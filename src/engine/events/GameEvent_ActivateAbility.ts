@@ -99,8 +99,11 @@ export class GameEvent_ActivateAbility extends GameEvent {
         // 605.3b
         if (resolving.def.isManaAbility) {
             record(activation);
-            const occurrence = resolving.variableManaSymbols || this.options.costCard
+            const choices = this.manaPlan?.activationChoices;
+            const occurrence = resolving.variableManaSymbols || this.options.costCard || choices?.length
                 ? copyAbilityForResolution(resolving, this.player, inputs) : resolving;
+            if (choices?.length)
+                occurrence.plannedManaChoices = [...choices];
             this.resolveManaAbility(occurrence, record);
             return true;
         }

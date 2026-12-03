@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { GameVariant } from "@engine/Game";
 import { chooseStartingDecks,deckCardIndexes } from "@engine/playtestDecks";
 import { shuffleArray } from "@utility/arrayUtility";
-import { AIMode,DecisionModel } from "~/ai/decisionModel.mjs";
+import { AIMode,DecisionModel,defaultResponsesModel } from "~/ai/decisionModel.mjs";
 import { assignBotPersonalities,type BotPersonality } from "~/ai/botPersonalities";
 import { resolveCommanderDeck } from "~/decks/commanderDeck";
 import { elderDragonDecks } from "~/decks/elderDragons";
@@ -18,7 +18,7 @@ import { DraftDriver } from "./draftDriver.mjs";
 const defaultSetup: OnlineSetup = {
     format: OnlineFormat.DeckCollection, playerCount: 4, deckSet: DeckSet.AlphaBeta,
     rounds: [CardSet.Unlimited, CardSet.Unlimited, CardSet.Unlimited], botsOnly: false, botChat: true,
-    aiMode: AIMode.Decisions, model: DecisionModel.Sol,
+    aiMode: AIMode.Decisions, model: defaultResponsesModel,
 };
 
 type Visitor = {
@@ -76,15 +76,16 @@ export class OnlineTable {
         this.#host ??= id;
     }
 
+    #seatWaitingVisitors() {
+        for (const [id, visitor] of this.#visitors) if (visitor.connections.size) this.#seat(id);
+    }
+
     join(session?: string) {
         this.expire();
         if (session && this.#visitors.has(session)) return session;
         if (this.#visitors.size >= sessionLimit) return;
         const id = randomUUID();
         this.#visitors.set(id, { seat: null, left: this.now(), connections: new Set() });
-        this.#seat(id);
-        this.#chooseHost();
-        this.#publish();
         return id;
     }
 
@@ -99,7 +100,16 @@ export class OnlineTable {
         this.#publish();
         return () => {
             visitor.connections.delete(write);
-            if (!visitor.connections.size) visitor.left = this.now();
+            if (!visitor.connections.size) {
+                visitor.left = this.now();
+                if (this.#stage === TableStage.Seating && visitor.seat !== null) {
+                    this.#seats[visitor.seat] = { name: "Open seat" };
+                    visitor.seat = null;
+                    if (id === this.#host) this.#host = undefined;
+                    this.#chooseHost();
+                    this.#seatWaitingVisitors();
+                }
+            }
             this.#publish();
         };
     }
@@ -107,7 +117,7 @@ export class OnlineTable {
     #chooseHost() {
         if (this.#host) return;
         for (const [id, visitor] of this.#visitors) {
-            if (visitor.seat !== null && (visitor.connections.size || this.#stage === TableStage.Seating)) {
+            if (visitor.seat !== null && visitor.connections.size) {
                 this.#host = id;
                 return;
             }
@@ -128,21 +138,16 @@ export class OnlineTable {
             if (visitor.seat !== null) {
                 const seat = visitor.seat;
                 visitor.seat = null;
-                if (this.#stage === TableStage.Seating) this.#seats[seat] = { name: "Open seat" };
-                else {
-                    this.#seats[seat].visitor = undefined;
-                    if (this.#stage === TableStage.Draft || this.#stage === TableStage.Playing) {
-                        this.#bots.add(seat);
-                        this.#game?.takeover(seat);
-                    }
+                this.#seats[seat].visitor = undefined;
+                if (this.#stage === TableStage.Draft || this.#stage === TableStage.Playing) {
+                    this.#bots.add(seat);
+                    this.#game?.takeover(seat);
                 }
                 changed = true;
             }
             if (now - visitor.left >= observerRetention) this.#visitors.delete(id);
         }
         if (!changed) return;
-        if (this.#stage === TableStage.Seating)
-            for (const [id, visitor] of this.#visitors) if (visitor.connections.size) this.#seat(id);
         this.#chooseHost();
         this.#draft?.advance();
         this.#publish();
@@ -160,7 +165,7 @@ export class OnlineTable {
             this.#seats[i] = { ...seat, name: "Player " + (i + 1) };
             this.#visitors.get(seat.visitor).seat = i;
         });
-        for (const [id, visitor] of this.#visitors) if (visitor.connections.size) this.#seat(id);
+        this.#seatWaitingVisitors();
         return true;
     }
 
@@ -230,7 +235,7 @@ export class OnlineTable {
         this.#publish();
     }
 
-    #next() {
+    #returnToMenu() {
         this.close();
         this.#stage = TableStage.Seating;
         this.#match = randomUUID();
@@ -242,8 +247,8 @@ export class OnlineTable {
         for (const visitor of this.#visitors.values()) visitor.seat = null;
         // Keep the current host at the next table, even after a bots-only game.
         if (this.#host && this.#visitors.get(this.#host)?.connections.size) this.#seat(this.#host);
-        for (const [id, visitor] of this.#visitors) if (visitor.connections.size) this.#seat(id);
-        this.#chooseHost();
+        else this.#host = undefined;
+        this.#seatWaitingVisitors();
     }
 
     async command(id: string, command: OnlineCommand): Promise<string | undefined> {
@@ -282,6 +287,7 @@ export class OnlineTable {
                         : this.#draft.deck(seat, command.window, command.deck);
                 return valid ? undefined : "That draft choice is no longer available or is invalid.";
             }
+            case CommandKind.Priority:
             case CommandKind.Decide:
             case CommandKind.Throw:
                 if (seat === null || this.#stage !== TableStage.Playing) break;
@@ -299,11 +305,15 @@ export class OnlineTable {
                 this.#game?.retry();
                 this.#draft?.retry();
                 return;
-            case CommandKind.Next:
-                if (!host || ![TableStage.Finished, TableStage.Failed].includes(this.#stage)) break;
-                this.#next();
+            case CommandKind.End:
+            case CommandKind.Next: {
+                const available = command.kind === CommandKind.End ? this.#stage === TableStage.Playing
+                    : this.#stage === TableStage.Finished || this.#stage === TableStage.Failed;
+                if (!host || !available) break;
+                this.#returnToMenu();
                 this.#publish();
                 return;
+            }
         }
         return "This action is unavailable to you.";
     }

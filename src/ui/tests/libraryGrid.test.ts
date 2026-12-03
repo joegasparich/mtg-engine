@@ -47,7 +47,7 @@ test("Demonic Tutor shows each eligible library card as a tile and selects the c
         item.dispatchEvent(new Event("pointerenter"));
         const preview = elements.find(el => el.className === "card-hover-preview");
         expect(preview.showPopover).toHaveBeenCalledOnce();
-        expect(preview.style).toMatchObject({ width: "225px", height: "315px" });
+        expect(preview.style).toMatchObject({ width: "281.25px", height: "393.75px" });
         expect(grid.append.mock.calls).toHaveLength(2);
         buttons[index].dispatchEvent(new Event("click"));
         panel.close();

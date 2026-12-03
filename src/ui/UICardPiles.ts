@@ -1,3 +1,4 @@
+import { boardGame,boardRevealed } from "./boardSource";
 import { cardBackUrl } from "./cardFace";
 import { cardImage } from "./cardImage";
 import { Matrix,Point } from "pixi.js";
@@ -8,9 +9,7 @@ import { dragDecisionPanel } from "./dom/dragDecisionPanel";
 import { pixi,uiRoot } from "./UIRoot";
 import type { CardObject } from "@engine/GameObject";
 import type Player from "@engine/Player";
-import { isPubliclyRevealed } from "@engine/PlayerObservation";
 import { CommandZone,Exile,Graveyard,Library,type Zone } from "@engine/Zone";
-import { game } from "@engine/Game";
 import { ActionKind } from "@engine/PlayerDecision";
 import { actionMenu } from "./playerInput";
 
@@ -158,6 +157,10 @@ export class UICardPiles {
         };
     }
 
+    refreshPiles() {
+        for (const { zone, owner } of this.piles) this.capturePile(zone, owner)();
+    }
+
     refreshRevealedLibraries() {
         for (const pile of this.piles)
             if (pile.zone instanceof Library) this.refreshLibrary(pile, pile.zone);
@@ -169,8 +172,8 @@ export class UICardPiles {
     }
 
     private refreshCommander(pile: CardPile) {
-        const commander = game.commander.commanderFor(pile.owner);
-        const tax = game.commander.tax(commander);
+        const commander = boardGame().commander.commanderFor(pile.owner);
+        const tax = boardGame().commander.tax(commander);
         const card = pile.cards[0];
         const action = card && this.commanderCastAction(card);
         const label = `${action ? `Cast ${card.displayName} from the command zone`
@@ -183,7 +186,7 @@ export class UICardPiles {
 
     private refreshLibrary(pile: CardPile, library: Library) {
         const top = library.getTopCard();
-        const revealed = top && isPubliclyRevealed(top) ? top : undefined;
+        const revealed = top && boardRevealed(top) ? top : undefined;
         const label = `${pile.label} (${library.objects.length})${revealed ? ` · ${revealed.displayName}` : ""}`;
         pile.control.title = label;
         pile.control.setAttribute("aria-label", label);
